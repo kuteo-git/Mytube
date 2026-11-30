@@ -80,10 +80,8 @@ vi.mock('@/features/catalog/infrastructure/catalogRepository', () => ({
     fetchComments: () => fetchComments(),
     listTopics: vi.fn(async () => []),
     listSubscriptions: vi.fn(async () => []),
-    listJobs: vi.fn(async () => []),
     listFeed: vi.fn(async () => ({ videos: [], nextPageToken: '' })),
     recordProgress: vi.fn(async () => {}),
-    cancelDownload: vi.fn(async () => {}),
     getStorage: vi.fn(async () => ({ usedBytes: 0, budgetBytes: 1 })),
   },
 }))

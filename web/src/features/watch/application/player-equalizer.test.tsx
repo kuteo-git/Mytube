@@ -25,7 +25,6 @@ import { isAttached } from '@/features/watch/application/audio-graph'
  */
 
 const stream = {
-  local: null,
   hls: { url: '/api/videos/abc/hls/master.m3u8', height: 360, name: 'hls' },
   sources: [{ name: 'hls', url: '/api/videos/abc/hls/master.m3u8', height: 360, seekable: true }],
 }
@@ -78,10 +77,8 @@ vi.mock('@/features/catalog/infrastructure/catalogRepository', () => ({
     listComments: vi.fn(async () => ({ comments: [], nextPageToken: '' })),
     listTopics: vi.fn(async () => []),
     listSubscriptions: vi.fn(async () => []),
-    listJobs: vi.fn(async () => []),
     listFeed: vi.fn(async () => ({ videos: [], nextPageToken: '' })),
     recordProgress: vi.fn(async () => {}),
-    cancelDownload: vi.fn(async () => {}),
     getStorage: vi.fn(async () => ({ usedBytes: 0, budgetBytes: 1 })),
   },
 }))
@@ -175,7 +172,7 @@ describe('the audio menu', () => {
     // the viewer, and they outgrew a menu row besides: ten sliders, a preamp,
     // four rooms and a mix pushed everything else below the fold on a phone.
     renderWatch()
-    await waitFor(() => expect(document.querySelectorAll('video').length).toBe(2))
+    await waitFor(() => expect(document.querySelectorAll('video').length).toBe(1))
 
     const audio = screen.getByLabelText('Audio')
     await act(async () => {
@@ -191,7 +188,7 @@ describe('the audio menu', () => {
     // of rooms with no way to reach silence made "off" mean pressing whichever
     // one happened to be lit.
     renderWatch()
-    await waitFor(() => expect(document.querySelectorAll('video').length).toBe(2))
+    await waitFor(() => expect(document.querySelectorAll('video').length).toBe(1))
     await act(async () => {
       fireEvent.click(screen.getByLabelText('Audio'))
     })
@@ -208,19 +205,17 @@ describe('the audio menu', () => {
 })
 
 describe('the player and the audio graph', () => {
-  it('routes both layers once they exist, not once at mount', async () => {
+  it('routes the video once it exists, not once at mount', async () => {
     renderWatch()
     const videos = await waitFor(() => {
       const all = document.querySelectorAll('video')
-      expect(all.length).toBe(2)
+      expect(all.length).toBe(1)
       return all
     })
     await act(async () => void (await new Promise((r) => setTimeout(r, 20))))
 
-    // The layers appear only after a stream resolves. Both of them, because the
-    // hidden one comes to the front on every handover and would otherwise arrive
-    // outside the graph — which is silence, not a missing equaliser.
+    // The element appears only after a stream resolves, and an unattached one
+    // is silence, not a missing equaliser.
     expect(isAttached(videos[0] as HTMLVideoElement)).toBe(true)
-    expect(isAttached(videos[1] as HTMLVideoElement)).toBe(true)
   })
 })

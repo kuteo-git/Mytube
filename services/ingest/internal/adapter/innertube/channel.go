@@ -21,6 +21,9 @@ const (
 	// comes from tokens YouTube hands back, so this is the only encoded blob the
 	// code has to know.
 	videosTabParams = "EgZ2aWRlb3PyBgQKAjoA"
+	// Selects a channel's Playlists tab. The same kind of blob as videosTabParams
+	// and chosen the same way: paging continues on tokens YouTube returns.
+	playlistsTabParams = "EglwbGF5bGlzdHPyBgQKAkIA"
 )
 
 // channelPage is the raw shape collected while walking the response, before it
@@ -152,6 +155,204 @@ func (c *Client) ChannelUploads(ctx context.Context, browseID, pageToken string)
 	return out, nil
 }
 
+// playlistPage is the raw shape collected while walking a Playlists-tab
+// response, before it is turned into the domain type.
+type playlistPage struct {
+	playlists     []domain.ChannelPlaylist
+	nextPageToken string
+}
+
+// ChannelPlaylists lists the playlists a channel published. An empty pageToken
+// starts at the Playlists tab; a token continues from the previous page.
+//
+// There is no flat fallback: a channel's playlists are only reachable through
+// the browse API, so a failure here is a failure, not a cue to try something
+// cheaper. The caller treats it as "no playlists".
+func (c *Client) ChannelPlaylists(ctx context.Context, browseID, pageToken string) (domain.ChannelPlaylists, error) {
+	payload := browseRequest{Context: webContext()}
+	if pageToken == "" {
+		payload.BrowseID = browseID
+		payload.Params = playlistsTabParams
+	} else {
+		payload.Continuation = pageToken
+	}
+
+	decoded, err := c.post(ctx, c.browseURL, payload)
+	if err != nil {
+		return domain.ChannelPlaylists{}, err
+	}
+
+	page := playlistPage{}
+	collectChannelPlaylists(decoded, &page)
+	return domain.ChannelPlaylists{
+		Playlists:     page.playlists,
+		NextPageToken: page.nextPageToken,
+	}, nil
+}
+
+// PlaylistVideos lists the videos inside one playlist. An empty pageToken starts
+// at the first page; a token continues from the previous page.
+//
+// The browse id for a playlist is the playlist id with a "VL" prefix. The
+// videos arrive as the same lockups a channel's uploads do, so this reuses
+// collectChannelPage and only adds the playlist's own title, which the uploads
+// path has no use for.
+func (c *Client) PlaylistVideos(ctx context.Context, playlistID, pageToken string) (domain.PlaylistVideos, error) {
+	payload := browseRequest{Context: webContext()}
+	if pageToken == "" {
+		payload.BrowseID = "VL" + playlistID
+	} else {
+		payload.Continuation = pageToken
+	}
+
+	decoded, err := c.post(ctx, c.browseURL, payload)
+	if err != nil {
+		return domain.PlaylistVideos{}, err
+	}
+
+	page := channelPage{sortTokens: map[string]string{}}
+	collectChannelPage(decoded, &page)
+	return domain.PlaylistVideos{
+		Title:         playlistHeaderTitle(decoded),
+		Videos:        page.videos,
+		NextPageToken: page.nextPageToken,
+	}, nil
+}
+
+// collectChannelPlaylists walks a Playlists-tab response once, picking up the
+// playlist cards and the next page's token. Searched by key rather than by an
+// asserted path, for the same reason collectChannelPage is: the shape is
+// undocumented and deeply nested.
+func collectChannelPlaylists(node any, page *playlistPage) {
+	switch v := node.(type) {
+	case map[string]any:
+		if lockup, ok := v["lockupViewModel"].(map[string]any); ok {
+			if playlist, ok := parsePlaylistLockup(lockup); ok {
+				page.playlists = append(page.playlists, playlist)
+			}
+		}
+		if cont, ok := v["continuationItemRenderer"].(map[string]any); ok {
+			if token, ok := stringAt(cont, "continuationEndpoint", "continuationCommand", "token"); ok {
+				page.nextPageToken = token
+			}
+		}
+		for _, child := range v {
+			collectChannelPlaylists(child, page)
+		}
+	case []any:
+		for _, child := range v {
+			collectChannelPlaylists(child, page)
+		}
+	}
+}
+
+// parsePlaylistLockup reads one playlist card. Like parseLockup, the title sits
+// at a known path rather than being searched for, because the card embeds a
+// context menu whose entries carry their own "content" fields.
+func parsePlaylistLockup(lockup map[string]any) (domain.ChannelPlaylist, bool) {
+	if t, _ := lockup["contentType"].(string); t != "LOCKUP_CONTENT_TYPE_PLAYLIST" {
+		return domain.ChannelPlaylist{}, false
+	}
+	id, _ := lockup["contentId"].(string)
+	if id == "" {
+		return domain.ChannelPlaylist{}, false
+	}
+
+	playlist := domain.ChannelPlaylist{ID: id}
+	if title, ok := stringAt(lockup, "metadata", "lockupMetadataViewModel", "title", "content"); ok {
+		playlist.Title = title
+	}
+	if url, ok := largestThumbnail(lockup); ok {
+		playlist.ThumbnailURL = url
+	}
+	playlist.VideoCount = playlistVideoCount(lockup)
+	return playlist, true
+}
+
+var playlistCount = regexp.MustCompile(`([\d,]+)\s+video`)
+
+// playlistVideoCount reads the "6 videos" badge overlaid on the card's
+// thumbnail. Walked rather than path-asserted because the badge sits several
+// view-models deep and alongside unrelated badges; a count that cannot be read
+// is zero.
+func playlistVideoCount(lockup map[string]any) int32 {
+	var found int32
+	var walk func(any)
+	walk = func(node any) {
+		switch v := node.(type) {
+		case map[string]any:
+			if badge, ok := v["thumbnailBadgeViewModel"].(map[string]any); ok {
+				if text, ok := badge["text"].(string); ok {
+					if n := parsePlaylistCount(text); n > 0 && found == 0 {
+						found = n
+					}
+				}
+			}
+			for _, child := range v {
+				walk(child)
+			}
+		case []any:
+			for _, child := range v {
+				walk(child)
+			}
+		}
+	}
+	walk(lockup["contentImage"])
+	return found
+}
+
+// parsePlaylistCount reads "6 videos" and "1,024 videos". A badge that is not a
+// video count (a duration, "LIVE", "Updated today") yields zero.
+func parsePlaylistCount(text string) int32 {
+	m := playlistCount.FindStringSubmatch(text)
+	if m == nil {
+		return 0
+	}
+	n, err := strconv.Atoi(strings.ReplaceAll(m[1], ",", ""))
+	if err != nil {
+		return 0
+	}
+	return int32(n)
+}
+
+// playlistHeaderTitle reads a playlist's own title from the page header. Empty
+// on a continuation page, which carries no header at all.
+func playlistHeaderTitle(node any) string {
+	if title, ok := stringAt(node, "header", "pageHeaderRenderer", "pageTitle"); ok {
+		return title
+	}
+	// The web client ships the title through a pageHeaderViewModel whose own
+	// path varies; a scoped search for its dynamic text is steadier than an
+	// asserted path, and the header is the only pageHeaderViewModel in the tree.
+	if found := findHeaderTitle(node); found != "" {
+		return found
+	}
+	return ""
+}
+
+func findHeaderTitle(node any) string {
+	switch v := node.(type) {
+	case map[string]any:
+		if header, ok := v["pageHeaderViewModel"].(map[string]any); ok {
+			if title, ok := stringAt(header, "title", "dynamicTextViewModel", "text", "content"); ok {
+				return title
+			}
+		}
+		for _, child := range v {
+			if found := findHeaderTitle(child); found != "" {
+				return found
+			}
+		}
+	case []any:
+		for _, child := range v {
+			if found := findHeaderTitle(child); found != "" {
+				return found
+			}
+		}
+	}
+	return ""
+}
+
 // collectChannelPage walks the response once, picking up the three things worth
 // having: the videos, the sort chips, and the token for the next page. The shape
 // is undocumented and deeply nested, so this searches by key rather than
@@ -248,16 +449,23 @@ func parseLockup(lockup map[string]any) (domain.ExternalVideo, bool) {
 		video.Title = title
 	}
 
-	// The metadata row is a list of free-text parts — "1.5M views" and
-	// "21 hours ago" — in whichever order and quantity the client decided on.
-	// Classifying by content rather than position is what keeps this working
-	// when a channel omits one of them.
+	// The metadata row is a list of free-text parts — "Marques Brownlee",
+	// "1.5M views" and "21 hours ago" — in whichever order and quantity the
+	// client decided on. Classifying by content rather than position is what
+	// keeps this working when a row omits one of them: a channel's own Videos
+	// tab drops the uploader (you are already on the channel), while a playlist
+	// keeps it, because a playlist mixes channels and the name is the only way
+	// to tell whose video a card is.
 	for _, part := range metadataParts(lockup) {
 		switch {
 		case strings.Contains(part, "view"):
 			video.ViewCount = parseCompactCount(part)
 		case strings.Contains(part, "ago"):
 			video.PublishedAt = parseRelativeTime(part, time.Now())
+		case video.ChannelName == "":
+			// Neither a count nor a date: the uploader's name. Taken only once,
+			// so a stray trailing part cannot overwrite it.
+			video.ChannelName = part
 		}
 	}
 

@@ -8,9 +8,9 @@ import { shouldUseHLS } from '@/features/watch/application/hls-source'
  *
  * ## Why this is its own file
  *
- * These three decisions — what is available, what to open on, what to move to —
- * lived inside a 4000-line component among 136 hooks, and were reachable only
- * by rendering a whole watch page with a mocked repository. They are pure
+ * These decisions — what is available, what to open on, what to call it — lived
+ * inside a 4000-line component among 136 hooks, and were reachable only by
+ * rendering a whole watch page with a mocked repository. They are pure
  * functions of a server answer and a preference, and every question worth
  * asking about them can be asked in a line.
  *
@@ -25,8 +25,7 @@ import { shouldUseHLS } from '@/features/watch/application/hls-source'
  * thousand lines, all of it in service of one missing index.
  *
  * HLS has an index — a media playlist *is* one — so the browser seeks by
- * itself, and all of that goes. What is left is: pick the best source, and
- * change over cleanly when a better one appears.
+ * itself, and all of that goes. What is left is: pick the source.
  *
  * ## The muxed tier is not offered
  *
@@ -35,14 +34,13 @@ import { shouldUseHLS } from '@/features/watch/application/hls-source'
  * MediaSource. And measured 2026-08-20 on iOS 18.7, the mux never worked there
  * at all — it reached `play()` and produced no picture.
  *
- * A browser with neither is given no upstream tier and waits for the download.
- * That is not a new behaviour: §4 already answers "no tier and no error" when
- * upstream has nothing playable, and the player has a progress bar for exactly
- * that. Offering a stream that cannot be seeked would bring the whole apparatus
- * above back for a browser nobody here owns.
+ * A browser with neither is given no tier and no error, which is the answer §4
+ * already gives when upstream has nothing playable. Offering a stream that
+ * cannot be seeked would bring the whole apparatus above back for a browser
+ * nobody here owns.
  */
 
-export type TierName = 'hls' | 'local' | 'live'
+export type TierName = 'hls' | 'live'
 
 export interface Tier {
   name: TierName
@@ -51,20 +49,15 @@ export interface Tier {
 }
 
 /**
- * The rendition the muxed tier is served at unless asked otherwise, and the one
- * HLS is built from. A copy of ingest's `LIVE_HEIGHT`.
+ * The rendition HLS is built from unless asked otherwise. A copy of ingest's
+ * `LIVE_HEIGHT`.
  */
 export const DEFAULT_LIVE_HEIGHT = 720
 
 /** The rendition a viewer gets by asking for the high one. */
 export const PINNED_HEIGHT = 1080
 
-/**
- * Everything that can play right now, best first.
- *
- * "Best" is not a judgement about picture: `local` is first because it is on
- * the disk, needs nothing from upstream and cannot be refused mid-video.
- */
+/** Everything that can play right now. */
 export function availableTiers(
   sources: StreamSources | undefined,
   choice: QualityChoice,
@@ -82,18 +75,11 @@ export function availableTiers(
 
   // A broadcast still on air is exclusive and is checked first.
   //
-  // Every other tier here begins from a finished file: local is one, and HLS
-  // describes one. A live video publishes neither — measured, all seven of its
-  // formats are m3u8_native and not one is a plain https file — so there is
-  // nothing beneath this tier to fall back to and nothing above it to climb to.
-  // Returning it alone is what keeps the climb machinery from starting on a
-  // video whose local copy is never coming.
+  // HLS describes a finished file, and a live video publishes none — measured,
+  // all seven of its formats are m3u8_native and not one is a plain https file
+  // — so there is nothing beneath this tier to fall back to.
   if (sources.live) {
     return [{ name: 'live', url: sources.live.url }]
-  }
-
-  if (sources.local) {
-    tiers.push({ name: 'local', url: sources.local.url })
   }
 
   // Offered only where the browser can actually play it. `shouldUseHLS` reads
@@ -118,67 +104,9 @@ export function availableTiers(
   return tiers
 }
 
-/**
- * What to open on.
- *
- * The file on disk whenever there is one, because it is strictly better and
- * costs nothing. Otherwise whatever else is available.
- *
- * There is no longer a "fastest to start" tier separate from the best one — the
- * progressive rendition that used to fill that role stopped serving (§4), and
- * the tier that replaced it is the same one the player would climb to anyway.
- */
+/** What to open on: the first tier available. */
 export function openingTier(tiers: Tier[]): Tier | undefined {
-  return tiers.find((t) => t.name === 'local') ?? tiers[0]
-}
-
-/**
- * The tier to move to, or undefined when the player is already on the best one.
- *
- * The only move left is the local file arriving mid-watch. Everything else the
- * old ladder did — climbing off a low rendition, retreating from a mux that
- * broke, reopening one that arrived late — belonged to tiers that no longer
- * exist.
- */
-export function targetTier(
-  tiers: Tier[],
-  current: TierName | undefined,
-  localFailed: boolean,
-  /**
-   * The rung hls.js says it is playing, and the height of the file on disk.
-   *
-   * Both optional: neither is known on the first render, and where nothing is
-   * known this behaves exactly as it did before they existed.
-   */
-  playingHeight?: number,
-  localHeight?: number,
-): Tier | undefined {
-  const local = tiers.find((t) => t.name === 'local')
-  // A file that will not load is not worth asking for again: the disk is not
-  // going to change its mind between two polls of the same answer.
-  const wanted = localFailed ? tiers.find((t) => t.name !== 'local') : (local ?? tiers[0])
-  if (!wanted || wanted.name === current) return undefined
-
-  // A climb must not make the picture worse.
-  //
-  // The ladder now reaches 2160 and the file on disk is 1080p, so "the local
-  // copy has landed" and "the local copy is better" stopped being the same
-  // statement. Switching anyway would drop a viewer from 4K to 1080p mid-video —
-  // and every piece of tier machinery in this app exists to move the picture the
-  // other way.
-  //
-  // Only where the rung is genuinely taller. At equal heights the file still
-  // wins and still should: it is on the disk, needs nothing from upstream and
-  // cannot be refused halfway through.
-  if (
-    wanted.name === 'local' &&
-    playingHeight !== undefined &&
-    localHeight !== undefined &&
-    playingHeight > localHeight
-  ) {
-    return undefined
-  }
-  return wanted
+  return tiers[0]
 }
 
 /**
@@ -196,16 +124,11 @@ export function cappedHLSURL(url: string, maxHeight?: number): string {
  * What to call the tier on screen.
  *
  * The height, because that is the question a viewer is asking. "Live" marks the
- * one being streamed from upstream rather than read from the disk — the picture
- * is the same, but it can stop if the network does, and that is worth knowing.
+ * one being streamed from upstream — the picture can stop if the network does,
+ * and that is worth knowing.
  */
-export function tierLabel(
-  tier: Tier | undefined,
-  localHeight?: number,
-  playingHeight?: number,
-): string {
+export function tierLabel(tier: Tier | undefined, playingHeight?: number): string {
   if (!tier) return ''
-  if (tier.name === 'local') return labelForHeight(localHeight ?? PINNED_HEIGHT)
   // The rung hls.js reports wins over anything this can work out for itself.
   // Under Auto the tier's own height is where the ladder *started*, not where
   // the player has moved to — so on a connection that dipped, this badge said

@@ -262,11 +262,10 @@ func (d *Downloader) Search(ctx context.Context, query string, limit int32) ([]d
 
 	// A flat playlist search fetches listing metadata only: no formats are
 	// resolved, which is what keeps search fast and reduces upstream load.
-	result, err := newCommand(purposeListing, proxycfg.Listings).
+	result, err := run(ctx, newCommand(purposeListing, proxycfg.Listings).
 		FlatPlaylist().
 		DumpJSON().
-		NoWarnings().
-		Run(ctx, fmt.Sprintf("ytsearch%d:%s", limit, query))
+		NoWarnings(), fmt.Sprintf("ytsearch%d:%s", limit, query))
 	if err != nil {
 		return nil, fmt.Errorf("search %q: %w", query, err)
 	}
@@ -308,12 +307,11 @@ func searchResults(infos []*ytdlp.ExtractedInfo) []domain.ExternalVideo {
 }
 
 func (d *Downloader) Preview(ctx context.Context, url string) (domain.ExternalVideo, error) {
-	result, err := newCommand(purposeMedia, proxycfg.Listings).
+	result, err := run(ctx, newCommand(purposeMedia, proxycfg.Listings).
 		SkipDownload().
 		NoPlaylist().
 		DumpJSON().
-		NoWarnings().
-		Run(ctx, url)
+		NoWarnings(), url)
 	if err != nil {
 		return domain.ExternalVideo{}, fmt.Errorf("preview %q: %w", url, err)
 	}
@@ -341,12 +339,11 @@ func (d *Downloader) ListPlaylist(ctx context.Context, url string, offset, limit
 	start := offset + 1
 	end := offset + limit
 
-	result, err := newCommand(purposeListing, proxycfg.Listings).
+	result, err := run(ctx, newCommand(purposeListing, proxycfg.Listings).
 		FlatPlaylist().
 		DumpJSON().
 		PlaylistItems(fmt.Sprintf("%d:%d", start, end)).
-		NoWarnings().
-		Run(ctx, url)
+		NoWarnings(), url)
 	if err != nil {
 		return "", nil, fmt.Errorf("playlist %q: %w", url, err)
 	}
@@ -406,12 +403,11 @@ func (d *Downloader) ResolveStream(ctx context.Context, videoURL string) (domain
 }
 
 func (d *Downloader) resolveStreamOnce(ctx context.Context, videoURL string) (domain.StreamLocation, error) {
-	result, err := newCommand(purposeMedia, proxycfg.Media).
+	result, err := run(ctx, newCommand(purposeMedia, proxycfg.Media).
 		SkipDownload().
 		NoPlaylist().
 		DumpJSON().
-		NoWarnings().
-		Run(ctx, videoURL)
+		NoWarnings(), videoURL)
 	if err != nil {
 		return domain.StreamLocation{}, fmt.Errorf("resolve %q: %w", videoURL, err)
 	}
@@ -626,7 +622,7 @@ func (d *Downloader) Download(ctx context.Context, videoURL, videoID string, hei
 		})
 	}
 
-	if _, err := cmd.Run(ctx, videoURL); err != nil {
+	if _, err := run(ctx, cmd, videoURL); err != nil {
 		return domain.DownloadResult{}, fmt.Errorf("download %q: %w", videoURL, err)
 	}
 
@@ -793,7 +789,7 @@ func (d *Downloader) runSubtitlePass(ctx context.Context, videoURL, target strin
 		kind = "automatic"
 	}
 
-	res, err := cmd.Run(ctx, videoURL)
+	res, err := run(ctx, cmd, videoURL)
 	stderr := ""
 	if res != nil {
 		stderr = strings.TrimSpace(res.Stderr)
@@ -880,12 +876,11 @@ func subtitleLabel(language string) string {
 // URL with no entries at all. `--playlist-items 0` is the cheap way to do it:
 // it returns the container's metadata and skips every video in it.
 func (d *Downloader) ChannelInfo(ctx context.Context, channelURL string) (domain.ChannelMetadata, error) {
-	result, err := newCommand(purposeListing, proxycfg.Listings).
+	result, err := run(ctx, newCommand(purposeListing, proxycfg.Listings).
 		DumpSingleJSON().
 		FlatPlaylist().
 		PlaylistItems("0").
-		NoWarnings().
-		Run(ctx, channelURL)
+		NoWarnings(), channelURL)
 	if err != nil {
 		return domain.ChannelMetadata{}, fmt.Errorf("channel info %q: %w", channelURL, err)
 	}
@@ -1092,13 +1087,12 @@ func (d *Downloader) FetchChannelFeed(ctx context.Context, channelID string) ([]
 }
 
 func (d *Downloader) FetchComments(ctx context.Context, videoURL string) ([]domain.YouTubeComment, error) {
-	result, err := newCommand(purposeMedia, proxycfg.Comments).
+	result, err := run(ctx, newCommand(purposeMedia, proxycfg.Comments).
 		SkipDownload().
 		WriteComments().
 		DumpJSON().
 		NoPlaylist().
-		NoWarnings().
-		Run(ctx, videoURL)
+		NoWarnings(), videoURL)
 	if err != nil {
 		return nil, fmt.Errorf("fetch comments %q: %w", videoURL, err)
 	}

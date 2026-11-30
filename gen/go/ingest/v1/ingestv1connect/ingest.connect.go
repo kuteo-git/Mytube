@@ -106,6 +106,12 @@ const (
 	// IngestServiceListChannelUploadsProcedure is the fully-qualified name of the IngestService's
 	// ListChannelUploads RPC.
 	IngestServiceListChannelUploadsProcedure = "/ingest.v1.IngestService/ListChannelUploads"
+	// IngestServiceListChannelPlaylistsProcedure is the fully-qualified name of the IngestService's
+	// ListChannelPlaylists RPC.
+	IngestServiceListChannelPlaylistsProcedure = "/ingest.v1.IngestService/ListChannelPlaylists"
+	// IngestServiceListPlaylistVideosProcedure is the fully-qualified name of the IngestService's
+	// ListPlaylistVideos RPC.
+	IngestServiceListPlaylistVideosProcedure = "/ingest.v1.IngestService/ListPlaylistVideos"
 	// IngestServiceResolveChannelProcedure is the fully-qualified name of the IngestService's
 	// ResolveChannel RPC.
 	IngestServiceResolveChannelProcedure = "/ingest.v1.IngestService/ResolveChannel"
@@ -234,6 +240,18 @@ type IngestServiceClient interface {
 	// page uses this rather than the local catalog so browsing a channel is not
 	// limited to whatever a scan happened to bring in.
 	ListChannelUploads(context.Context, *connect.Request[v1.ListChannelUploadsRequest]) (*connect.Response[v1.ListChannelUploadsResponse], error)
+	// Lists the playlists a channel published, straight from YouTube, paginated.
+	//
+	// These are the channel's own lists, nothing to do with the household's
+	// playlists (the gateway's /api/playlists). The channel page's Playlists tab
+	// reads this, for the same reason it reads uploads from here rather than the
+	// catalog: a scan brings in videos, never the channel's playlists, so the
+	// catalog has none to show.
+	ListChannelPlaylists(context.Context, *connect.Request[v1.ListChannelPlaylistsRequest]) (*connect.Response[v1.ListChannelPlaylistsResponse], error)
+	// Lists the videos inside one YouTube playlist, paginated. Opening a playlist
+	// from the channel page's Playlists tab reads this. The videos arrive in the
+	// same lockup shape as ListChannelUploads, so the two share their parser.
+	ListPlaylistVideos(context.Context, *connect.Request[v1.ListPlaylistVideosRequest]) (*connect.Response[v1.ListPlaylistVideosResponse], error)
 	// Who a channel address names, for a channel the library has never seen.
 	//
 	// A pasted channel link carries a handle far more often than an id, and a
@@ -452,6 +470,18 @@ func NewIngestServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(ingestServiceMethods.ByName("ListChannelUploads")),
 			connect.WithClientOptions(opts...),
 		),
+		listChannelPlaylists: connect.NewClient[v1.ListChannelPlaylistsRequest, v1.ListChannelPlaylistsResponse](
+			httpClient,
+			baseURL+IngestServiceListChannelPlaylistsProcedure,
+			connect.WithSchema(ingestServiceMethods.ByName("ListChannelPlaylists")),
+			connect.WithClientOptions(opts...),
+		),
+		listPlaylistVideos: connect.NewClient[v1.ListPlaylistVideosRequest, v1.ListPlaylistVideosResponse](
+			httpClient,
+			baseURL+IngestServiceListPlaylistVideosProcedure,
+			connect.WithSchema(ingestServiceMethods.ByName("ListPlaylistVideos")),
+			connect.WithClientOptions(opts...),
+		),
 		resolveChannel: connect.NewClient[v1.ResolveChannelRequest, v1.ResolveChannelResponse](
 			httpClient,
 			baseURL+IngestServiceResolveChannelProcedure,
@@ -514,6 +544,8 @@ type ingestServiceClient struct {
 	scanAccounts         *connect.Client[v1.ScanAccountsRequest, v1.ScanAccountsResponse]
 	getAccountScanStatus *connect.Client[v1.GetAccountScanStatusRequest, v1.GetAccountScanStatusResponse]
 	listChannelUploads   *connect.Client[v1.ListChannelUploadsRequest, v1.ListChannelUploadsResponse]
+	listChannelPlaylists *connect.Client[v1.ListChannelPlaylistsRequest, v1.ListChannelPlaylistsResponse]
+	listPlaylistVideos   *connect.Client[v1.ListPlaylistVideosRequest, v1.ListPlaylistVideosResponse]
 	resolveChannel       *connect.Client[v1.ResolveChannelRequest, v1.ResolveChannelResponse]
 	fetchSubtitles       *connect.Client[v1.FetchSubtitlesRequest, v1.FetchSubtitlesResponse]
 	spokenLanguage       *connect.Client[v1.SpokenLanguageRequest, v1.SpokenLanguageResponse]
@@ -656,6 +688,16 @@ func (c *ingestServiceClient) ListChannelUploads(ctx context.Context, req *conne
 	return c.listChannelUploads.CallUnary(ctx, req)
 }
 
+// ListChannelPlaylists calls ingest.v1.IngestService.ListChannelPlaylists.
+func (c *ingestServiceClient) ListChannelPlaylists(ctx context.Context, req *connect.Request[v1.ListChannelPlaylistsRequest]) (*connect.Response[v1.ListChannelPlaylistsResponse], error) {
+	return c.listChannelPlaylists.CallUnary(ctx, req)
+}
+
+// ListPlaylistVideos calls ingest.v1.IngestService.ListPlaylistVideos.
+func (c *ingestServiceClient) ListPlaylistVideos(ctx context.Context, req *connect.Request[v1.ListPlaylistVideosRequest]) (*connect.Response[v1.ListPlaylistVideosResponse], error) {
+	return c.listPlaylistVideos.CallUnary(ctx, req)
+}
+
 // ResolveChannel calls ingest.v1.IngestService.ResolveChannel.
 func (c *ingestServiceClient) ResolveChannel(ctx context.Context, req *connect.Request[v1.ResolveChannelRequest]) (*connect.Response[v1.ResolveChannelResponse], error) {
 	return c.resolveChannel.CallUnary(ctx, req)
@@ -792,6 +834,18 @@ type IngestServiceHandler interface {
 	// page uses this rather than the local catalog so browsing a channel is not
 	// limited to whatever a scan happened to bring in.
 	ListChannelUploads(context.Context, *connect.Request[v1.ListChannelUploadsRequest]) (*connect.Response[v1.ListChannelUploadsResponse], error)
+	// Lists the playlists a channel published, straight from YouTube, paginated.
+	//
+	// These are the channel's own lists, nothing to do with the household's
+	// playlists (the gateway's /api/playlists). The channel page's Playlists tab
+	// reads this, for the same reason it reads uploads from here rather than the
+	// catalog: a scan brings in videos, never the channel's playlists, so the
+	// catalog has none to show.
+	ListChannelPlaylists(context.Context, *connect.Request[v1.ListChannelPlaylistsRequest]) (*connect.Response[v1.ListChannelPlaylistsResponse], error)
+	// Lists the videos inside one YouTube playlist, paginated. Opening a playlist
+	// from the channel page's Playlists tab reads this. The videos arrive in the
+	// same lockup shape as ListChannelUploads, so the two share their parser.
+	ListPlaylistVideos(context.Context, *connect.Request[v1.ListPlaylistVideosRequest]) (*connect.Response[v1.ListPlaylistVideosResponse], error)
 	// Who a channel address names, for a channel the library has never seen.
 	//
 	// A pasted channel link carries a handle far more often than an id, and a
@@ -1006,6 +1060,18 @@ func NewIngestServiceHandler(svc IngestServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(ingestServiceMethods.ByName("ListChannelUploads")),
 		connect.WithHandlerOptions(opts...),
 	)
+	ingestServiceListChannelPlaylistsHandler := connect.NewUnaryHandler(
+		IngestServiceListChannelPlaylistsProcedure,
+		svc.ListChannelPlaylists,
+		connect.WithSchema(ingestServiceMethods.ByName("ListChannelPlaylists")),
+		connect.WithHandlerOptions(opts...),
+	)
+	ingestServiceListPlaylistVideosHandler := connect.NewUnaryHandler(
+		IngestServiceListPlaylistVideosProcedure,
+		svc.ListPlaylistVideos,
+		connect.WithSchema(ingestServiceMethods.ByName("ListPlaylistVideos")),
+		connect.WithHandlerOptions(opts...),
+	)
 	ingestServiceResolveChannelHandler := connect.NewUnaryHandler(
 		IngestServiceResolveChannelProcedure,
 		svc.ResolveChannel,
@@ -1092,6 +1158,10 @@ func NewIngestServiceHandler(svc IngestServiceHandler, opts ...connect.HandlerOp
 			ingestServiceGetAccountScanStatusHandler.ServeHTTP(w, r)
 		case IngestServiceListChannelUploadsProcedure:
 			ingestServiceListChannelUploadsHandler.ServeHTTP(w, r)
+		case IngestServiceListChannelPlaylistsProcedure:
+			ingestServiceListChannelPlaylistsHandler.ServeHTTP(w, r)
+		case IngestServiceListPlaylistVideosProcedure:
+			ingestServiceListPlaylistVideosHandler.ServeHTTP(w, r)
 		case IngestServiceResolveChannelProcedure:
 			ingestServiceResolveChannelHandler.ServeHTTP(w, r)
 		case IngestServiceFetchSubtitlesProcedure:
@@ -1217,6 +1287,14 @@ func (UnimplementedIngestServiceHandler) GetAccountScanStatus(context.Context, *
 
 func (UnimplementedIngestServiceHandler) ListChannelUploads(context.Context, *connect.Request[v1.ListChannelUploadsRequest]) (*connect.Response[v1.ListChannelUploadsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ingest.v1.IngestService.ListChannelUploads is not implemented"))
+}
+
+func (UnimplementedIngestServiceHandler) ListChannelPlaylists(context.Context, *connect.Request[v1.ListChannelPlaylistsRequest]) (*connect.Response[v1.ListChannelPlaylistsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ingest.v1.IngestService.ListChannelPlaylists is not implemented"))
+}
+
+func (UnimplementedIngestServiceHandler) ListPlaylistVideos(context.Context, *connect.Request[v1.ListPlaylistVideosRequest]) (*connect.Response[v1.ListPlaylistVideosResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ingest.v1.IngestService.ListPlaylistVideos is not implemented"))
 }
 
 func (UnimplementedIngestServiceHandler) ResolveChannel(context.Context, *connect.Request[v1.ResolveChannelRequest]) (*connect.Response[v1.ResolveChannelResponse], error) {

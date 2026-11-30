@@ -506,6 +506,46 @@ func (s *Server) ListChannelUploads(ctx context.Context, req *connect.Request[in
 	}), nil
 }
 
+func (s *Server) ListChannelPlaylists(ctx context.Context, req *connect.Request[ingestv1.ListChannelPlaylistsRequest]) (*connect.Response[ingestv1.ListChannelPlaylistsResponse], error) {
+	page, err := s.ingest.ListChannelPlaylists(ctx, req.Msg.GetChannel(), req.Msg.GetPageToken())
+	if err != nil {
+		return nil, toConnectErr(err)
+	}
+
+	out := make([]*ingestv1.ChannelPlaylist, 0, len(page.Playlists))
+	for _, p := range page.Playlists {
+		out = append(out, &ingestv1.ChannelPlaylist{
+			Id:           p.ID,
+			Title:        p.Title,
+			ThumbnailUrl: p.ThumbnailURL,
+			VideoCount:   p.VideoCount,
+		})
+	}
+
+	return connect.NewResponse(&ingestv1.ListChannelPlaylistsResponse{
+		Playlists:     out,
+		NextPageToken: page.NextPageToken,
+	}), nil
+}
+
+func (s *Server) ListPlaylistVideos(ctx context.Context, req *connect.Request[ingestv1.ListPlaylistVideosRequest]) (*connect.Response[ingestv1.ListPlaylistVideosResponse], error) {
+	page, err := s.ingest.ListPlaylistVideos(ctx, req.Msg.GetPlaylistId(), req.Msg.GetPageToken())
+	if err != nil {
+		return nil, toConnectErr(err)
+	}
+
+	out := make([]*ingestv1.ExternalVideo, 0, len(page.Videos))
+	for _, v := range page.Videos {
+		out = append(out, videoToProto(v))
+	}
+
+	return connect.NewResponse(&ingestv1.ListPlaylistVideosResponse{
+		Title:         page.Title,
+		Videos:        out,
+		NextPageToken: page.NextPageToken,
+	}), nil
+}
+
 func (s *Server) ExpandLibrary(ctx context.Context, req *connect.Request[ingestv1.ExpandLibraryRequest]) (*connect.Response[ingestv1.ExpandLibraryResponse], error) {
 	added, err := s.expander.Expand(ctx, req.Msg.GetTopic(), req.Msg.GetSeedVideoIds())
 	if err != nil {

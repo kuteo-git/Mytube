@@ -58,12 +58,11 @@ func (d *Downloader) ListAccountFeed(
 	}
 	limit = clampFeedLimit(limit)
 
-	result, err := newAccountCommand(cookiesFile).
+	result, err := run(ctx, newAccountCommand(cookiesFile).
 		FlatPlaylist().
 		DumpJSON().
 		PlaylistItems(fmt.Sprintf("1:%d", limit)).
-		NoWarnings().
-		Run(ctx, feed)
+		NoWarnings(), feed)
 	if err != nil {
 		if isAuthFailure(err) {
 			return nil, fmt.Errorf("%s: %w", feed, domain.ErrAccountAuth)
@@ -107,11 +106,10 @@ func (d *Downloader) ListAccountChannels(
 		return nil, domain.ErrNoAccount
 	}
 
-	result, err := newAccountCommand(cookiesFile).
+	result, err := run(ctx, newAccountCommand(cookiesFile).
 		FlatPlaylist().
 		DumpJSON().
-		NoWarnings().
-		Run(ctx, domain.FeedChannels)
+		NoWarnings(), domain.FeedChannels)
 	if err != nil {
 		// "Failed to resolve url" counts as a dead session *here*, and only
 		// here: the URL is a constant in this package, so if it does not resolve
@@ -177,11 +175,10 @@ func (d *Downloader) ListAccountPlaylists(
 		return nil, domain.ErrNoAccount
 	}
 
-	result, err := newAccountCommand(cookiesFile).
+	result, err := run(ctx, newAccountCommand(cookiesFile).
 		FlatPlaylist().
 		DumpJSON().
-		NoWarnings().
-		Run(ctx, domain.FeedPlaylists)
+		NoWarnings(), domain.FeedPlaylists)
 	if err != nil {
 		// Same reading as the channel list: the URL is a constant here, so a URL
 		// that will not resolve is a session that has ended.

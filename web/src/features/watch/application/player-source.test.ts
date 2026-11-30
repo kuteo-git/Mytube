@@ -5,7 +5,6 @@ import {
   availableTiers,
   cappedHLSURL,
   openingTier,
-  targetTier,
   tierLabel,
 } from './player-source'
 
@@ -41,7 +40,6 @@ function asAncientBrowser() {
 }
 
 const hls = { url: '/api/videos/a/hls/master.m3u8', height: 720, seekable: true }
-const local = { url: '/media/a/1080p.mp4', seekable: true }
 
 beforeEach(asDesktop)
 afterEach(() => {
@@ -49,14 +47,13 @@ afterEach(() => {
 })
 
 describe('availableTiers', () => {
-  it('offers the file on disk first', () => {
-    const tiers = availableTiers({ local, hls }, 'auto')
-    expect(tiers.map((t) => t.name)).toEqual(['local', 'hls'])
+  it('offers HLS', () => {
+    expect(availableTiers({ hls }, 'auto').map((t) => t.name)).toEqual(['hls'])
   })
 
-  it('offers HLS alone while the download is still running', () => {
-    const tiers = availableTiers({ hls }, 'auto')
-    expect(tiers.map((t) => t.name)).toEqual(['hls'])
+  it('ignores a file on disk even when the server still offers one', () => {
+    const local = { url: '/media/a/1080p.mp4', seekable: true }
+    expect(availableTiers({ hls, local } as never, 'auto').map((t) => t.name)).toEqual(['hls'])
   })
 
   it('is empty when the answer carries nothing', () => {
@@ -78,16 +75,13 @@ describe('availableTiers', () => {
   })
 
   /**
-   * A browser that can play neither gets no upstream tier and waits for the
-   * download — the same answer §4 already gives when upstream has nothing
-   * playable. Offering an unseekable stream to reach it would bring back every
-   * mechanism this change removes.
+   * A browser that can play neither gets no tier — the same answer §4 already
+   * gives when upstream has nothing playable. Offering an unseekable stream to
+   * reach it would bring back every mechanism this change removes.
    */
-  it('offers nothing upstream to a browser that can play neither', () => {
+  it('offers nothing to a browser that can play neither', () => {
     asAncientBrowser()
     expect(availableTiers({ hls }, 'auto')).toEqual([])
-    // The file on disk is still perfectly playable there.
-    expect(availableTiers({ local, hls }, 'auto').map((t) => t.name)).toEqual(['local'])
   })
 
   it('asks for the high rendition only when it was pinned', () => {
@@ -97,11 +91,7 @@ describe('availableTiers', () => {
 })
 
 describe('openingTier', () => {
-  it('opens on the disk when the file is there', () => {
-    expect(openingTier(availableTiers({ local, hls }, 'auto'))?.name).toBe('local')
-  })
-
-  it('opens on HLS when it is not', () => {
+  it('opens on HLS', () => {
     expect(openingTier(availableTiers({ hls }, 'auto'))?.name).toBe('hls')
   })
 
@@ -110,39 +100,15 @@ describe('openingTier', () => {
   })
 })
 
-describe('targetTier', () => {
-  it('moves to the local file when the download lands mid-watch', () => {
-    const tiers = availableTiers({ local, hls }, 'auto')
-    expect(targetTier(tiers, 'hls', false)?.name).toBe('local')
-  })
-
-  it('stays put once it is on the best source', () => {
-    const tiers = availableTiers({ local, hls }, 'auto')
-    expect(targetTier(tiers, 'local', false)).toBeUndefined()
-  })
-
-  it('wants nothing while only the stream exists', () => {
-    const tiers = availableTiers({ hls }, 'auto')
-    expect(targetTier(tiers, 'hls', false)).toBeUndefined()
-  })
-
-  /**
-   * A drive that has gone away fails the same way for ever, so a file that will
-   * not load is not asked for again — the viewer keeps the stream that is
-   * working rather than being moved onto a dead source once per poll.
-   */
-  it('does not keep reaching for a local file that will not load', () => {
-    const tiers = availableTiers({ local, hls }, 'auto')
-    expect(targetTier(tiers, 'hls', true)).toBeUndefined()
-  })
-})
-
 describe('tierLabel', () => {
   it('says the height, and says when the picture is coming off the network', () => {
     expect(tierLabel({ name: 'hls', url: '', height: 720 })).toBe('720p live')
     expect(tierLabel({ name: 'hls', url: '', height: 1080 })).toBe('1080p live')
-    expect(tierLabel({ name: 'local', url: '' }, 1080)).toBe('1080p')
     expect(tierLabel(undefined)).toBe('')
+  })
+
+  it('prefers the rung the player reports over the one the ladder started on', () => {
+    expect(tierLabel({ name: 'hls', url: '', height: 1080 }, 360)).toBe('360p live')
   })
 })
 
@@ -164,35 +130,5 @@ describe('the ceiling a device is given', () => {
 
   it('appends rather than assuming there is no query yet', () => {
     expect(cappedHLSURL('/hls/master.m3u8?v=2', 720)).toBe('/hls/master.m3u8?v=2&max=720')
-  })
-})
-
-describe('a climb must not make the picture worse', () => {
-  const local = { name: 'local' as const, url: '/media/abc/1080p.mp4' }
-  const streamed = { name: 'hls' as const, url: '/hls', height: 2160 }
-  const tiers = [local, streamed]
-
-  it('declines the local file while a taller rung is playing', () => {
-    // The ladder reaches 2160 and the file on disk is 1080p, so "the copy has
-    // landed" and "the copy is better" stopped being the same statement.
-    // Switching anyway drops a viewer from 4K to 1080p mid-video, which is the
-    // opposite of what every piece of tier machinery here exists to do.
-    expect(targetTier(tiers, 'hls', false, 2160, 1080)).toBeUndefined()
-  })
-
-  it('still takes the local file at the same height', () => {
-    // The file is on the disk, needs nothing from upstream and cannot be refused
-    // halfway through. At equal heights it wins and should.
-    expect(targetTier(tiers, 'hls', false, 1080, 1080)?.name).toBe('local')
-  })
-
-  it('still takes the local file when the rung is lower', () => {
-    expect(targetTier(tiers, 'hls', false, 480, 1080)?.name).toBe('local')
-  })
-
-  it('behaves as it always did when nothing has reported a rung', () => {
-    // Neither is known on the first render, and on native HLS the rung is never
-    // known at all.
-    expect(targetTier(tiers, 'hls', false)?.name).toBe('local')
   })
 })

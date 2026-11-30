@@ -203,12 +203,11 @@ func (d *Downloader) Storyboard(ctx context.Context, videoURL, videoID string) (
 		return spec.toDomain(), nil
 	}
 
-	result, err := newCommand(purposeMedia, proxycfg.Media).
+	result, err := run(ctx, newCommand(purposeMedia, proxycfg.Media).
 		SkipDownload().
 		NoPlaylist().
 		DumpJSON().
-		NoWarnings().
-		Run(ctx, videoURL)
+		NoWarnings(), videoURL)
 	if err != nil {
 		return domain.Storyboard{}, fmt.Errorf("storyboard %q: %w", videoURL, err)
 	}

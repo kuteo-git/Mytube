@@ -31,7 +31,7 @@ Driven by the "no dead buttons" rule in `../CLAUDE.md` §5:
 | youtube.com | here |
 |---|---|
 | Create (+) | **Add video** — the ingest entry point |
-| Notification bell | ingest events (downloads finished / failed) |
+| Notification bell | removed — the scanner's history is on **Activity** |
 | Downloads | **Storage** — disk budget and LRU eviction |
 | Billing banner | storage-pressure banner |
 | Ask (AI) block | removed — out of scope |

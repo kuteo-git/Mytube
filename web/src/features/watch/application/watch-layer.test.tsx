@@ -51,7 +51,6 @@ const video = {
 }
 
 const stream = {
-  local: null,
   hls: { url: '/api/videos/abc/hls/master.m3u8', height: 360, name: 'hls' },
   sources: [{ name: 'hls', url: '/api/videos/abc/hls/master.m3u8', height: 360, seekable: true }],
 }
@@ -66,10 +65,8 @@ vi.mock('@/features/catalog/infrastructure/catalogRepository', () => ({
     listComments: vi.fn(async () => ({ comments: [], nextPageToken: '' })),
     listTopics: vi.fn(async () => []),
     listSubscriptions: vi.fn(async () => []),
-    listJobs: vi.fn(async () => []),
     listFeed: vi.fn(async () => ({ videos: [], nextPageToken: '' })),
     recordProgress: vi.fn(async () => {}),
-    cancelDownload: vi.fn(async () => {}),
     getStorage: vi.fn(async () => ({ usedBytes: 0, budgetBytes: 1 })),
     // The real pages render underneath now, so whatever they ask for has to
     // answer. Empty is the honest answer for all of it.

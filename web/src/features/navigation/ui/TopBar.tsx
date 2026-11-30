@@ -1,6 +1,4 @@
-import { Bell, Menu } from 'lucide-react'
-import {} from 'react-router-dom'
-import { useIngestJobs } from '@/features/catalog/application/queries'
+import { Menu } from 'lucide-react'
 import { SearchBox } from './SearchBox'
 import { IconButton } from '@/shared/ui/primitives'
 import { AccountMenu } from '@/features/identity/ui/AccountMenu'
@@ -10,8 +8,7 @@ import { PageLink } from '@/shared/ui/PageLink'
 /**
  * Top bar. Deviations from youtube.com follow the "no dead buttons" rule in
  * CLAUDE.md §5: there is no Create button, because content arrives from
- * topics.yaml rather than from anything a user types here. The bell reports
- * real download activity.
+ * topics.yaml rather than from anything a user types here.
  */
 /**
  * @param opacity 1 normally. Below that only while the phone's watch layer is
@@ -31,13 +28,6 @@ export function TopBar({
   opacity?: number
 }) {
   const { t } = useTranslation()
-
-  // The badge reports real ingest activity rather than imaginary social
-  // notifications: downloads in flight, and failures that need attention.
-  const { data: jobs } = useIngestJobs(false)
-  const active = (jobs ?? []).filter((j) => j.state === 'QUEUED' || j.state === 'RUNNING').length
-  const failed = (jobs ?? []).filter((j) => j.state === 'FAILED').length
-  const pendingIngest = active + failed
 
   return (
     // Pinned to the frame, not sticky to the flow.
@@ -116,24 +106,6 @@ export function TopBar({
       <SearchBox />
 
       <div className="flex shrink-0 items-center gap-2 justify-end min-[700px]:min-w-[156px]">
-        {/* The badge counts ingest events, and the Activity page is where those
-            events are listed — so the bell goes there. It had the count but no
-            destination, which made it the one control on this bar that reported
-            something and then refused to explain it. */}
-        <PageLink
-          to="/activity"
-          aria-label={`Downloads: ${active} active, ${failed} failed`}
-          title={`Downloads: ${active} active, ${failed} failed`}
-          className="relative hidden h-10 w-10 shrink-0 place-items-center rounded-full text-text transition-colors duration-150 ease-out hover:bg-surface-hover min-[700px]:grid"
-        >
-          <Bell size={22} />
-          {pendingIngest > 0 && (
-            <span className="absolute top-1 right-1 grid min-w-4 place-items-center rounded-full bg-brand px-1 text-[10px] leading-4 font-medium text-white">
-              {pendingIngest > 9 ? '9+' : pendingIngest}
-            </span>
-          )}
-        </PageLink>
-
         <AccountMenu />
       </div>
     </header>

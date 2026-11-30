@@ -233,6 +233,8 @@ func (g *Gateway) Routes() http.Handler {
 	mux.HandleFunc("GET /api/channels/resolve", g.handleResolveChannel)
 	mux.HandleFunc("GET /api/channels/{id}", g.handleGetChannel)
 	mux.HandleFunc("GET /api/channels/{id}/videos", g.handleChannelVideos)
+	mux.HandleFunc("GET /api/channels/{id}/playlists", g.handleChannelPlaylists)
+	mux.HandleFunc("GET /api/channels/{id}/playlists/{playlistId}/videos", g.handleChannelPlaylistVideos)
 	mux.HandleFunc("POST /api/channels/{id}/subscription", g.handleSetSubscription)
 
 	mux.HandleFunc("GET /api/videos/{id}", g.handleGetVideo)
@@ -1135,23 +1137,7 @@ func (g *Gateway) handleChannelVideos(w http.ResponseWriter, r *http.Request) {
 		)
 	}
 
-	out := make([]externalVideoDTO, 0, len(resp.Msg.GetVideos()))
-	for _, v := range resp.Msg.GetVideos() {
-		dto := externalVideoDTO{
-			ID:              v.GetId(),
-			Title:           v.GetTitle(),
-			ChannelName:     v.GetChannelName(),
-			DurationSeconds: v.GetDurationSeconds(),
-			ViewCount:       v.GetViewCount(),
-			ThumbnailURL:    v.GetThumbnailUrl(),
-			SourceURL:       v.GetSourceUrl(),
-			InLibrary:       v.GetInLibrary(),
-		}
-		// Sent as an empty string when unknown, so the client omits the line
-		// rather than printing an invented date.
-		dto.PublishedAt = publishedAtString(v.GetPublishedAt())
-		out = append(out, dto)
-	}
+	out := externalVideosToDTOs(resp.Msg.GetVideos())
 
 	sorts := make([]sortOptionDTO, 0, len(resp.Msg.GetSortOptions()))
 	for _, o := range resp.Msg.GetSortOptions() {
@@ -1161,6 +1147,92 @@ func (g *Gateway) handleChannelVideos(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"videos":        out,
 		"sortOptions":   sorts,
+		"nextPageToken": resp.Msg.GetNextPageToken(),
+	})
+}
+
+// externalVideosToDTOs maps a listing of upstream videos onto the wire shape the
+// channel page and the playlist page both render. The upload date is sent as an
+// empty string when unknown, so the client omits the line rather than printing
+// an invented one.
+func externalVideosToDTOs(videos []*ingestv1.ExternalVideo) []externalVideoDTO {
+	out := make([]externalVideoDTO, 0, len(videos))
+	for _, v := range videos {
+		out = append(out, externalVideoDTO{
+			ID:              v.GetId(),
+			Title:           v.GetTitle(),
+			ChannelName:     v.GetChannelName(),
+			DurationSeconds: v.GetDurationSeconds(),
+			ViewCount:       v.GetViewCount(),
+			ThumbnailURL:    v.GetThumbnailUrl(),
+			SourceURL:       v.GetSourceUrl(),
+			InLibrary:       v.GetInLibrary(),
+			PublishedAt:     publishedAtString(v.GetPublishedAt()),
+		})
+	}
+	return out
+}
+
+// channelPlaylistDTO is one playlist a channel published, as the channel page's
+// Playlists tab draws it. The id is the "PL..." id the open-playlist route takes.
+type channelPlaylistDTO struct {
+	ID           string `json:"id"`
+	Title        string `json:"title"`
+	ThumbnailURL string `json:"thumbnailUrl"`
+	// Zero when YouTube stated no count, which the client renders as "no count"
+	// rather than the lie that the playlist is empty.
+	VideoCount int32 `json:"videoCount"`
+}
+
+// handleChannelPlaylists lists the playlists a channel published. Asked of
+// YouTube, not the catalog, for the same reason the videos tab is: a scan brings
+// in a channel's videos, never its playlists.
+func (g *Gateway) handleChannelPlaylists(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	resp, err := g.ingest.ListChannelPlaylists(ctx, connect.NewRequest(&ingestv1.ListChannelPlaylistsRequest{
+		Channel:   r.PathValue("id"),
+		PageToken: r.URL.Query().Get("pageToken"),
+	}))
+	if err != nil {
+		g.writeErr(w, r, err)
+		return
+	}
+
+	out := make([]channelPlaylistDTO, 0, len(resp.Msg.GetPlaylists()))
+	for _, p := range resp.Msg.GetPlaylists() {
+		out = append(out, channelPlaylistDTO{
+			ID:           p.GetId(),
+			Title:        p.GetTitle(),
+			ThumbnailURL: p.GetThumbnailUrl(),
+			VideoCount:   p.GetVideoCount(),
+		})
+	}
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"playlists":     out,
+		"nextPageToken": resp.Msg.GetNextPageToken(),
+	})
+}
+
+// handleChannelPlaylistVideos opens one playlist from the channel page: its
+// videos, paginated. The channel id in the path names where the viewer came
+// from; only the playlist id is needed to read it.
+func (g *Gateway) handleChannelPlaylistVideos(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	resp, err := g.ingest.ListPlaylistVideos(ctx, connect.NewRequest(&ingestv1.ListPlaylistVideosRequest{
+		PlaylistId: r.PathValue("playlistId"),
+		PageToken:  r.URL.Query().Get("pageToken"),
+	}))
+	if err != nil {
+		g.writeErr(w, r, err)
+		return
+	}
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"title":         resp.Msg.GetTitle(),
+		"videos":        externalVideosToDTOs(resp.Msg.GetVideos()),
 		"nextPageToken": resp.Msg.GetNextPageToken(),
 	})
 }

@@ -160,12 +160,8 @@ export const vi: Dictionary = {
     },
     activity: {
       historyCleared: 'Đã xoá lịch sử quét',
-      inProgress: 'Đang chạy',
       scanNow: 'Quét ngay',
       neverScanned: 'Chưa quét lần nào.',
-      retryDownload: 'Tải lại',
-      cancelDownload: 'Huỷ tải',
-      queued: 'Đang chờ tới lượt',
     },
     storage: {
       softCeiling: 'Ngưỡng bắt đầu tự xoá',
@@ -272,13 +268,12 @@ export const vi: Dictionary = {
     },
     storage: {
       title: 'Thư mục thư viện',
-      description: 'Nơi lưu video đã tải, và có lưu hay không.',
+      description: 'Nơi lưu video đã tải.',
       couldNotRead: 'Không đọc được cài đặt ổ đĩa.',
       couldNotReach: 'Không kết nối được máy chủ để kiểm thư mục đó.',
       savedRestart:
         'Đã lưu. Khởi động lại app thì mới có tác dụng — ba service đọc cái này lúc khởi động.',
       couldNotSaveFolder: 'Không lưu được thư mục đó.',
-      couldNotChange: 'Không đổi được cài đặt này.',
       savedHere: 'Đã lưu ở đây.',
     },
     model: {
@@ -292,20 +287,14 @@ export const vi: Dictionary = {
   },
 
   player: {
-    findingStream: 'Đang tìm nguồn phát…',    streamFailedDownloading:
-      'Phát trực tiếp không được. Đang tải về thay thế — {{percent}}%, xong là tự chạy.',
-
-    streamFailedQueued:
-      'Phát trực tiếp không được. Video đang xếp hàng chờ tải sau một video khác, xong là tự chạy.',
+    findingStream: 'Đang tìm nguồn phát…',
     streamFailed: 'Không tải được luồng phát.',
     notStartedYet: 'Buổi phát chưa bắt đầu. Tới giờ là tự chạy.',
     evicted:
-      'File đã bị xoá để lấy lại dung lượng, và trên mạng cũng không có nguồn nào phát thẳng được. Tải lại để xem.',
-    nothingPlayable: 'Chưa có gì phát được. Phải tải xong đã.',
+      'File đã bị xoá để lấy lại dung lượng, và trên mạng cũng không có nguồn nào phát thẳng được.',
+    nothingPlayable: 'Chưa có gì phát được.',
     noFile: 'Chưa có file nào.',
-    streaming: 'Đang phát trực tiếp trong lúc tải bản lưu',
-    copyQueued: 'Đã xếp hàng tải',
-    downloadProgress: 'Tiến độ tải',
+    streaming: 'Đang phát trực tiếp',
     nextVideo: 'Video tiếp theo',
     goToLive: 'Về chỗ đang phát',
     live: 'TRỰC TIẾP',
@@ -358,27 +347,15 @@ export const vi: Dictionary = {
 
   description: {
     showMore: '…thêm',
-    // The server's enum, shown to a person. Rendered as words rather than as
-    // the constant: "DOWNLOADING" is a value in a database, not a sentence.
-    state: {
-      ABSENT: 'Chưa tải',
-      DOWNLOADING: 'Đang tải',
-      READY: 'Đã có trên đĩa',
-      EVICTED: 'Đã xoá để lấy chỗ',
-      FAILED: 'Tải lỗi',
-      UNAVAILABLE: 'YouTube không cho lấy',
-    },
-    onDisk: 'Trên đĩa',
     addedToLibrary: 'Thêm vào thư viện',
-    mediaState: 'Trạng thái file',
     showLess: 'Thu gọn',
   },
 
   equalizer: {
     offInFullscreen: 'EQ không chạy khi toàn màn hình',
-    offWhileDownloading: 'EQ không chạy khi video còn đang tải',
+    offWhileStreaming: 'EQ không chạy với luồng này',
     alsoOffInFullscreen: 'Cũng không chạy khi toàn màn hình',
-    alsoOffWhileDownloading: 'Cũng không chạy khi đang tải',
+    alsoOffWhileStreaming: 'Cũng không chạy với luồng này',
     preset: 'Cấu hình Equalizer',
     dryWet: 'Độ trộn khô/ướt',
   },
@@ -499,7 +476,6 @@ export const vi: Dictionary = {
 
   storageMode: {
     fromEnvironment: 'Lấy từ biến môi trường — chưa lưu gì.',
-    streamOnly: 'Chỉ xem trực tiếp, không lưu',
   },
 
   phoneSettings: {
@@ -515,8 +491,6 @@ export const vi: Dictionary = {
   ui: {
     // No plural: the English version had `job${count !== 1 ? 's' : ''}`, which
     // is a rule that produces "3 côngs việc" in a language that has none.
-    jobsCleared_failed: 'Đã xoá {{count}} việc lỗi',
-    jobsCleared_completed: 'Đã xoá {{count}} việc đã xong',
     percentOfBudget: '{{percent}}% giới hạn',
     writable: 'Ghi được. Còn trống {{free}}, đã có sẵn {{count}} video.',
     fits: 'Có {{count}} video hợp phần này.',
@@ -536,18 +510,15 @@ export const vi: Dictionary = {
     check: 'Kiểm tra',
     checking: 'Đang kiểm tra…',
     comments: 'Bình luận',
-    completed: 'Đã xong',
     connect: 'Kết nối',
     connected: 'Đã kết nối',
     dislike: 'Không thích',
     dismiss: 'Bỏ qua',
-    downloads: 'Đang tải',
     // Apple's own terms for the two ends of a reverb mix, kept as they are on
     // the control: the Vietnamese words for them are longer than the slider.
     dryWet: 'Dry/Wet',
     environment: 'Không gian',
     evicted: 'Đã xoá',
-    failed: 'Lỗi',
     kept: 'Đang giữ',
     like: 'Thích',
     main: 'Chính',
@@ -601,7 +572,6 @@ export const vi: Dictionary = {
     history: 'Chưa xem video nào. Xem xong thì video sẽ hiện ở đây.',
     saved: 'Chưa lưu video nào. Lưu từ menu của video hoặc từ trang Ổ đĩa.',
     subscriptions: 'Chưa theo dõi kênh nào. Mở một kênh rồi bấm Đăng ký.',
-    downloads: 'Chưa tải video nào. Bấm phát một video là nó tự xếp hàng tải về.',
     noEvictable:
       'Hiện không có video nào thuộc diện tự xoá. Video đã tải hoặc đang được giữ, hoặc vừa xem gần đây.',
     couldNotLoad: 'Không tải được {{what}}. Gateway có đang chạy không?',
@@ -645,7 +615,6 @@ export const vi: Dictionary = {
     videosAreAt: 'Có {{total}} video đang nằm ở {{path}}. Đổi thư mục không làm chúng chuyển theo — sẽ phải tải lại từ đầu.',
     keepThemFirst: 'Muốn giữ thì tự chuyển chúng sang trước, rồi mới đổi ở đây.',
     changeAnyway: 'Vẫn đổi',
-    streamOnlyHint: 'Video phát thẳng từ YouTube, không tải về. Phụ đề vẫn có, file đã tải vẫn xem được, và nút Thử lại vẫn chạy.',
     lastScan: 'Quét lần cuối:',
     signedOutBanner: 'YouTube đã đăng xuất bạn — kênh đăng ký không còn được cập nhật.',
     lowerPreamp: 'Hạ preamp xuống nếu mấy dải được đẩy lên bị rè.',

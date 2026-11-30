@@ -180,6 +180,14 @@ func (e *Engine) follow(ctx context.Context, sessionID string) {
 	cancel()
 
 	next, actions := domain.Reconcile(s, st, statusErr, e.now())
+	if next.State == domain.Ended {
+		// What the speaker said is the only account of why: an app closed
+		// under the session (no media, no reason) reads the same as a song
+		// stopped part way through until it is written down.
+		e.logger.Info("ended by the speaker", "session", s.ID, "device", s.DeviceID, "reason", next.EndedReason,
+			"state", st.State, "media", st.MediaKey, "idle_reason", st.IdleReason, "position", st.PositionS,
+			"last_position", s.PositionS, "duration", s.DurationS, "error", statusErr)
+	}
 	next = e.apply(ctx, drv, next, actions)
 	next = e.followNarration(ctx, drv, next)
 	e.save(ctx, s, next)

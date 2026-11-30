@@ -68,12 +68,11 @@ func (d *Downloader) ResolveTracks(ctx context.Context, videoURL string, height 
 }
 
 func (d *Downloader) resolveTracksOnce(ctx context.Context, videoURL string, height int32) (domain.MediaTracks, error) {
-	result, err := newCommand(purposeMedia, proxycfg.Media).
+	result, err := run(ctx, newCommand(purposeMedia, proxycfg.Media).
 		SkipDownload().
 		NoPlaylist().
 		DumpJSON().
-		NoWarnings().
-		Run(ctx, videoURL)
+		NoWarnings(), videoURL)
 	if err != nil {
 		return domain.MediaTracks{}, fmt.Errorf("resolve tracks %q: %w", videoURL, err)
 	}

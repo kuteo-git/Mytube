@@ -145,12 +145,8 @@ export const en = {
     },
     activity: {
       historyCleared: 'Scan history cleared',
-      inProgress: 'In progress',
       scanNow: 'Scan now',
       neverScanned: 'No scan has run yet.',
-      retryDownload: 'Retry download',
-      cancelDownload: 'Cancel download',
-      queued: 'Waiting its turn',
     },
     storage: {
       softCeiling: 'Soft ceiling for autoremoval',
@@ -251,13 +247,12 @@ export const en = {
     },
     storage: {
       title: 'Library folder',
-      description: 'Where downloaded videos are kept, and whether to keep them at all.',
+      description: 'Where downloaded videos are kept.',
       couldNotRead: 'Could not read the storage settings.',
       couldNotReach: 'Could not reach the server to check that folder.',
       savedRestart:
         'Saved. Restart the app for it to take effect — three services read this when they start.',
       couldNotSaveFolder: 'Could not save that folder.',
-      couldNotChange: 'Could not change that setting.',
       savedHere: 'Saved here.',
     },
     model: {
@@ -271,20 +266,14 @@ export const en = {
   },
 
   player: {
-    findingStream: 'Finding a stream…',    streamFailedDownloading:
-      'Live streaming failed. Downloading instead — {{percent}}%, it will start by itself.',
-
-    streamFailedQueued:
-      'Live streaming failed. The download is queued behind another video, and this will start by itself once it finishes.',
+    findingStream: 'Finding a stream…',
     streamFailed: 'The stream could not be loaded.',
     notStartedYet: 'This broadcast has not started yet. It will begin playing on its own.',
     evicted:
-      'The media file was removed to reclaim disk space, and upstream has nothing directly playable. Re-download it to watch again.',
-    nothingPlayable: 'Nothing playable is available yet. The download has to finish first.',
+      'The media file was removed to reclaim disk space, and upstream has nothing directly playable.',
+    nothingPlayable: 'Nothing playable is available yet.',
     noFile: 'No media file available yet.',
-    streaming: 'Streaming from upstream while the copy is fetched',
-    copyQueued: 'Copy queued',
-    downloadProgress: 'Download progress',
+    streaming: 'Streaming from upstream',
     nextVideo: 'Next video',
     goToLive: 'Go to live',
     live: 'LIVE',
@@ -335,25 +324,15 @@ export const en = {
 
   description: {
     showMore: '…more',
-    state: {
-      ABSENT: 'Not downloaded',
-      DOWNLOADING: 'Downloading',
-      READY: 'On disk',
-      EVICTED: 'Removed to free space',
-      FAILED: 'Download failed',
-      UNAVAILABLE: 'YouTube will not hand it over',
-    },
-    onDisk: 'On disk',
     addedToLibrary: 'Added to library',
-    mediaState: 'Media state',
     showLess: 'Show less',
   },
 
   equalizer: {
     offInFullscreen: 'EQ off in fullscreen',
-    offWhileDownloading: 'EQ off while the video is still downloading',
+    offWhileStreaming: 'EQ off for this stream',
     alsoOffInFullscreen: 'Also off in fullscreen',
-    alsoOffWhileDownloading: 'Also off while downloading',
+    alsoOffWhileStreaming: 'Also off for this stream',
     preset: 'Equalizer preset',
     dryWet: 'Dry wet mix',
   },
@@ -467,7 +446,6 @@ export const en = {
 
   storageMode: {
     fromEnvironment: 'From the environment — nothing saved yet.',
-    streamOnly: 'Stream only, keep nothing',
   },
 
   phoneSettings: {
@@ -481,8 +459,6 @@ export const en = {
   },
 
   ui: {
-    jobsCleared_failed: '{{count}} failed jobs cleared',
-    jobsCleared_completed: '{{count}} completed jobs cleared',
     percentOfBudget: '{{percent}}% of budget',
     writable: 'Writable. {{free}} free, {{count}} videos already there.',
     fits: '{{count}} videos fit this.',
@@ -502,16 +478,13 @@ export const en = {
     check: 'Check',
     checking: 'Checking…',
     comments: 'Comments',
-    completed: 'Completed',
     connect: 'Connect',
     connected: 'Connected',
     dislike: 'Dislike',
     dismiss: 'Dismiss',
-    downloads: 'Downloads',
     dryWet: 'Dry/Wet',
     environment: 'Environment',
     evicted: 'Evicted',
-    failed: 'Failed',
     kept: 'Kept',
     like: 'Like',
     main: 'Main',
@@ -565,7 +538,6 @@ export const en = {
     history: 'No watch history yet. Videos will appear here after you watch them.',
     saved: 'No saved videos yet. Keep a video from its menu or the Storage page.',
     subscriptions: 'No subscriptions yet. Open a channel and press Subscribe to follow it.',
-    downloads: 'Nothing has been downloaded yet. Pressing play on a video schedules a copy.',
     noEvictable:
       'No videos are currently eligible for automatic removal. Every downloaded video is either pinned or recently watched.',
     couldNotLoad: 'Could not load {{what}}. Is the gateway running?',
@@ -608,7 +580,6 @@ export const en = {
     videosAreAt: '{{total}} videos are at {{path}}. Changing the folder does not move them — they would have to be downloaded again.',
     keepThemFirst: 'To keep them, move them yourself first, then change this.',
     changeAnyway: 'Change anyway',
-    streamOnlyHint: 'Videos play from YouTube and are not downloaded. Subtitles still arrive, files already here still play, and Retry still works.',
     lastScan: 'Last scan:',
     signedOutBanner: 'YouTube signed you out — subscriptions are no longer updating.',
     lowerPreamp: 'Lower the preamp if boosted bands distort.',

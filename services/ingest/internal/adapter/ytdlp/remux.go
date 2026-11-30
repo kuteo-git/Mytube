@@ -168,12 +168,11 @@ func (d *Downloader) resolveRemuxURLsOnce(ctx context.Context, videoURL string, 
 		height = 1080
 	}
 
-	result, err := newCommand(purposeMedia, proxycfg.Media).
+	result, err := run(ctx, newCommand(purposeMedia, proxycfg.Media).
 		Format(fmt.Sprintf(remuxFormat, height, height, height)).
 		GetURL().
 		NoPlaylist().
-		NoWarnings().
-		Run(ctx, videoURL)
+		NoWarnings(), videoURL)
 	if err != nil {
 		return nil, fmt.Errorf("resolve remux urls %q: %w", videoURL, err)
 	}

@@ -199,8 +199,7 @@ export function useComments(videoId: string | undefined) {
 
 /**
  * Where to play a video from. Kept out of the video query because the answer
- * changes on its own — an upstream URL expires, and a background download
- * flips the answer to a local file.
+ * changes on its own — an upstream URL expires.
  *
  * The cache window is deliberately far shorter than the upstream URL's own
  * lifetime. Serving a URL that died five minutes ago costs a playback failure;
@@ -214,8 +213,7 @@ export function useStream(videoId: string | undefined) {
       const stream = await repo.getStream(videoId!)
       // The gateway found the catalogue claiming a file the disk does not have
       // and put the row right. The copy this page is holding was fetched before
-      // that, and nothing else will refresh it: videoPollInterval stops once
-      // the media state looks settled, and READY looks settled.
+      // that, and nothing else will refresh it.
       if (stream.repaired && videoId) {
         void queryClient.invalidateQueries({ queryKey: ['video'] })
       }
@@ -224,22 +222,9 @@ export function useStream(videoId: string | undefined) {
     enabled: Boolean(videoId),
     staleTime: 5 * 60_000,
     retry: false,
-    // Keep asking until the downloaded file exists, then stop.
-    //
-    // This endpoint is the authority on how a video can be played, so the
-    // upgrade from the low-resolution upstream to the local copy should follow
-    // from asking it — not, as it did, from spotting the download in a capped
-    // list of every job the queue has ever run. A handful of finished jobs
-    // pushed the running one off that list and the picture simply stayed at
-    // 360p, with no way to tell from the page that anything was wrong.
-    // And stop when nothing is coming. With streaming only, `local` never
-    // arrives — a three-hour video would ask two thousand times about a file
-    // that is never going to exist. The server says so in the same answer
-    // rather than the client reading the setting separately: two sources of
-    // that truth would disagree eventually, and the failure is either asking
-    // for ever or going quiet while a download really is on its way.
-    refetchInterval: (query) =>
-      query.state.data?.local || query.state.data?.cacheDisabled ? false : 5000,
+    // Only a broadcast that has not begun changes on its own: its start is a
+    // change in this answer and nothing else reports it.
+    refetchInterval: (query) => (query.state.data?.upcoming ? 5000 : false),
   })
 }
 
@@ -342,88 +327,6 @@ export function useStreamPrefetch() {
   useEffect(() => cancel, [cancel])
 
   return { prefetch, cancel }
-}
-
-/**
- * Polls while anything is downloading, then stops.
- *
- * `forcePoll` exists because a caller can know a download is coming before the
- * queue does: pressing play schedules the transfer asynchronously, so the first
- * job list is empty and a self-driving interval would shut off before the job
- * ever appears.
- */
-export function useIngestJobs(activeOnly = false, forcePoll = false) {
-  return useQuery({
-    queryKey: ['ingest-jobs', activeOnly],
-    queryFn: () => repo.listJobs(activeOnly),
-    refetchInterval: (query) => {
-      if (forcePoll) return 2000
-      const jobs = query.state.data ?? []
-      return jobs.some((j) => j.state === 'QUEUED' || j.state === 'RUNNING') ? 2000 : false
-    },
-  })
-}
-
-export function useCancelJob() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (jobId: string) => repo.cancelJob(jobId),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['ingest-jobs'] })
-    },
-  })
-}
-
-/**
- * The Activity page's own view of the job list.
- *
- * A separate query key, not a flag on useIngestJobs, because the two views are
- * genuinely different lists: this one hides what has been dismissed and asks
- * for far more rows, while the player's needs every job and fifty of them.
- * Sharing a key would let whichever mounted last overwrite the other's cache —
- * and the losing side would be the player, which uses this list to notice that
- * a download has finished.
- */
-export function useActivityJobs(limit = 200) {
-  return useQuery({
-    queryKey: ['ingest-jobs', 'activity', limit],
-    queryFn: () => repo.listJobs(false, { hideDismissed: true, limit }),
-    refetchInterval: (query) => {
-      const jobs = query.state.data ?? []
-      return jobs.some((j) => j.state === 'QUEUED' || j.state === 'RUNNING') ? 2000 : false
-    },
-  })
-}
-
-export function useDismissJob() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (jobId: string) => repo.dismissJob(jobId),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['ingest-jobs'] })
-    },
-  })
-}
-
-/** Dismisses all jobs with a given state. Returns the count for toast display. */
-export function useDismissJobs() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (state: string) => repo.dismissJobs(state),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['ingest-jobs'] })
-    },
-  })
-}
-
-export function useRetryJob() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (jobId: string) => repo.retryJob(jobId),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['ingest-jobs'] })
-    },
-  })
 }
 
 /**

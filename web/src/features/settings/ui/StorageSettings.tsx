@@ -5,27 +5,24 @@ import clsx from 'clsx'
 import { apiJSON } from '@/shared/api/http'
 import { formatBytes } from '@/shared/lib/format'
 import { SettingsSection } from './SettingsSection'
-import { ToggleRow } from '@/features/settings/ui/ToggleRow'
 import { ActionBar } from './ActionBar'
 import { useTranslation } from 'react-i18next'
 
 /**
- * Where the library lives, and whether it is kept at all.
+ * Where the library lives.
  *
  * At the top of the Storage page, above the figures, because those figures
- * describe *that folder* under *that mode* — reading them first is reading them
- * without their subject.
+ * describe *that folder* — reading them first is reading them without their
+ * subject.
  *
- * The two settings share this card and nothing else. The path is held by three
- * services from start-up and takes a restart; keeping is one condition the
- * gateway reads on every request and takes effect at once. Saying so on screen
- * is the difference between "it did nothing" and "it will, in a moment".
+ * The path is held by three services from start-up and takes a restart. Saying
+ * so on screen is the difference between "it did nothing" and "it will, in a
+ * moment".
  */
 
 interface StorageSettingsState {
   mediaRoot: string
   source: 'file' | 'environment'
-  cacheDisabled: boolean
   restartRequired?: boolean
 }
 
@@ -96,20 +93,6 @@ export function StorageSettings({ headless = false }: { headless?: boolean }) {
         return
       }
       setError(body || t('settings.storage.couldNotSaveFolder'))
-    }
-  }
-
-  const setCache = async (disabled: boolean) => {
-    setError('')
-    try {
-      setState(
-        await apiJSON<StorageSettingsState>('/api/settings/storage', {
-          method: 'POST',
-          body: JSON.stringify({ cacheDisabled: disabled }),
-        }),
-      )
-    } catch {
-      setError(t('settings.storage.couldNotChange'))
     }
   }
 
@@ -228,20 +211,6 @@ export function StorageSettings({ headless = false }: { headless?: boolean }) {
           </div>
         </div>
       )}
-
-      {/* One switch implementation for the whole of settings. This was written
-          out by hand here, and the proxy screen would have been five more — at
-          which point the track, the knob, the disabled treatment and the
-          role="switch" are six chances to drift apart. */}
-      <div className="mt-6">
-        <ToggleRow
-          label={t('storageMode.streamOnly')}
-          hint={t('more.streamOnlyHint')}
-          on={state?.cacheDisabled ?? false}
-          disabled={!state}
-          onChange={(next) => void setCache(next)}
-        />
-      </div>
     </SettingsSection>
   )
 }

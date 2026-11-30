@@ -485,13 +485,47 @@ type SortOption struct {
 	Token string
 }
 
+// ChannelPlaylist is one playlist a channel published, as the channel page's
+// Playlists tab shows it: enough to draw a card and open it, no more.
+type ChannelPlaylist struct {
+	ID           string
+	Title        string
+	ThumbnailURL string
+	// VideoCount is zero when YouTube stated none, which the UI renders as "no
+	// count" rather than as the lie that the playlist is empty.
+	VideoCount int32
+}
+
+// ChannelPlaylists is a page of a channel's own playlists.
+type ChannelPlaylists struct {
+	Playlists     []ChannelPlaylist
+	NextPageToken string
+}
+
+// PlaylistVideos is a page of the videos inside one playlist. The videos carry
+// the same shape as a channel's uploads, since YouTube sends both as lockups.
+type PlaylistVideos struct {
+	// Title is the playlist's own title, from its header. Empty on a
+	// continuation page, which carries no header.
+	Title         string
+	Videos        []ExternalVideo
+	NextPageToken string
+}
+
 // ChannelSource lists a channel's uploads with real view counts and upload
 // dates — neither of which a flat playlist listing carries. Implemented over
 // YouTube's internal browse API, so callers must tolerate it failing and fall
 // back to the flat listing.
+//
+// ChannelPlaylists and PlaylistVideos have no flat fallback: a channel's
+// playlists and an arbitrary playlist's contents are only reachable through the
+// browse API, so a caller treats their failure as "no playlists" rather than
+// falling back to anything.
 type ChannelSource interface {
 	ResolveChannelID(ctx context.Context, channel string) (string, error)
 	ChannelUploads(ctx context.Context, browseID, pageToken string) (ChannelUploads, error)
+	ChannelPlaylists(ctx context.Context, browseID, pageToken string) (ChannelPlaylists, error)
+	PlaylistVideos(ctx context.Context, playlistID, pageToken string) (PlaylistVideos, error)
 }
 
 // RelatedSource is the port over YouTube's watch-next panel. It is deliberately

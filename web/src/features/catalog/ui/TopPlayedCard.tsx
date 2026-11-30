@@ -21,11 +21,11 @@ import { PageLink } from '@/shared/ui/PageLink'
  */
 export function TopPlayedCard({ videos }: { videos: Video[] }) {
   const { t } = useTranslation()
-  if (videos.length === 0) return null
-
   // Pick a random video as the lead each time the card mounts, so the thumbnail
   // changes on every page load rather than always showing the same top entry.
   const [leadIndex] = useState(() => Math.floor(Math.random() * videos.length))
+  if (videos.length === 0) return null
+
   const lead = videos[leadIndex]
   const names = videos
     .slice(0, 3)

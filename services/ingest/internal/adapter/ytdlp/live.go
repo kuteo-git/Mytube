@@ -30,12 +30,11 @@ func (d *Downloader) ResolveLive(
 		maxHeight = 1080
 	}
 
-	result, err := newCommand(purposeMedia, proxycfg.Media).
+	result, err := run(ctx, newCommand(purposeMedia, proxycfg.Media).
 		SkipDownload().
 		NoPlaylist().
 		DumpJSON().
-		NoWarnings().
-		Run(ctx, videoURL)
+		NoWarnings(), videoURL)
 	if err != nil {
 		return domain.LiveStream{}, fmt.Errorf("resolve live %q: %w", videoURL, err)
 	}

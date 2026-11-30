@@ -133,6 +133,20 @@ service IngestService {
   // limited to whatever a scan happened to bring in.
   rpc ListChannelUploads(ListChannelUploadsRequest) returns (ListChannelUploadsResponse);
 
+  // Lists the playlists a channel published, straight from YouTube, paginated.
+  //
+  // These are the channel's own lists, nothing to do with the household's
+  // playlists (the gateway's /api/playlists). The channel page's Playlists tab
+  // reads this, for the same reason it reads uploads from here rather than the
+  // catalog: a scan brings in videos, never the channel's playlists, so the
+  // catalog has none to show.
+  rpc ListChannelPlaylists(ListChannelPlaylistsRequest) returns (ListChannelPlaylistsResponse);
+
+  // Lists the videos inside one YouTube playlist, paginated. Opening a playlist
+  // from the channel page's Playlists tab reads this. The videos arrive in the
+  // same lockup shape as ListChannelUploads, so the two share their parser.
+  rpc ListPlaylistVideos(ListPlaylistVideosRequest) returns (ListPlaylistVideosResponse);
+
   // Who a channel address names, for a channel the library has never seen.
   //
   // A pasted channel link carries a handle far more often than an id, and a
@@ -205,6 +219,46 @@ message ListChannelUploadsResponse {
   // The channel's picture, taken from the same response rather than fetched.
   // Empty when the listing fell back to a flat playlist, which has no header.
   string avatar_url = 4;
+}
+
+message ListChannelPlaylistsRequest {
+  // Channel handle ("@mkbhd") or bare channel id ("UC...").
+  string channel = 1;
+  // Opaque. Empty starts at the channel's Playlists tab; otherwise it is the
+  // previous page's next_page_token.
+  string page_token = 2;
+}
+
+// ChannelPlaylist is one playlist a channel published: enough to draw a card and
+// open it, no more. The id is the "PL..." id ListPlaylistVideos takes.
+message ChannelPlaylist {
+  string id = 1;
+  string title = 2;
+  string thumbnail_url = 3;
+  // Zero when YouTube stated no count, which the UI renders as "no count"
+  // rather than as the lie that the playlist is empty.
+  int32 video_count = 4;
+}
+
+message ListChannelPlaylistsResponse {
+  repeated ChannelPlaylist playlists = 1;
+  string next_page_token = 2;
+}
+
+message ListPlaylistVideosRequest {
+  // The "PL..." playlist id, as ChannelPlaylist.id carries it.
+  string playlist_id = 1;
+  // Opaque. Empty starts at the playlist's first page; otherwise it is the
+  // previous page's next_page_token.
+  string page_token = 2;
+}
+
+message ListPlaylistVideosResponse {
+  // The playlist's own title, from its header. Empty on a continuation page,
+  // which carries no header.
+  string title = 1;
+  repeated ExternalVideo videos = 2;
+  string next_page_token = 3;
 }
 
 message FetchSubtitlesRequest {

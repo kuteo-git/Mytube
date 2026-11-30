@@ -9,20 +9,16 @@ import { WatchPage } from '@/pages/WatchPage'
  * The HLS tier on a browser that needs hls.js — which is to say, on a desktop.
  *
  * jsdom has no `MediaSource` and no `ManagedMediaSource`, so every other player
- * test here runs as a browser that can play neither and quietly falls back to
- * the muxed stream. That is useful — it proves the fallback — and it means
- * nothing in the suite exercised this path until now.
+ * test here runs as a browser that can play neither and is given no tier. That
+ * is useful — it proves the refusal — and it means nothing else in the suite
+ * exercises this path.
  *
- * Two things have to be right, and both fail silently:
+ * One thing has to be right, and it fails silently:
  *
  * 1. The playlist must NOT be assigned to `src`. On a browser with no native
  *    HLS that is an immediate `MEDIA_ERR_SRC_NOT_SUPPORTED`, measured on Chrome
  *    2026-08-20 — and the player would count a dead tier before the library had
  *    a chance to attach.
- * 2. The element must still be identifiable as playing that source. hls.js
- *    replaces `src` with a `blob:` of its own, so the three identity checks in
- *    the tier machinery — the handover, the claim, the failure — would all say
- *    "not mine", and a climb would silently never complete.
  */
 
 const HLS_URL = '/api/videos/abc/hls/master.m3u8'
@@ -97,7 +93,7 @@ vi.mock('hls.js', () => {
     }
     attachMedia(el: HTMLVideoElement) {
       attachMedia(el)
-      // What the real library does, and the whole reason `data-source` exists.
+      // What the real library does: it takes `src` over with a blob of its own.
       Object.defineProperty(el, 'src', { configurable: true, value: 'blob:fake-hls' })
     }
     destroy() {
@@ -150,7 +146,6 @@ vi.mock('@/features/catalog/infrastructure/catalogRepository', () => ({
     getVideo: vi.fn(async () => video),
     getVideoEnsuring: vi.fn(async () => video),
     getStream: vi.fn(async () => ({
-      local: null,
       instant: null,
       // Both offered, as the gateway does: what can play which differs by
       // browser and the server does not guess.
@@ -163,10 +158,8 @@ vi.mock('@/features/catalog/infrastructure/catalogRepository', () => ({
     listComments: vi.fn(async () => ({ comments: [], nextPageToken: '' })),
     listTopics: vi.fn(async () => []),
     listSubscriptions: vi.fn(async () => []),
-    listJobs: vi.fn(async () => []),
     listFeed: vi.fn(async () => ({ videos: [], nextPageToken: '' })),
     recordProgress: vi.fn(async () => {}),
-    cancelDownload: vi.fn(async () => {}),
     getStorage: vi.fn(async () => ({ usedBytes: 0, budgetBytes: 1 })),
   },
 }))
@@ -225,15 +218,11 @@ async function mounted() {
   )
   const videos = await waitFor(() => {
     const all = document.querySelectorAll('video')
-    expect(all.length).toBe(2)
+    expect(all.length).toBe(1)
     return all as NodeListOf<HTMLVideoElement>
   })
   await settle()
   return videos
-}
-
-function visible(videos: NodeListOf<HTMLVideoElement>) {
-  return Array.from(videos).find((v) => v.getAttribute('aria-hidden') !== 'true') ?? videos[0]
 }
 
 describe('the HLS tier where the browser needs hls.js', () => {
@@ -253,18 +242,6 @@ describe('the HLS tier where the browser needs hls.js', () => {
     for (const el of videos) {
       expect(el.getAttribute('src')).not.toBe(HLS_URL)
     }
-  })
-
-  it('keeps the layer identifiable after hls.js replaces src with a blob', async () => {
-    const videos = await mounted()
-    await waitFor(() => expect(attachMedia).toHaveBeenCalled())
-
-    const front = visible(videos)
-    // The library has taken `src` over…
-    expect(front.src).toBe('blob:fake-hls')
-    // …and the machinery can still tell what this layer is playing. Without
-    // this every claim comparison says "not mine" and climbs stop completing.
-    expect(front.dataset.source).toBe(HLS_URL)
   })
 
   it('tears the attachment down when the player goes away', async () => {

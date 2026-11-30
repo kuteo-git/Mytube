@@ -296,6 +296,53 @@ func (i *Ingest) channelUploadsViaBrowse(ctx context.Context, channel, pageToken
 	return i.channels.ChannelUploads(ctx, browseID, pageToken)
 }
 
+// ListChannelPlaylists reads the playlists a channel published, straight from
+// YouTube. Like ListChannelUploads it resolves the channel id once, on the first
+// page only — a continuation token already encodes the channel.
+//
+// There is no flat fallback: a channel's playlists are only reachable through
+// the browse API, so a failure is returned rather than papered over.
+func (i *Ingest) ListChannelPlaylists(ctx context.Context, channel, pageToken string) (domain.ChannelPlaylists, error) {
+	channel = strings.TrimSpace(channel)
+	if channel == "" {
+		return domain.ChannelPlaylists{}, fmt.Errorf("%w: channel is required", domain.ErrInvalid)
+	}
+	if i.channels == nil {
+		return domain.ChannelPlaylists{}, fmt.Errorf("no channel source configured")
+	}
+
+	browseID := ""
+	if pageToken == "" {
+		id, err := i.channels.ResolveChannelID(ctx, channel)
+		if err != nil {
+			return domain.ChannelPlaylists{}, err
+		}
+		browseID = id
+	}
+	return i.channels.ChannelPlaylists(ctx, browseID, pageToken)
+}
+
+// ListPlaylistVideos reads the videos inside one playlist, straight from
+// YouTube, and marks which already have a catalog row — the same annotation
+// ListChannelUploads makes, and the difference between opening instantly and
+// waiting for a fetch.
+func (i *Ingest) ListPlaylistVideos(ctx context.Context, playlistID, pageToken string) (domain.PlaylistVideos, error) {
+	playlistID = strings.TrimSpace(playlistID)
+	if playlistID == "" {
+		return domain.PlaylistVideos{}, fmt.Errorf("%w: playlist id is required", domain.ErrInvalid)
+	}
+	if i.channels == nil {
+		return domain.PlaylistVideos{}, fmt.Errorf("no channel source configured")
+	}
+
+	videos, err := i.channels.PlaylistVideos(ctx, playlistID, pageToken)
+	if err != nil {
+		return domain.PlaylistVideos{}, err
+	}
+	i.markInLibrary(ctx, videos.Videos)
+	return videos, nil
+}
+
 // markInLibrary annotates results with whether each video already has a catalog
 // row — the difference between opening instantly and waiting for a fetch.
 func (i *Ingest) markInLibrary(ctx context.Context, videos []domain.ExternalVideo) {

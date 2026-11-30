@@ -33,7 +33,6 @@ import { AppShell } from '@/app/AppShell'
  */
 
 const stream = {
-  local: null,
   hls: { url: '/api/videos/abc/hls/master.m3u8', height: 360, name: 'hls' },
   sources: [{ name: 'hls', url: '/api/videos/abc/hls/master.m3u8', height: 360, seekable: true }],
 }
@@ -86,10 +85,8 @@ vi.mock('@/features/catalog/infrastructure/catalogRepository', () => ({
     listComments: vi.fn(async () => ({ comments: [], nextPageToken: '' })),
     listTopics: vi.fn(async () => []),
     listSubscriptions: vi.fn(async () => []),
-    listJobs: vi.fn(async () => []),
     listFeed: vi.fn(async () => ({ videos: [], nextPageToken: '' })),
     recordProgress: vi.fn(async () => {}),
-    cancelDownload: vi.fn(async () => {}),
     getStorage: vi.fn(async () => ({ usedBytes: 0, budgetBytes: 1 })),
     listHistory: vi.fn(async () => ({ videos: [], nextPageToken: '' })),
     listPinned: vi.fn(async () => ({ videos: [], nextPageToken: '' })),

@@ -14,9 +14,11 @@ import (
 )
 
 type stubChannels struct {
-	uploads  domain.ChannelUploads
-	err      error
-	resolved []string
+	uploads        domain.ChannelUploads
+	playlists      domain.ChannelPlaylists
+	playlistVideos domain.PlaylistVideos
+	err            error
+	resolved       []string
 }
 
 func (s *stubChannels) ResolveChannelID(_ context.Context, channel string) (string, error) {
@@ -32,6 +34,20 @@ func (s *stubChannels) ChannelUploads(context.Context, string, string) (domain.C
 		return domain.ChannelUploads{}, s.err
 	}
 	return s.uploads, nil
+}
+
+func (s *stubChannels) ChannelPlaylists(context.Context, string, string) (domain.ChannelPlaylists, error) {
+	if s.err != nil {
+		return domain.ChannelPlaylists{}, s.err
+	}
+	return s.playlists, nil
+}
+
+func (s *stubChannels) PlaylistVideos(context.Context, string, string) (domain.PlaylistVideos, error) {
+	if s.err != nil {
+		return domain.PlaylistVideos{}, s.err
+	}
+	return s.playlistVideos, nil
 }
 
 type countingDownloader struct {

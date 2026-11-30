@@ -6,7 +6,7 @@ import { chromium } from '@playwright/test'
  *
  *   node e2e/cast.mjs [videoId] [base]
  *
- * The video must be downloaded, so the player opens on the file and has a
+ * The video must have an HLS rendition, so the player opens and has a
  * position worth handing over. What it proves: the cast button is drawn when a
  * speaker answers; casting pauses the player and sends where it was; the remote
  * takes the screen and seeks and skips through the gateway's routes; "Stop

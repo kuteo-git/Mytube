@@ -1,11 +1,13 @@
 package usecase
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"io"
 	"log/slog"
 	"sort"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -264,6 +266,7 @@ func (c *clock) advance(d time.Duration) {
 }
 
 type rig struct {
+	log      *bytes.Buffer
 	engine   *Engine
 	repo     *fakeRepo
 	driver   *fakeDriver
@@ -278,8 +281,9 @@ func newRig() rig {
 	cat := &fakeCatalog{live: map[string]bool{}, gone: map[string]bool{}}
 	clk := &clock{now: time.Date(2026, 10, 31, 21, 0, 0, 0, time.UTC)}
 	nar := &fakeNarrator{answers: map[string]domain.Narrated{}, streams: map[string]domain.Narrated{}, spoken: map[string]string{}}
-	e := NewEngine(repo, []Driver{drv}, cat, nar, clk.Now, slog.New(slog.NewTextHandler(io.Discard, nil)))
-	return rig{engine: e, repo: repo, driver: drv, catalog: cat, clock: clk, narrator: nar}
+	log := &bytes.Buffer{}
+	e := NewEngine(repo, []Driver{drv}, cat, nar, clk.Now, slog.New(slog.NewTextHandler(log, nil)))
+	return rig{log: log, engine: e, repo: repo, driver: drv, catalog: cat, clock: clk, narrator: nar}
 }
 
 func (r rig) start(t *testing.T, ids ...string) domain.Session {
@@ -406,6 +410,35 @@ func TestTheLoopFollowsASongToTheNext(t *testing.T) {
 	}
 	if len(r.catalog.progress) == 0 {
 		t.Fatal("nothing reached the listener's history")
+	}
+}
+
+// The speaker's last answer is the deciding fact when somebody asks why a
+// session ended on its own: an app closed under it, a player stopped, or a song
+// cut short. Twice a Nest Mini ended a session at 07:00 with no trace of which.
+func TestASessionTheSpeakerEndsLogsWhatTheSpeakerLastSaid(t *testing.T) {
+	r := newRig()
+	r.start(t, "a", "b")
+	ctx := context.Background()
+
+	r.driver.setStatus(domain.DeviceStatus{State: domain.DevicePlaying, MediaKey: "a", PositionS: 60, DurationS: 200})
+	r.clock.advance(time.Second)
+	r.engine.Tick(ctx)
+	r.driver.setStatus(domain.DeviceStatus{State: domain.DeviceIdle})
+	r.clock.advance(time.Second)
+	r.engine.Tick(ctx)
+
+	var line string
+	for _, l := range strings.Split(r.log.String(), "\n") {
+		if strings.Contains(l, "ended by the speaker") {
+			line = l
+		}
+	}
+	for _, want := range []string{"reason=stopped_on_device", "state=idle", `media=""`, `idle_reason=""`,
+		"position=0", "last_position=60", "duration=200"} {
+		if !strings.Contains(line, want) {
+			t.Errorf("missing %s in %q", want, line)
+		}
 	}
 }
 

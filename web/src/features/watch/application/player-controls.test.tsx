@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppShell } from '@/app/AppShell'
 import { HomePage } from '@/pages/HomePage'
 import { WatchPage } from '@/pages/WatchPage'
+import { httpCatalogRepository } from '@/features/catalog/infrastructure/catalogRepository'
 import { miniRectDesktop } from '@/features/watch/application/player-geometry'
 import { fireIntersection } from '@/test/setup'
 import {
@@ -21,21 +22,11 @@ import {
 } from '@/features/watch/application/last-watched'
 
 /**
- * Which controls each shape of the player offers, and which layer is allowed to
- * say whether it is playing.
- *
- * The second of those is the interesting one. The player keeps two <video>
- * elements permanently mounted and swaps which is in front, and the play/pause
- * state used to be reported only by whichever element was at the front *when
- * React last rendered*. The handover calls play() on the element that is about
- * to come forward while React still has it as the back one, so that event was
- * dropped and the state kept insisting playback had stopped — a play button over
- * a playing video, and controls that could never hide, since they are pinned
- * open whenever nothing is playing.
+ * Which controls each shape of the player offers, how it reports playback, and
+ * how the language a video speaks gates narration.
  */
 
 const stream = {
-  local: null,
   hls: { url: '/api/videos/abc/hls/master.m3u8', height: 360, name: 'hls' },
   sources: [{ name: 'hls', url: '/api/videos/abc/hls/master.m3u8', height: 360, seekable: true }],
 }
@@ -80,8 +71,8 @@ const video = {
   },
 }
 
-/** Flipped by the handover test to make the download appear to finish. */
-let localReady = false
+/** What the gateway says the video speaks. A promise stands for an answer still on its way. */
+let spokenLanguage: Promise<string> = Promise.resolve('')
 
 /** Chips the home page offers. Empty except where a test needs one to click. */
 let topicList: Array<{ name: string; videoCount: number }> = []
@@ -99,27 +90,15 @@ vi.mock('@/features/catalog/infrastructure/catalogRepository', () => ({
   httpCatalogRepository: {
     getVideo: vi.fn(async () => video),
     getVideoEnsuring: vi.fn(async () => video),
-    getStream: vi.fn(async () =>
-      localReady
-        ? {
-            ...stream,
-            local: { url: '/media/abc/1080p.mp4', height: 1080, name: 'local' },
-            sources: [
-              ...stream.sources,
-              { name: 'local', url: '/media/abc/1080p.mp4', height: 1080, seekable: true },
-            ],
-          }
-        : stream,
-    ),
+    getStream: vi.fn(async () => stream),
+    getSpokenLanguage: vi.fn(() => spokenLanguage),
     listUpNext: vi.fn(async () => ({ videos: [], nextPageToken: '' })),
     listPopular: vi.fn(async () => []),
     listComments: vi.fn(async () => ({ comments: [], nextPageToken: '' })),
     listTopics: vi.fn(async () => topicList),
     listSubscriptions: vi.fn(async () => []),
-    listJobs: vi.fn(async () => []),
     listFeed: vi.fn(async () => ({ videos: [], nextPageToken: '' })),
     recordProgress: vi.fn(async () => {}),
-    cancelDownload: vi.fn(async () => {}),
     getStorage: vi.fn(async () => ({ usedBytes: 0, budgetBytes: 1 })),
   },
 }))
@@ -143,7 +122,7 @@ function renderWatch() {
 const settle = (ms = 20) => act(async () => void (await new Promise((r) => setTimeout(r, ms))))
 
 beforeEach(() => {
-  localReady = false
+  spokenLanguage = Promise.resolve('')
   // Narration preferences persist. A test that switches narration on would
   // otherwise leave it on for every test after it in this file, and those
   // render a player that starts an audio scheduler jsdom has no clock for.
@@ -158,43 +137,10 @@ async function ready() {
   renderWatch()
   const videos = await waitFor(() => {
     const all = document.querySelectorAll('video')
-    expect(all.length).toBe(2)
+    expect(all.length).toBe(1)
     return all
   })
-  // The layers render in a fixed order and A starts at the front, so the first
-  // element is the one on screen and the second is the one being prepared.
-  return { front: videos[0], back: videos[1] }
-}
-
-/**
- * Gives both layers a working playhead and a length.
- *
- * jsdom has no media pipeline: `currentTime` never moves and `duration` is NaN,
- * and the handover is driven entirely by those two — the replacement parks a
- * moment ahead of the playhead and the exchange happens when playback arrives.
- * Left as jsdom leaves them, the exchange can never be reached at all.
- */
-function givePlayheads(front: HTMLVideoElement, back: HTMLVideoElement) {
-  const clock = { front: 0, back: 0 }
-  for (const [el, key] of [
-    [front, 'front'],
-    [back, 'back'],
-  ] as const) {
-    Object.defineProperty(el, 'currentTime', {
-      configurable: true,
-      get: () => clock[key],
-      set: (v: number) => {
-        clock[key] = v
-      },
-    })
-    Object.defineProperty(el, 'duration', { configurable: true, get: () => 240 })
-    // HAVE_CURRENT_DATA: there is a frame at the playhead. The handover waits
-    // for this rather than for playback to reach a mark — the replacement is
-    // moved to where the viewer is, so the only question left is whether it has
-    // buffered anything there. jsdom reports 0 for everything.
-    Object.defineProperty(el, 'readyState', { configurable: true, get: () => 2 })
-  }
-  return clock
+  return { front: videos[0] }
 }
 
 /** Folds the player into the corner by telling the observer the slot left view. */
@@ -203,20 +149,8 @@ async function minimise() {
   await settle()
 }
 
-describe('which layer decides whether it is playing', () => {
-  it('ignores a play event from the layer being prepared', async () => {
-    const { back } = await ready()
-    expect(screen.getByLabelText('Play')).toBeInTheDocument()
-
-    await act(async () => {
-      fireEvent.play(back)
-    })
-
-    // Still Play: the back layer buffering ahead is not the viewer's playback.
-    expect(screen.getByLabelText('Play')).toBeInTheDocument()
-  })
-
-  it('takes a play event from the layer on screen', async () => {
+describe('whether the player is playing', () => {
+  it('takes a play event from the video', async () => {
     const { front } = await ready()
 
     await act(async () => {
@@ -226,7 +160,7 @@ describe('which layer decides whether it is playing', () => {
     expect(screen.getByLabelText('Pause')).toBeInTheDocument()
   })
 
-  it('takes a pause event from the layer on screen', async () => {
+  it('takes a pause event from the video', async () => {
     const { front } = await ready()
     await act(async () => {
       fireEvent.play(front)
@@ -238,76 +172,113 @@ describe('which layer decides whether it is playing', () => {
 
     expect(screen.getByLabelText('Play')).toBeInTheDocument()
   })
-
-  it('ignores a pause event from the layer being prepared', async () => {
-    const { front, back } = await ready()
-    await act(async () => {
-      fireEvent.play(front)
-    })
-
-    // This is what the handover does to the outgoing layer once it is no longer
-    // the one on screen. It must not read as the viewer pausing.
-    await act(async () => {
-      fireEvent.pause(back)
-    })
-
-    expect(screen.getByLabelText('Pause')).toBeInTheDocument()
-  })
 })
 
-describe('handing over to the downloaded file', () => {
-  /**
-   * The scenario the bug actually came from, driven end to end.
-   *
-   * The handover flips which layer is at the front and then calls play() on the
-   * incoming one — all before React has re-rendered, so that element's props are
-   * still the ones it had as the back layer. Binding the play handler to
-   * render-time front-ness dropped that event, while the pause() on the outgoing
-   * layer still landed, and the player was left reporting itself as stopped.
-   *
-   * Reproducing it needs the two element states jsdom will not supply on its
-   * own: a playhead for the front layer, and a duration for the one being
-   * prepared. Everything else is the real code path.
-   */
-  it('still reports playback after the local file takes over', async () => {
-    const { front, back } = await ready()
-    givePlayheads(front, back)
+describe('narration and the language a video speaks', () => {
+  const narrationSwitch = () => screen.getByRole('switch', { name: 'Vietnamese narration' })
+
+  beforeEach(() => {
+    vi.mocked(httpCatalogRepository.getSpokenLanguage).mockClear()
+    window.localStorage.setItem('yt-narration-speak-v1', '1')
+    vi.stubGlobal(
+      'AudioContext',
+      class {
+        resume() {
+          return Promise.resolve()
+        }
+        suspend() {
+          return Promise.resolve()
+        }
+        close() {
+          return Promise.resolve()
+        }
+      },
+    )
+  })
+
+  async function openSettings() {
+    await ready()
+    await act(async () => {
+      fireEvent.click(screen.getByLabelText('Settings'))
+    })
+    await settle(50)
+  }
+
+  it('opens a Vietnamese video with narration off though the preference is on', async () => {
+    spokenLanguage = Promise.resolve('vi')
+    await openSettings()
+
+    expect(narrationSwitch()).toHaveAttribute('aria-checked', 'false')
+    expect(window.localStorage.getItem('yt-narration-speak-v1')).toBe('1')
+  })
+
+  it('opens an English video narrated when the preference is on', async () => {
+    spokenLanguage = Promise.resolve('en')
+    await openSettings()
+
+    expect(narrationSwitch()).toHaveAttribute('aria-checked', 'true')
+  })
+
+  it('narrates a video whose language the gateway could not say', async () => {
+    spokenLanguage = Promise.resolve('')
+    await openSettings()
+
+    expect(narrationSwitch()).toHaveAttribute('aria-checked', 'true')
+  })
+
+  it('lets a press narrate a Vietnamese video and keeps the preference', async () => {
+    spokenLanguage = Promise.resolve('vi')
+    await openSettings()
 
     await act(async () => {
-      void front.play()
+      fireEvent.click(narrationSwitch())
     })
-    expect(screen.getByLabelText('Pause')).toBeInTheDocument()
 
-    // The download finishes: the stream answer now offers a local file, and the
-    // player prepares it on the back layer.
-    localReady = true
-    await waitFor(() => expect(back.getAttribute('src')).toBeTruthy(), { timeout: 8000 })
+    expect(narrationSwitch()).toHaveAttribute('aria-checked', 'true')
+    expect(window.localStorage.getItem('yt-narration-speak-v1')).toBe('1')
+  })
 
-    // The replacement loads and parks itself a moment ahead of the playhead.
+  it('lets a press made before the answer arrives win over it', async () => {
+    let answer!: (language: string) => void
+    spokenLanguage = new Promise((resolve) => {
+      answer = resolve
+    })
+    await openSettings()
+    expect(narrationSwitch()).toHaveAttribute('aria-checked', 'false')
+
     await act(async () => {
-      fireEvent.loadedMetadata(back)
+      fireEvent.click(narrationSwitch())
     })
     await act(async () => {
-      fireEvent.seeked(back)
+      answer('vi')
     })
+    await settle(50)
 
-    // The exchange happens once the replacement has a frame where the viewer
-    // is. There is no mark to reach any more: it used to be opened ahead of the
-    // playhead because a muxed stream could not be moved, and playback catching
-    // up was the trigger.
-    await settle()
+    expect(narrationSwitch()).toHaveAttribute('aria-checked', 'true')
+  })
 
-    // The exchange really happened: the prepared layer is the visible one now.
-    expect(back.style.opacity).toBe('1')
-    expect(front.style.opacity).toBe('0')
+  it('narrates a video when asking the gateway failed', async () => {
+    spokenLanguage = Promise.reject(new Error('gateway down'))
+    spokenLanguage.catch(() => undefined)
+    await openSettings()
 
-    // And the video is playing from the local file. Saying otherwise is the bug:
-    // a play button over a running video, and controls pinned open behind it.
-    expect(screen.getByLabelText('Pause')).toBeInTheDocument()
-    // Generous, because the wait is real: the stream answer is re-polled every
-    // five seconds while there is no local file, and that poll is what tells the
-    // player the download has finished.
-  }, 20000)
+    expect(narrationSwitch()).toHaveAttribute('aria-checked', 'true')
+  })
+
+  it('does not ask which language is spoken when the preference is off', async () => {
+    window.localStorage.setItem('yt-narration-speak-v1', '0')
+    await openSettings()
+
+    expect(httpCatalogRepository.getSpokenLanguage).not.toHaveBeenCalled()
+  })
+
+  it('stays off, whatever the language, when the preference is off', async () => {
+    window.localStorage.setItem('yt-narration-speak-v1', '0')
+    spokenLanguage = Promise.resolve('en')
+    await openSettings()
+
+    expect(narrationSwitch()).toHaveAttribute('aria-checked', 'false')
+  })
 })
 
 describe('controls offered by each shape', () => {
@@ -808,7 +779,7 @@ describe('closing the corner player from the watch page', () => {
   })
 })
 
-describe('the subtitle preference and the two layers', () => {
+describe('the subtitle preference', () => {
   /**
    * jsdom builds no TextTrack objects for `<track>` children, so the modes the
    * effect writes have nowhere to land. They are given somewhere: what is being
@@ -827,24 +798,17 @@ describe('the subtitle preference and the two layers', () => {
     return tracks
   }
 
-  it('reaches the layer that is not on screen', async () => {
-    // The reported fault. Applying it to the front element alone left the other
-    // holding whatever it was last told — so turning subtitles off while B was
-    // in front left A still `showing`, and the next tier climb brought A back
-    // with the subtitles switched off and visible. Only a video still
-    // downloading swaps layers, which is why it looked like a fault of new
-    // videos.
+  it('switches the tracks off by default', async () => {
     await ready()
-    const [a, b] = Array.from(document.querySelectorAll('video'))
-    const back = trackable(b, ['en'])
-    trackable(a, ['en'])
+    const [a] = Array.from(document.querySelectorAll('video'))
+    const tracks = trackable(a, ['en'])
 
     await act(async () => {
       await new Promise((r) => setTimeout(r, 60))
     })
 
-    // Captions default to off, and both layers have to say so.
-    expect(back[0].mode).toBe('disabled')
+    // Captions default to off.
+    expect(tracks[0].mode).toBe('disabled')
   })
 
   /**
@@ -1003,26 +967,6 @@ describe('coming back from Apple’s full-screen player', () => {
 
     expect(screen.getByLabelText('Pause')).toBeInTheDocument()
   })
-
-  it('remembers across a source change made while full screen', async () => {
-    // The download finishing mid-viewing re-runs the effect, and the memory of
-    // "it was playing" cannot be the one that goes with it.
-    Object.defineProperty(document, 'fullscreenEnabled', { configurable: true, value: true })
-    const { front, back } = await ready()
-    await act(async () => {
-      void front.play()
-    })
-
-    await enterFullscreen(front)
-    localReady = true
-    await waitFor(() => expect(back.getAttribute('src')).toBeTruthy(), { timeout: 8000 })
-    await leaveFullscreen(front)
-    await act(async () => {
-      front.pause()
-    })
-
-    expect(screen.getByLabelText('Pause')).toBeInTheDocument()
-  }, 20000)
 
   it('keeps playing when it was started inside the system player', async () => {
     // The reported fault. The first version decided on the way *in*: enlarging

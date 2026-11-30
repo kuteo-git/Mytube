@@ -91,9 +91,7 @@ export interface CatalogRepository {
   listHistory(pageToken?: string): Promise<Feed>
 
   /**
-   * Lists every way a video can be played right now, best-effort: the local
-   * file if it is on disk, otherwise an instantly playable upstream URL and a
-   * full-resolution stream muxed on demand.
+   * Lists every way a video can be played right now, best-effort.
    *
    * `prefetch` means the viewer has only hovered, not pressed play: resolve and
    * cache the upstream URL so a later press is instant, but schedule no
@@ -111,26 +109,15 @@ export interface CatalogRepository {
    * not a failure worth reporting on the page.
    */
   getStoryboard(videoId: string): Promise<Storyboard>
-  listJobs(activeOnly: boolean, options?: JobListOptions): Promise<IngestJob[]>
   /**
-   * Stops the transfer for a video, if one is running.
-   *
-   * Sent on leaving the watch page. Pressing play schedules a copy so the video
-   * is on disk next time, but a copy nobody is waiting for is a request to
-   * YouTube nobody is waiting for either — and too many of those get the
-   * address blocked.
+   * The language spoken in a video, as a primary subtag ("vi", "en"), or empty
+   * when the gateway could not say. The first ask about a video may wait on
+   * YouTube; every ask after it is answered from the catalogue.
    */
-  cancelDownload(videoId: string): Promise<void>
-  cancelJob(jobId: string): Promise<void>
-  /** Hides a finished job. Running ones are cancelled, not hidden. */
-  dismissJob(jobId: string): Promise<void>
-  /** Queues the same URL again and returns the new job. */
-  retryJob(jobId: string): Promise<IngestJob>
+  getSpokenLanguage(videoId: string): Promise<string>
   listScans(limit: number, offset: number): Promise<ScanPage>
   /** Deletes every scan row. */
   clearScans(): Promise<void>
-  /** Dismisses all jobs with a given state, returning the count. */
-  dismissJobs(state: string): Promise<number>
 
   recordProgress(videoId: string, positionSeconds: number, watchedFraction: number): Promise<void>
   /** Hides a video from the feed and tells the recommender not to offer it. */
@@ -222,19 +209,6 @@ export interface Suggestion {
   videoCount: number
 }
 
-/**
- * How the Activity page asks for jobs, and how nobody else does.
- *
- * hideDismissed is a request rather than a rule because the player reads this
- * same list to learn its download has landed. Filtering by default would let
- * somebody tidying this page hide a completed job from a player still waiting
- * on it.
- */
-export interface JobListOptions {
-  hideDismissed?: boolean
-  limit?: number
-}
-
 export interface ScanPage {
   scans: ScanStatus[]
   total: number
@@ -323,17 +297,8 @@ export interface StreamSources {
    * it already runs picks up the change when it begins.
    */
   upcoming?: boolean
-  /** Full resolution, muxed live. Not seekable. Absent once `local` exists. */
+  /** Full resolution, muxed live. Not seekable. */
   remux?: StreamSource
-  /** The downloaded file. Present only once on disk, and best whenever it is. */
-  local?: StreamSource
-  /**
-   * No copy is coming: the household has asked for streaming only.
-   *
-   * Carried in this answer rather than read from the settings separately, so
-   * the player has one source for "what can play, and what is on its way".
-   */
-  cacheDisabled?: boolean
   /** When every source is unavailable — membership, age restriction, geo-block —
    *  this carries the yt-dlp error so the player can tell the viewer why. */
   streamError?: string
@@ -359,21 +324,6 @@ export interface StreamSources {
 }
 
 export type UnavailableReason = 'members_only' | 'private' | 'removed' | 'unavailable'
-
-export type JobState = 'QUEUED' | 'RUNNING' | 'SUCCEEDED' | 'FAILED' | 'CANCELLED'
-
-export interface IngestJob {
-  id: string
-  sourceUrl: string
-  videoId: string
-  title: string
-  state: JobState
-  progress: number
-  downloadedBytes: number
-  totalBytes: number
-  errorMessage?: string
-  createdAt: string
-}
 
 /** Same-origin in the LAN deployment; proxied by Vite during development. */
 const BASE = import.meta.env.VITE_API_BASE ?? '/api'
@@ -594,29 +544,15 @@ export const httpCatalogRepository: CatalogRepository = {
     )
   },
 
+  async getSpokenLanguage(videoId) {
+    const body = await request<{ language?: string }>(
+      `/videos/${encodeURIComponent(videoId)}/spoken-language`,
+    )
+    return body.language ?? ''
+  },
+
   getStoryboard(videoId) {
     return request<Storyboard>(`/videos/${encodeURIComponent(videoId)}/storyboard`)
-  },
-
-  async cancelDownload(videoId) {
-    await request<{ cancelled: number }>(
-      `/videos/${encodeURIComponent(videoId)}/download/cancel`,
-      { method: 'POST' },
-    )
-  },
-
-  async cancelJob(jobId: string) {
-    await request<void>(`/ingest/jobs/${encodeURIComponent(jobId)}/cancel`, { method: 'POST' })
-  },
-
-  async dismissJob(jobId: string) {
-    await request<void>(`/ingest/jobs/${encodeURIComponent(jobId)}/dismiss`, { method: 'POST' })
-  },
-
-  async retryJob(jobId: string) {
-    return request<IngestJob>(`/ingest/jobs/${encodeURIComponent(jobId)}/retry`, {
-      method: 'POST',
-    })
   },
 
   async listScans(limit, offset) {
@@ -625,25 +561,6 @@ export const httpCatalogRepository: CatalogRepository = {
 
   async clearScans() {
     await request<void>('/scans/clear', { method: 'POST' })
-  },
-
-  async dismissJobs(state) {
-    const body = await request<{ dismissed: number }>('/ingest/dismiss-jobs', {
-      method: 'POST',
-      body: JSON.stringify({ state }),
-    })
-    return body.dismissed
-  },
-
-  async listJobs(activeOnly, options) {
-    const { jobs } = await request<{ jobs: IngestJob[] }>(
-      `/ingest/jobs${query({
-        activeOnly: activeOnly ? 'true' : undefined,
-        hideDismissed: options?.hideDismissed ? 'true' : undefined,
-        limit: options?.limit ? String(options.limit) : undefined,
-      })}`,
-    )
-    return jobs
   },
 
   recordProgress(videoId, positionSeconds, watchedFraction) {

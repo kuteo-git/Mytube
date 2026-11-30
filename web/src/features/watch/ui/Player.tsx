@@ -31,7 +31,6 @@ import {
   type Tier,
   availableTiers,
   openingTier,
-  targetTier,
   tierLabel as labelForTier,
 } from '@/features/watch/application/player-source'
 import {
@@ -46,7 +45,6 @@ import {
   bypassesWebAudio,
   needsHLSLibrary,
 } from '@/features/watch/application/hls-source'
-import { useDownloadProgress } from '@/features/catalog/application/download'
 import type { QualityChoice } from '@/features/watch/application/autoplay'
 import {
   autoplayChainExhausted,
@@ -96,6 +94,9 @@ import {
   loadNarrationPrefs,
   saveNarrationPrefs,
 } from '@/features/watch/application/narration-prefs'
+import { narratingNow } from '@/features/watch/application/narration-language'
+import { useNarrationPress } from '@/features/watch/application/use-narration-press'
+import { useSpokenLanguage } from '@/features/watch/application/use-spoken-language'
 import { centreCues } from '@/features/watch/application/cue-placement'
 import { useSwipeToMinimise } from '@/features/watch/application/use-swipe-to-minimise'
 import { levelsFor } from '@/features/watch/application/narration-levels'
@@ -201,69 +202,6 @@ const MUTED_KEY = 'yt-player-muted-v2'
 
 
 /**
- * How many times the climb to the local file may be lost before the player
- * settles for what it already has.
- *
- * A retry is nearly free here — the file is on disk, there is no process and no
- * request upstream — so the limit is not about cost. It is about the drive
- * disappearing (CLAUDE.md §8, risk 1), where every attempt fails identically
- * and forever, and a loop of a video that will not load is the worst possible
- * way to find that out.
- */
-/**
- * How long a prepared layer may take to have a frame at the viewer's position
- * before the exchange is given up on.
- *
- * This replaces four constants — a swap lead, a mux patience, an overshoot
- * tolerance and a catch-up margin — which between them encoded guesses about
- * how far ahead to open an unseekable stream and how much lateness to forgive.
- * None of that survives a source the browser can seek: the replacement is put
- * where the viewer already is, so the only question left is whether it has
- * buffered anything there yet.
- *
- * Generous, because being slow is not being broken and the viewer is watching
- * the other layer throughout.
- */
-const HANDOVER_PATIENCE_MS = 15_000
-
-const MAX_LOCAL_ATTEMPTS = 3
-
-/**
- * The height the full-quality tiers are labelled with when they do not say.
- *
- * The local file and the muxed stream are both produced at the configured
- * download height, and neither carries it in the stream answer.
- */
-const remuxLabelHeight = 1080
-
-
-
-/**
- * Is `el` showing the source at `url`?
- *
- * The tier machinery identifies a layer by what it is playing, at three sites:
- * the handover, the claim it acts on, and the failure that abandons it. Each
- * compared `element.src` against the claim's URL.
- *
- * That stops working the moment a source is attached rather than assigned.
- * hls.js hands the element a `blob:` URL of its own making, so `element.src` is
- * no longer the address anybody asked for and every one of those comparisons
- * says "not mine" — the layer becomes unreachable, and the symptom is a climb
- * that silently never completes.
- *
- * So the logical source is written onto the element as `data-source` wherever
- * the `src` is set, and identity is read from there, falling back to `src` for
- * the layers that carry an ordinary file.
- */
-function showsSource(el: HTMLVideoElement | null | undefined, url: string): boolean {
-  if (!el) return false
-  const absolute = new URL(url, window.location.href).href
-  const declared = el.dataset.source
-  if (declared) return new URL(declared, window.location.href).href === absolute
-  return el.src === absolute
-}
-
-/**
  * How close to the exit a pause has to be to be the system's rather than the
  * viewer's.
  *
@@ -308,12 +246,11 @@ const SYSTEM_LETGO_CEILING_MS = 1500
  * `?fsdebug=0` turns it off again.
  */
 /**
- * Keeps hls.js attached to one `<video>` layer for as long as it is showing a
+ * Keeps hls.js attached to the `<video>` element for as long as it is showing a
  * playlist that needs it.
  *
- * Written as a hook so the two layers get one implementation rather than two
- * that must agree. The import inside `attachHLS` is dynamic, so a browser with
- * native HLS never downloads the library at all.
+ * The import inside `attachHLS` is dynamic, so a browser with native HLS never
+ * downloads the library at all.
  */
 function useAttachedHLS(
   ref: React.RefObject<HTMLVideoElement | null>,
@@ -503,9 +440,6 @@ export function Player({
   // what the up-next rail's own rule says about round trips nothing on screen is
   // waiting for: run it early, behind the one call the viewer is waiting on.
   const { data: storyboard } = useStoryboard(videoId)
-  // Playing from upstream always schedules a copy, so a job is coming even if
-  // the queue has not caught up yet.
-  const download = useDownloadProgress(videoId, Boolean(sources) && !sources?.local)
   const queryClient = useQueryClient()
 
   const [quality, setQuality] = useQualityPreference()
@@ -533,86 +467,41 @@ export function Player({
     () => availableTiers(sources, quality, deviceMaxHeight),
     [sources, quality, deviceMaxHeight],
   )
-  // Bumped to send the climb round again when nothing else would — an
-  // abandoned climb to the local file, which nothing else re-triggers once the
-  // stream answer has stopped being polled.
-  const [climbAttempt, setClimbAttempt] = useState(0)
-  // The same idea for the local file, kept apart from the muxed stream's count
-  // because the two fail for unrelated reasons: the mux fails on a connection
-  // that cannot carry it, the local file on a disk that is not there.
-  const [localAttempts, setLocalAttempts] = useState(0)
-  const localFailed = localAttempts >= MAX_LOCAL_ATTEMPTS
-  // How long the last muxed stream took from being claimed to being ready, and
-  // how many times the current video's climb has been reopened for landing late.
-  //
-  // Kept in refs rather than state: nothing renders from either, and the lead is
-  // read inside the climb effect, which must not re-run because a measurement
-  // arrived. Cleared per video with everything else — a measurement belongs to
-  // one video's bitrate and length, not to the next one's.
-  const remuxPrepMsRef = useRef<number | undefined>(undefined)
-  const claimStartedAtRef = useRef(0)
-  const climbReopensRef = useRef(0)
   // Which tier the front element is playing, and where in the video that
   // element's zero is. Only the muxed stream has a non-zero offset.
   const [tier, setTier] = useState<Tier | undefined>(undefined)
   const [offsetSeconds, setOffsetSeconds] = useState(0)
   const offsetRef = useRef(0)
   offsetRef.current = offsetSeconds
-  // Read by seekTo, which is a stable callback and would otherwise close over
-  // whichever tier was current when it was created.
-  const tierRef = useRef<Tier | undefined>(undefined)
-  tierRef.current = tier
-  // Same reason: a seek needs to know whether a low rendition exists to detour
-  // through, and the list is rebuilt whenever the stream answer is re-polled.
-  const tiersRef = useRef<Tier[]>(tiers)
-  tiersRef.current = tiers
   // True while a muxed stream is being reopened at a new mark. The picture is
   // still the old one, so this is what tells the viewer the seek was heard.
   const [seeking, setSeeking] = useState(false)
 
-  // Two elements, so a change of source can be prepared out of sight and
-  // switched to at a chosen moment. One element would have to drop what it is
-  // showing in order to load the next thing, which is the black flash.
-  const videoARef = useRef<HTMLVideoElement>(null)
-  const videoBRef = useRef<HTMLVideoElement>(null)
-  // Which element the viewer is watching. Kept in a ref as well as in state:
-  // callbacks below are stable, and would otherwise close over a stale value.
-  const [frontIsA, setFrontIsA] = useState(true)
-  const frontIsARef = useRef(true)
+  const videoRef = useRef<HTMLVideoElement>(null)
   /**
    * Hold the element, and put it into the audio graph the moment it exists.
    *
-   * A ref callback rather than a mount effect, because the two layers are behind
-   * `playable` and are not in the tree on the first render. An effect with an
-   * empty dependency list therefore ran against two nulls, attached nothing, and
+   * A ref callback rather than a mount effect, because the element is behind
+   * `playable` and is not in the tree on the first render. An effect with an
+   * empty dependency list therefore ran against a null, attached nothing, and
    * never ran again — the graph was built and the filters were set, with no
    * signal passing through them. The equaliser moved nothing at all, and since
    * an unattached element plays perfectly well on its own there was no symptom
    * beyond that.
    *
    * This cannot drift for the same reason: it fires off the node's own lifetime,
-   * so a layer that is unmounted and built again is attached again. Both
-   * callbacks are stable — an inline one would be a new function every render,
+   * so an element that is unmounted and built again is attached again. The
+   * callback is stable — an inline one would be a new function every render,
    * which React answers by calling it with null and then with the element, over
    * and over.
    */
-  const holdVideo = (ref: React.RefObject<HTMLVideoElement | null>) =>
-    (el: HTMLVideoElement | null) => {
-      ref.current = el
-      // Idempotent, and it must be: this runs on every remount of the layer.
-      if (el) attachElement(el)
-    }
-  const setVideoA = useCallback(holdVideo(videoARef), [])
-  const setVideoB = useCallback(holdVideo(videoBRef), [])
+  const setVideo = useCallback((el: HTMLVideoElement | null) => {
+    videoRef.current = el
+    // Idempotent, and it must be: this runs on every remount of the element.
+    if (el) attachElement(el)
+  }, [])
 
-  const front = useCallback(
-    () => (frontIsARef.current ? videoARef.current : videoBRef.current),
-    [],
-  )
-  const back = useCallback(
-    () => (frontIsARef.current ? videoBRef.current : videoARef.current),
-    [],
-  )
+  const front = useCallback(() => videoRef.current, [])
 
   // Stop on request from outside — closing the miniplayer while the watch page
   // is still open. Zero is the initial token and means nothing has asked yet,
@@ -621,17 +510,8 @@ export function Player({
     if (pauseToken === 0) return
     front()?.pause()
   }, [pauseToken, front])
-  // URL loaded in each element. The back one is set only while an upgrade is
-  // being prepared, and cleared afterwards so an abandoned stream is torn down
-  // rather than left pulling bytes.
-  const [srcA, setSrcA] = useState<string | undefined>(undefined)
-  const [srcB, setSrcB] = useState<string | undefined>(undefined)
-  const frontSrc = frontIsA ? srcA : srcB
-  // What the hidden layer is loading. Needed because whether the audio graph
-  // can carry a layer depends on what that layer is playing, and during a
-  // handover the two layers are playing different things.
-  const backSrcNow = frontIsA ? srcB : srcA
-  const setBackSrc = frontIsA ? setSrcB : setSrcA
+  // The URL the element is playing.
+  const [frontSrc, setFrontSrc] = useState<string | undefined>(undefined)
   const [playing, setPlaying] = useState(false)
   const [volume, setVolume] = useState(() => {
     const v = window.localStorage.getItem('yt-player-volume')
@@ -661,7 +541,7 @@ export function Player({
   // example after a manual cleanup. Trust the element, not the metadata.
   const [loadFailed, setLoadFailed] = useState(false)
   // Language code of the active caption track, or null for off. Tracks arrive
-  // shortly after playback starts, before the media file finishes downloading.
+  // shortly after playback starts.
   const [captions, setCaptionsRaw] = useState<string | null>(
     () => window.localStorage.getItem('yt-player-captions') || null,
   )
@@ -672,7 +552,17 @@ export function Player({
   }, [])
   const captionsRef = useRef<string | null>(null)
   const [narrationPrefs, setNarrationPrefs] = useState(loadNarrationPrefs)
-  const narrationSpeaks = narrationPrefs.speak
+  const [narrationPress, recordNarrationPress] = useNarrationPress(videoId)
+  const playable = Boolean(frontSrc) && !loadFailed
+  // Asked once the video plays, and only while nothing has been pressed and the
+  // preference is on: with a press the answer cannot change the outcome, with
+  // the preference off nobody is going to hear narration, and a video that has
+  // not started has not earned a request that may wait on YouTube.
+  const spokenLanguage = useSpokenLanguage(
+    videoId,
+    playable && narrationPrefs.speak && narrationPress === 'none',
+  )
+  const narrationSpeaks = narratingNow(narrationPrefs.speak, narrationPress, spokenLanguage)
   // Reading aloud is the only thing narration still decides. Showing the
   // translated text is choosing its track in the subtitle list, like any other
   // language the video carries.
@@ -683,12 +573,11 @@ export function Player({
   // an `audioCtxRef` here became two features quietly assuming they were the
   // only ones with a context.
   // Keep refs synchronised so callbacks that are intentionally stable (empty
-  // dependency arrays) never read a stale closure value — particularly
-  // handoverToBack, which copies text track modes across the swap.
+  // dependency arrays) never read a stale closure value.
   useEffect(() => { captionsRef.current = captions }, [captions])
   useEffect(() => { narrationOnRef.current = narrationOn }, [narrationOn])
   // Read for the same reason as the two above: `desiredTrackMode` needs to know
-  // whether this is the bar, and the handover callback is deliberately stable.
+  // whether this is the bar, and the track effect reads it from a closure that is deliberately stable.
   const barRef = useRef(false)
   useEffect(() => { barRef.current = bar }, [bar])
   const [autoplayEnabled, setAutoplayEnabled] = useAutoplayPreference()
@@ -746,7 +635,7 @@ export function Player({
 
   useEffect(() => () => window.clearTimeout(hideTimerRef.current), [])
 
-  // Position to restore after the source swaps from upstream to the local copy.
+  // Position to restore after the source swaps.
   //
   // Written continuously from timeupdate, and frozen the moment the source
   // changes. The freeze is the whole point: changing <video src> resets
@@ -764,42 +653,10 @@ export function Player({
   // the common failure and it fixes itself; anything that survives a fresh URL
   // is a real failure and must be shown rather than retried forever.
   const retriedRef = useRef(false)
-  // URL currently being prepared in the hidden element, or undefined when no
-  // upgrade is in flight. Guards against starting the same swap twice.
-  const upgradingToRef = useRef<string | undefined>(undefined)
-  // The tier the hidden element is preparing, and the offset it was opened at.
-  // Applied to the visible state only once the handover actually happens.
-  //
-  // `startAt` is where the viewer should end up, absolute, when that is not
-  // simply where the stream begins: a muxed stream opened at ten minutes really
-  // begins at the keyframe before it, and a seek through the low rendition has
-  // to place the element itself. Absent means "wherever it opened".
-  //
-  // `url` is what makes the whole record trustworthy. Several things write here
-  // — the climb, the probe that refines where a muxed stream begins, and a seek
-  // — and a claim that has been replaced since the element started loading is
-  // not a claim about that element any more. Applying one anyway is how the
-  // player ended up believing it was on the muxed stream while showing the low
-  // rendition: the offset came from one source and the picture from another, so
-  // every position read as the two added together, and nothing would climb
-  // because the tier it thought it was on was the one it wanted.
-  const pendingTierRef = useRef<{ tier: Tier; url: string } | undefined>(undefined)
-  // True while the climb back to full resolution belongs to a seek rather than
-  // to the opening of the video. Two things read it: the lead is shorter, and a
-  // failure does not count against the tier.
-  //
-  // Counting it would be wrong in kind. "Tried once and could not keep up" is a
-  // statement about the connection; reopening at a new mark is not a new claim
-  // about the connection, it is the same stream asked for from elsewhere. Left
-  // shared, two seeks would pin a video to 360p for the rest of its length —
-  // making the scrub bar a way to lose quality permanently.
-  const postSeekRef = useRef(false)
   // Absolute position in the video, offset included. Read by the effect that
   // opens a muxed stream, which needs to know where the viewer is without
   // taking position as a dependency and restarting on every tick.
   const positionRef = useRef(0)
-  const handoverFrameRef = useRef(0)
-  const justSwappedRef = useRef(false)
 
   // What the element says, whenever it has said anything.
   //
@@ -810,8 +667,7 @@ export function Player({
   // it" was written directly underneath and never acted on.
   //
   // So a video the catalogue has no length for read **0:00** for as long as it
-  // streamed, and only gained a duration when the local file landed — which for
-  // a video nobody downloads is never. Measured on DM2WU9gbNGc: the catalogue
+  // streamed. Measured on DM2WU9gbNGc: the catalogue
   // says 0 because it arrived through a flat listing, while its playlist is
   // `EXT-X-PLAYLIST-TYPE:VOD` with an `ENDLIST` and 3,166 segments summing to
   // 16,254 seconds. The answer was there the whole time.
@@ -854,7 +710,6 @@ export function Player({
       ? 'unavailable'
       : null
 
-  const playable = Boolean(frontSrc) && !loadFailed
   // Captions no longer wait for the media file: ingest publishes them ahead of
   // the transfer, precisely so they are usable during upstream playback.
   // What this video can actually offer, which for a broadcast is not what is on
@@ -900,7 +755,7 @@ export function Player({
 
 
   /**
-   * Put both video layers into the audio graph, once, for the life of the page.
+   * Put the video element into the audio graph, once, for the life of the page.
    *
    * Not when the equaliser is switched on: `createMediaElementSource` may be
    * called once per element and cannot be undone, so a lazy attachment would
@@ -908,16 +763,12 @@ export function Player({
    * and one for everyone else — and a hole in the sound at the moment of
    * switching. One path, always, is the only version that can be tested.
    *
-   * Both layers, not just the one in front. The player swaps them, and an
-   * element that reached the front unattached would be inaudible.
-   *
    * The context this creates is born suspended, which is safe: `audio-graph.ts`
    * arms the gesture that starts it, and the effects below take two further
    * chances at the same thing.
    */
-  // Build the context early, before any element needs it. Attaching the layers
-  // is `setVideoA`/`setVideoB` above — they arrive later than this, and later
-  // than once.
+  // Build the context early, before any element needs it. Attaching the element
+  // is `setVideo` above — it arrives later than this, and later than once.
   useEffect(() => {
     getAudioContext()
   }, [])
@@ -989,12 +840,10 @@ export function Player({
     // survives the tab going to the background — and in the background the
     // timer is the first thing to stop, which is exactly when a pause pressed
     // on a lock screen has to be noticed.
-    // Rebound whenever the front layer changes, not once at setup.
+    // Rebound whenever the element changes, not once at setup.
     //
-    // The player keeps two <video> elements and swaps which is on screen — when
-    // the downloaded file replaces the upstream one, or the quality changes.
-    // Binding once left the listeners on whichever element happened to be in
-    // front at the time, so pause and play on the element actually showing went
+    // Binding once left the listeners on whichever element happened to be
+    // mounted at the time, so pause and play on the element actually showing went
     // unheard: no rewind, and the cursor stayed out where the prefetch had left
     // it, which is minutes of silence after pressing play. Switching Read aloud
     // off and on appeared to fix it because that tears this effect down and
@@ -1099,42 +948,31 @@ export function Player({
    * television, so a gain node does the arithmetic somewhere it plainly works.
    *
    * `el.muted` stays set as well. It costs nothing, it is the flag the mute
-   * button reads back, and if a layer ever escapes the graph it is the one thing
-   * that still holds.
-   *
-   * The back layer is pinned silent. It is loading — and, before a handover,
-   * playing — out of sight, and both layers feed the same filters.
+   * button reads back, and if the element ever escapes the graph it is the one
+   * thing that still holds.
    */
   useEffect(() => {
     const el = front()
-    const hidden = back()
-    // Whether the graph is actually carrying each layer's sound, which is not
+    // Whether the graph is actually carrying the element's sound, which is not
     // the same as whether it was attached. On iOS an HLS source never reaches
     // Web Audio — measured, through hls.js as much as natively — while
     // `createMediaElementSource` still succeeds, so the attachment looks
-    // healthy and the gain node is wired to nothing. Asked per layer, because
-    // during a handover the two are playing different things.
+    // healthy and the gain node is wired to nothing.
     const graphHasFront = isAttached(el) && !bypassesWebAudio(frontSrc)
-    const graphHasHidden = isAttached(hidden) && !bypassesWebAudio(backSrcNow)
 
-    if (hidden) {
-      if (graphHasHidden) setElementGain(hidden, 0)
-      else hidden.volume = 0
-    }
     if (!el) return
     el.muted = muted
     // The fallback is not decoration, and it now covers two cases rather than
     // one. A browser with no Web Audio — an older television, which is where
     // this is headed — attaches nothing. And a phone streaming HLS attaches
     // perfectly well and carries no signal, which left the volume slider inert
-    // on every iPhone for the seconds before a download landed: a dead control,
-    // unnoticed only because a phone has buttons of its own.
+    // on every iPhone: a dead control, unnoticed only because a phone has buttons
+    // of its own.
     if (graphHasFront) setElementGain(el, levels.video)
     else el.volume = levels.video
-    // `playable` is in here because it is what puts the two layers into the tree.
-    // A freshly attached element's gain starts at zero — so that a hidden layer
-    // is never heard on the way in — and if this did not run again after that,
-    // the fresh element would be the one in front and permanently silent.
+    // `playable` is in here because it is what puts the element into the tree.
+    // A freshly attached element's gain starts at zero, and if this did not run
+    // again after that, the fresh element would be permanently silent.
     // `audioEpoch` is in here because a rebuilt graph starts every element's
     // gain at zero, and nothing else would ever set it back — the video would
     // simply be mute from then on, which is a worse fault than the one the
@@ -1143,10 +981,7 @@ export function Player({
     levels.video,
     muted,
     front,
-    back,
     frontSrc,
-    backSrcNow,
-    frontIsA,
     playable,
     audioEpoch,
   ])
@@ -1155,9 +990,9 @@ export function Player({
   useEffect(() => { resetNarration() }, [videoId])
 
   // Ending a pass belongs to leaving the video, and nothing else. It used to be
-  // folded into resetNarration, which also runs on every swap between the two
-  // <video> layers — so a pass was cancelled seconds after it began and the
-  // status sat on "not started".
+  // folded into resetNarration, which also runs when the source changes — so a
+  // pass was cancelled seconds after it began and the status sat on "not
+  // started".
   //
   // The pre-generation sweep ends here too, and this is exactly the lifetime it
   // wants — which is worth spelling out, because the obvious reading is wrong.
@@ -1224,8 +1059,7 @@ export function Player({
     // Keyed on the addresses, not on the array.
     //
     // `subtitleKey` exists for this and nothing used it: the array arrives from
-    // a query, so every refetch — and the player polls while a video downloads
-    // — hands over a new reference with identical contents. Depending on it ran
+    // a query, so every refetch hands over a new reference with identical contents. Depending on it ran
     // this effect on data that had not changed, and the call below is not free
     // to repeat.
     //
@@ -1320,14 +1154,6 @@ export function Player({
   // the new src to the DOM and before the browser can dispatch any media event,
   // so the freeze is in place before a reset-to-zero timeupdate can land.
   useLayoutEffect(() => {
-    // A handover is the one case where the front's source changes and there is
-    // nothing to freeze: the element taking over is already loaded and already
-    // sitting at the right position. Freezing here would leave the freeze on
-    // for good, because the loadedmetadata that lifts it has long since fired.
-    if (justSwappedRef.current) {
-      justSwappedRef.current = false
-      return
-    }
     swappingRef.current = true
   }, [frontSrc])
 
@@ -1339,8 +1165,7 @@ export function Player({
   // Keyed on the video alone, deliberately. The starting position is an opening
   // value, not a live one, and treating it as a dependency made the player
   // reload itself whenever the catalogue row was refetched — which happens on
-  // its own, because finishing a download invalidates that query and progress
-  // is written back every fifteen seconds. The visible result is a video that
+  // its own, because progress is written back every fifteen seconds. The visible result is a video that
   // jumps to where it was last saved, part way through watching it.
   useLayoutEffect(() => {
     retriedRef.current = false
@@ -1354,29 +1179,11 @@ export function Player({
     // was left, which is not a position that means anything here.
     resumeAtRef.current = initialPositionRef.current
     setPosition(initialPositionRef.current)
-    // Both elements start empty, and the front one goes back to being A, so a
-    // new video never inherits the previous one's half-prepared upgrade.
-    setSrcA(undefined)
-    setSrcB(undefined)
-    frontIsARef.current = true
-    setFrontIsA(true)
-    upgradingToRef.current = undefined
-    // Without this the guard in the upgrade effect would still be holding a
-    // tier from the previous video and block this one's first climb.
-    pendingTierRef.current = undefined
-    postSeekRef.current = false
+    setFrontSrc(undefined)
     setTier(undefined)
     setOffsetSeconds(0)
     offsetRef.current = 0
     positionRef.current = initialPositionRef.current
-    setLocalAttempts(0)
-    // A preparation time belongs to one video's length and bitrate, and the
-    // reopens belong to one video's climbs. Carried over, a short video would
-    // set the lead for a long one and arrive at the same lateness the adaptive
-    // lead exists to remove.
-    remuxPrepMsRef.current = undefined
-    claimStartedAtRef.current = 0
-    climbReopensRef.current = 0
     setSeeking(false)
   }, [videoId])
 
@@ -1394,11 +1201,8 @@ export function Player({
       'quality', quality, tier.url)
   }, [tier, videoId, quality])
 
-  // Attach hls.js to whichever layer is carrying a playlist it cannot play alone.
-  //
-  // One effect per layer rather than one for both, so a climb — which loads the
-  // new source into the *hidden* layer while the front one keeps playing —
-  // tears down and rebuilds only the side that changed.
+  // Attach hls.js to the element when it is carrying a playlist it cannot play
+  // alone.
   //
   // Keyed on the URL: a new source means a new attachment, and the previous one
   // has to be destroyed or its segment fetches carry on against an element that
@@ -1411,14 +1215,7 @@ export function Player({
   // The height is what the quality menu chose, or undefined for automatic.
   // Changing it moves the ladder without reloading anything: hls.js switches
   // rendition at the next segment boundary.
-  const hlsA = useAttachedHLS(videoARef, srcA, pinnedHeight, manifestCaptions)
-  const hlsB = useAttachedHLS(videoBRef, srcB, pinnedHeight, manifestCaptions)
-
-  // The ladder of the layer the viewer is actually looking at. Both layers
-  // report, and during a handover they are playing different things — reading
-  // the wrong one would offer a menu belonging to the source being prepared
-  // behind the picture.
-  const hlsFront = frontIsA ? hlsA : hlsB
+  const hlsFront = useAttachedHLS(videoRef, frontSrc, pinnedHeight, manifestCaptions)
 
   // What this browser says it can play, said once.
   //
@@ -1433,269 +1230,18 @@ export function Player({
       'canPlayType says', JSON.stringify(caps.claim))
   }, [])
 
-  // The local file landing unlocks a player that had given up.
+  // Open the best available source into the front element.
   //
-  // `playable` is `frontSrc && !loadFailed`, and nothing but changing video
-  // ever cleared `loadFailed` — so a stream that failed failed for the rest of
-  // the page's life. That was survivable while there were two upstream tiers to
-  // fall between; it is not now that the muxed stream is the only one before
-  // the download lands, because the download is the one thing here that has
-  // never failed. The viewer watched "The stream could not be loaded" sit over
-  // a file that arrived seconds later, and reloading was the only way out —
-  // which "worked" only by starting the machinery over.
-  //
-  // Keyed on the local URL rather than on the tier list: every other change to
-  // that list is upstream shuffling sources that have just been measured not to
-  // play, and clearing the failure for those would only loop.
-  //
-  // Only after giving up, and that guard is the whole of it: while a picture is
-  // running, the file landing is an ordinary climb, and emptying the elements
-  // then would black out a video that was playing perfectly well.
+  // No mark and no offset. Every tier can seek, so a video resumed part way
+  // through is opened at its own start and moved to the saved position by the
+  // element itself, in `onLoadedMetadata`.
   useEffect(() => {
-    if (!loadFailed || !sources?.local?.url) return
-    retriedRef.current = false
-    setLoadFailed(false)
-    // Start over rather than climb. The climb prepares a replacement in the
-    // hidden layer and hands over once it is ready, which is right when there
-    // is a picture worth protecting — and there is not: the source in front is
-    // the one upstream just refused. Cleared, the tier effect takes its other
-    // branch and opens the file straight into the visible element.
-    setSrcA(undefined)
-    setSrcB(undefined)
-    setTier(undefined)
-    frontIsARef.current = true
-    setFrontIsA(true)
-    pendingTierRef.current = undefined
-    upgradingToRef.current = undefined
-    setLocalAttempts(0)
-  }, [loadFailed, sources?.local?.url])
-
-  // Load the opening source, and afterwards prepare any better one out of sight.
-  //
-  // This is the whole of the tier machinery: the front element is never asked
-  // to change what it is playing, because that is precisely what makes the
-  // picture drop out. A replacement is loaded into the hidden element instead,
-  // and the two are exchanged once the replacement is genuinely ready.
-  useEffect(() => {
-    // Nothing playing yet: open the best source straight into the front
-    // element. There is no picture to protect.
-    //
-    // No mark and no offset. Every tier can seek, so a video resumed part way
-    // through is opened at its own start and moved to the saved position by the
-    // element itself, in `onLoadedMetadata`. That used to be impossible: the
-    // muxed stream had to be *opened* at the mark, which meant asking the
-    // server where the mark really landed, carrying the difference as an offset
-    // through every position in the player, and refining it a round trip later.
-    if (!frontSrc) {
-      const opening = openingTier(tiers)
-      if (!opening) return
-      setTier(opening)
-      if (frontIsARef.current) setSrcA(opening.url)
-      else setSrcB(opening.url)
-      return
-    }
-
-    // The last two arguments are what stops a climb making the picture worse:
-    // the ladder now reaches 2160 and the file on disk is 1080p, so "the copy
-    // landed" and "the copy is better" are no longer the same statement.
-    const wanted = targetTier(tiers, tier?.name, localFailed, hlsFront.playing, remuxLabelHeight)
-    if (!wanted) return
-
-    // One attempt per tier at a time. Keyed on the tier rather than the URL,
-    // which mattered when a URL carried a mark that moved with the playhead;
-    // it is kept because the identity being asserted is "a climb to this tier
-    // is already under way", which is what the guard means.
-    if (pendingTierRef.current?.tier.name === wanted.name) return
-    if (upgradingToRef.current === wanted.url) return
-
-    upgradingToRef.current = wanted.url
-    pendingTierRef.current = { tier: wanted, url: wanted.url }
-    setBackSrc(wanted.url)
-  }, [tiers, tier, localFailed, climbAttempt, frontSrc, setBackSrc])
-
-  // Drop the climb in flight without holding it against the tier it was for.
-  //
-  // The front layer dying is not evidence about the layer being prepared: the
-  // claim is discarded because the playhead it was measured from has stopped,
-  // not because the mux failed, so counting it towards the three attempts that
-  // switch 1080p off for the video would punish the wrong tier. Asking again
-  // straight away rather than waiting for the next poll of the stream answer,
-  // because the viewer is looking at a video that is not playing.
-  const dropClimb = useCallback(() => {
-    if (!pendingTierRef.current) return
-    pendingTierRef.current = undefined
-    upgradingToRef.current = undefined
-    window.cancelAnimationFrame(handoverFrameRef.current)
-    if (frontIsARef.current) setSrcB(undefined)
-    else setSrcA(undefined)
-    setClimbAttempt((n) => n + 1)
-  }, [])
-
-
-  // Give up on an upgrade and keep playing what already works. Failing to
-  // prepare a better source is not a playback failure — nothing on screen
-  // changes — so it must never surface as one.
-  const abandonUpgrade = useCallback(() => {
-    // A muxed stream that could not be prepared is not tried again in auto: the
-    // connection that failed it will not have changed, and a second attempt is
-    // more seconds of stalling to learn the same thing. A viewer who pinned
-    // 1080p is not overruled — targetTier ignores this for them.
-    //
-    // Except after a seek, which is not evidence about the connection: the same
-    // stream is being asked for from a different mark, and counting it would let
-    // two turns of the scrub bar take 1080p away for the rest of the video.
-    // The local file is the end of the climb, and losing it used to be final.
-    //
-    // `useStream` stops polling the moment the answer carries a local file, and
-    // that poll was the only thing sending this effect round again — so a climb
-    // to the local file that was abandoned for any reason was abandoned for
-    // good, whatever the reason. The viewer stayed on 360p with the whole file
-    // sitting on disk beside them, and the only ways out were pressing 1080p or
-    // reloading, both of which work by starting the machinery over.
-    //
-    // Counted, because the drive going away (CLAUDE.md §8, risk 1) would
-    // otherwise be an endless loop of a video that cannot load, on a television.
-    if (pendingTierRef.current?.tier.name === 'local') {
-      setLocalAttempts((n) => n + 1)
-      setClimbAttempt((n) => n + 1)
-    }
-    pendingTierRef.current = undefined
-    setSeeking(false)
-    upgradingToRef.current = undefined
-    window.cancelAnimationFrame(handoverFrameRef.current)
-    if (frontIsARef.current) setSrcB(undefined)
-    else setSrcA(undefined)
-  }, [])
-
-  // Hand over to the prepared element once it can actually play.
-  //
-  // The mark is a moment slightly ahead of the playhead: the replacement is
-  // seeked there and waits, and the exchange happens when playback arrives. So
-  // the viewer never sees a repeated second, and never sees a gap either.
-  // Hand over to the prepared element once it can actually play.
-  //
-  // What this used to be, and why it is now nine lines: the muxed stream had no
-  // index, so the replacement could not be moved to the viewer — it had to be
-  // *opened* at a mark guessed far enough ahead that preparation would finish
-  // before playback arrived there. That guess needed a measured lead, a
-  // keyframe probe to learn where the stream really began, an offset carried
-  // through every position in the player, a frame loop watching for the
-  // playhead to reach the mark, a tolerance for arriving late, a budget of
-  // reopens for arriving too late, and separate rules for a playhead that was
-  // not moving at all. Every one of those was added to fix a real fault, and
-  // every one of them existed because of a missing index.
-  //
-  // Both sources seek now. So: put the replacement where the viewer is, wait
-  // until it has a frame there, and exchange.
-  const handoverToBack = useCallback(() => {
-    const current = front()
-    const next = back()
-    if (!current || !next) return
-
-    // Refuse a claim that is not about this element. Kept from the old
-    // machinery, and still earned: the local file landing writes a new claim
-    // while the previous one is still loading into this same element, and
-    // swapping on the wrong one puts the picture and the tier permanently out
-    // of step.
-    const claimMatches = () => {
-      const pending = pendingTierRef.current
-      if (!pending) return false
-      return showsSource(next, pending.url)
-    }
-    if (!claimMatches()) return
-
-    const commit = () => {
-      if (!claimMatches()) return
-
-      // Carry across everything the viewer set, or the swap would silently undo
-      // their mute and their subtitles.
-      //
-      // Volume is not among them: it belongs to the audio graph, not to the
-      // element, and the effect that owns it re-runs on the swap and gives the
-      // new front layer its gain.
-      next.muted = current.muted
-      for (let i = 0; i < next.textTracks.length; i++) {
-        const track = next.textTracks[i]
-        track.mode = desiredTrackMode({
-          trackLanguage: track.language,
-          captions: captionsRef.current,
-          bar: barRef.current,
-          narrationOn: narrationOnRef.current,
-        })
-      }
-
-      // Freeze position tracking across the exchange, for the same reason a
-      // source change freezes it: the element being left behind reports times
-      // that no longer mean anything.
-      swappingRef.current = true
-
-      // Take the incoming element's length with it. A handover changes no
-      // `src`, so the element arriving at the front never fires
-      // `loadedmetadata` again and would keep whatever the last tier reported.
-      setElementDuration(Number.isFinite(next.duration) ? next.duration : 0)
-      resumeAtRef.current = next.currentTime
-      positionRef.current = next.currentTime
-
-      const pending = pendingTierRef.current
-      if (pending) setTier(pending.tier)
-      pendingTierRef.current = undefined
-
-      const wasPlaying = !current.paused
-      justSwappedRef.current = true
-      frontIsARef.current = !frontIsARef.current
-      setFrontIsA(frontIsARef.current)
-      upgradingToRef.current = undefined
-
-      if (wasPlaying) void next.play().catch(() => undefined)
-      current.pause()
-      // Said outright rather than waited for: both calls above fire events in
-      // an order nothing here controls, and the answer is already known.
-      setPlaying(!next.paused)
-
-      // Carry the floating window across before the old source is dropped —
-      // dropping the source of the element in picture-in-picture closes it.
-      if (document.pictureInPictureElement === current) {
-        void next.requestPictureInPicture?.().catch(() => undefined)
-      }
-      if (frontIsARef.current) setSrcB(undefined)
-      else setSrcA(undefined)
-      swappingRef.current = false
-    }
-
-    // Where the viewer is, now. No lead: the replacement is not being opened at
-    // a mark that has to be guessed ahead of time, it is being moved to a
-    // position it already contains.
-    if (seekElement(next, undefined, current.currentTime) !== 'seeked') {
-      abandonUpgrade()
-      return
-    }
-
-    // Wait for a frame at that position before showing it, or the exchange
-    // lands on an element that has nothing to draw and the picture blinks.
-    const deadline = Date.now() + HANDOVER_PATIENCE_MS
-    const waitForData = () => {
-      if (!claimMatches()) return
-      // HAVE_CURRENT_DATA: there is something to show at the playhead.
-      if (next.readyState >= 2) {
-        commit()
-        return
-      }
-      if (Date.now() > deadline) {
-        // Not a failure of the tier — the source is fine and the viewer is
-        // still watching the other one. Give the layer back and let the next
-        // poll decide whether to try again.
-        abandonUpgrade()
-        return
-      }
-      handoverFrameRef.current = window.requestAnimationFrame(waitForData)
-    }
-    waitForData()
-  }, [front, back, captions, abandonUpgrade])
-
-
-  // A pending handover must not outlive the video it belongs to.
-  useEffect(() => () => window.cancelAnimationFrame(handoverFrameRef.current), [])
-
+    if (frontSrc) return
+    const opening = openingTier(tiers)
+    if (!opening) return
+    setTier(opening)
+    setFrontSrc(opening.url)
+  }, [tiers, frontSrc])
 
   // Kept in a ref because the progress reporter runs on a timer, from an effect
   // that must not be torn down and rebuilt every time the duration is refined.
@@ -1786,20 +1332,8 @@ export function Player({
   // useLayoutEffect runs before that — textTracks.length is 0 on first fire.
   // Poll with rAF until the tracks are ready, then apply the stored preference.
   //
-  // **Both layers, not just the one on screen.** The player keeps two `<video>`
-  // elements and swaps which is in front; applying the preference to the front
-  // one alone left the other holding whatever it was last told. Turn subtitles
-  // off while B is in front and A keeps its track `showing` — then the next
-  // tier climb brings A back and the subtitles return, switched off. Only a
-  // video that is still downloading swaps layers, which is why it looked like a
-  // fault of new videos.
-  //
-  // Setting both also means the incoming layer is already right at the moment
-  // of a swap, so there is no frame where the subtitles are missing.
   useLayoutEffect(() => {
-    const elements = [videoARef.current, videoBRef.current].filter(
-      (el): el is HTMLVideoElement => el !== null,
-    )
+    const elements = [videoRef.current].filter((el): el is HTMLVideoElement => el !== null)
     if (elements.length === 0) return
     let frame = 0
     const apply = () => {
@@ -1837,10 +1371,9 @@ export function Player({
     //
     // A browser performs an automatic track selection of its own — the spec
     // lets it honour the viewer's system caption settings — and it does so when
-    // tracks are attached to an element, which for a video being downloaded is
-    // long after this effect last ran. The reported fault: open a new video,
-    // wait for the file to land, and English subtitles appear while the setting
-    // still reads Off.
+    // tracks are attached to an element, which can be long after this effect
+    // last ran. The reported fault: open a new video, wait for its tracks to
+    // arrive, and English subtitles appear while the setting still reads Off.
     //
     // So the preference is enforced rather than applied. `change` fires on the
     // list whenever any track's mode is altered by anyone, and `addtrack` when
@@ -1898,22 +1431,27 @@ export function Player({
     // Keyed on the tracks' addresses rather than on how many there are: the
     // translated track keeps its place in the list while its URL changes, so a
     // count would not notice it being replaced.
-  }, [captions, frontSrc, frontIsA, subtitleKey, trackRevision, bar, narrationOn])
+  }, [captions, frontSrc, subtitleKey, trackRevision, bar, narrationOn])
 
 
   const toggleSpeak = useCallback(() => {
     // Outside the updater, not inside it: React may run an updater more than
     // once, and building an AudioContext is not something to do twice.
-    if (!narrationPrefs.speak) {
+    const speak = !narrationSpeaks
+    if (speak) {
       // It has to be created and resumed inside the gesture, or the browser's
       // autoplay policy will not let it make a sound.
       getAudioContext()
       resumeAudio()
     }
-    const next = { ...narrationPrefs, speak: !narrationPrefs.speak }
+    // What the switch shows is what the video is doing, so a press turns that
+    // over. It is remembered as the preference too, and it decides this video
+    // outright, whatever language it speaks.
+    const next = { ...narrationPrefs, speak }
     saveNarrationPrefs(next)
     setNarrationPrefs(next)
-  }, [narrationPrefs])
+    recordNarrationPress(speak ? 'on' : 'off')
+  }, [narrationPrefs, narrationSpeaks, recordNarrationPress])
 
 
   /**
@@ -2018,24 +1556,8 @@ export function Player({
   }, [toggle, pointerActive, hideControls, wakeControls])
 
   /**
-   * Moves to an absolute position, however the current tier allows it.
-   *
-   * A seekable tier is a plain assignment. The muxed stream has no index, so it
-   * cannot be repositioned — the picture has to be replaced. Which replacement
-   * is the whole of the decision:
-   *
-   * **Through the low rendition, whenever there is one.** It is progressive and
-   * seeks natively, so the viewer is at the new position in milliseconds, and
-   * the climb back to full resolution then runs through the ordinary upgrade
-   * path — the one that demonstrably works.
-   *
-   * Reopening the muxed stream directly is the fallback, and it is the fallback
-   * because it was the bug: preparing a replacement at a wholly different mark
-   * is not an upgrade, so the handover cannot wait for the playhead to catch up
-   * and waits for the new stream to buffer instead. That wait had no end to it
-   * on a pinned 1080p, which is what "Seeking…" and then nothing was. The two
-   * ways of asking for the same picture had drifted apart; a seek now takes the
-   * road that stayed working.
+   * Moves to an absolute position. Every tier has an index, so this is a plain
+   * seek through `seekElement`, the one door that writes `currentTime`.
    */
   const seekTo = useCallback(
     (absolute: number) => {
@@ -2048,14 +1570,6 @@ export function Player({
       positionRef.current = target
       resumeAtRef.current = target
 
-      // A seek is now just a seek.
-      //
-      // What used to be here: a muxed stream has no index, so moving within it
-      // was impossible and the only way to reach a mark was to open a *new*
-      // stream there — detouring through the low rendition to keep a picture on
-      // screen, claiming the hidden layer, asking the server where the mark
-      // really landed, and handing over when it arrived. About fifty lines, and
-      // the reason `seeking` existed as a state at all.
       // No tier is passed: every source the player can be on has an index, so
       // there is nothing left for the guard to refuse. It stays in place — and
       // `player-seek.guard.test.ts` keeps it the only door — because the muxed
@@ -2165,26 +1679,6 @@ export function Player({
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [playable, toggle, seekBy])
 
-  // Stop the transfer when this video is left.
-  //
-  // Pressing play schedules a copy so the video is on disk next time. But a
-  // copy nobody is waiting for is a request to YouTube nobody is waiting for
-  // either, and this address has already been blocked once for making too many
-  // of those — with the block taking out stream resolution as well, so nothing
-  // outside the already-downloaded files would play at all.
-  //
-  // Cleanup rather than a leave handler, so it covers both directions of
-  // leaving: moving to the next video, and closing the page.
-  useEffect(() => {
-    if (!videoId) return
-    return () => {
-      void repo.cancelDownload(videoId).catch(() => {
-        // A transfer that outlives its viewer is waste, not breakage. Failing
-        // to stop it must not surface anywhere.
-      })
-    }
-  }, [videoId])
-
   // Report progress on a timer and on unmount rather than on every timeupdate,
   // so a watch session costs a handful of requests instead of hundreds.
   useEffect(() => {
@@ -2241,7 +1735,7 @@ export function Player({
   }, [videoId, playable])
 
   // What is on screen, named the way a viewer would name it.
-  const tierLabel = labelForTier(tier, remuxLabelHeight, hlsFront.playing)
+  const tierLabel = labelForTier(tier, hlsFront.playing)
 
   // The rungs this video actually publishes and somebody might choose.
   //
@@ -2462,9 +1956,7 @@ export function Player({
     }
   }, [])
   useEffect(() => {
-    const elements = [videoARef.current, videoBRef.current].filter(
-      (el): el is HTMLVideoElement => el !== null,
-    )
+    const elements = [videoRef.current].filter((el): el is HTMLVideoElement => el !== null)
     if (elements.length === 0) return
 
     // Cleared on the way in so a pause from just before the video was enlarged
@@ -2482,9 +1974,6 @@ export function Player({
       if (stopped && !systemLetGo) return
       resumeAfterFullscreenRef.current = true
 
-      // The layer on screen, not necessarily the one that was full screen: a
-      // download finishing mid-flight swaps them, and playing the hidden one is
-      // sound with no picture.
       const resume = () => {
         const el = front()
         if (el?.paused) void el.play().catch(() => undefined)
@@ -2511,15 +2000,6 @@ export function Player({
       }
     }
   }, [playable, front])
-
-  // A copy is coming either way, but only one of these two is moving bytes:
-  // there is a single worker, so a job still QUEUED is behind another video and
-  // has transferred nothing. Drawing it as a progress bar at 0% claims a file
-  // is filling when nothing has started — the same thing that made two videos
-  // look like they were downloading at once on the activity page.
-  const transferring = download?.state === 'RUNNING'
-  const queuedBehind = download?.state === 'QUEUED'
-  const downloadPercent = Math.round((download?.progress ?? 0) * 100)
 
   return (
     <div
@@ -2576,7 +2056,7 @@ export function Player({
           quarter of what there is to see and is too small to read anyway. The
           same is true of the subtitles, which are switched off with it — see
           the caption effect above. */}
-      {tier && tier.name !== 'local' && !bar && (
+      {tier && !bar && (
         <div
           style={morph > 0 ? { opacity: 1 - morph } : undefined}
           className={clsx(
@@ -2585,40 +2065,11 @@ export function Player({
             controlsVisible ? 'opacity-100' : 'opacity-0',
           )}
         >
-          {/* States the resolution actually on screen, because it is about to
-              change: the opening source is deliberately a low one, and the
-              downloaded file replaces it mid-playback. A viewer who sees a soft
-              picture should be able to tell that it is temporary. */}
+          {/* States the resolution actually on screen, so a soft picture can be
+              told apart from a broken one. */}
           <span title={t('player.streaming')}>
             {tierLabel}
           </span>
-          {queuedBehind && (
-            <>
-              <span className="h-3 w-px bg-white/25" />
-              <span>{t('player.copyQueued')}</span>
-            </>
-          )}
-          {transferring && (
-            <>
-              <span className="h-3 w-px bg-white/25" />
-              <span className="flex items-center gap-1.5">
-                <span
-                  className="h-1 w-16 overflow-hidden rounded-full bg-white/25"
-                  role="progressbar"
-                  aria-label={t('player.downloadProgress')}
-                  aria-valuenow={downloadPercent}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                >
-                  <span
-                    className="block h-full rounded-full bg-brand transition-[width] duration-500 ease-out"
-                    style={{ width: `${downloadPercent}%` }}
-                  />
-                </span>
-                <span className="tabular-nums">{downloadPercent}%</span>
-              </span>
-            </>
-          )}
         </div>
       )}
 
@@ -2650,402 +2101,267 @@ export function Player({
         </div>
       )}
 
-      {/* Two layers, permanently mounted. Only one is ever visible; the other
-          is where a better source is quietly loaded and lined up. Both stay in
-          the tree so that exchanging them is a change of opacity rather than a
-          teardown, which is what keeps the picture from blinking.
+      {/* One element, permanently mounted.
 
           "Permanently" has to survive a change of video, and for a long time it
-          did not: these two sat inside `{playable ? … }`, and `playable` is
+          did not: the element sat inside `{playable ? … }`, and `playable` is
           `Boolean(frontSrc)`, which the per-video reset sets to undefined. So
-          moving to the next video took both elements out of the tree for a
-          single frame — measured, one 50ms sample of `n=0` — and a frame is all
-          it takes. The browser drops full screen when the element holding it
-          leaves the document, and leaves the picture-in-picture window stranded
-          on a node nothing can reach again. Both were reported: full screen
-          exiting at the end of a video, and the floating window keeping the old
-          picture, paused, while the page had moved on.
+          moving to the next video took it out of the tree for a single frame —
+          measured, one 50ms sample of `n=0` — and a frame is all it takes. The
+          browser drops full screen when the element holding it leaves the
+          document, and leaves the picture-in-picture window stranded on a node
+          nothing can reach again. Both were reported: full screen exiting at the
+          end of a video, and the floating window keeping the old picture,
+          paused, while the page had moved on.
 
-          So the message for a video that cannot be played is drawn *over* these
-          two rather than instead of them. */}
-      <>
-          {([true, false] as const).map((isA) => {
-            const src = isA ? srcA : srcB
-            const isFront = isA === frontIsA
-            return (
-              <video
-                key={isA ? 'a' : 'b'}
-                ref={isA ? setVideoA : setVideoB}
-                // Withheld where hls.js has to attach the source itself.
-                // Assigning a playlist to `src` on a browser with no native HLS
-                // is an immediate MEDIA_ERR_SRC_NOT_SUPPORTED, which would
-                // count as a failed tier before the library had a chance.
-                //
-                // Safari and iOS take the playlist as an ordinary `src` and are
-                // left exactly as they are — that is the path measured working
-                // on the device with nothing behind it.
-                src={needsHLSLibrary(src) ? undefined : src}
-                // What this layer is *meant* to be playing, which is not always
-                // what `src` says: hls.js replaces it with a blob of its own.
-                // Every identity check in the tier machinery reads this.
-                data-source={src}
-                className={clsx(
-                  'absolute top-0 left-0 h-full cursor-pointer',
-                  // In the bar the picture is a thumbnail on the left rather than
-                  // the whole surface: stretched across a 72px-tall strip it would
-                  // be a smear, and the row is mostly text at that size anyway.
-                  //
-                  // `object-cover` from the first moment of a drag, not at the
-                  // end of it. On a 16:9 host holding 16:9 video it changes
-                  // nothing at full width, so adopting it early costs nothing
-                  // and avoids the fit changing under the viewer at the exact
-                  // moment the shape stops moving.
-                  bar || morph > 0 ? 'object-cover' : 'w-full',
-                )}
-                // The hidden layer must stay laid out and decoding — display:none
-                // would stop it buffering, which is the entire point of it.
-                //
-                // The width travels with the drag rather than switching at the
-                // end of it. The host was already shrinking towards the corner
-                // while the picture inside it stayed full-bleed until the last
-                // frame, so the layout the movement was building arrived all at
-                // once — exactly the jump the gesture exists to smooth over.
-                // `calc` between a percentage and a length is what lets one
-                // number carry it from "the whole surface" to "the thumbnail".
-                style={{
-                  opacity: isFront ? 1 : 0,
-                  pointerEvents: isFront ? undefined : 'none',
-                  width: bar
-                    ? BAR_THUMB_WIDTH
-                    : morph > 0
-                      ? `calc(${(1 - morph) * 100}% + ${morph * BAR_THUMB_WIDTH}px)`
-                      : undefined,
-                }}
-                aria-hidden={!isFront}
-                playsInline
-                // Only the visible layer: a poster on the hidden one would be
-                // decoded for nothing, and would flash if the layers swapped
-                // before it had a frame.
-                poster={isFront ? thumbnailURL : undefined}
-                // The layer being prepared has to buffer ahead of being needed;
-                // metadata alone would leave it unable to take over.
-                preload={isFront ? 'metadata' : 'auto'}
-                // Clicking the picture toggles playback, the way every video
-                // player on the web behaves.
-                onClick={isFront ? tapPicture : undefined}
-                // Attached to both layers, and asking which one is at the front
-                // when the event *fires* rather than when this rendered.
-                //
-                // Binding by render-time front-ness was wrong in exactly the
-                // case that matters: the handover calls play() on the element
-                // that is about to come forward, while React still has it as the
-                // back one, so its handler was undefined when the play event
-                // arrived and the state never learned that playback had resumed.
-                // The pause() on the outgoing layer did land, so the player sat
-                // there playing while insisting it was paused — showing a play
-                // button, and holding the controls open, since they are pinned
-                // whenever nothing is playing.
-                onPlay={() => {
-                  // The element's sound reaches the speakers through the audio
-                  // graph, so a context that is not running is a video playing
-                  // in silence. Whatever started this was almost certainly a
-                  // gesture; take it.
-                  resumeAudio()
-                  if (isA === frontIsARef.current) setPlaying(true)
-                }}
-                onPause={() => {
-                  lastPauseAtRef.current = performance.now()
-                  // A pause arriving in the moments after full screen ended is
-                  // the system letting go, not the viewer stopping the video.
-                  //
-                  // Exactly one is swallowed, and the flag is cleared before
-                  // anything else: the system lets go once, so a second pause
-                  // this close behind is somebody who really did press stop, and
-                  // swallowing that would make the button look broken.
-                  // The system letting go, or the viewer stopping the video?
-                  // Nobody touched anything since full screen ended, so this
-                  // was not asked for.
-                  const untouched =
-                    lastInteractionAtRef.current <= leftFullscreenAtRef.current
-                  if (resumeAfterFullscreenRef.current && untouched) {
-                    resumeAfterFullscreenRef.current = false
-                    const el = front()
-                    if (el?.paused) void el.play().catch(() => undefined)
-                    return
-                  }
-                  if (isA === frontIsARef.current) setPlaying(false)
-                }}
-                onVolumeChange={
-                  isFront
-                    ? (e) => {
-                        // Follow the element's mute, and nothing else.
-                        //
-                        // This event fires for our own changes as much as for
-                        // the viewer's, and preferences are written where the
-                        // viewer expresses them: the mute button and the volume
-                        // slider. Writing them from here once recorded the
-                        // autoplay policy's own mute as a preference and handed
-                        // silence back on every later visit.
-                        //
-                        // Volume is no longer read from the element at all.
-                        // Loudness lives in the audio graph now, so the
-                        // element's `volume` sits at 1 for the life of the page
-                        // — and following it would have set the player to full
-                        // volume the first time anything fired this event.
-                        setMuted(e.currentTarget.muted)
-                      }
-                    : undefined
-                }
-                onLoadedMetadata={(e) => {
-                  const element = e.currentTarget
-                  if (!isFront) {
-                    // The replacement has told us how long it is; everything
-                    // else about placing it belongs to the handover, which
-                    // moves it to the viewer's position and waits for a frame.
-                    //
-                    // This branch used to do that work here, because a muxed
-                    // stream could not be moved: it had to be judged by the
-                    // mark it was opened at, in a coordinate frame of its own,
-                    // against a playhead that had since moved on — a lead, an
-                    // offset, a tolerance and four outcomes. All of it went
-                    // when the sources gained an index.
-                    handoverToBack()
-                    return
-                  }
+          So the message for a video that cannot be played is drawn *over* the
+          element rather than instead of it. */}
+      <video
+        ref={setVideo}
+        // Withheld where hls.js has to attach the source itself.
+        // Assigning a playlist to `src` on a browser with no native HLS
+        // is an immediate MEDIA_ERR_SRC_NOT_SUPPORTED, which would
+        // count as a failed tier before the library had a chance.
+        //
+        // Safari and iOS take the playlist as an ordinary `src` and are
+        // left exactly as they are — that is the path measured working
+        // on the device with nothing behind it.
+        src={needsHLSLibrary(frontSrc) ? undefined : frontSrc}
+        className={clsx(
+          'absolute top-0 left-0 h-full cursor-pointer',
+          // In the bar the picture is a thumbnail on the left rather than
+          // the whole surface: stretched across a 72px-tall strip it would
+          // be a smear, and the row is mostly text at that size anyway.
+          //
+          // `object-cover` from the first moment of a drag, not at the
+          // end of it. On a 16:9 host holding 16:9 video it changes
+          // nothing at full width, so adopting it early costs nothing
+          // and avoids the fit changing under the viewer at the exact
+          // moment the shape stops moving.
+          bar || morph > 0 ? 'object-cover' : 'w-full',
+        )}
+        // The width travels with the drag rather than switching at the
+        // end of it. The host was already shrinking towards the corner
+        // while the picture inside it stayed full-bleed until the last
+        // frame, so the layout the movement was building arrived all at
+        // once — exactly the jump the gesture exists to smooth over.
+        // `calc` between a percentage and a length is what lets one
+        // number carry it from "the whole surface" to "the thumbnail".
+        style={{
+          width: bar
+            ? BAR_THUMB_WIDTH
+            : morph > 0
+              ? `calc(${(1 - morph) * 100}% + ${morph * BAR_THUMB_WIDTH}px)`
+              : undefined,
+        }}
+        playsInline
+        poster={thumbnailURL}
+        preload="metadata"
+        // Clicking the picture toggles playback, the way every video
+        // player on the web behaves.
+        onClick={tapPicture}
+        onPlay={() => {
+          // The element's sound reaches the speakers through the audio
+          // graph, so a context that is not running is a video playing
+          // in silence. Whatever started this was almost certainly a
+          // gesture; take it.
+          resumeAudio()
+          setPlaying(true)
+        }}
+        onPause={() => {
+          lastPauseAtRef.current = performance.now()
+          // A pause arriving in the moments after full screen ended is
+          // the system letting go, not the viewer stopping the video.
+          //
+          // Exactly one is swallowed, and the flag is cleared before
+          // anything else: the system lets go once, so a second pause
+          // this close behind is somebody who really did press stop, and
+          // swallowing that would make the button look broken.
+          // The system letting go, or the viewer stopping the video?
+          // Nobody touched anything since full screen ended, so this
+          // was not asked for.
+          const untouched =
+            lastInteractionAtRef.current <= leftFullscreenAtRef.current
+          if (resumeAfterFullscreenRef.current && untouched) {
+            resumeAfterFullscreenRef.current = false
+            const el = front()
+            if (el?.paused) void el.play().catch(() => undefined)
+            return
+          }
+          setPlaying(false)
+        }}
+        onVolumeChange={(e) => {
+          // Follow the element's mute, and nothing else.
+          //
+          // This event fires for our own changes as much as for
+          // the viewer's, and preferences are written where the
+          // viewer expresses them: the mute button and the volume
+          // slider. Writing them from here once recorded the
+          // autoplay policy's own mute as a preference and handed
+          // silence back on every later visit.
+          //
+          // Volume is no longer read from the element at all.
+          // Loudness lives in the audio graph now, so the
+          // element's `volume` sits at 1 for the life of the page
+          // — and following it would have set the player to full
+          // volume the first time anything fired this event.
+          setMuted(e.currentTarget.muted)
+        }}
+        onLoadedMetadata={(e) => {
+          const element = e.currentTarget
 
-                  if (Number.isFinite(element.duration)) setElementDuration(element.duration)
+          if (Number.isFinite(element.duration)) setElementDuration(element.duration)
 
-                  // Put the viewer back where they left off.
-                  //
-                  // resumeAtRef is absolute; the element is not. A muxed stream
-                  // opened at ten minutes needs to be told zero, not ten.
-                  //
-                  // This was the fourth place to move a playhead and the only
-                  // one that never asked whether it could. It did not matter
-                  // while the opening tier was the progressive one, which seeks
-                  // like any file — and became the whole of "the video will not
-                  // start" the day the muxed stream became what every video
-                  // opens on. Asked to seek a stream with no index the browser
-                  // says nothing at all: it accepts the number and buffers
-                  // toward it, which for an unindexed stream means streaming
-                  // the whole way. Measured on `ZIaOBAjvc38`, left at 336s: the
-                  // mux opened, delivered 3.6 MB, and the picture never
-                  // appeared until the download landed 45 seconds later.
-                  //
-                  // The tier machinery opens such a stream *at* the mark
-                  // instead — `sourceURL(tier, mark, audioStart)`, so its zero
-                  // is already where the viewer wants to be, and `offsetSeconds`
-                  // carries the difference. By the time the element reports its
-                  // metadata there is nothing left to move, which is why a
-                  // refusal here is silent rather than a fault.
-                  const resumeAt = resumeAtRef.current - offsetRef.current
-                  if (resumeAt > 0 && resumeAt < element.duration) {
-                    seekElement(element, undefined, resumeAt)
-                  }
-                  // The new source is loaded and positioned: resume tracking.
-                  swappingRef.current = false
+          // Put the viewer back where they left off.
+          //
+          // resumeAtRef is absolute; the element is not. A muxed stream
+          // opened at ten minutes needs to be told zero, not ten.
+          //
+          // This was the fourth place to move a playhead and the only
+          // one that never asked whether it could. It did not matter
+          // while the opening tier was the progressive one, which seeks
+          // like any file — and became the whole of "the video will not
+          // start" the day the muxed stream became what every video
+          // opens on. Asked to seek a stream with no index the browser
+          // says nothing at all: it accepts the number and buffers
+          // toward it, which for an unindexed stream means streaming
+          // the whole way. Measured on `ZIaOBAjvc38`, left at 336s: the
+          // mux opened, delivered 3.6 MB, and the picture never
+          // appeared until the download landed 45 seconds later.
+          //
+          // The tier machinery opens such a stream *at* the mark
+          // instead — `sourceURL(tier, mark, audioStart)`, so its zero
+          // is already where the viewer wants to be, and `offsetSeconds`
+          // carries the difference. By the time the element reports its
+          // metadata there is nothing left to move, which is why a
+          // refusal here is silent rather than a fault.
+          const resumeAt = resumeAtRef.current - offsetRef.current
+          if (resumeAt > 0 && resumeAt < element.duration) {
+            seekElement(element, undefined, resumeAt)
+          }
+          // The new source is loaded and positioned: resume tracking.
+          swappingRef.current = false
 
-                  // Start playing on arrival, audibly, or not at all.
-                  //
-                  // Audible autoplay needs a gesture the document has not been
-                  // given, so on a fresh page this is often refused. A refusal
-                  // used to fall back to muted, which CLAUDE.md §8b had already
-                  // decided against and which iPhone turns from a compromise
-                  // into the normal case: Safari refuses far more readily, so
-                  // the fallback was not a fallback there, it was the outcome.
-                  // Silent playback then had to be undone by hand, and undoing
-                  // it is not simply a matter of clearing `muted` — Safari
-                  // wants the element played again inside a gesture, which
-                  // nothing was doing.
-                  //
-                  // A first frame sitting still is honest about needing a press.
-                  // A picture that moves without sound is not.
-                  //
-                  // And a video restored from a previous visit does not start at
-                  // all: it is an offer, and an offer that begins playing on its
-                  // own is not an offer.
-                  if (autoplay) {
-                    element
-                      .play()
-                      .catch((err) =>
-                        console.error('[debug] autoplay play() rejected', videoId, element.src, err?.name, err?.message),
-                      )
-                  }
-                }}
-                // Only meaningful on the layer being prepared: it means the
-                // replacement has reached its mark and can take over.
-                onSeeked={isFront ? undefined : () => handoverToBack()}
-                onDurationChange={
-                  isFront
-                    ? (e) => {
-                        const value = e.currentTarget.duration
-                        if (Number.isFinite(value) && value > 0) setElementDuration(value)
-                      }
-                    : undefined
-                }
-                onTimeUpdate={
-                  isFront
-                    ? (e) => {
-                        // Absolute position in the video. A muxed stream opened
-                        // at a mark believes it starts at zero, so everything
-                        // outside the element works in offset + currentTime or
-                        // a video seeked to ten minutes reports itself as just
-                        // beginning.
-                        const absolute = e.currentTarget.currentTime + offsetRef.current
-                        setPosition(absolute)
-                        positionRef.current = absolute
-                        // Frozen across a source swap, so the browser's reset to
-                        // 0 cannot erase where the viewer actually was.
-                        if (!swappingRef.current) {
-                          resumeAtRef.current = absolute
-                        }
-                      }
-                    : undefined
-                }
-                onProgress={
-                  isFront
-                    ? (e) => {
-                        const ranges = e.currentTarget.buffered
-                        if (ranges.length > 0) {
-                          setBuffered(ranges.end(ranges.length - 1) + offsetRef.current)
-                        }
-                        // A broadcast's window moves as it runs, so this is
-                        // read continuously rather than once at metadata. Only
-                        // for live: on every other tier the bar is drawn
-                        // against a length that is already known and does not
-                        // change, and seekable there would only be a second
-                        // answer to a settled question.
-                        if (isLive) {
-                          const seekable = e.currentTarget.seekable
-                          if (seekable.length > 0) {
-                            setLiveWindow({
-                              start: seekable.start(0),
-                              end: seekable.end(seekable.length - 1),
-                            })
-                          }
-                        }
-                      }
-                    : undefined
-                }
-                onEnded={
-                  isFront
-                    ? () => {
-                        setPlaying(false)
-                        if (!autoplayEnabled || !onPlayNext) return
-                        // Three hops with nobody touching anything means nobody
-                        // is here.
-                        if (autoplayChainExhausted()) return
-                        setCountdown(5)
-                      }
-                    : undefined
-                }
-                onError={(e) => {
-                  console.error(
-                    '[debug] video element error',
-                    videoId,
-                    isFront ? 'front' : 'back',
-                    e.currentTarget.error?.code,
-                    e.currentTarget.error?.message,
-                    e.currentTarget.src,
-                  )
-                  if (!isFront) {
-                    // Only the stream that failed may be abandoned.
-                    //
-                    // The claim moves on without waiting for the element: the
-                    // local file landing writes a new one and the `src` follows
-                    // on the next commit, so a refusal still travelling from the
-                    // stream that was there a moment ago arrives against a claim
-                    // it has nothing to do with. Measured: the gateway answered
-                    // the mux with a 502, the error landed after the download
-                    // had, and it took the climb to the local file with it —
-                    // after which nothing polls, nothing re-runs, and the viewer
-                    // watches the rest at 360p. The same identity test the
-                    // handover uses, for the same reason.
-                    const claim = pendingTierRef.current
-                    if (claim && !showsSource(e.currentTarget, claim.url)) {
-                      return
-                    }
-                    // An upgrade that will not load is not a failure worth
-                    // showing: what is on screen still works. Abandon it.
-                    abandonUpgrade()
-                    return
-                  }
-                  // Whatever climb is in flight was measured from this
-                  // playhead, and this playhead has just stopped for good: it
-                  // is parked a lead ahead of a viewer who will never travel
-                  // that far. Letting it stand is what turned a refused instant
-                  // tier into a silent jump to 1080p twenty seconds in. Dropped
-                  // here so the next attempt is made from where the viewer
-                  // actually is.
-                  dropClimb()
-
-                  // The tier in front of the viewer has failed, and that is a
-                  // statement about this source, not about the video. A muxed
-                  // stream can lose one of its two inputs part way through —
-                  // the picture keeps arriving, the sound stops, and the
-                  // browser rejects an audio packet — after which the element
-                  // is dead and nothing was moving the player off it.
-                  //
-                  // `targetTier` has always known how to retreat: once
-                  // `remuxFailed`, auto asks for the low rendition again. Only
-                  // an abandoned *climb* ever counted a remux failure though,
-                  // so a mux that broke after being handed over counted
-                  // nothing, and the player sat on a dead element with a
-                  // working 360p source one step away. The viewer's only way
-                  // out was reloading, which works by starting over.
-                  // There is nothing below the streamed tier to retreat to any
-                  // more. It used to be the progressive rendition, and before
-                  // that a lower mux; both are gone, and what replaced them is
-                  // the download — which is already running and already has a
-                  // progress bar. So a source that will not load is re-resolved
-                  // once and then reported, and the effect on the local URL
-                  // unlocks the player when the file lands.
-                  if (retriedRef.current) {
-                    setLoadFailed(true)
-                    return
-                  }
-                  retriedRef.current = true
-                  void queryClient.invalidateQueries({ queryKey: ['stream', videoId] })
-                }}
-              >
-                {captionsAvailable &&
-                  // Only the ones with a file behind them. A manifest track has
-                  // no URL and mounting a `<track src="">` for it would ask the
-                  // browser to fetch the page itself.
-                  captionTracks.filter((t) => !isManifestTrack(t)).map((track) => (
-                    <track
-                      key={track.language}
-                      kind="subtitles"
-                      // The generated track carries a revision, because the file
-                      // behind it is rewritten in place and a browser will not
-                      // fetch an address it already has.
-                      src={trackURL(track.url, track.generated, trackRevision)}
-                      srcLang={track.language}
-                      label={track.generated ? `${track.label} (auto)` : track.label}
-                    />
-                  ))}
-              </video>
-            )
-          })}
-      </>
+          // Start playing on arrival, audibly, or not at all.
+          //
+          // Audible autoplay needs a gesture the document has not been
+          // given, so on a fresh page this is often refused. A refusal
+          // used to fall back to muted, which CLAUDE.md §8b had already
+          // decided against and which iPhone turns from a compromise
+          // into the normal case: Safari refuses far more readily, so
+          // the fallback was not a fallback there, it was the outcome.
+          // Silent playback then had to be undone by hand, and undoing
+          // it is not simply a matter of clearing `muted` — Safari
+          // wants the element played again inside a gesture, which
+          // nothing was doing.
+          //
+          // A first frame sitting still is honest about needing a press.
+          // A picture that moves without sound is not.
+          //
+          // And a video restored from a previous visit does not start at
+          // all: it is an offer, and an offer that begins playing on its
+          // own is not an offer.
+          if (autoplay) {
+            element
+              .play()
+              .catch((err) =>
+                console.error('[debug] autoplay play() rejected', videoId, element.src, err?.name, err?.message),
+              )
+          }
+        }}
+        onDurationChange={(e) => {
+          const value = e.currentTarget.duration
+          if (Number.isFinite(value) && value > 0) setElementDuration(value)
+        }}
+        onTimeUpdate={(e) => {
+          // Absolute position in the video. A muxed stream opened
+          // at a mark believes it starts at zero, so everything
+          // outside the element works in offset + currentTime or
+          // a video seeked to ten minutes reports itself as just
+          // beginning.
+          const absolute = e.currentTarget.currentTime + offsetRef.current
+          setPosition(absolute)
+          positionRef.current = absolute
+          // Frozen across a source swap, so the browser's reset to
+          // 0 cannot erase where the viewer actually was.
+          if (!swappingRef.current) {
+            resumeAtRef.current = absolute
+          }
+        }}
+        onProgress={(e) => {
+          const ranges = e.currentTarget.buffered
+          if (ranges.length > 0) {
+            setBuffered(ranges.end(ranges.length - 1) + offsetRef.current)
+          }
+          // A broadcast's window moves as it runs, so this is
+          // read continuously rather than once at metadata. Only
+          // for live: on every other tier the bar is drawn
+          // against a length that is already known and does not
+          // change, and seekable there would only be a second
+          // answer to a settled question.
+          if (isLive) {
+            const seekable = e.currentTarget.seekable
+            if (seekable.length > 0) {
+              setLiveWindow({
+                start: seekable.start(0),
+                end: seekable.end(seekable.length - 1),
+              })
+            }
+          }
+        }}
+        onEnded={() => {
+          setPlaying(false)
+          if (!autoplayEnabled || !onPlayNext) return
+          // Three hops with nobody touching anything means nobody
+          // is here.
+          if (autoplayChainExhausted()) return
+          setCountdown(5)
+        }}
+        onError={(e) => {
+          console.error(
+            '[debug] video element error',
+            videoId,
+            e.currentTarget.error?.code,
+            e.currentTarget.error?.message,
+            e.currentTarget.src,
+          )
+          // The tier in front of the viewer has failed, and that is a
+          // statement about this source, not about the video.
+          // There is nothing below the streamed tier to retreat to, so a
+          // source that will not load is re-resolved once and then
+          // reported.
+          if (retriedRef.current) {
+            setLoadFailed(true)
+            return
+          }
+          retriedRef.current = true
+          void queryClient.invalidateQueries({ queryKey: ['stream', videoId] })
+        }}
+      >
+        {captionsAvailable &&
+          // Only the ones with a file behind them. A manifest track has
+          // no URL and mounting a `<track src="">` for it would ask the
+          // browser to fetch the page itself.
+          captionTracks.filter((t) => !isManifestTrack(t)).map((track) => (
+            <track
+              key={track.language}
+              kind="subtitles"
+              // The generated track carries a revision, because the file
+              // behind it is rewritten in place and a browser will not
+              // fetch an address it already has.
+              src={trackURL(track.url, track.generated, trackRevision)}
+              srcLang={track.language}
+              label={track.generated ? `${track.label} (auto)` : track.label}
+            />
+          ))}
+      </video>
 
       {!playable && (
         <p className="absolute inset-0 grid place-items-center px-6 text-center text-sm text-text-2">
           {resolvingStream
             ? t('player.findingStream')
             : loadFailed
-              ? // A failed stream is not a failed video. Before the copy lands
-                // the muxed stream is the only source, and upstream refuses one
-                // often enough that a dead end here would be the ordinary
-                // outcome — while the download beside it carries on and
-                // finishes, usually within seconds. So this says what is
-                // actually happening, and the player starts on its own the
-                // moment the file is there (see the effect on the local URL).
-                transferring
-                ? t('player.streamFailedDownloading', { percent: downloadPercent })
-                : queuedBehind
-                  ? t('player.streamFailedQueued')
-                  : t('player.streamFailed')
+              ? t('player.streamFailed')
               : sources?.upcoming
                 ? // Nothing is wrong and nothing is missing: YouTube publishes
                   // nothing for a stream until it begins. Said plainly, because
@@ -3075,8 +2391,7 @@ export function Player({
 
           The miniplayer shows a reduced set of the same controls rather than a
           second set of its own: volume and captions are not the simple toggles
-          they look like — they duck for narration, and they have to be carried
-          across the layer swap by hand — and two implementations of that would
+          they look like — they duck for narration — and two implementations of that would
           only agree until the first time one of them was fixed. The mobile bar
           is the exception; it is 72px of mostly text and has its own two buttons.
 
@@ -3505,11 +2820,9 @@ export function Player({
 /**
  * Auto, and whichever fixed choices the video can actually offer.
  *
- * Three entries at most, because there are only three distinct ways to play
- * anything here: the downloaded file, the same resolution muxed live, and the
- * low progressive rendition. Offering 480p and 720p as well would cost the same
- * ffmpeg as 1080p and give a worse picture for it — see the grilling notes in
- * CLAUDE.md §8b.
+ * Only the rungs the video's ladder actually publishes and a viewer might
+ * choose (`OFFERED_HEIGHTS`), so the menu never offers a rung hls.js cannot
+ * play.
  */
 /**
  * A panel behind a button in the control bar.
@@ -4086,8 +3399,8 @@ function CaptionMenu({
 
 /**
  * Seek bar with a real buffered range behind the playhead. The grey band is
- * measured from the element, not simulated: when playback is running ahead of a
- * download, the viewer can see exactly how far they are able to skip.
+ * measured from the element, not simulated: when playback is running ahead of what
+ * has buffered, the viewer can see exactly how far they are able to skip.
  */
 function SeekBar({
   position,

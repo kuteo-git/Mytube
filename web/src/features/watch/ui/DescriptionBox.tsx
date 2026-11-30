@@ -39,16 +39,8 @@ export function DescriptionBox({ video }: { video: Video }) {
 
       {expanded && (
         <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-6 gap-y-1 border-t border-line-subtle pt-3 text-text-2">
-          <dt>{t('description.onDisk')}</dt>
-          <dd className="text-text">{fmt.bytes(video.sizeBytes)}</dd>
           <dt>{t('description.addedToLibrary')}</dt>
           <dd className="text-text">{fmt.date(video.addedAt)}</dd>
-          <dt>{t('description.mediaState')}</dt>
-          <dd className="text-text">
-            {/* The enum in words. It is a value in a database, and printing
-                it raw showed "DOWNLOADING" on a Vietnamese screen. */}
-            {t(`description.state.${video.mediaState}`)}
-          </dd>
         </dl>
       )}
 

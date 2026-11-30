@@ -50,14 +50,14 @@ export function EqualizerSetting({
   // Two ways to end up shaping nothing, and the viewer needs telling either
   // way: this panel is the one place where saying nothing is indistinguishable
   // from being broken. Fullscreen is the old one; a phone streaming HLS is the
-  // one measured on 2026-08-21, and it lasts only until the download lands.
+  // one measured on 2026-08-21.
   const inFullscreen = useNativeFullscreen(element)
   const whileStreaming = bypassesWebAudio(source)
   const bypassed = inFullscreen || whileStreaming
   const bypassReason = inFullscreen
     ? t('equalizer.offInFullscreen')
-    : t('equalizer.offWhileDownloading')
-  const bypassAside = inFullscreen ? t('equalizer.alsoOffInFullscreen') : t('equalizer.alsoOffWhileDownloading')
+    : t('equalizer.offWhileStreaming')
+  const bypassAside = inFullscreen ? t('equalizer.alsoOffInFullscreen') : t('equalizer.alsoOffWhileStreaming')
   const settings = audio.eq
   const reverb = audio.reverb
   const setEq = (next: EqSettings) => onChange({ ...audio, eq: next })
