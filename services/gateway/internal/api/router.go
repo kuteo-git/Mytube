@@ -86,6 +86,10 @@ type Gateway struct {
 	// before anybody opens them; see cold_translate.go. In memory because the
 	// result is on disk and a restart re-scans.
 	coldTranslate *coldRegistry
+	// hot records which videos a viewer is translating on open right now, so the
+	// cold sweep leaves them alone instead of competing for the one model; see
+	// cold_translate.go. In memory for the same reason as the two above.
+	hot *hotActivity
 	// Mixes of a song with its narration, running or failed; see
 	// narrated_audio.go.
 	narratedMixes *narratedMixes
@@ -132,6 +136,7 @@ func NewGateway(
 		skipLocalTier: skipLocal,
 		narration:     newNarrationRegistry(),
 		coldTranslate: newColdRegistry(),
+		hot:           newHotActivity(),
 		narratedMixes: newNarratedMixes(),
 		liveResolves:  newLiveResolveCache(),
 		cast:          cast,

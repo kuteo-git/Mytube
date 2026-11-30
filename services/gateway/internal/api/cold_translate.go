@@ -58,6 +58,65 @@ var coldSweepBackoff = []time.Duration{
 // cap the log would grow for the life of the process.
 const coldFinishedCap = 200
 
+// coldHotGrace is how long after a viewer's last on-open ("hot") translation of
+// a video the sweep keeps its hands off it.
+//
+// While somebody is watching, the browser translates the video a batch at a time
+// and POSTs each batch to the narration cache; the sweep reads those POSTs as
+// "hot is on this one" and skips the video, so the two never grind the same
+// video against the one shared model at once — the reported "cold takes over
+// hot". Long enough to span the gaps between a watching session's batches (they
+// arrive every half-minute or so), short enough that a closed video gets its
+// cold finish promptly.
+const coldHotGrace = 5 * time.Minute
+
+// hotActivity records, per video, when a client last translated it on open, so
+// the cold sweep can leave actively-watched videos to the viewer's own pass.
+//
+// In memory, like the two registries beside it: the signal is only meaningful
+// for the minutes around a live viewing, and a restart that forgets it costs at
+// most one redundant sweep of a video the cache now makes cheap anyway.
+type hotActivity struct {
+	mu   sync.Mutex
+	seen map[string]time.Time
+}
+
+func newHotActivity() *hotActivity { return &hotActivity{seen: map[string]time.Time{}} }
+
+// mark records that a video was just translated on open.
+func (h *hotActivity) mark(videoID string) {
+	now := time.Now()
+	h.mu.Lock()
+	h.seen[videoID] = now
+	// Keep the map from growing for the life of the process: once it is large,
+	// drop entries past the grace window, which can no longer exclude anything.
+	if len(h.seen) > 256 {
+		for id, t := range h.seen {
+			if now.Sub(t) > coldHotGrace {
+				delete(h.seen, id)
+			}
+		}
+	}
+	h.mu.Unlock()
+}
+
+// activeWithin reports whether the video was translated on open within d.
+func (h *hotActivity) activeWithin(videoID string, d time.Duration) bool {
+	h.mu.Lock()
+	t, ok := h.seen[videoID]
+	h.mu.Unlock()
+	return ok && time.Since(t) < d
+}
+
+// hotActive reports whether a viewer is translating this video on open right
+// now — either a browser pass (a recent hot cache write) or a server narration
+// pass. The sweep leaves such videos alone: cold and hot share one model, and
+// running both on the same video only makes each slower while the sweep redoes
+// work the viewer is already paying for.
+func (g *Gateway) hotActive(videoID string) bool {
+	return g.hot.activeWithin(videoID, coldHotGrace) || g.narration.active(videoID)
+}
+
 // coldTranslateConfig is cold's half of the translation settings.
 //
 // Only the model and the on/off switch: everything else about where a batch
@@ -451,6 +510,14 @@ func (g *Gateway) coldCandidates() []string {
 		if !needsColdTranslate(names) {
 			continue
 		}
+		// Leave a video alone while a viewer is translating it on open. Without
+		// this the hot cache write bumps the folder's mtime to "now", which makes
+		// the just-opened video the freshest candidate and sends the sweep onto
+		// the one video hot is already working — and, behind it, starves the
+		// genuinely-new downloads it is meant to be getting ahead of.
+		if g.hotActive(videoID) {
+			continue
+		}
 		cands = append(cands, coldCandidate{id: videoID, mod: mod})
 	}
 	sort.Slice(cands, func(i, j int) bool { return coldMoreUrgent(cands[i], cands[j]) })
@@ -521,7 +588,7 @@ func (g *Gateway) runColdTranslate(ctx context.Context, videoID string) bool {
 
 	translations := map[string]string{}
 	if cached, err := readNarrationCache(g.mediaRoot, videoID, partition); err == nil && cached != nil {
-		translations = cached
+		translations = coldSeedTranslations(cached, cues)
 	}
 
 	g.coldTranslate.begin(videoID, title, len(cues))
@@ -606,6 +673,35 @@ func coldOutcome(reachedService bool, done int) (state string, writeTrack bool) 
 		return "failed", false
 	}
 	return "done", true
+}
+
+// coldSeedTranslations turns a stored cache into this video's working set, keyed
+// by raw cue text, from entries written under either key scheme.
+//
+// The partition holds translations under two historical keys: the server's own
+// narration pass stores a cue under its raw text (translateLines), and the web
+// player (narration-cache.ts) stores it under the SHA1 of that text (cueHash).
+// Cold translates by raw text, so it reads both — a cue whose translation is
+// present under either key is skipped. Without the hash branch the sweep could
+// not see a thing the browser had translated and retranslated the whole video
+// from scratch, which is the costly half of a sweep landing on a just-watched
+// video. Narrowed to this video's cues so a longer caption file's stray lines,
+// which the track and the count never look at, are not carried along.
+func coldSeedTranslations(cached map[string]string, cues []vttCue) map[string]string {
+	out := make(map[string]string, len(cues))
+	if len(cached) == 0 {
+		return out
+	}
+	for _, c := range cues {
+		if vi := strings.TrimSpace(cached[c.Text]); vi != "" {
+			out[c.Text] = vi
+			continue
+		}
+		if vi := strings.TrimSpace(cached[cueHash(c.Text)]); vi != "" {
+			out[c.Text] = vi
+		}
+	}
+	return out
 }
 
 // coldTranslatedCount is how many of the video's cues have Vietnamese so far.

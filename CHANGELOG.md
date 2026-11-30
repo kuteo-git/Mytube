@@ -61,6 +61,29 @@ its final word, omitted from the track, and do not hold the marker back.
 Subtitle fetch is not cold's to retry — ingest fetches and retries captions, and
 a video is simply not a candidate until its file lands.
 
+**Cold leaves alone the video a viewer is translating on open, instead of
+fighting hot for the one model.** The sweep ordered candidates by folder mtime,
+freshest first — but the hot cache write a viewer's browser makes bumps that
+mtime to "now", so opening a video sent the sweep straight onto the one video
+hot was already translating. The two then ground the same video against the one
+shared model at once ("cold takes over hot"), and, worse, every just-opened
+video jumped the queue ahead of the genuinely-new downloads the sweep exists to
+get ahead of — so a video downloaded an hour ago could sit untranslated behind a
+run of just-watched ones. The gateway now records, per video, the last time a
+client translated it on open (`hotActivity`, fed by the browser's
+narration-cache / cues / vtt writes and by a live server narration pass), and
+the sweep skips any video touched within the last five minutes. Hot owns the
+video being watched; cold spends its one worker on the backlog.
+
+**Cold reads what hot already translated, under either cache key.** The partition
+holds a cue's translation under two keys: the server's own narration writes it by
+the raw cue text, the browser writes it by the SHA1 of that text (`cueHash`).
+Cold read only the raw-text key, so a video a viewer had translated on open — all
+of it keyed by hash — looked untranslated, and the sweep redid the whole thing
+from scratch. `coldSeedTranslations` now recognises both keys, so a hot-finished
+video is seen as done (its marker written) rather than retranslated. This is the
+read half of the cache-key parity the write half already had.
+
 The settings page gains a Cold translation panel: the model and an on/off
 switch, the video being translated now with a percent bar and its title, and a
 log of what has been translated with a Clear button.

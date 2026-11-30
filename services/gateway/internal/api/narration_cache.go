@@ -206,6 +206,9 @@ func (g *Gateway) handleDeleteTTSCache(w http.ResponseWriter, r *http.Request) {
 const narrationCuesFile = "narration-cues.json"
 
 func (g *Gateway) handlePutNarrationCues(w http.ResponseWriter, r *http.Request) {
+	// A viewer's browser opening this video to narrate it — the sweep leaves it
+	// alone while that is happening; see hotActivity in cold_translate.go.
+	g.hot.mark(r.PathValue("id"))
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 8<<20))
 	if err != nil || len(body) == 0 {
 		http.Error(w, "bad body", http.StatusBadRequest)
@@ -243,6 +246,9 @@ func (g *Gateway) handleGetNarrationCache(w http.ResponseWriter, r *http.Request
 }
 
 func (g *Gateway) handlePutNarrationCache(w http.ResponseWriter, r *http.Request) {
+	// Each batch a viewer translates on open lands here — the sweep reads this as
+	// "hot is on this video" and skips it; see hotActivity in cold_translate.go.
+	g.hot.mark(r.PathValue("id"))
 	var body struct {
 		Engine  string            `json:"engine"`
 		Entries map[string]string `json:"entries"`
@@ -310,6 +316,9 @@ func narrationVTTName(dir string) string {
 }
 
 func (g *Gateway) handlePutNarrationVTT(w http.ResponseWriter, r *http.Request) {
+	// The browser finishing a video's track — still a sign a viewer is on it, so
+	// the sweep holds off a little longer; see hotActivity in cold_translate.go.
+	g.hot.mark(r.PathValue("id"))
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 8<<20))
 	if err != nil || len(body) == 0 {
 		http.Error(w, "bad body", http.StatusBadRequest)

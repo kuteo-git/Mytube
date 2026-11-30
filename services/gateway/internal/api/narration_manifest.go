@@ -155,6 +155,16 @@ func newNarrationRegistry() *narrationRegistry {
 	return &narrationRegistry{passes: map[string]*narrationPass{}}
 }
 
+// active reports whether a server narration pass is translating this video right
+// now, so the cold sweep can leave it to that pass (it writes the same cache)
+// rather than grind the same video against the one shared model at once.
+func (r *narrationRegistry) active(videoID string) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	p := r.passes[videoID]
+	return p != nil && p.Status == narrationRunning
+}
+
 // handleStartNarration begins a pass, or reports the one already running.
 //
 // Answers 202 and returns immediately. A full video takes minutes, and a request

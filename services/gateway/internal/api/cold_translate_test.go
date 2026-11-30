@@ -1,6 +1,7 @@
 package api
 
 import (
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -120,6 +121,58 @@ func TestCueHashMatchesBrowserSha1(t *testing.T) {
 	// raw text, no trimming.
 	if cueHash("So, grab a straw bed,") == cueHash("so, grab a straw bed,") {
 		t.Fatal("cueHash should be case-sensitive like the browser")
+	}
+}
+
+func TestColdSeedTranslationsBridgesHashKeys(t *testing.T) {
+	// The partition is written under two key schemes: the web player
+	// (narration-cache.ts) keys a cue by the SHA1 of its text, the server's own
+	// narration pass keys it by the raw text. Cold must recognise both, or it
+	// retranslates from scratch every video a viewer already translated on open —
+	// the expensive half of "cold takes over hot".
+	cues := []vttCue{{Text: "Hello there."}, {Text: "General Kenobi."}, {Text: "A surprise, to be sure."}}
+	cached := map[string]string{
+		cueHash("Hello there."): "Chào đằng ấy.",      // the browser wrote this
+		"General Kenobi.":       "Tướng quân Kenobi.", // the server pass wrote this
+		// The third cue is a gap the sweep still has to fill.
+	}
+	got := coldSeedTranslations(cached, cues)
+	if got["Hello there."] != "Chào đằng ấy." {
+		t.Fatalf("hash-keyed (browser) entry not recognised: %q", got["Hello there."])
+	}
+	if got["General Kenobi."] != "Tướng quân Kenobi." {
+		t.Fatalf("raw-text (server) entry not recognised: %q", got["General Kenobi."])
+	}
+	if _, ok := got["A surprise, to be sure."]; ok {
+		t.Fatal("an untranslated cue must stay a gap, not be invented")
+	}
+}
+
+func TestColdCandidatesSkipsHotActive(t *testing.T) {
+	// A video a viewer is translating on open must not also be swept: the two
+	// share one model, and the sweep jumping onto the freshly-opened video (its
+	// folder mtime bumped by the hot cache write) is the reported "cold takes
+	// over hot" and the starvation of genuinely-new downloads behind it.
+	root := t.TempDir()
+	vid := "dQw4w9WgXcQ"
+	dir := filepath.Join(root, vid)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "1080p.mp4.en.vtt"),
+		[]byte("WEBVTT\n\n00:00.000 --> 00:01.000\nhi\n"), 0o644); err != nil {
+		t.Fatalf("write vtt: %v", err)
+	}
+	g := &Gateway{
+		mediaRoot: root, configDir: t.TempDir(),
+		hot: newHotActivity(), narration: newNarrationRegistry(),
+	}
+	if ids := g.coldCandidates(); len(ids) != 1 || ids[0] != vid {
+		t.Fatalf("a translatable video should be a candidate, got %v", ids)
+	}
+	g.hot.mark(vid)
+	if ids := g.coldCandidates(); len(ids) != 0 {
+		t.Fatalf("a hot-active video must be skipped, got %v", ids)
 	}
 }
 
