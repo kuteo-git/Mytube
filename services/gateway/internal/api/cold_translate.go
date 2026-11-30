@@ -265,11 +265,21 @@ func (r *coldRegistry) finish(state, errMsg string) {
 	if state == "done" && r.queued > 0 {
 		r.queued--
 	}
-	// Most recent first, and bounded.
-	r.finished = append([]coldItem{item}, r.finished...)
-	if len(r.finished) > coldFinishedCap {
-		r.finished = r.finished[:coldFinishedCap]
+	// One entry per video, newest first: drop any earlier attempt for the same
+	// video so a failure that has since succeeded does not linger beside the
+	// success (a restart that interrupts a pass writes "failed", and the retry
+	// that finishes it writes "done").
+	next := make([]coldItem, 0, len(r.finished)+1)
+	next = append(next, item)
+	for _, f := range r.finished {
+		if f.VideoID != item.VideoID {
+			next = append(next, f)
+		}
 	}
+	if len(next) > coldFinishedCap {
+		next = next[:coldFinishedCap]
+	}
+	r.finished = next
 }
 
 func (r *coldRegistry) clearFinished() int {

@@ -189,6 +189,30 @@ func TestColdRegistryQueuedCountsDownOnDone(t *testing.T) {
 	}
 }
 
+func TestColdRegistryOneEntryPerVideo(t *testing.T) {
+	r := newColdRegistry()
+	// A restart interrupts the pass: failed.
+	r.begin("vid1", "A Video", 100)
+	r.finish("failed", "translation service unreachable")
+	// The retry finishes it: done. The failure should not linger beside it.
+	r.begin("vid1", "A Video", 100)
+	r.finish("done", "")
+
+	fin := r.snapshot().Finished
+	count := 0
+	for _, f := range fin {
+		if f.VideoID == "vid1" {
+			count++
+			if f.State != "done" {
+				t.Fatalf("the surviving entry should be the latest (done): %q", f.State)
+			}
+		}
+	}
+	if count != 1 {
+		t.Fatalf("vid1 should appear once, appears %d times: %+v", count, fin)
+	}
+}
+
 func TestColdRegistryStopClearsCurrent(t *testing.T) {
 	r := newColdRegistry()
 	r.sweepRunning(true)
