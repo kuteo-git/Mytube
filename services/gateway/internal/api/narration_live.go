@@ -193,7 +193,7 @@ func (g *Gateway) speakSettled(
 		}
 
 		if _, have := translations[cur.text]; !have {
-			g.translateLines(ctx, cfg, []string{cur.text}, []float64{slot},
+			_ = g.translateLines(ctx, cfg, []string{cur.text}, []float64{slot},
 				cur.context, translations, videoID, partition)
 		}
 		line := translations[cur.text]

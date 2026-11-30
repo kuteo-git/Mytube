@@ -429,7 +429,10 @@ func (g *Gateway) narrateRange(
 		}
 		end := min(i+size, to)
 
-		g.translateInto(ctx, cfg, cues[i:end], cues, i, translations, videoID, partition)
+		// Hot narration keeps its old behaviour: a failed batch leaves its cues
+		// untranslated and the pass speaks what it has. The cold sweep is the
+		// caller that reads this error, to retry a transient outage.
+		_ = g.translateInto(ctx, cfg, cues[i:end], cues, i, translations, videoID, partition)
 		// After every batch, as the web app does: the file is what makes the
 		// translation a subtitle anybody can pick, and a pass takes minutes.
 		// Only a translated pass writes one; a Vietnamese source already is the
@@ -547,7 +550,7 @@ func (g *Gateway) translateInto(
 	offset int,
 	translations map[string]string,
 	videoID, partition string,
-) {
+) error {
 	var wanted []string
 	var slots []float64
 	for i, cue := range batch {
@@ -558,7 +561,7 @@ func (g *Gateway) translateInto(
 		slots = append(slots, slotFor(all, offset+i))
 	}
 	if len(wanted) == 0 {
-		return
+		return nil
 	}
 
 	// The lines just before this batch, sent for context and not for
@@ -569,7 +572,7 @@ func (g *Gateway) translateInto(
 		contextLines = append(contextLines, all[i].Text)
 	}
 
-	g.translateLines(ctx, cfg, wanted, slots, contextLines, translations, videoID, partition)
+	return g.translateLines(ctx, cfg, wanted, slots, contextLines, translations, videoID, partition)
 }
 
 // translateLines asks the sidecar for these lines and records what came back.
@@ -579,6 +582,10 @@ func (g *Gateway) translateInto(
 // context are worked out there rather than from a list that already exists.
 // What both need is identical from here down, and having it twice is how two
 // callers come to disagree about a cache partition.
+// It reports whether the sidecar was reached. A nil error means the service
+// answered — some cues may still have come back blank, which is the model's
+// final word, not a failure to retry. A non-nil error means the call itself did
+// not get through, which the cold sweep reads as a transient outage to retry.
 func (g *Gateway) translateLines(
 	ctx context.Context,
 	cfg translateConfig,
@@ -587,9 +594,9 @@ func (g *Gateway) translateLines(
 	contextLines []string,
 	translations map[string]string,
 	videoID, partition string,
-) {
+) error {
 	if len(wanted) == 0 {
-		return
+		return nil
 	}
 
 	body, err := json.Marshal(map[string]any{
@@ -606,13 +613,13 @@ func (g *Gateway) translateLines(
 		"apiKey":  cfg.APIKey,
 	})
 	if err != nil {
-		return
+		return err
 	}
 
 	out, err := g.postSidecarBatchCtx(ctx, body)
 	if err != nil {
 		g.logger.Warn("narration translate", "video", videoID, "error", err)
-		return
+		return err
 	}
 
 	fresh := map[string]string{}
@@ -634,6 +641,7 @@ func (g *Gateway) translateLines(
 			g.logger.Warn("narration cache write", "error", err)
 		}
 	}
+	return nil
 }
 
 // slotFor is how long a line has before the next one is due.

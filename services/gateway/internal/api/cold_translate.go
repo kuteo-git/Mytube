@@ -40,6 +40,17 @@ const defaultColdModel = "sub_translation_cold"
 // is short enough that a freshly downloaded video is picked up within a minute.
 const coldSweepInterval = 60 * time.Second
 
+// coldSweepBackoff is the pause after a sweep that could not reach the translate
+// service, indexed by how many have failed in a row. The first entry is the
+// normal interval; a persistent outage stops the sweep from churning every video
+// in the library against a wall every minute (the lesson narration pregen
+// recorded). A healthy sweep resets to the first entry.
+var coldSweepBackoff = []time.Duration{
+	coldSweepInterval,
+	5 * time.Minute,
+	15 * time.Minute,
+}
+
 // coldFinishedCap bounds the finished log. The sweep runs forever; without a
 // cap the log would grow for the life of the process.
 const coldFinishedCap = 200
@@ -224,6 +235,7 @@ func (r *coldRegistry) snapshot() coldStatus {
 // ffmpeg; running passes in parallel would only make each slower. A video whose
 // machine track already exists is skipped by filename before any file is read.
 func (g *Gateway) RunColdTranslateSweep(ctx context.Context) {
+	backoff := 0
 	timer := time.NewTimer(0)
 	defer timer.Stop()
 	for {
@@ -233,21 +245,33 @@ func (g *Gateway) RunColdTranslateSweep(ctx context.Context) {
 		case <-timer.C:
 		}
 
+		interval := coldSweepInterval
 		if loadColdConfig(g.coldConfigPath()).Enabled {
-			g.coldTranslateSweepOnce(ctx)
+			if g.coldTranslateSweepOnce(ctx) {
+				backoff = 0
+			} else {
+				backoff = min(backoff+1, len(coldSweepBackoff)-1)
+			}
+			interval = coldSweepBackoff[backoff]
+		} else {
+			backoff = 0
 		}
 		if ctx.Err() != nil {
 			return
 		}
-		timer.Reset(coldSweepInterval)
+		timer.Reset(interval)
 	}
 }
 
 // coldTranslateSweepOnce walks the library once and translates what it finds.
-func (g *Gateway) coldTranslateSweepOnce(ctx context.Context) {
+//
+// Returns whether the translate service stayed reachable. A video that fails on
+// transport stops the sweep — there is no point translating the rest against a
+// service that is down — and the caller backs off before the next pass.
+func (g *Gateway) coldTranslateSweepOnce(ctx context.Context) bool {
 	ids := g.coldCandidates()
 	if len(ids) == 0 {
-		return
+		return true
 	}
 
 	g.coldTranslate.sweepRunning(true)
@@ -255,10 +279,13 @@ func (g *Gateway) coldTranslateSweepOnce(ctx context.Context) {
 
 	for _, id := range ids {
 		if ctx.Err() != nil {
-			return
+			return true
 		}
-		g.runColdTranslate(ctx, id)
+		if !g.runColdTranslate(ctx, id) {
+			return false
+		}
 	}
+	return true
 }
 
 // coldCandidates lists the videos that still want a Vietnamese track.
@@ -323,14 +350,16 @@ func (g *Gateway) coldTitle(ctx context.Context, videoID string) string {
 // The speaking half of the narration pass is gone; what is left is read, batch,
 // write. The translation cache partition is cold's own model, kept apart from
 // the hot pass's so neither reads the other's wording back as its own.
-func (g *Gateway) runColdTranslate(ctx context.Context, videoID string) {
+// Returns whether the translate service stayed reachable, so the sweep can stop
+// and back off on an outage rather than churning the rest of the library.
+func (g *Gateway) runColdTranslate(ctx context.Context, videoID string) bool {
 	cues, translate, err := g.narrationCues(videoID)
 	if err != nil || !translate || len(cues) == 0 {
-		// Nothing to do: no caption, already Vietnamese, or a folder that has
-		// gone. Not logged in the finished list — only work the sweep actually
-		// did belongs there, and the title lookup is spent only on a video that
-		// is about to be translated.
-		return
+		// Nothing to do: no caption yet (ingest fetches those and retries its own
+		// failures — a video simply is not a candidate until its subtitle file
+		// lands), already Vietnamese, or a folder that has gone. Not a service
+		// problem, so the sweep carries on and nothing is logged.
+		return true
 	}
 	title := g.coldTitle(ctx, videoID)
 
@@ -338,7 +367,9 @@ func (g *Gateway) runColdTranslate(ctx context.Context, videoID string) {
 	if strings.TrimSpace(cfg.Model) == "" || strings.TrimSpace(cfg.BaseURL) == "" {
 		g.coldTranslate.begin(videoID, title, len(cues))
 		g.coldTranslate.finish("failed", "no translation model configured")
-		return
+		// A missing config fails every video the same way, so treat it like an
+		// outage and let the sweep back off instead of churning the library.
+		return false
 	}
 	partition := "omniroute:" + cfg.Model
 
@@ -349,12 +380,13 @@ func (g *Gateway) runColdTranslate(ctx context.Context, videoID string) {
 
 	g.coldTranslate.begin(videoID, title, len(cues))
 
+	reached := true
 	for i := 0; i < len(cues); {
 		if ctx.Err() != nil {
-			// A shutdown mid-video is not a failure; the next run resumes from
-			// the cache this pass has already written.
+			// A shutdown mid-video is not a failure; the next run resumes from the
+			// cache this pass has already filled, batch by batch.
 			g.coldTranslate.finish("skipped", "")
-			return
+			return true
 		}
 		size := narrationBatchSize
 		if i == 0 {
@@ -362,18 +394,55 @@ func (g *Gateway) runColdTranslate(ctx context.Context, videoID string) {
 		}
 		end := min(i+size, len(cues))
 
-		g.translateInto(ctx, cfg, cues[i:end], cues, i, translations, videoID, partition)
-		if body := machineVTT(cues, translations); len(body) > 0 {
-			if _, err := writeMachineVTT(g.mediaRoot, videoID, body); err != nil {
-				g.logger.Warn("cold vtt write", "video", videoID, "error", err)
-			}
+		if err := g.translateInto(ctx, cfg, cues[i:end], cues, i, translations, videoID, partition); err != nil {
+			// The service did not answer. Stop here; the track is left unwritten
+			// so the next sweep finds this video again and resumes from the cache.
+			reached = false
+			break
 		}
 		g.coldTranslate.progress(coldTranslatedCount(cues, translations))
 		i = end
 	}
 
-	g.logger.Info("cold translate", "video", videoID, "cues", len(cues))
-	g.coldTranslate.finish("done", "")
+	// The track is written only on a pass that reached the service and got at
+	// least one line back. A half-written file would look done to the next sweep
+	// (it skips any video that already has a .vi-mt.vtt) and never be finished, so
+	// leaving none is what makes a transient outage retryable. Cues the model
+	// returned blank are its final word, omitted by machineVTT, and do not hold
+	// the track back.
+	done := coldTranslatedCount(cues, translations)
+	state, writeTrack := coldOutcome(reached, done)
+	if writeTrack {
+		if body := machineVTT(cues, translations); len(body) > 0 {
+			if _, err := writeMachineVTT(g.mediaRoot, videoID, body); err != nil {
+				g.logger.Warn("cold vtt write", "video", videoID, "error", err)
+			}
+		}
+	}
+	errMsg := ""
+	if !reached {
+		errMsg = "translation service unreachable"
+	}
+	g.logger.Info("cold translate", "video", videoID, "cues", len(cues),
+		"done", done, "state", state)
+	g.coldTranslate.finish(state, errMsg)
+	return reached
+}
+
+// coldOutcome decides how a finished pass is recorded and whether its track is
+// written, from whether the translate service stayed reachable and how many of
+// the video's cues came back.
+//
+//   - Unreachable, or nothing came back at all: no track, recorded as failed, so
+//     the next sweep finds the video again and resumes from the cache.
+//   - Reached with at least one line: the track is written (blank cues omitted)
+//     and the pass is done, so the video drops out rather than retrying a few
+//     stubborn lines for ever.
+func coldOutcome(reachedService bool, done int) (state string, writeTrack bool) {
+	if !reachedService || done == 0 {
+		return "failed", false
+	}
+	return "done", true
 }
 
 // coldTranslatedCount is how many of the video's cues have Vietnamese so far.

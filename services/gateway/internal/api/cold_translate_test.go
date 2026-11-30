@@ -85,6 +85,35 @@ func TestColdTranslatedCountCountsThisVideosCues(t *testing.T) {
 	}
 }
 
+func TestColdOutcome(t *testing.T) {
+	cases := []struct {
+		name          string
+		reached       bool
+		done          int
+		wantState     string
+		wantWriteFile bool
+	}{
+		// Service down mid-video: write nothing even though the cache holds some
+		// lines, so the next sweep finds the video again and finishes it.
+		{"unreachable with partial cache", false, 7, "failed", false},
+		// Reached but the model returned nothing: no track to write, try later.
+		{"reached but empty", true, 0, "failed", false},
+		// Reached, some blanks the model gave up on: write what there is and stop
+		// retrying the stubborn lines for ever.
+		{"reached partial", true, 9, "done", true},
+		{"reached complete", true, 20, "done", true},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			state, write := coldOutcome(c.reached, c.done)
+			if state != c.wantState || write != c.wantWriteFile {
+				t.Fatalf("coldOutcome(%v,%d) = (%q,%v), want (%q,%v)",
+					c.reached, c.done, state, write, c.wantState, c.wantWriteFile)
+			}
+		})
+	}
+}
+
 func TestColdRegistryLifecycle(t *testing.T) {
 	r := newColdRegistry()
 	r.sweepRunning(true)

@@ -1,5 +1,49 @@
 # Changelog
 
+## Unreleased
+
+**New videos are translated into Vietnamese before anyone opens them.**
+Translation used to run only when a video was narrated — the first viewer waited
+through it, and a video nobody narrated never got a Vietnamese track. A
+background sweep in the gateway now translates every library video that has a
+non-Vietnamese caption and no Vietnamese track yet, one at a time (the local
+model is one GPU shared with yt-dlp and ffmpeg), writing the same `*.vi-mt.vtt`
+the narration pass does. Opening a video the sweep has reached finds the track
+already there. A human Vietnamese track or a Vietnamese source is skipped by
+filename before any file is read; the hot path, narration on open, is unchanged.
+
+Hot and cold share one router (OmniRoute) and differ only in the model, so
+`translateLines` / `translateInto` now take the config rather than loading the
+hot one. Hot keeps its cloud combo (`sub_translation` → deepseek-v4-flash →
+claude-haiku). Cold routes to a local, free model through Ollama
+(`sub_translation_cold` → gemma2:9b), chosen by benchmark: on the production
+prompt gemma2:9b read Vietnamese best at ~8s a batch of eight, against
+qwen2.5:7b leaking Chinese mid-line, gpt-oss:20b ~4× slower, and gemma2:2b fast
+but mistranslating ("Honestly?" → "Chắc chắn?"). Measured end to end at 3.8s a
+batch through the live sidecar and OmniRoute.
+
+**gemma2:9b echoes the time budget without its brackets, and it was read aloud.**
+The model drops the `[2.8s]` brackets and leaves `2.8s` at the head of the line,
+which `strip_budget` — written to strip only the bracketed form — did not catch.
+`build_body` always writes the budget with one decimal, so a bracketless
+decimal-second prefix is now stripped too, while a plain `5s` (no decimal) or
+`2.8 triệu` (no s) is left alone.
+
+**A cold pass that cannot reach the translator leaves no track, and tries
+again.** The track is written only on a pass that reached the service and got at
+least one line back; a half-written file would look done to the next sweep,
+which skips any video that already has a `*.vi-mt.vtt`, and never be finished. On
+an outage the sweep stops rather than churning every video, and backs off 1 → 5
+→ 15 minutes until the service answers, resuming each video from the translation
+cache it had already filled. Cues the model returns blank are its final word,
+omitted from the track, and do not hold it back. Subtitle fetch is not cold's to
+retry — ingest fetches and retries captions, and a video is simply not a
+candidate until its file lands.
+
+The settings page gains a Cold translation panel: the model and an on/off
+switch, the video being translated now with a percent bar and its title, and a
+log of what has been translated with a Clear button.
+
 ## 0.1.9 — 2026-11-11
 
 **A video narrated from the phone, the TV or a speaker offers its Vietnamese
