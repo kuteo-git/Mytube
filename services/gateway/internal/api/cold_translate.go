@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -151,6 +152,27 @@ func (g *Gateway) markColdDone(videoID string) {
 	}
 }
 
+// coldWatermarkPath is where the grandfather cutoff is kept.
+func (g *Gateway) coldWatermarkPath() string {
+	return filepath.Join(g.configDir, "cold-watermark")
+}
+
+// coldWatermark is the time before which videos are left to the on-open pass.
+//
+// A zero time (no file) means translate the whole library; a stored unix second
+// means only videos whose folder changed at or after it — "new from now".
+func (g *Gateway) coldWatermark() time.Time {
+	raw, err := os.ReadFile(g.coldWatermarkPath())
+	if err != nil {
+		return time.Time{}
+	}
+	secs, err := strconv.ParseInt(strings.TrimSpace(string(raw)), 10, 64)
+	if err != nil {
+		return time.Time{}
+	}
+	return time.Unix(secs, 0)
+}
+
 // ---- progress registry ------------------------------------------------------
 
 // coldItem is one video's place in the sweep: being translated now, or finished.
@@ -174,10 +196,20 @@ type coldRegistry struct {
 	running  bool
 	current  *coldItem
 	finished []coldItem
+	// queued is how many videos still need a Vietnamese track, as of the last
+	// scan — the one being translated now included. Set at the start of a sweep
+	// and counted down as videos finish, so the page shows how much is left.
+	queued int
 }
 
 func newColdRegistry() *coldRegistry {
 	return &coldRegistry{}
+}
+
+func (r *coldRegistry) setQueued(n int) {
+	r.mu.Lock()
+	r.queued = n
+	r.mu.Unlock()
 }
 
 func (r *coldRegistry) sweepRunning(on bool) {
@@ -217,6 +249,11 @@ func (r *coldRegistry) finish(state, errMsg string) {
 		item.Done = item.Total
 	}
 	r.current = nil
+	// One fewer left to do, but only when it is actually done — a failed or
+	// interrupted video still needs translating and is counted again next scan.
+	if state == "done" && r.queued > 0 {
+		r.queued--
+	}
 	// Most recent first, and bounded.
 	r.finished = append([]coldItem{item}, r.finished...)
 	if len(r.finished) > coldFinishedCap {
@@ -237,6 +274,8 @@ type coldStatus struct {
 	Running  bool       `json:"running"`
 	Current  *coldItem  `json:"current"`
 	Finished []coldItem `json:"finished"`
+	// Queued is how many videos still need translating, as of the last scan.
+	Queued int `json:"queued"`
 }
 
 func (r *coldRegistry) snapshot() coldStatus {
@@ -249,7 +288,7 @@ func (r *coldRegistry) snapshot() coldStatus {
 	}
 	out := make([]coldItem, len(r.finished))
 	copy(out, r.finished)
-	return coldStatus{Running: r.running, Current: cur, Finished: out}
+	return coldStatus{Running: r.running, Current: cur, Finished: out, Queued: r.queued}
 }
 
 // ---- the sweep --------------------------------------------------------------
@@ -296,6 +335,7 @@ func (g *Gateway) RunColdTranslateSweep(ctx context.Context) {
 // service that is down — and the caller backs off before the next pass.
 func (g *Gateway) coldTranslateSweepOnce(ctx context.Context) bool {
 	ids := g.coldCandidates()
+	g.coldTranslate.setQueued(len(ids))
 	if len(ids) == 0 {
 		return true
 	}
@@ -352,12 +392,25 @@ func (g *Gateway) coldCandidates() []string {
 	if err != nil {
 		return nil
 	}
+	wm := g.coldWatermark()
 	var cands []coldCandidate
 	for _, e := range entries {
 		if !e.IsDir() {
 			continue
 		}
 		videoID := e.Name()
+		mod := time.Time{}
+		if info, err := e.Info(); err == nil {
+			mod = info.ModTime()
+		}
+		// Grandfathered: a watermark means only videos whose folder changed at or
+		// after it — a new download, or a just-watched one — are translated. The
+		// library that was already there when cold was switched to new-only is
+		// left for the on-open pass. Checked before the folder is read, so an old
+		// video costs one mtime, not a directory listing.
+		if !wm.IsZero() && mod.Before(wm) {
+			continue
+		}
 		files, err := os.ReadDir(filepath.Join(g.mediaRoot, videoID))
 		if err != nil {
 			continue
@@ -370,10 +423,6 @@ func (g *Gateway) coldCandidates() []string {
 		}
 		if !needsColdTranslate(names) {
 			continue
-		}
-		mod := time.Time{}
-		if info, err := e.Info(); err == nil {
-			mod = info.ModTime()
 		}
 		cands = append(cands, coldCandidate{id: videoID, mod: mod})
 	}

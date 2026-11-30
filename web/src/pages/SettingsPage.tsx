@@ -545,6 +545,7 @@ export function ColdTranslateSettings({ headless = false }: { headless?: boolean
   const enabled = config?.enabled ?? true
   const current = status?.current ?? null
   const finished = status?.finished ?? []
+  const queued = status?.queued ?? 0
 
   const pct = (item: ColdItem) =>
     item.total > 0 ? Math.round((item.done / item.total) * 100) : 0
@@ -592,6 +593,11 @@ export function ColdTranslateSettings({ headless = false }: { headless?: boolean
       {save.isSuccess && !save.isPending && (
         <p className="text-xs text-text-2">{t('coldTranslate.saved')}</p>
       )}
+
+      {/* How many videos still need a Vietnamese track. */}
+      <p className="text-sm font-medium">
+        {queued > 0 ? t('coldTranslate.needed', { count: queued }) : t('coldTranslate.caughtUp')}
+      </p>
 
       {/* What the sweep is translating right now: the video, how far through, and
           the percentage. */}

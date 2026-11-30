@@ -466,6 +466,8 @@ export const vi: Dictionary = {
     modelHint:
       'Một model OmniRoute trỏ về model local. Mặc định sub_translation_cold.',
     idle: 'Không có video nào chờ dịch.',
+    needed: '{{count}} video cần dịch',
+    caughtUp: 'Đã dịch hết video',
     translating: 'Đang dịch',
     lines: '{{done}} / {{total}} dòng · {{pct}}%',
     finishedTitle: 'Đã dịch',

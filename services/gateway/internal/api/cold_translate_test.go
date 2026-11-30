@@ -169,6 +169,26 @@ func TestColdRegistryLifecycle(t *testing.T) {
 	}
 }
 
+func TestColdRegistryQueuedCountsDownOnDone(t *testing.T) {
+	r := newColdRegistry()
+	r.setQueued(3)
+	if r.snapshot().Queued != 3 {
+		t.Fatalf("queued = %d, want 3", r.snapshot().Queued)
+	}
+	// A completed video is one fewer left.
+	r.begin("v1", "T", 10)
+	r.finish("done", "")
+	if r.snapshot().Queued != 2 {
+		t.Fatalf("after one done, queued = %d, want 2", r.snapshot().Queued)
+	}
+	// A failed one still needs doing, so the count holds.
+	r.begin("v2", "T", 10)
+	r.finish("failed", "unreachable")
+	if r.snapshot().Queued != 2 {
+		t.Fatalf("a failed video should not lower the count: %d", r.snapshot().Queued)
+	}
+}
+
 func TestColdRegistryStopClearsCurrent(t *testing.T) {
 	r := newColdRegistry()
 	r.sweepRunning(true)

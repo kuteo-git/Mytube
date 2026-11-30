@@ -116,6 +116,8 @@ export interface ColdStatus {
   running: boolean
   current: ColdItem | null
   finished: ColdItem[]
+  /** How many videos still need translating, as of the last scan. */
+  queued: number
 }
 
 async function json<T>(resp: Response): Promise<T> {
