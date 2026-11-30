@@ -568,4 +568,11 @@ async def translate_batch(req: Request):
 
 if __name__ == "__main__":
     print(f"translate server on {PORT} -> {OMNIROUTE_BASE_URL}", flush=True)
-    uvicorn.run(app, host="0.0.0.0", port=PORT, access_log=False)
+    # timeout_graceful_shutdown: on SIGTERM, stop waiting for in-flight batches
+    # after a few seconds and exit. Without it, the cold-translate sweep keeps a
+    # request in flight almost continuously, so the graceful drain never ends,
+    # the process is orphaned still holding the port, and every restart's new
+    # server dies with "address already in use" — which silently pinned the
+    # whole stack to a stale translator across deploys.
+    uvicorn.run(app, host="0.0.0.0", port=PORT, access_log=False,
+                timeout_graceful_shutdown=5)

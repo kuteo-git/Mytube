@@ -314,7 +314,29 @@ func (g *Gateway) coldTranslateSweepOnce(ctx context.Context) bool {
 	return true
 }
 
-// coldCandidates lists the videos that still want a Vietnamese track.
+// coldCandidate is a video the sweep could translate, with when its folder last
+// changed — used to translate the freshest ones first.
+type coldCandidate struct {
+	id  string
+	mod time.Time
+}
+
+// coldMoreUrgent orders candidates for the sweep: the more recently the folder
+// changed comes first.
+//
+// A folder's mtime moves when a video is downloaded (a new video) and when a
+// viewer's hot pass writes a track into it (a just-watched one), so one cheap
+// filesystem fact serves both "new" and "recently watched" without asking the
+// catalog per sweep. The id breaks ties so the order is stable.
+func coldMoreUrgent(a, b coldCandidate) bool {
+	if !a.mod.Equal(b.mod) {
+		return a.mod.After(b.mod)
+	}
+	return a.id < b.id
+}
+
+// coldCandidates lists the videos that still want a Vietnamese track, freshest
+// first.
 //
 // MEDIA_ROOT can be an external disk that is not mounted (CLAUDE.md §8.1), so a
 // read that fails is an empty library, not an error worth logging on every
@@ -324,7 +346,7 @@ func (g *Gateway) coldCandidates() []string {
 	if err != nil {
 		return nil
 	}
-	var ids []string
+	var cands []coldCandidate
 	for _, e := range entries {
 		if !e.IsDir() {
 			continue
@@ -340,11 +362,20 @@ func (g *Gateway) coldCandidates() []string {
 				names = append(names, f.Name())
 			}
 		}
-		if needsColdTranslate(names) {
-			ids = append(ids, videoID)
+		if !needsColdTranslate(names) {
+			continue
 		}
+		mod := time.Time{}
+		if info, err := e.Info(); err == nil {
+			mod = info.ModTime()
+		}
+		cands = append(cands, coldCandidate{id: videoID, mod: mod})
 	}
-	sort.Strings(ids)
+	sort.Slice(cands, func(i, j int) bool { return coldMoreUrgent(cands[i], cands[j]) })
+	ids := make([]string, len(cands))
+	for i, c := range cands {
+		ids[i] = c.id
+	}
 	return ids
 }
 

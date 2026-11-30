@@ -132,6 +132,18 @@ cleanup() {
   for pid in "${pids[@]}"; do
     kill "$pid" 2>/dev/null || true
   done
+  # Give them a moment to go on SIGTERM, then make sure. A service that drains
+  # (uvicorn with a request in flight) would otherwise outlive this script and
+  # hold its port — see the port-8005 free before the translator starts.
+  for _ in 1 2 3 4 5 6; do
+    still=0
+    for pid in "${pids[@]}"; do kill -0 "$pid" 2>/dev/null && still=1; done
+    [ "$still" -eq 0 ] && break
+    sleep 0.5
+  done
+  for pid in "${pids[@]}"; do
+    kill -0 "$pid" 2>/dev/null && kill -9 "$pid" 2>/dev/null || true
+  done
   wait 2>/dev/null || true
 }
 
@@ -219,6 +231,12 @@ done
 # --- translation server (EN → VI), NLLB and Qwen ---
 NLLB_VENV="${NLLB_VENV:-$(pwd)/.venv-nllb}"
 if [ -x "$NLLB_VENV/bin/python" ] && [ -f services/translate_server.py ]; then
+  # Free 8005 first. A previous translator can outlive its dev.sh — launchd
+  # SIGKILLs this script on a `kickstart -k`, so cleanup never runs, and the
+  # cold-translate sweep keeps the old uvicorn too busy to drain and exit. A
+  # stale one left here would make the new server fail to bind and the stack run
+  # on a translator from before the deploy.
+  lsof -ti:8005 2>/dev/null | xargs -r kill -9 2>/dev/null || true
   echo "starting translation server (port 8005)..."
   "$NLLB_VENV/bin/python" services/translate_server.py >>"$LOG_DIR/translate.log" 2>&1 & pids+=($!)
 else

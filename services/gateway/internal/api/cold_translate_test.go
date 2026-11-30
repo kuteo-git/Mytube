@@ -3,7 +3,25 @@ package api
 import (
 	"path/filepath"
 	"testing"
+	"time"
 )
+
+func TestColdMoreUrgentPrefersFresher(t *testing.T) {
+	older := coldCandidate{id: "aaa", mod: time.Unix(1000, 0)}
+	newer := coldCandidate{id: "zzz", mod: time.Unix(2000, 0)}
+	if !coldMoreUrgent(newer, older) {
+		t.Fatal("a fresher folder should come first, even with a later id")
+	}
+	if coldMoreUrgent(older, newer) {
+		t.Fatal("the older folder should not come first")
+	}
+	// Same mtime: stable by id.
+	a := coldCandidate{id: "aaa", mod: time.Unix(1000, 0)}
+	b := coldCandidate{id: "bbb", mod: time.Unix(1000, 0)}
+	if !coldMoreUrgent(a, b) || coldMoreUrgent(b, a) {
+		t.Fatal("ties should order by id")
+	}
+}
 
 func TestColdConfigDefaultsOnWithLocalModel(t *testing.T) {
 	// No file saved: the sweep runs, pointed at the local combo.
