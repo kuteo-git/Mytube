@@ -99,9 +99,21 @@ def build_body(cues: list[str], slots: list[float] | None) -> str:
 # something shaped exactly like a duration is removed.
 _BUDGET_PREFIX = re.compile(r"^\[\s*\d+(?:[.,]\d+)?\s*s\s*\]\s*", re.I)
 
+# The same budget with the brackets dropped, e.g. "2.8s xin chào".
+#
+# Some models (gemma2:9b, the cold-translation model) echo the budget without
+# its brackets, which the pattern above cannot see. build_body always writes it
+# with exactly one decimal ("{:.1f}s"), so a *decimal*-second token at the head
+# of a line is the budget and not a subtitle that opens with a round number of
+# seconds — "5s sau đó" has no decimal and is left alone, "2.8 triệu" has no "s"
+# and is left alone.
+_BARE_BUDGET_PREFIX = re.compile(r"^\d+[.,]\d+\s*s\b[\s.:)–-]*", re.I)
+
 
 def strip_budget(line: str) -> str:
-    return _BUDGET_PREFIX.sub("", line, count=1).strip()
+    line = _BUDGET_PREFIX.sub("", line, count=1)
+    line = _BARE_BUDGET_PREFIX.sub("", line, count=1)
+    return line.strip()
 
 
 # ---- answer parsing ---------------------------------------------------------

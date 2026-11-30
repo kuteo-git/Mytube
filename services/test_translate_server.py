@@ -204,6 +204,22 @@ def test_strip_budget_removes_only_the_leading_one():
     assert strip_budget("[2.4s] chờ [1.0s] nhé") == "chờ [1.0s] nhé"
 
 
+def test_strip_budget_removes_a_bare_budget_some_models_echo():
+    # gemma2:9b (the cold-translation model) drops the brackets and leaves the
+    # budget bare at the head of the line: "2.8s Nếu bạn đang xem...". The budget
+    # is always written with one decimal, so a leading decimal-second token is
+    # the budget and gets read aloud unless it is taken off here too.
+    assert strip_budget("2.8s Nếu bạn đang xem") == "Nếu bạn đang xem"
+    assert strip_budget("2,6s đợi chút nhé") == "đợi chút nhé"
+
+
+def test_strip_budget_leaves_real_numbers_that_are_not_a_budget():
+    # No 's' after the number, so it is content, not a budget echo.
+    assert strip_budget("2.8 triệu người xem") == "2.8 triệu người xem"
+    # No decimal, so it is not the budget (build_body always writes one).
+    assert strip_budget("5s sau đó tôi về") == "5s sau đó tôi về"
+
+
 def test_parse_numbered_strips_the_budget_from_every_line():
     out = parse_numbered("1. [2.4s] một\n2. [1.0s] hai")
     assert out == {1: "một", 2: "hai"}
