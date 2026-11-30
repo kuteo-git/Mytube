@@ -82,6 +82,10 @@ type Gateway struct {
 	// translations and the clips — is on disk, so a restarted pass is fast
 	// rather than repeated.
 	narration *narrationRegistry
+	// The background sweep that translates new videos' subtitles into Vietnamese
+	// before anybody opens them; see cold_translate.go. In memory because the
+	// result is on disk and a restart re-scans.
+	coldTranslate *coldRegistry
 	// Mixes of a song with its narration, running or failed; see
 	// narrated_audio.go.
 	narratedMixes *narratedMixes
@@ -127,6 +131,7 @@ func NewGateway(
 		configDir:     configDir,
 		skipLocalTier: skipLocal,
 		narration:     newNarrationRegistry(),
+		coldTranslate: newColdRegistry(),
 		narratedMixes: newNarratedMixes(),
 		liveResolves:  newLiveResolveCache(),
 		cast:          cast,
@@ -172,6 +177,11 @@ func (g *Gateway) Routes() http.Handler {
 	mux.HandleFunc("POST /api/translate/config", g.handleSaveTranslateConfig)
 	mux.HandleFunc("GET /api/translate/models", g.handleTranslateModels)
 	mux.HandleFunc("POST /api/translate/test", g.handleTranslateTest)
+	// Cold translation: the sweep's model, on/off switch, live progress and log.
+	mux.HandleFunc("GET /api/translate/cold/config", g.handleGetColdConfig)
+	mux.HandleFunc("POST /api/translate/cold/config", g.handleSaveColdConfig)
+	mux.HandleFunc("GET /api/translate/cold/status", g.handleColdStatus)
+	mux.HandleFunc("POST /api/translate/cold/clear", g.handleColdClear)
 	// Where speech is synthesised, in the translate settings' mould.
 	//
 	// No voices route: OpenAI publishes no endpoint that lists them, so asking

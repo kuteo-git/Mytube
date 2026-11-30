@@ -142,6 +142,10 @@ func main() {
 		}
 	}()
 
+	// Translate new videos' subtitles into Vietnamese ahead of anyone opening
+	// them. Stops with the server's context.
+	go gateway.RunColdTranslateSweep(ctx)
+
 	<-ctx.Done()
 	logger.Info("shutting down")
 

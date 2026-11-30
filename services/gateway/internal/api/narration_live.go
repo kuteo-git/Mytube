@@ -131,7 +131,7 @@ func (g *Gateway) runLiveNarration(
 		g.logger.Info("live captions", "video", videoID,
 			"seq", feed.lastSequence, "fresh", len(fresh), "pending", len(pending))
 
-		pending = g.speakSettled(ctx, videoID, gen, pending, translations, voice, partition)
+		pending = g.speakSettled(ctx, cfg, videoID, gen, pending, translations, voice, partition)
 
 		if !sleepCtx(ctx, livePollEvery) {
 			g.finishNarration(videoID, gen, narrationIdle)
@@ -148,6 +148,7 @@ func (g *Gateway) runLiveNarration(
 // it is the one still being spoken on air.
 func (g *Gateway) speakSettled(
 	ctx context.Context,
+	cfg translateConfig,
 	videoID string,
 	gen int,
 	pending []liveClause,
@@ -192,7 +193,7 @@ func (g *Gateway) speakSettled(
 		}
 
 		if _, have := translations[cur.text]; !have {
-			g.translateLines(ctx, []string{cur.text}, []float64{slot},
+			g.translateLines(ctx, cfg, []string{cur.text}, []float64{slot},
 				cur.context, translations, videoID, partition)
 		}
 		line := translations[cur.text]

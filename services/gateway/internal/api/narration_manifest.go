@@ -334,8 +334,8 @@ func (g *Gateway) runNarration(ctx context.Context, videoID string, gen int, fro
 	// that can disagree about the one question.
 	translations := map[string]string{}
 	partition := ""
+	cfg := loadTranslateConfig(g.translateConfigPath())
 	if translate {
-		cfg := loadTranslateConfig(g.translateConfigPath())
 		if strings.TrimSpace(cfg.Model) == "" {
 			// Refused rather than attempted. Translating into a partition named
 			// after nothing is worse than a cold cache: the answers land somewhere
@@ -370,10 +370,10 @@ func (g *Gateway) runNarration(ctx context.Context, videoID string, gen int, fro
 	// watching it again tomorrow, wants those lines, and they are already paid
 	// for by the time anybody looks.
 	first := cueIndexAt(cues, fromSeconds)
-	if !g.narrateRange(ctx, videoID, gen, cues, first, len(cues), translations, voice, partition) {
+	if !g.narrateRange(ctx, cfg, videoID, gen, cues, first, len(cues), translations, voice, partition) {
 		return
 	}
-	if !g.narrateRange(ctx, videoID, gen, cues, 0, first, translations, voice, partition) {
+	if !g.narrateRange(ctx, cfg, videoID, gen, cues, 0, first, translations, voice, partition) {
 		return
 	}
 
@@ -406,6 +406,7 @@ func cueIndexAt(cues []vttCue, seconds float64) int {
 // anything.
 func (g *Gateway) narrateRange(
 	ctx context.Context,
+	cfg translateConfig,
 	videoID string,
 	gen int,
 	cues []vttCue,
@@ -428,7 +429,7 @@ func (g *Gateway) narrateRange(
 		}
 		end := min(i+size, to)
 
-		g.translateInto(ctx, cues[i:end], cues, i, translations, videoID, partition)
+		g.translateInto(ctx, cfg, cues[i:end], cues, i, translations, videoID, partition)
 		// After every batch, as the web app does: the file is what makes the
 		// translation a subtitle anybody can pick, and a pass takes minutes.
 		// Only a translated pass writes one; a Vietnamese source already is the
@@ -540,6 +541,7 @@ func languageFromVTTName(name string) string {
 // restarted pass cheap and a video narrated in the browser free.
 func (g *Gateway) translateInto(
 	ctx context.Context,
+	cfg translateConfig,
 	batch []vttCue,
 	all []vttCue,
 	offset int,
@@ -567,7 +569,7 @@ func (g *Gateway) translateInto(
 		contextLines = append(contextLines, all[i].Text)
 	}
 
-	g.translateLines(ctx, wanted, slots, contextLines, translations, videoID, partition)
+	g.translateLines(ctx, cfg, wanted, slots, contextLines, translations, videoID, partition)
 }
 
 // translateLines asks the sidecar for these lines and records what came back.
@@ -579,6 +581,7 @@ func (g *Gateway) translateInto(
 // callers come to disagree about a cache partition.
 func (g *Gateway) translateLines(
 	ctx context.Context,
+	cfg translateConfig,
 	wanted []string,
 	slots []float64,
 	contextLines []string,
@@ -598,9 +601,9 @@ func (g *Gateway) translateLines(
 		// a playback problem into a wording one, which is the only place it can
 		// be solved.
 		"slots":   slots,
-		"baseUrl": loadTranslateConfig(g.translateConfigPath()).BaseURL,
-		"model":   loadTranslateConfig(g.translateConfigPath()).Model,
-		"apiKey":  loadTranslateConfig(g.translateConfigPath()).APIKey,
+		"baseUrl": cfg.BaseURL,
+		"model":   cfg.Model,
+		"apiKey":  cfg.APIKey,
 	})
 	if err != nil {
 		return

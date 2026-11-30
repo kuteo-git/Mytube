@@ -1,0 +1,131 @@
+package api
+
+import (
+	"path/filepath"
+	"testing"
+)
+
+func TestColdConfigDefaultsOnWithLocalModel(t *testing.T) {
+	// No file saved: the sweep runs, pointed at the local combo.
+	got := loadColdConfig(filepath.Join(t.TempDir(), "nope.json"))
+	if !got.Enabled || got.Model != defaultColdModel {
+		t.Fatalf("bad default: %+v", got)
+	}
+}
+
+func TestColdConfigRoundTripKeepsOff(t *testing.T) {
+	// The switch is written every save, so a stored "off" is a real choice and
+	// must survive a reload rather than defaulting back on.
+	path := filepath.Join(t.TempDir(), "cold.json")
+	if err := saveColdConfig(path, coldTranslateConfig{Model: "m", Enabled: false}); err != nil {
+		t.Fatalf("save: %v", err)
+	}
+	got := loadColdConfig(path)
+	if got.Enabled {
+		t.Fatalf("off was lost on reload: %+v", got)
+	}
+	if got.Model != "m" {
+		t.Fatalf("model lost: %q", got.Model)
+	}
+}
+
+func TestColdBatchConfigUsesHotRouterColdModel(t *testing.T) {
+	dir := t.TempDir()
+	g := &Gateway{configDir: dir}
+	if err := saveTranslateConfig(g.translateConfigPath(),
+		translateConfig{BaseURL: "http://router:1", Model: "sub_translation", APIKey: "sk-hotkey01"}); err != nil {
+		t.Fatalf("hot save: %v", err)
+	}
+	if err := saveColdConfig(g.coldConfigPath(),
+		coldTranslateConfig{Model: "sub_translation_cold", Enabled: true}); err != nil {
+		t.Fatalf("cold save: %v", err)
+	}
+
+	got := g.coldBatchConfig()
+	// Router and key are the hot config's; only the model is cold's own.
+	if got.BaseURL != "http://router:1" || got.APIKey != "sk-hotkey01" {
+		t.Fatalf("router/key not inherited from hot: %+v", got)
+	}
+	if got.Model != "sub_translation_cold" {
+		t.Fatalf("cold model not used: %q", got.Model)
+	}
+}
+
+func TestNeedsColdTranslate(t *testing.T) {
+	cases := []struct {
+		name  string
+		names []string
+		want  bool
+	}{
+		{"english caption, nothing written", []string{"1080p.mp4.en.vtt"}, true},
+		{"machine track already present", []string{"1080p.mp4.en.vtt", "1080p.mp4" + machineVTTSuffix}, false},
+		{"human vietnamese track", []string{"1080p.mp4.vi.vtt"}, false},
+		{"english plus human vietnamese", []string{"1080p.mp4.en.vtt", "1080p.mp4.vi.vtt"}, false},
+		{"no captions at all", []string{"1080p.mp4", "poster.jpg"}, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := needsColdTranslate(c.names); got != c.want {
+				t.Fatalf("needsColdTranslate(%v) = %v, want %v", c.names, got, c.want)
+			}
+		})
+	}
+}
+
+func TestColdTranslatedCountCountsThisVideosCues(t *testing.T) {
+	cues := []vttCue{{Text: "one"}, {Text: "two"}, {Text: "three"}}
+	tr := map[string]string{
+		"one":   "một",
+		"two":   "  ", // blank does not count as translated
+		"three": "ba",
+		"other": "từ một video khác", // a stray cache line is not this video's
+	}
+	if got := coldTranslatedCount(cues, tr); got != 2 {
+		t.Fatalf("count = %d, want 2", got)
+	}
+}
+
+func TestColdRegistryLifecycle(t *testing.T) {
+	r := newColdRegistry()
+	r.sweepRunning(true)
+	r.begin("vid1", "A Video", 10)
+	r.progress(4)
+
+	snap := r.snapshot()
+	if !snap.Running || snap.Current == nil {
+		t.Fatalf("expected a running current item: %+v", snap)
+	}
+	if snap.Current.Done != 4 || snap.Current.Total != 10 || snap.Current.Title != "A Video" {
+		t.Fatalf("current wrong: %+v", snap.Current)
+	}
+
+	r.finish("done", "")
+	snap = r.snapshot()
+	if snap.Current != nil {
+		t.Fatalf("current should be cleared after finish: %+v", snap.Current)
+	}
+	if len(snap.Finished) != 1 || snap.Finished[0].State != "done" {
+		t.Fatalf("finished not recorded: %+v", snap.Finished)
+	}
+	if snap.Finished[0].Done != snap.Finished[0].Total {
+		t.Fatalf("a done item should read fully done: %+v", snap.Finished[0])
+	}
+
+	if n := r.clearFinished(); n != 1 {
+		t.Fatalf("clear returned %d, want 1", n)
+	}
+	if len(r.snapshot().Finished) != 0 {
+		t.Fatalf("finished not cleared")
+	}
+}
+
+func TestColdRegistryStopClearsCurrent(t *testing.T) {
+	r := newColdRegistry()
+	r.sweepRunning(true)
+	r.begin("vid1", "T", 5)
+	r.sweepRunning(false)
+	snap := r.snapshot()
+	if snap.Running || snap.Current != nil {
+		t.Fatalf("a stopped sweep shows nothing in hand: %+v", snap)
+	}
+}
