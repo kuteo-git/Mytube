@@ -2,6 +2,8 @@ package api
 
 import (
 	"context"
+	"crypto/sha1"
+	"encoding/hex"
 	"encoding/json"
 	"net/http"
 	"os"
@@ -109,6 +111,15 @@ func (g *Gateway) coldBatchConfig() (cfg translateConfig, partition string) {
 	cold := loadColdConfig(g.coldConfigPath())
 	cfg = translateConfig{BaseURL: hot.BaseURL, Model: cold.Model, APIKey: hot.APIKey}
 	return cfg, "omniroute:" + hot.Model
+}
+
+// cueHash is the key the web player stores a cue's translation under: the SHA1
+// of the cue text as UTF-8, hex-encoded. It must match narration-cache.ts's
+// hashCue (sha1Hex over a TextEncoder().encode(text)) exactly, or the sweep's
+// entries sit in the cache under keys the player never looks up.
+func cueHash(text string) string {
+	sum := sha1.Sum([]byte(text))
+	return hex.EncodeToString(sum[:])
 }
 
 // coldDoneMarker names the file the sweep drops once a video is fully
@@ -548,6 +559,22 @@ func (g *Gateway) runColdTranslate(ctx context.Context, videoID string) bool {
 		if body := machineVTT(cues, translations); len(body) > 0 {
 			if _, err := writeMachineVTT(g.mediaRoot, videoID, body); err != nil {
 				g.logger.Warn("cold vtt write", "video", videoID, "error", err)
+			}
+		}
+		// Write the cache again keyed the way the web player reads it: by the
+		// SHA1 of the cue text (narration-cache.ts hashCue), not the raw text
+		// translateLines stores for the server's own narration pass. Without this
+		// the player never finds the sweep's work and retranslates the video from
+		// scratch on open.
+		hashed := make(map[string]string, len(cues))
+		for _, c := range cues {
+			if vi := strings.TrimSpace(translations[c.Text]); vi != "" {
+				hashed[cueHash(c.Text)] = vi
+			}
+		}
+		if len(hashed) > 0 {
+			if err := writeNarrationCache(g.mediaRoot, videoID, partition, hashed); err != nil {
+				g.logger.Warn("cold cache write", "video", videoID, "error", err)
 			}
 		}
 		g.markColdDone(videoID)

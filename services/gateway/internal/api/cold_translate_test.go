@@ -110,6 +110,19 @@ func TestColdTranslatedCountCountsThisVideosCues(t *testing.T) {
 	}
 }
 
+func TestCueHashMatchesBrowserSha1(t *testing.T) {
+	// Standard SHA1 of "abc"; the browser's sha1Hex is the same algorithm over
+	// the UTF-8 bytes, so matching this is matching the player's hashCue.
+	if got := cueHash("abc"); got != "a9993e364706816aba3e25717850c26c9cd0d89d" {
+		t.Fatalf("cueHash not standard SHA1 hex: %q", got)
+	}
+	// A real cue carries Vietnamese-adjacent punctuation; the hash is over the
+	// raw text, no trimming.
+	if cueHash("So, grab a straw bed,") == cueHash("so, grab a straw bed,") {
+		t.Fatal("cueHash should be case-sensitive like the browser")
+	}
+}
+
 func TestColdOutcome(t *testing.T) {
 	cases := []struct {
 		name          string
