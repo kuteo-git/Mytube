@@ -212,6 +212,17 @@ func (r *coldRegistry) setQueued(n int) {
 	r.mu.Unlock()
 }
 
+// dropQueued takes one off the count without logging a finished item — for a
+// video the filename filter counted but that turns out to have nothing to
+// translate (no caption, already Vietnamese), so the count still reaches zero.
+func (r *coldRegistry) dropQueued() {
+	r.mu.Lock()
+	if r.queued > 0 {
+		r.queued--
+	}
+	r.mu.Unlock()
+}
+
 func (r *coldRegistry) sweepRunning(on bool) {
 	r.mu.Lock()
 	r.running = on
@@ -474,7 +485,9 @@ func (g *Gateway) runColdTranslate(ctx context.Context, videoID string) bool {
 		// Nothing to do: no caption yet (ingest fetches those and retries its own
 		// failures — a video simply is not a candidate until its subtitle file
 		// lands), already Vietnamese, or a folder that has gone. Not a service
-		// problem, so the sweep carries on and nothing is logged.
+		// problem, so the sweep carries on and nothing is logged — but the count
+		// drops, since the filename filter had counted it.
+		g.coldTranslate.dropQueued()
 		return true
 	}
 	title := g.coldTitle(ctx, videoID)
