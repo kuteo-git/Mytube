@@ -455,6 +455,13 @@ export const vi: Dictionary = {
     couldNotLoadModels: 'Không tải được danh sách model.',
     testFailed: 'Gọi thử không tới nơi.',
     savedNextBatch: 'Đã lưu. Lượt dịch tới sẽ dùng cái này.',
+    style: 'Giọng dịch',
+    styleHint:
+      'Giọng văn khi dịch. Luật format và thời lượng luôn giữ nguyên. Đổi giọng là dịch lại; đổi về lại thấy giọng cũ.',
+    stylePlaceholder: 'Mô tả giọng, hoặc chọn preset ở trên…',
+    styleStandard: 'Chuẩn',
+    styleFunny: 'Bựa',
+    styleCrude: 'Mặn/Tục',
   },
 
   coldTranslate: {

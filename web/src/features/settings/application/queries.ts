@@ -60,8 +60,12 @@ export function useTranslateConfig() {
 export function useSaveTranslateConfig() {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: (input: { baseUrl: string; model: string; apiKey: string }) =>
-      settingsRepository.saveTranslateConfig(input),
+    mutationFn: (input: {
+      baseUrl: string
+      model: string
+      apiKey: string
+      style: string
+    }) => settingsRepository.saveTranslateConfig(input),
     onSuccess: (saved: TranslateConfig) => {
       client.setQueryData(['translate-config'], saved)
       // The translation cache is partitioned by model, so the player has to be
@@ -214,7 +218,7 @@ export function useTestTranslate() {
   return useMutation<
     TranslateTestResult,
     Error,
-    { baseUrl: string; model: string; apiKey: string }
+    { baseUrl: string; model: string; apiKey: string; style: string }
   >({
     mutationFn: (input) => settingsRepository.testTranslate(input),
   })

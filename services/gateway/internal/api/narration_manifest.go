@@ -343,7 +343,7 @@ func (g *Gateway) runNarration(ctx context.Context, videoID string, gen int, fro
 			g.failNarration(videoID, gen, "no translation model configured")
 			return
 		}
-		partition = "omniroute:" + cfg.Model
+		partition = narrationPartition(cfg.Model, cfg.Style)
 
 		if cached, err := readNarrationCache(g.mediaRoot, videoID, partition); err == nil && cached != nil {
 			translations = cached
@@ -611,6 +611,7 @@ func (g *Gateway) translateLines(
 		"baseUrl": cfg.BaseURL,
 		"model":   cfg.Model,
 		"apiKey":  cfg.APIKey,
+		"style":   cfg.Style,
 	})
 	if err != nil {
 		return err

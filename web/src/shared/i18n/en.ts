@@ -425,6 +425,13 @@ export const en = {
     couldNotLoadModels: 'Could not load the model list.',
     testFailed: 'The test call did not get through.',
     savedNextBatch: 'Saved. The next batch uses it.',
+    style: 'Translation voice',
+    styleHint:
+      'The tone the model translates in. Format and timing rules are kept whatever the voice. Changing it retranslates; switching back finds the earlier voice.',
+    stylePlaceholder: 'Describe the voice, or pick a preset above…',
+    styleStandard: 'Standard',
+    styleFunny: 'Playful',
+    styleCrude: 'Crude',
   },
 
   coldTranslate: {

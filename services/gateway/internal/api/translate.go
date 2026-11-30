@@ -75,6 +75,7 @@ func (g *Gateway) handleTranslateBatch(w http.ResponseWriter, r *http.Request) {
 	body["baseUrl"] = cfg.BaseURL
 	body["model"] = cfg.Model
 	body["apiKey"] = cfg.APIKey
+	body["style"] = cfg.Style
 	merged, _ := json.Marshal(body)
 
 	start := time.Now()

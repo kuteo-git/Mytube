@@ -1316,7 +1316,8 @@ export function Player({
   // and a wait is indistinguishable from work: it reported "Loading subtitles…"
   // against a subtitle file that had loaded minutes earlier.
   useEffect(() => {
-    if (translateConfig) setCachePartition(translateConfig.model ?? '')
+    if (translateConfig)
+      setCachePartition(translateConfig.model ?? '', translateConfig.style ?? '')
   }, [translateConfig])
 
   // The translated track only exists once the file behind it has been written,

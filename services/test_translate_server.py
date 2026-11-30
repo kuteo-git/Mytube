@@ -7,6 +7,7 @@ measurement.
 """
 from translate_server import (
     BATCH_PROMPT,
+    DEFAULT_STYLE,
     CONTEXT_LINES,
     MERGE_FLOOR,
     MERGE_RATIO,
@@ -172,11 +173,16 @@ def test_build_body_tolerates_a_short_slot_list():
 
 
 def test_prompt_states_the_budget_rule_and_the_idiom_rule():
-    # Both were asked for explicitly. A prompt that quietly loses one of them
-    # fails in a way no alignment check can see.
+    # The budget rule is a format rule and stays in BATCH_PROMPT; the idiom rule
+    # is part of the voice and lives in DEFAULT_STYLE, which fills {style} when no
+    # style is configured. A prompt that quietly loses either fails in a way no
+    # alignment check can see.
     assert "[2.4s]" in BATCH_PROMPT
     assert "NEVER drop information" in BATCH_PROMPT
-    assert "idioms" in BATCH_PROMPT.lower()
+    assert "{style}" in BATCH_PROMPT
+    assert "idioms" in DEFAULT_STYLE.lower()
+    # The format rule survives a custom style being substituted in.
+    assert "[2.4s]" in BATCH_PROMPT.format(style="bất kỳ", n=1, ctx="", body="1. x")
 
 
 # ---- the budget must never reach the speakers -------------------------------

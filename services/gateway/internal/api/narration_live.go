@@ -74,7 +74,7 @@ func (g *Gateway) runLiveNarration(
 		g.failNarration(videoID, gen, "no translation model configured")
 		return
 	}
-	partition := "omniroute:" + cfg.Model
+	partition := narrationPartition(cfg.Model, cfg.Style)
 
 	// The cache is read once and then held: a broadcast's lines are new, so
 	// almost nothing will hit — but a rerun of the same words, which live

@@ -57,8 +57,13 @@ let _partitionKnown = false
 let _hasModel = false
 let _partitionWaiters: Array<(hasModel: boolean) => void> = []
 
-export function setCachePartition(model: string) {
-  _partition = model ? `omniroute:${model}` : 'omniroute'
+export function setCachePartition(model: string, style = '') {
+  // Must match the server's narrationPartition (translate_config.go): the style
+  // tags the partition with the first 8 hex of its SHA1, so a change of voice
+  // reads and writes a fresh partition and the old voice's work is still there
+  // on switching back. Empty style is the built-in voice and adds no tag.
+  const tag = style.trim() ? `:${sha1Hex(style).slice(0, 8)}` : ''
+  _partition = model ? `omniroute:${model}${tag}` : 'omniroute'
   _partitionKnown = true
   _hasModel = Boolean(model)
   const waiters = _partitionWaiters

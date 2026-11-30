@@ -109,8 +109,11 @@ func saveColdConfig(path string, cfg coldTranslateConfig) error {
 func (g *Gateway) coldBatchConfig() (cfg translateConfig, partition string) {
 	hot := loadTranslateConfig(g.translateConfigPath())
 	cold := loadColdConfig(g.coldConfigPath())
-	cfg = translateConfig{BaseURL: hot.BaseURL, Model: cold.Model, APIKey: hot.APIKey}
-	return cfg, "omniroute:" + hot.Model
+	// Cold's own model, the hot router and key, and the shared voice — so the
+	// pre-translation reads in the same style, and the partition it fills is the
+	// one the player looks in for that model-and-style.
+	cfg = translateConfig{BaseURL: hot.BaseURL, Model: cold.Model, APIKey: hot.APIKey, Style: hot.Style}
+	return cfg, narrationPartition(hot.Model, hot.Style)
 }
 
 // cueHash is the key the web player stores a cue's translation under: the SHA1

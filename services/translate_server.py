@@ -42,16 +42,25 @@ OMNIROUTE_TIMEOUT = float(os.environ.get("OMNIROUTE_TIMEOUT", "300"))
 # problem to where it can actually be solved: shorter phrasing, not faster
 # speech. Lines with room to spare are translated normally, which is why the
 # budget is stated per line rather than as one blanket instruction to be terse.
-BATCH_PROMPT = """Translate the following English subtitles into Vietnamese.
-
-Rules:
+# The voice the model translates in — the one part of the prompt that is a
+# preference, not a rule. Overridable per batch from the settings so the
+# household can pick a tone (neutral, playful, crude) without touching code; the
+# format and budget rules below are never overridden, or the answer stops
+# parsing.
+DEFAULT_STYLE = """Style:
 - Address the viewer as "bạn". Never "anh", "chị" or "quý vị".
 - Natural spoken Vietnamese. Do not translate word by word.
 - Translate what the line says. Do NOT add ideas, do NOT comment.
 - Keep English technical terms that Vietnamese speakers already use; translate
   ordinary words.
 - Translate idioms, slang and figures of speech by their MEANING, never
-  literally. A literal idiom is worse than a plain paraphrase.
+  literally. A literal idiom is worse than a plain paraphrase."""
+
+BATCH_PROMPT = """Translate the following English subtitles into Vietnamese.
+
+{style}
+
+Format (ALWAYS follow, whatever the style above says):
 - Each line is prefixed with the seconds available to say it, like "[2.4s]".
   Treat it as a budget: the Vietnamese must be short enough to be spoken
   comfortably in that time at a normal pace.
@@ -384,6 +393,7 @@ def omniroute_batch(
     model: str = "",
     api_key: str = "",
     slots: list[float] | None = None,
+    style: str = "",
 ) -> list[str] | None:
     """Translate a batch through the LAN router.
 
@@ -400,6 +410,7 @@ def omniroute_batch(
         ctx = "\nContext (the lines just before these, do NOT translate):\n" + \
               "\n".join(f"- {c}" for c in context) + "\n"
     body = build_body(cues, slots)
+    style_block = style.strip() or DEFAULT_STYLE
     payload = {
         "model": model,
         "stream": False,
@@ -417,7 +428,7 @@ def omniroute_batch(
         "thinking": {"type": "disabled"},
         "messages": [{
             "role": "user",
-            "content": BATCH_PROMPT.format(n=len(cues), ctx=ctx, body=body),
+            "content": BATCH_PROMPT.format(style=style_block, n=len(cues), ctx=ctx, body=body),
         }],
     }
     data = _post_chat(chat_url(base_url), payload, api_key)
@@ -537,11 +548,13 @@ async def translate_batch(req: Request):
     # does not send them gets the plain numbered list and no budget rule.
     slots = list(body.get("slots") or [])
     base_url, model, api_key = resolve_config(body)
+    # The voice; empty falls back to DEFAULT_STYLE inside omniroute_batch.
+    style = str(body.get("style") or "")
 
     t0 = time.perf_counter()
     fell_back = False
 
-    out = omniroute_batch(cues, context, base_url, model, api_key, slots)
+    out = omniroute_batch(cues, context, base_url, model, api_key, slots, style)
     if out is None:
         # The batch could not be trusted. Retry one cue at a time, where there
         # is no ordering left to get wrong.
@@ -559,7 +572,7 @@ async def translate_batch(req: Request):
             # — and without it every pronoun and every bare noun phrase is
             # resolved by guesswork.
             single = omniroute_batch([c], context_for(context, cues, i),
-                                     base_url, model, api_key, one_slot)
+                                     base_url, model, api_key, one_slot, style)
             out.append(single[0] if single else "")
 
     dt = time.perf_counter() - t0
