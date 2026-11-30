@@ -1,3 +1,4 @@
+import re
 """Alignment tests for the batch translation endpoint.
 
 The model is not exercised here. What is exercised is the part that decides
@@ -18,6 +19,7 @@ from translate_server import (
     misaligned,
     openai_content,
     parse_numbered,
+    parse_ordered,
     resolve_config,
     strip_budget,
 )
@@ -223,6 +225,61 @@ def test_strip_budget_leaves_real_numbers_that_are_not_a_budget():
 def test_parse_numbered_strips_the_budget_from_every_line():
     out = parse_numbered("1. [2.4s] một\n2. [1.0s] hai")
     assert out == {1: "một", 2: "hai"}
+
+
+# ---- recovering an answer that labelled lines with the budget ----------------
+
+# gemma2:9b's real answer to a 15-line batch: every line labelled with its time
+# budget instead of its sequence number. parse_numbered reads "13" as the line
+# number, the numbers are not 1..15, and the batch would be refused.
+_GEMMA_BUDGET_LABELLED = """13.7s Trò chơi nếu bạn có đủ xu.
+66.8s Ê, thật hay, tui phải nói thật là tui không ngờ, tui có.
+7.6s Hãy chờ, Chase, bạn đã từng nghĩ đến việc chiến đấu chống lại thế lực tà ác chưa?
+4.5s Chúng ta cần một người chỉ huy, và tui nghĩ bạn có thể làm được.
+3.2s Nghe anh ấy, bạn sẽ làm tốt lắm.
+17.0s Tôi đang kết nối bạn với chỉ huy của chúng ta.
+9.8s Xin chào, Ray, nếu bạn nghe thấy, đây là lúc để mau chóng hành động.
+10.0s Quá tuyệt vời.
+6.9s Bạn có thể nhìn thấy lời thoại của các nhân vật.
+3.5s Rất tuyệt, mình.
+2.0s Cái gì thế?
+5.5s Vỏ cứng, nóng và phá hủy.
+6.9s Được rồi, được rồi, chúng ta bắt đầu thôi.
+2.4s Ok, lần đầu tiên này.
+5.2s Chết mịa, đây là một trận đấu rất thú vị."""
+
+
+def test_parse_numbered_cannot_trust_budget_labels():
+    # The real symptom: the budget's whole part becomes the "line number".
+    parsed = parse_numbered(_GEMMA_BUDGET_LABELLED)
+    assert aligned_or_none(parsed, 15) is None
+
+
+def test_parse_ordered_recovers_budget_labelled_lines():
+    out = parse_ordered(_GEMMA_BUDGET_LABELLED, 15)
+    assert out is not None
+    assert len(out) == 15
+    assert out[0] == "Trò chơi nếu bạn có đủ xu."
+    assert out[7] == "Quá tuyệt vời."
+    assert out[10] == "Cái gì thế?"
+    # No budget survives at the head of any recovered line.
+    assert not any(re.match(r"^\d+[.,]?\d*\s*s\b", line) for line in out)
+
+
+def test_parse_ordered_recovers_plain_numbering_too():
+    assert parse_ordered("1. một\n2. hai\n3. ba", 3) == ["một", "hai", "ba"]
+    assert parse_ordered("1. [2.4s] một\n2. [1.0s] hai", 2) == ["một", "hai"]
+
+
+def test_parse_ordered_skips_a_lead_in_line():
+    # A preamble has no number or budget label, so it is not read as a cue.
+    assert parse_ordered("Bản dịch:\n1. một\n2. hai", 2) == ["một", "hai"]
+
+
+def test_parse_ordered_refuses_a_wrong_count():
+    # A merged or dropped line is not something position can recover.
+    assert parse_ordered("13.7s một\n4.5s hai", 3) is None
+    assert parse_ordered("1. một\n2. hai\n3. ba\n4. bốn", 3) is None
 
 
 # ---- alignment of content, not of count -------------------------------------

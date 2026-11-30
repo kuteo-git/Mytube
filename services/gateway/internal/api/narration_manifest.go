@@ -640,8 +640,17 @@ func (g *Gateway) translateLines(
 			// be an unmounted external disk.
 			g.logger.Warn("narration cache write", "error", err)
 		}
+		return nil
 	}
-	return nil
+
+	// The sidecar answered but nothing usable came back for a batch that asked
+	// for something. The service is up; the translator behind it is not — the LAN
+	// router is down or the model is refusing everything, both of which the
+	// sidecar turns into a 200 of blank lines. Reported as an error so the cold
+	// sweep retries and backs off rather than rewriting an empty track for every
+	// video every minute. Hot narration ignores it, exactly as it ignored the
+	// empty answer before.
+	return fmt.Errorf("translator returned nothing for %d lines", len(wanted))
 }
 
 // slotFor is how long a line has before the next one is due.

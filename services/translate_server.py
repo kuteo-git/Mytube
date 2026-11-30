@@ -147,6 +147,44 @@ def aligned_or_none(parsed: dict[int, str], want: int) -> list[str] | None:
     return [parsed[i] for i in range(1, want + 1)]
 
 
+# A line that opens with a label: a sequence number ("1.") or a time budget
+# ("13.7s" or "[13.7s]"). Only such lines are taken by the ordered recovery
+# below, so a lead-in like "Bản dịch:" is skipped rather than read as a cue.
+_LABELLED_LINE = re.compile(r"^\s*(?:\d+[.)]|\[?\s*\d+(?:[.,]\d+)?\s*s)", re.I)
+
+# Every label a model puts at the head of an answer line, in any run: a sequence
+# number, a bracketed or bare budget, or both ("1. 13.7s …"). Stripped together
+# so the translation is what is left.
+_LINE_LABELS = re.compile(
+    r"^\s*(?:\d+[.)]\s*|\[?\s*\d+(?:[.,]\d+)?\s*s\s*\]?[\s.:)–-]*)+", re.I
+)
+
+
+def parse_ordered(text: str, want: int) -> list[str] | None:
+    """Recover answers by position when the numbering cannot be trusted.
+
+    gemma2:9b (and others) return the right lines in the right order but label
+    each with its time budget instead of its sequence number — "13.7s dịch…"
+    where "1. dịch…" was asked for. parse_numbered then reads the budget's whole
+    part as the line number, the numbers are not 1..n, and the batch is refused.
+
+    The lines are in order, so take them in order: keep only the labelled ones,
+    strip the label (number and/or budget), and require exactly `want` of them.
+    A different count means the model merged, dropped or doubled a line, which is
+    not something position can recover — that falls through to the per-cue retry.
+    """
+    text = re.sub(r"<think>.*?</think>", "", text, flags=re.S)
+    out: list[str] = []
+    for line in text.splitlines():
+        if not line.strip() or not _LABELLED_LINE.match(line):
+            continue
+        body = strip_budget(_LINE_LABELS.sub("", line, count=1))
+        out.append(body)
+    if len(out) != want or any(not b for b in out):
+        return None
+    return out
+
+
 # How much longer than its source a translation may be before the line is read
 # as two cues merged into one.
 #
@@ -379,7 +417,13 @@ def omniroute_batch(
     data = _post_chat(chat_url(base_url), payload, api_key)
     if data is None:
         return None
-    out = aligned_or_none(parse_numbered(openai_content(data)), len(cues))
+    content = openai_content(data)
+    out = aligned_or_none(parse_numbered(content), len(cues))
+    if out is None:
+        # The numbering could not be trusted — e.g. the budget was echoed in
+        # place of the line number. Recover the lines by position before giving
+        # up the whole batch to the per-cue retry.
+        out = parse_ordered(content, len(cues))
     if out is None:
         return None
     # Only a batch can be misaligned. A single cue has no ordering to get wrong,

@@ -107,22 +107,48 @@ func (g *Gateway) coldBatchConfig() translateConfig {
 	return translateConfig{BaseURL: hot.BaseURL, Model: cold.Model, APIKey: hot.APIKey}
 }
 
+// coldDoneMarker names the file the sweep drops once a video is fully
+// translated.
+//
+// Completion is marked by this file, not by the presence of a `.vi-mt.vtt`: the
+// player writes that same track as it translates on open, often a few lines of a
+// video and no more, and keying off it made the sweep skip every video a viewer
+// had half-translated — exactly the ones that still needed finishing. The marker
+// is the sweep's own record, written only when it has translated a whole video.
+const coldDoneMarker = ".cold-translated"
+
 // needsColdTranslate decides, from a video folder's filenames alone, whether the
 // sweep should translate it.
 //
-// Yes only when there is a non-Vietnamese caption to translate (narrationSource
-// reports translate == true) and no machine track has been written yet. A human
+// Yes when there is a non-Vietnamese caption to translate (narrationSource
+// reports translate == true) and the sweep has not already finished it. A human
 // Vietnamese track makes narrationSource pick it and answer translate == false,
-// so "except videos with a human Vietnamese track" falls out of the same call
-// rather than being a second rule that could disagree with it.
+// so "except videos with a human Vietnamese track" falls out of the same call.
+// A half-written machine track does not count as done — only the marker does —
+// so a video the player left part-translated is finished rather than skipped.
 func needsColdTranslate(names []string) bool {
 	for _, n := range names {
-		if strings.HasSuffix(n, machineVTTSuffix) {
+		if n == coldDoneMarker {
 			return false
 		}
 	}
 	source, translate := narrationSource(names)
 	return source != "" && translate
+}
+
+// markColdDone records that the sweep has finished a video, so a later pass
+// skips it. Best effort: MEDIA_ROOT can be an unmounted external disk, and a
+// marker that failed to write only costs a re-translation that the cache makes
+// cheap anyway.
+func (g *Gateway) markColdDone(videoID string) {
+	dir, err := safeVideoDir(g.mediaRoot, videoID)
+	if err != nil {
+		return
+	}
+	stamp := []byte(time.Now().UTC().Format(time.RFC3339) + "\n")
+	if err := os.WriteFile(filepath.Join(dir, coldDoneMarker), stamp, 0o644); err != nil {
+		g.logger.Warn("cold marker write", "video", videoID, "error", err)
+	}
 }
 
 // ---- progress registry ------------------------------------------------------
@@ -348,8 +374,12 @@ func (g *Gateway) coldTitle(ctx context.Context, videoID string) string {
 // runColdTranslate translates one video's subtitles and writes the track.
 //
 // The speaking half of the narration pass is gone; what is left is read, batch,
-// write. The translation cache partition is cold's own model, kept apart from
-// the hot pass's so neither reads the other's wording back as its own.
+// write. It stores into the *hot* model's partition — the one the player reads
+// when a video is opened (`web/.../narration-cache.ts`) — so a video the sweep
+// has translated is found already done rather than retranslated from scratch.
+// Cold generates the lines cheaply with its own model; where they are kept is
+// what the viewer's client actually looks at, so that is the hot partition. A
+// cue the player already translated is kept and only the gaps are filled.
 // Returns whether the translate service stayed reachable, so the sweep can stop
 // and back off on an outage rather than churning the rest of the library.
 func (g *Gateway) runColdTranslate(ctx context.Context, videoID string) bool {
@@ -371,7 +401,10 @@ func (g *Gateway) runColdTranslate(ctx context.Context, videoID string) bool {
 		// outage and let the sweep back off instead of churning the library.
 		return false
 	}
-	partition := "omniroute:" + cfg.Model
+	// The partition the player reads is named after the hot model (see
+	// narration-cache.ts). Cold fills that one — not one named after its own
+	// model — so its work is the work the player finds already done.
+	partition := "omniroute:" + loadTranslateConfig(g.translateConfigPath()).Model
 
 	translations := map[string]string{}
 	if cached, err := readNarrationCache(g.mediaRoot, videoID, partition); err == nil && cached != nil {
@@ -404,12 +437,12 @@ func (g *Gateway) runColdTranslate(ctx context.Context, videoID string) bool {
 		i = end
 	}
 
-	// The track is written only on a pass that reached the service and got at
-	// least one line back. A half-written file would look done to the next sweep
-	// (it skips any video that already has a .vi-mt.vtt) and never be finished, so
-	// leaving none is what makes a transient outage retryable. Cues the model
-	// returned blank are its final word, omitted by machineVTT, and do not hold
-	// the track back.
+	// The track and the done-marker are written only on a pass that reached the
+	// service and got at least one line back. Without the marker the next sweep
+	// finds this video again (needsColdTranslate keys off the marker, not the
+	// track) and resumes from the cache, which is what makes a transient outage
+	// retryable. Cues the model returned blank are its final word, omitted by
+	// machineVTT, and do not hold the marker back.
 	done := coldTranslatedCount(cues, translations)
 	state, writeTrack := coldOutcome(reached, done)
 	if writeTrack {
@@ -418,6 +451,7 @@ func (g *Gateway) runColdTranslate(ctx context.Context, videoID string) bool {
 				g.logger.Warn("cold vtt write", "video", videoID, "error", err)
 			}
 		}
+		g.markColdDone(videoID)
 	}
 	errMsg := ""
 	if !reached {

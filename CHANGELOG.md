@@ -12,33 +12,54 @@ the narration pass does. Opening a video the sweep has reached finds the track
 already there. A human Vietnamese track or a Vietnamese source is skipped by
 filename before any file is read; the hot path, narration on open, is unchanged.
 
-Hot and cold share one router (OmniRoute) and differ only in the model, so
-`translateLines` / `translateInto` now take the config rather than loading the
-hot one. Hot keeps its cloud combo (`sub_translation` → deepseek-v4-flash →
-claude-haiku). Cold routes to a local, free model through Ollama
-(`sub_translation_cold` → gemma2:9b), chosen by benchmark: on the production
-prompt gemma2:9b read Vietnamese best at ~8s a batch of eight, against
-qwen2.5:7b leaking Chinese mid-line, gpt-oss:20b ~4× slower, and gemma2:2b fast
-but mistranslating ("Honestly?" → "Chắc chắn?"). Measured end to end at 3.8s a
-batch through the live sidecar and OmniRoute.
+Hot and cold share one router (OmniRoute). `translateLines` / `translateInto`
+now take the config rather than loading the hot one, so cold can generate the
+lines with a cheaper model — a local, free one through Ollama
+(`sub_translation_cold` → gemma2:9b) — while hot keeps its cloud combo
+(`sub_translation` → deepseek-v4-flash → claude-haiku) for the gaps a viewer
+hits first. **Cold stores into the hot model's cache partition**, the one the
+player reads when a video is opened (`narration-cache.ts`), not one named after
+its own model: a translation kept where the player never looks is retranslated
+from scratch the moment someone opens the video, which is exactly what it was
+meant to save. Cold fills that partition, keeps any line the player already
+translated, and the player then finds the video done rather than translating it
+again.
 
-**gemma2:9b echoes the time budget without its brackets, and it was read aloud.**
-The model drops the `[2.8s]` brackets and leaves `2.8s` at the head of the line,
-which `strip_budget` — written to strip only the bracketed form — did not catch.
-`build_body` always writes the budget with one decimal, so a bracketless
-decimal-second prefix is now stripped too, while a plain `5s` (no decimal) or
-`2.8 triệu` (no s) is left alone.
+**Completion is a marker, not the track file.** The player writes the same
+`*.vi-mt.vtt` as it translates on open, often a handful of a video's lines and no
+more; keying "already done" off that file made the sweep skip every video a
+viewer had half-translated — the ones that most needed finishing. The sweep now
+drops a `.cold-translated` marker only when it has translated a whole video, and
+`needsColdTranslate` reads that. A video the player left part-done is finished
+rather than skipped.
 
-**A cold pass that cannot reach the translator leaves no track, and tries
-again.** The track is written only on a pass that reached the service and got at
-least one line back; a half-written file would look done to the next sweep,
-which skips any video that already has a `*.vi-mt.vtt`, and never be finished. On
-an outage the sweep stops rather than churning every video, and backs off 1 → 5
-→ 15 minutes until the service answers, resuming each video from the translation
-cache it had already filled. Cues the model returns blank are its final word,
-omitted from the track, and do not hold it back. Subtitle fetch is not cold's to
-retry — ingest fetches and retries captions, and a video is simply not a
-candidate until its file lands.
+**Some models label each line with its budget instead of its number, and the
+batch was lost.** gemma2:9b returns the right lines in the right order but writes
+"13.7s dịch…" where "1. dịch…" was asked for; `parse_numbered` then reads `13`
+as the line number, the numbers are not 1..n, and the whole batch was refused to
+the slow per-cue retry (which fails the same way). The sidecar now recovers such
+an answer by position — keep the labelled lines, strip the number and/or budget,
+require exactly n — and only then falls through to per-cue. (`strip_budget` also
+learned the bracketless `2.8s` form the same model leaves mid-line.) This was
+the fault behind distrusting the benchmark: the first pass measured a shortened
+prompt with no context, where gemma kept the format; the real 15-line batches
+with context are where it breaks.
+
+Model choice by benchmark on the production prompt: gemma2:9b read Vietnamese
+best among the local models at ~8s a batch of eight, against qwen2.5:7b leaking
+Chinese mid-line, gpt-oss:20b ~4× slower, and gemma2:2b fast but mistranslating
+("Honestly?" → "Chắc chắn?").
+
+**A cold pass that cannot reach the translator leaves no marker, and tries
+again.** The track and marker are written only on a pass that reached the service
+and got at least one line back; without the marker the next sweep finds the video
+again and resumes from the cache. On an outage — the sidecar down, or the router
+answering a 200 of blank lines because OmniRoute is down or the model refuses
+everything — the sweep stops rather than churning every video, and backs off
+1 → 5 → 15 minutes until the service answers. Cues the model returns blank are
+its final word, omitted from the track, and do not hold the marker back.
+Subtitle fetch is not cold's to retry — ingest fetches and retries captions, and
+a video is simply not a candidate until its file lands.
 
 The settings page gains a Cold translation panel: the model and an on/off
 switch, the video being translated now with a percent bar and its title, and a

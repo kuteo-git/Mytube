@@ -58,7 +58,10 @@ func TestNeedsColdTranslate(t *testing.T) {
 		want  bool
 	}{
 		{"english caption, nothing written", []string{"1080p.mp4.en.vtt"}, true},
-		{"machine track already present", []string{"1080p.mp4.en.vtt", "1080p.mp4" + machineVTTSuffix}, false},
+		// A partial machine track (the player writes it as it translates on open)
+		// does NOT count as done — the sweep finishes it.
+		{"partial machine track, not marked", []string{"1080p.mp4.en.vtt", "1080p.mp4" + machineVTTSuffix}, true},
+		{"cold marker present", []string{"1080p.mp4.en.vtt", "1080p.mp4" + machineVTTSuffix, coldDoneMarker}, false},
 		{"human vietnamese track", []string{"1080p.mp4.vi.vtt"}, false},
 		{"english plus human vietnamese", []string{"1080p.mp4.en.vtt", "1080p.mp4.vi.vtt"}, false},
 		{"no captions at all", []string{"1080p.mp4", "poster.jpg"}, false},
