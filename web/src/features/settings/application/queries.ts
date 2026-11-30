@@ -8,6 +8,8 @@ import {
   type ProxyTestResult,
   type TranslateConfig,
   type TranslateTestResult,
+  type ColdConfig,
+  type ColdStatus,
 } from '@/features/settings/infrastructure/settingsRepository'
 
 /**
@@ -65,6 +67,45 @@ export function useSaveTranslateConfig() {
       // The translation cache is partitioned by model, so the player has to be
       // told the model changed or it would go on reading the old partition.
       void client.invalidateQueries({ queryKey: ['video'] })
+    },
+  })
+}
+
+export function useColdConfig() {
+  return useQuery({
+    queryKey: ['cold-config'],
+    queryFn: () => settingsRepository.getColdConfig(),
+  })
+}
+
+export function useSaveColdConfig() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (input: ColdConfig) => settingsRepository.saveColdConfig(input),
+    onSuccess: (saved: ColdConfig) => {
+      client.setQueryData(['cold-config'], saved)
+    },
+  })
+}
+
+export function useColdStatus() {
+  return useQuery({
+    queryKey: ['cold-status'],
+    queryFn: () => settingsRepository.getColdStatus(),
+    // Poll while a video is in hand; fall quiet when the sweep is idle so the
+    // settings page is not asking twice a second for a list that is not moving.
+    refetchInterval: (query: { state: { data?: ColdStatus } }) =>
+      query.state.data?.current ? 2000 : 10_000,
+    staleTime: 1_000,
+  })
+}
+
+export function useClearColdFinished() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: () => settingsRepository.clearColdFinished(),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ['cold-status'] })
     },
   })
 }

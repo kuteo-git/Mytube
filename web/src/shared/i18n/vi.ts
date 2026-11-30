@@ -457,6 +457,25 @@ export const vi: Dictionary = {
     savedNextBatch: 'Đã lưu. Lượt dịch tới sẽ dùng cái này.',
   },
 
+  coldTranslate: {
+    title: 'Dịch sẵn',
+    description:
+      'Tự dịch phụ đề mọi video mới sang tiếng Việt từ trước, để có sẵn track trước khi ai mở. Dịch nóng, lúc mở video, vẫn giữ nguyên.',
+    enabled: 'Tự dịch video mới',
+    model: 'Model',
+    modelHint:
+      'Một model OmniRoute trỏ về model local. Mặc định sub_translation_cold.',
+    idle: 'Không có video nào chờ dịch.',
+    translating: 'Đang dịch',
+    lines: '{{done}} / {{total}} dòng · {{pct}}%',
+    finishedTitle: 'Đã dịch',
+    clear: 'Xoá danh sách đã xong',
+    stateDone: 'Xong',
+    stateFailed: 'Lỗi',
+    stateSkipped: 'Bỏ qua',
+    saved: 'Đã lưu.',
+  },
+
   upNext: {
     all: 'Tất cả',
     fromChannel: 'Từ {{name}}',

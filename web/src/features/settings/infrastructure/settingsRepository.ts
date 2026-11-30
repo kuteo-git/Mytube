@@ -92,6 +92,32 @@ export interface TranslateTestResult {
   error?: string
 }
 
+/** Cold translation's own settings: which model the sweep uses, and whether it
+ * runs at all. The router and key are the hot config's — one place to point. */
+export interface ColdConfig {
+  model: string
+  enabled: boolean
+}
+
+/** One video in the sweep: being translated now, or finished. */
+export interface ColdItem {
+  videoId: string
+  title: string
+  done: number
+  total: number
+  /** 'translating' | 'done' | 'skipped' | 'failed'. */
+  state: string
+  error?: string
+  /** Unix milliseconds the item finished; 0 while still running. */
+  at: number
+}
+
+export interface ColdStatus {
+  running: boolean
+  current: ColdItem | null
+  finished: ColdItem[]
+}
+
 async function json<T>(resp: Response): Promise<T> {
   if (!resp.ok) throw new Error(await resp.text())
   return (await resp.json()) as T
@@ -215,6 +241,28 @@ export const settingsRepository = {
       body: JSON.stringify(input),
     })
     return json<TranslateTestResult>(r)
+  },
+
+  async getColdConfig(): Promise<ColdConfig> {
+    return json<ColdConfig>(await apiFetch('/api/translate/cold/config'))
+  },
+
+  async saveColdConfig(input: ColdConfig): Promise<ColdConfig> {
+    const r = await apiFetch('/api/translate/cold/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(input),
+    })
+    return json<ColdConfig>(r)
+  },
+
+  async getColdStatus(): Promise<ColdStatus> {
+    return json<ColdStatus>(await apiFetch('/api/translate/cold/status'))
+  },
+
+  async clearColdFinished(): Promise<{ cleared: number }> {
+    const r = await apiFetch('/api/translate/cold/clear', { method: 'POST' })
+    return json<{ cleared: number }>(r)
   },
 
   async getProxyConfig(): Promise<ProxyConfig> {

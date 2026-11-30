@@ -13,6 +13,7 @@ import {
   ListVideo,
   KeyRound,
   SlidersHorizontal,
+  Trash2,
   UserRound,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -22,10 +23,15 @@ import {
   useTestTranslate,
   useTranslateConfig,
   useTranslateModels,
+  useColdConfig,
+  useSaveColdConfig,
+  useColdStatus,
+  useClearColdFinished,
   useTTSConfig,
   useSaveTTSConfig,
   useTestTTS,
 } from '@/features/settings/application/queries'
+import type { ColdItem } from '@/features/settings/infrastructure/settingsRepository'
 import {
   DEFAULT_VOICE,
   MAX_VOICE_LEVEL,
@@ -37,6 +43,7 @@ import { AdvancedSettings } from '@/features/settings/ui/AdvancedSettings'
 import { FeedMixSettings } from '@/features/settings/ui/FeedMixSettings'
 import { usePlayer } from '@/features/watch/application/player-context'
 import { ModelPicker } from '@/features/settings/ui/ModelPicker'
+import { ToggleRow } from '@/features/settings/ui/ToggleRow'
 import { ActionBar } from '@/features/settings/ui/ActionBar'
 import { ProxySettings } from '@/features/settings/ui/ProxySettings'
 
@@ -84,6 +91,7 @@ export function SettingsPage() {
       <FeedMixSettings />
       <NarrationSettings />
       <TranslationSettings />
+      <ColdTranslateSettings />
       <ProxySettings />
       {/* Last, because it is the one section you arrive at having decided to
           change how the ranking behaves rather than what the page contains. */}
@@ -515,6 +523,141 @@ export function TranslationSettings({ headless = false }: { headless?: boolean }
       )}
       {save.isSuccess && !save.isPending && (
         <p className="text-xs text-text-2">{t('translationSettings.savedNextBatch')}</p>
+      )}
+    </SettingsSection>
+  )
+}
+
+/** The progress and log for the background sweep that translates new videos
+ * ahead of play, plus its model and on/off switch. */
+export function ColdTranslateSettings({ headless = false }: { headless?: boolean } = {}) {
+  const { t } = useTranslation()
+  const { data: config } = useColdConfig()
+  const save = useSaveColdConfig()
+  const { data: status } = useColdStatus()
+  const clear = useClearColdFinished()
+
+  const [model, setModel] = useState('')
+  useEffect(() => {
+    if (config) setModel(config.model)
+  }, [config])
+
+  const enabled = config?.enabled ?? true
+  const current = status?.current ?? null
+  const finished = status?.finished ?? []
+
+  const pct = (item: ColdItem) =>
+    item.total > 0 ? Math.round((item.done / item.total) * 100) : 0
+
+  const stateLabel = (state: string) =>
+    state === 'done'
+      ? t('coldTranslate.stateDone')
+      : state === 'failed'
+        ? t('coldTranslate.stateFailed')
+        : t('coldTranslate.stateSkipped')
+
+  return (
+    <SettingsSection
+      headless={headless}
+      icon={<Languages size={18} />}
+      title={t('coldTranslate.title')}
+      description={t('coldTranslate.description')}
+    >
+      <ToggleRow
+        label={t('coldTranslate.enabled')}
+        on={enabled}
+        onChange={(next) => save.mutate({ model: model || config?.model || '', enabled: next })}
+      />
+
+      <SettingRow label={t('coldTranslate.model')} hint={t('coldTranslate.modelHint')}>
+        <input
+          className="min-w-0 flex-1 rounded-lg bg-surface-input px-3 py-2 text-sm outline-none ring-1 ring-line focus:ring-2 focus:ring-ring"
+          value={model}
+          placeholder="sub_translation_cold"
+          aria-label={t('coldTranslate.model')}
+          onChange={(e) => setModel(e.target.value)}
+        />
+      </SettingRow>
+
+      <ActionBar>
+        <button
+          type="button"
+          onClick={() => save.mutate({ model, enabled })}
+          disabled={save.isPending}
+          className="h-11 rounded-lg bg-invert-bg px-5 text-sm font-medium text-invert-text transition-opacity duration-150 ease-out hover:opacity-90 disabled:opacity-50"
+        >
+          {save.isPending ? t('ui.saving') : t('common.save')}
+        </button>
+      </ActionBar>
+      {save.isSuccess && !save.isPending && (
+        <p className="text-xs text-text-2">{t('coldTranslate.saved')}</p>
+      )}
+
+      {/* What the sweep is translating right now: the video, how far through, and
+          the percentage. */}
+      {current ? (
+        <div className="rounded-lg bg-surface-input p-3 text-sm">
+          <p className="truncate font-medium" title={current.title}>
+            {t('coldTranslate.translating')}: {current.title}
+          </p>
+          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface-hover">
+            <div
+              className="h-full rounded-full bg-invert-bg transition-[width] duration-300 ease-out"
+              style={{ width: `${pct(current)}%` }}
+            />
+          </div>
+          <p className="mt-1 text-xs text-text-2">
+            {t('coldTranslate.lines', {
+              done: current.done,
+              total: current.total,
+              pct: pct(current),
+            })}
+          </p>
+        </div>
+      ) : (
+        finished.length === 0 && (
+          <p className="text-xs text-text-2">{t('coldTranslate.idle')}</p>
+        )
+      )}
+
+      {/* A log like the scanner's: the videos already translated, newest first,
+          with a way to clear it once it has been read. */}
+      {finished.length > 0 && (
+        <div className="space-y-2">
+          <div className="flex items-center justify-between">
+            <p className="text-xs font-medium text-text-2">
+              {t('coldTranslate.finishedTitle')}
+            </p>
+            <button
+              type="button"
+              onClick={() => clear.mutate()}
+              disabled={clear.isPending}
+              className="flex items-center gap-1 rounded-lg px-2 py-1 text-xs text-text-2 transition-colors duration-150 ease-out hover:text-text disabled:opacity-50"
+            >
+              <Trash2 size={14} />
+              {t('coldTranslate.clear')}
+            </button>
+          </div>
+          <ul className="divide-y divide-line overflow-hidden rounded-lg bg-surface-input">
+            {finished.map((item) => (
+              <li
+                key={`${item.videoId}-${item.at}`}
+                className="flex items-center justify-between gap-3 px-3 py-2 text-sm"
+              >
+                <span className="min-w-0 flex-1 truncate" title={item.title}>
+                  {item.title}
+                </span>
+                <span
+                  className={
+                    item.state === 'failed' ? 'text-xs text-brand' : 'text-xs text-text-2'
+                  }
+                >
+                  {item.state === 'failed' && item.error ? item.error : stateLabel(item.state)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </SettingsSection>
   )

@@ -427,6 +427,25 @@ export const en = {
     savedNextBatch: 'Saved. The next batch uses it.',
   },
 
+  coldTranslate: {
+    title: 'Cold translation',
+    description:
+      'Translate every new video’s subtitles into Vietnamese ahead of time, so the track is there before anyone opens it. Hot translation, on opening a video, is unchanged.',
+    enabled: 'Translate new videos automatically',
+    model: 'Model',
+    modelHint:
+      'An OmniRoute model that routes to a local model. sub_translation_cold by default.',
+    idle: 'Nothing waiting to translate.',
+    translating: 'Translating',
+    lines: '{{done}} / {{total}} lines · {{pct}}%',
+    finishedTitle: 'Translated',
+    clear: 'Clear finished',
+    stateDone: 'Done',
+    stateFailed: 'Failed',
+    stateSkipped: 'Skipped',
+    saved: 'Saved.',
+  },
+
   upNext: {
     all: 'All',
     fromChannel: 'From {{name}}',
