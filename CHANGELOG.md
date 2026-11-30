@@ -84,6 +84,20 @@ from scratch. `coldSeedTranslations` now recognises both keys, so a hot-finished
 video is seen as done (its marker written) rather than retranslated. This is the
 read half of the cache-key parity the write half already had.
 
+**Cold now reaches videos nobody has opened yet, by fetching their captions.**
+The sweep translated only what was on disk, and a video lands on disk only when
+somebody plays it (the download runs on play) — so "translate new videos before
+anyone opens them" never actually reached the backlog of new uploads from
+followed channels. Each pass now also asks for recent subscription uploads that
+are not on disk and fetches their *subtitles* — not the video — with the same
+ingest fetch a viewer's open triggers, so the ForCaptions proxy applies exactly
+as it does then. Once a caption file lands, the ordinary disk sweep finds the
+video and translates it; a Vietnamese upload keeps its own track and is skipped.
+Trickled (three per pass, each video asked at most once in six hours) because
+every fetch is a request to YouTube and a burst draws the "confirm you're not a
+bot" block the subscription backfill paid to learn about. Media is still fetched
+only on play.
+
 The settings page gains a Cold translation panel: the model and an on/off
 switch, the video being translated now with a percent bar and its title, and a
 log of what has been translated with a Clear button.

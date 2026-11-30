@@ -176,6 +176,20 @@ func TestColdCandidatesSkipsHotActive(t *testing.T) {
 	}
 }
 
+func TestColdPrefetchPickSkipsOnDiskAndSourceless(t *testing.T) {
+	onDisk := map[string]bool{"have": true}
+	cands := []coldPrefetchCand{
+		{id: "new1", sourceURL: "https://y/new1"}, // fetch
+		{id: "have", sourceURL: "https://y/have"}, // already on disk, skip
+		{id: "nosrc", sourceURL: ""},              // nothing to fetch from, skip
+		{id: "new2", sourceURL: "https://y/new2"}, // fetch
+	}
+	got := coldPrefetchPick(cands, func(id string) bool { return onDisk[id] })
+	if len(got) != 2 || got[0].id != "new1" || got[1].id != "new2" {
+		t.Fatalf("expected [new1 new2] in order, got %+v", got)
+	}
+}
+
 func TestColdOutcome(t *testing.T) {
 	cases := []struct {
 		name          string

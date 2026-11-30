@@ -55,6 +55,10 @@ type Gateway struct {
 	// downloadsAsked keeps the player's five-second poll from asking ingest to
 	// schedule the same download twelve times a minute. See ensureDownload.
 	downloadsAsked askedRecently
+	// captionsAsked throttles the cold sweep's caption prefetch, so a recent
+	// upload with no caption to fetch is not re-asked every pass. See
+	// coldPrefetchCaptions.
+	captionsAsked askedRecently
 	// laddersWarmed does the same for the HLS resolve. The player polls this
 	// answer every five seconds while a download is pending, and a warm on each
 	// of those would be twelve requests a minute across a service boundary to

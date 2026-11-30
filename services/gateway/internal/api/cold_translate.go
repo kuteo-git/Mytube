@@ -17,6 +17,8 @@ import (
 	"connectrpc.com/connect"
 
 	catalogv1 "github.com/lucnguyen/local-youtube/gen/go/catalog/v1"
+	ingestv1 "github.com/lucnguyen/local-youtube/gen/go/ingest/v1"
+	recsysv1 "github.com/lucnguyen/local-youtube/gen/go/recsys/v1"
 )
 
 // Cold translation: translate a video's subtitles into Vietnamese the moment it
@@ -420,6 +422,12 @@ func (g *Gateway) RunColdTranslateSweep(ctx context.Context) {
 // transport stops the sweep — there is no point translating the rest against a
 // service that is down — and the caller backs off before the next pass.
 func (g *Gateway) coldTranslateSweepOnce(ctx context.Context) bool {
+	// Pull captions for a few recent uploads that are not on disk yet, so a
+	// later pass has them to translate. Done first, and even when the disk is
+	// caught up, because an idle sweep is exactly when the backlog should be
+	// fetched. Its own requests, independent of whether the translator is up.
+	g.coldPrefetchCaptions(ctx)
+
 	ids := g.coldCandidates()
 	g.coldTranslate.setQueued(len(ids))
 	if len(ids) == 0 {
@@ -526,6 +534,137 @@ func (g *Gateway) coldCandidates() []string {
 		ids[i] = c.id
 	}
 	return ids
+}
+
+// ---- caption prefetch: give the sweep something to translate ----------------
+//
+// A video is only ever on disk because somebody played it — the download runs on
+// play. So without this the sweep could translate only videos that had already
+// been opened, and the backlog a viewer has not reached (new uploads from the
+// channels they follow) sat in the catalogue untranslated until the day each one
+// was opened. The prefetch closes that gap: it fetches the *subtitles* — not the
+// video — for recent subscription uploads that are not on disk, using the very
+// fetch a viewer's open triggers (ingest FetchSubtitles, so the ForCaptions
+// proxy applies exactly as it does then). Once a caption file lands, the ordinary
+// disk sweep finds the video and translates it like any other.
+
+// coldPrefetchPerSweep caps how many captions are fetched in one pass. Each is a
+// request to YouTube, and a scan that turns up a run of new uploads must trickle
+// them rather than fire a burst that draws the "confirm you're not a bot" block
+// the subscription backfill paid to learn about.
+const coldPrefetchPerSweep = 3
+
+// coldRecentWindowHours is how far back a "new" upload counts. Wider than the
+// Missed feed's day because the sweep is catching up a backlog a few at a time,
+// not answering "what is new today".
+const coldRecentWindowHours = 72
+
+// coldPrefetchCooldown keeps a video from being re-fetched every pass. The
+// on-disk check already drops any whose caption has arrived; this bounds the
+// re-asking of one that has no caption to fetch at all.
+const coldPrefetchCooldown = 6 * time.Hour
+
+// coldPrefetchCand is a video the sweep might fetch captions for.
+type coldPrefetchCand struct {
+	id        string
+	sourceURL string
+}
+
+// coldPrefetchPick keeps the videos worth fetching captions for: those with a
+// source to fetch from and no folder on disk yet, in the order given (the
+// ranking's, newest/most-worth first).
+func coldPrefetchPick(cands []coldPrefetchCand, onDisk func(string) bool) []coldPrefetchCand {
+	out := make([]coldPrefetchCand, 0, len(cands))
+	for _, c := range cands {
+		if strings.TrimSpace(c.sourceURL) == "" || onDisk(c.id) {
+			continue
+		}
+		out = append(out, c)
+	}
+	return out
+}
+
+// videoOnDisk reports whether the video has a folder in MEDIA_ROOT — its caption
+// already fetched, or the whole thing downloaded. Either way the prefetch has
+// nothing to do.
+func (g *Gateway) videoOnDisk(videoID string) bool {
+	dir, err := safeVideoDir(g.mediaRoot, videoID)
+	if err != nil {
+		return false
+	}
+	info, err := os.Stat(dir)
+	return err == nil && info.IsDir()
+}
+
+// recentSubscriptionVideos asks for the household's recent subscription uploads,
+// newest first, as (id, source) pairs.
+//
+// Reuses the Missed ranking — "channels you follow posted this and nobody has
+// watched it" is exactly the set worth pre-translating — but with a wider window,
+// because this is a backlog sweep rather than the feed's "today". A read that
+// fails is no candidates, not an error: the sweep tries again next pass.
+func (g *Gateway) recentSubscriptionVideos(ctx context.Context) []coldPrefetchCand {
+	if strings.TrimSpace(g.devUserID) == "" {
+		return nil
+	}
+	ranked, err := g.recsys.GetMissed(ctx, connect.NewRequest(&recsysv1.GetMissedRequest{
+		UserId:      g.devUserID,
+		WithinHours: coldRecentWindowHours,
+		PageSize:    50,
+	}))
+	if err != nil {
+		return nil
+	}
+	ids := make([]string, 0, len(ranked.Msg.GetVideos()))
+	for _, v := range ranked.Msg.GetVideos() {
+		ids = append(ids, v.GetVideoId())
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	vids, err := g.catalog.BatchGetVideos(ctx, connect.NewRequest(&catalogv1.BatchGetVideosRequest{
+		VideoIds: ids,
+	}))
+	if err != nil {
+		return nil
+	}
+	src := make(map[string]string, len(vids.Msg.GetVideos()))
+	for _, v := range vids.Msg.GetVideos() {
+		src[v.GetId()] = v.GetSourceUrl()
+	}
+	// The ranking's order, not the batch's: newest first is what a backlog sweep
+	// wants to reach before the viewer does.
+	out := make([]coldPrefetchCand, 0, len(ids))
+	for _, id := range ids {
+		out = append(out, coldPrefetchCand{id: id, sourceURL: src[id]})
+	}
+	return out
+}
+
+// coldPrefetchCaptions fetches subtitles for a few recent, not-yet-downloaded
+// subscription uploads, so the next sweep has them to translate. Fire-and-forget
+// per video (the ingest fetch returns at once and writes the file in the
+// background); trickled by coldPrefetchPerSweep and the per-video cooldown.
+func (g *Gateway) coldPrefetchCaptions(ctx context.Context) {
+	eligible := coldPrefetchPick(g.recentSubscriptionVideos(ctx), g.videoOnDisk)
+	now := time.Now()
+	fetched := 0
+	for _, c := range eligible {
+		if fetched >= coldPrefetchPerSweep {
+			return
+		}
+		if !g.captionsAsked.claimFor(c.sourceURL, now, coldPrefetchCooldown) {
+			continue
+		}
+		if _, err := g.ingest.FetchSubtitles(ctx, connect.NewRequest(&ingestv1.FetchSubtitlesRequest{
+			Url: c.sourceURL,
+		})); err != nil {
+			g.logger.Warn("cold prefetch subtitles", "video", c.id, "error", err)
+			continue
+		}
+		g.logger.Info("cold prefetch subtitles", "video", c.id)
+		fetched++
+	}
 }
 
 // coldTitle asks the catalog for a video's name, so the log reads as a title

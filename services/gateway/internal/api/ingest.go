@@ -565,12 +565,20 @@ type askedRecently struct {
 }
 
 func (a *askedRecently) claim(url string, now time.Time) bool {
+	return a.claimFor(url, now, submitCooldown)
+}
+
+// claimFor is claim with the cooldown spelled out, for callers that re-ask on a
+// different rhythm — the caption prefetch asks at most once in hours, not once a
+// minute, because a video with no caption to fetch would otherwise be re-asked
+// every pass.
+func (a *askedRecently) claimFor(url string, now time.Time, cooldown time.Duration) bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if a.when == nil {
 		a.when = map[string]time.Time{}
 	}
-	if last, found := a.when[url]; found && now.Sub(last) < submitCooldown {
+	if last, found := a.when[url]; found && now.Sub(last) < cooldown {
 		return false
 	}
 	// Swept here rather than on a timer: a household watches a handful of
@@ -578,7 +586,7 @@ func (a *askedRecently) claim(url string, now time.Time) bool {
 	// leak however slow.
 	if len(a.when) > 256 {
 		for k, t := range a.when {
-			if now.Sub(t) >= submitCooldown {
+			if now.Sub(t) >= cooldown {
 				delete(a.when, k)
 			}
 		}
