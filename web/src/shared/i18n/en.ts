@@ -435,7 +435,6 @@ export const en = {
     model: 'Model',
     modelHint:
       'An OmniRoute model that routes to a local model. sub_translation_cold by default.',
-    idle: 'Nothing waiting to translate.',
     needed: '{{count}} videos to translate',
     caughtUp: 'All videos translated',
     translating: 'Translating',

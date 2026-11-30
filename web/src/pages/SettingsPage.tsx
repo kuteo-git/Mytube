@@ -601,8 +601,8 @@ export function ColdTranslateSettings({ headless = false }: { headless?: boolean
       </p>
 
       {/* What the sweep is translating right now: the video, how far through, and
-          the percentage. */}
-      {current ? (
+          the percentage. The count line above already states the idle case. */}
+      {current && (
         <div className="rounded-lg bg-surface-input p-3 text-sm">
           <p className="truncate font-medium" title={current.title}>
             {t('coldTranslate.translating')}: {current.title}
@@ -621,10 +621,6 @@ export function ColdTranslateSettings({ headless = false }: { headless?: boolean
             })}
           </p>
         </div>
-      ) : (
-        finished.length === 0 && (
-          <p className="text-xs text-text-2">{t('coldTranslate.idle')}</p>
-        )
       )}
 
       {/* A log like the scanner's: the videos already translated, newest first,
