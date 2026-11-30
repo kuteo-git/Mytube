@@ -249,7 +249,6 @@ func (g *Gateway) coldTranslateSweepOnce(ctx context.Context) {
 	if len(ids) == 0 {
 		return
 	}
-	titles := g.titlesFor(ctx, ids)
 
 	g.coldTranslate.sweepRunning(true)
 	defer g.coldTranslate.sweepRunning(false)
@@ -258,7 +257,7 @@ func (g *Gateway) coldTranslateSweepOnce(ctx context.Context) {
 		if ctx.Err() != nil {
 			return
 		}
-		g.runColdTranslate(ctx, id, titles[id])
+		g.runColdTranslate(ctx, id)
 	}
 }
 
@@ -296,26 +295,27 @@ func (g *Gateway) coldCandidates() []string {
 	return ids
 }
 
-// titlesFor asks the catalog for the videos' names, so the log reads as titles
-// rather than ids. A lookup that fails leaves a video titled by its id, which is
-// still enough to recognise it by.
-func (g *Gateway) titlesFor(ctx context.Context, ids []string) map[string]string {
-	titles := map[string]string{}
-	if len(ids) == 0 {
-		return titles
-	}
+// coldTitle asks the catalog for a video's name, so the log reads as a title
+// rather than an id.
+//
+// Asked per video, when the video's turn comes, rather than for the whole sweep
+// up front: the sweep's first pass can run before the catalog service has
+// finished starting, and a lookup that failed for the batch would leave every
+// video in that pass titled by its id. By its turn the catalog is up. A lookup
+// that still fails leaves the id, which is enough to recognise it by.
+func (g *Gateway) coldTitle(ctx context.Context, videoID string) string {
 	resp, err := g.catalog.BatchGetVideos(ctx, connect.NewRequest(&catalogv1.BatchGetVideosRequest{
-		VideoIds: ids,
+		VideoIds: []string{videoID},
 	}))
 	if err != nil {
-		return titles
+		return videoID
 	}
 	for _, v := range resp.Msg.GetVideos() {
-		if v.GetTitle() != "" {
-			titles[v.GetId()] = v.GetTitle()
+		if v.GetId() == videoID && v.GetTitle() != "" {
+			return v.GetTitle()
 		}
 	}
-	return titles
+	return videoID
 }
 
 // runColdTranslate translates one video's subtitles and writes the track.
@@ -323,18 +323,16 @@ func (g *Gateway) titlesFor(ctx context.Context, ids []string) map[string]string
 // The speaking half of the narration pass is gone; what is left is read, batch,
 // write. The translation cache partition is cold's own model, kept apart from
 // the hot pass's so neither reads the other's wording back as its own.
-func (g *Gateway) runColdTranslate(ctx context.Context, videoID, title string) {
-	if title == "" {
-		title = videoID
-	}
-
+func (g *Gateway) runColdTranslate(ctx context.Context, videoID string) {
 	cues, translate, err := g.narrationCues(videoID)
 	if err != nil || !translate || len(cues) == 0 {
 		// Nothing to do: no caption, already Vietnamese, or a folder that has
 		// gone. Not logged in the finished list — only work the sweep actually
-		// did belongs there.
+		// did belongs there, and the title lookup is spent only on a video that
+		// is about to be translated.
 		return
 	}
+	title := g.coldTitle(ctx, videoID)
 
 	cfg := g.coldBatchConfig()
 	if strings.TrimSpace(cfg.Model) == "" || strings.TrimSpace(cfg.BaseURL) == "" {
