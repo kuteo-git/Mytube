@@ -65,6 +65,16 @@ The settings page gains a Cold translation panel: the model and an on/off
 switch, the video being translated now with a percent bar and its title, and a
 log of what has been translated with a Clear button.
 
+**Captions with no punctuation break before a new clause, not just at a pause.**
+Automatic captions carry no `. , ? !`, so the splitter ended a clause only at a
+0.7s pause in speech or the 40-word ceiling — and fast, continuous commentary
+(gaming especially) pauses rarely, so cues ran on for ten-plus seconds and broke
+mid-clause where the speaker happened to breathe. A clause now also ends before a
+subordinating conjunction ("...guide them home | if we have a satellite"), once
+the clause so far is at least `minClauseBefore` words. Subordinating only —
+coordinating ones (and, but, so) and fillers (now, well, okay) join as often as
+they open. Shared by the hot and cold passes, so both read better.
+
 ## 0.1.9 — 2026-11-11
 
 **A video narrated from the phone, the TV or a speaker offers its Vietnamese

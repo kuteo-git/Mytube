@@ -339,6 +339,53 @@ func TestForceSplitLetsANearbySentenceFinish(t *testing.T) {
 	}
 }
 
+func TestStartsClause(t *testing.T) {
+	for _, w := range []string{"if", "BECAUSE", "when", "while", "since", "until"} {
+		if !startsClause(w) {
+			t.Errorf("%q should be a clause starter", w)
+		}
+	}
+	// Coordinating conjunctions and fillers join as often as they open, so they
+	// are not break points.
+	for _, w := range []string{"satellite", "the", "and", "but", "so", "now", "guide"} {
+		if startsClause(w) {
+			t.Errorf("%q should not be a clause starter", w)
+		}
+	}
+}
+
+// With no punctuation, a clause also ends before a word that opens a new one, so
+// continuous speech does not run on to the next pause or the 40-word ceiling.
+// Measured on gaming commentary: "...a satellite on board if we have one..."
+// stayed one long cue before.
+func TestBareTrackBreaksBeforeAClauseStarter(t *testing.T) {
+	words := strings.Fields("there is a satellite on board if we have one we can guide them home")
+	pieces := make([]piece, len(words))
+	for i, w := range words {
+		// 0.3s apart, below pauseSeconds, so only the clause-starter rule can break.
+		pieces[i] = piece{start: float64(i) * 0.3, end: float64(i)*0.3 + 0.3, text: w}
+	}
+	cues := groupIntoClauses(pieces, true)
+	if len(cues) < 2 {
+		t.Fatalf("expected a break before 'if', got %d cue(s): %+v", len(cues), cues)
+	}
+	if !strings.HasPrefix(cues[1].Text, "if ") {
+		t.Errorf("second clause should start at 'if': %q", cues[1].Text)
+	}
+}
+
+// A clause starter does not break a clause that is still too short.
+func TestClauseStarterNeedsEnoughWordsFirst(t *testing.T) {
+	words := strings.Fields("okay because we go") // "because" after only two words
+	pieces := make([]piece, len(words))
+	for i, w := range words {
+		pieces[i] = piece{start: float64(i) * 0.3, end: float64(i)*0.3 + 0.3, text: w}
+	}
+	if cues := groupIntoClauses(pieces, true); len(cues) != 1 {
+		t.Fatalf("a too-short clause should not split at a starter: %+v", cues)
+	}
+}
+
 // Automatic captions with no punctuation at all.
 //
 // testdata/narration-bare-asr.en.vtt is the first minute of t_YyrMV7SuE, copied
@@ -482,10 +529,12 @@ func TestPauseEndsAClauseOnlyWhereTheTrackHasNoPunctuation(t *testing.T) {
 }
 
 func TestBareCaptionsWithNoPauseStillCutAtTheCeiling(t *testing.T) {
-	// Words from the fixture, said at an even 0.25s: no pause anywhere.
+	// Words from the fixture, said at an even 0.25s: no pause anywhere, and no
+	// clause starter (the fixture's "because" is replaced with "so", which is
+	// not one) — so the 40-word ceiling is the only boundary left to test.
 	words := strings.Fields("like the new one is any man that says they're a woman immediately " +
 		"you must address him as a woman and i'm progressive i'm like all right but " +
-		"they should have to pass a test first because women have skills men don't " +
+		"they should have to pass a test first so women have skills men don't " +
 		"have you can't")
 	if len(words) != 45 {
 		t.Fatalf("test has %d words, want 45", len(words))

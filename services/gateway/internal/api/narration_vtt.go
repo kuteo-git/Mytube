@@ -444,9 +444,37 @@ func pauseBefore(last, next piece) float64 {
 	return next.start - last.end
 }
 
+// clauseStarters are words that, in speech with no punctuation, open a new
+// clause. Breaking before one (once the clause so far is long enough) puts a
+// boundary where grammar would have written a comma or full stop the ASR never
+// did — so continuous speech is not left to run on to the next pause or the
+// 40-word ceiling, which land mid-clause.
+//
+// Subordinating conjunctions only, on purpose. These start a dependent clause
+// that stands as its own thought ("...guide them home | if we have a satellite").
+// Coordinating ones (and, but, so, or) and discourse fillers (now, well, okay)
+// join as often as they open, and breaking before every one of them fragments a
+// sentence more than it helps.
+var clauseStarters = map[string]bool{
+	"if": true, "because": true, "when": true, "while": true, "unless": true,
+	"although": true, "though": true, "since": true, "whereas": true,
+	"before": true, "after": true, "until": true,
+}
+
+// startsClause reports whether a piece's first word is one of those.
+func startsClause(text string) bool {
+	fields := strings.Fields(stripBrackets(text))
+	if len(fields) == 0 {
+		return false
+	}
+	first := strings.ToLower(strings.Trim(fields[0], ".,!?;:\"'()"))
+	return clauseStarters[first]
+}
+
 // groupIntoClauses cuts pieces into clauses at punctuation and at the
 // forceSplitWords ceiling. When bare is set, the track has no punctuation, and a
-// pause of pauseSeconds ends a clause too, once it holds minClauseBefore words.
+// pause of pauseSeconds — or a word that opens a new clause — ends a clause too,
+// once it holds minClauseBefore words.
 func groupIntoClauses(pieces []piece, bare bool) []vttCue {
 	b := &clauseBuilder{}
 
@@ -459,10 +487,13 @@ func groupIntoClauses(pieces []piece, bare bool) []vttCue {
 			continue
 		}
 
-		// Measured from the last piece kept, so the time a skipped [Applause]
-		// took counts as the pause it was.
-		if bare && len(b.buf) > 0 && pauseBefore(b.buf[len(b.buf)-1], p) >= pauseSeconds &&
-			len(strings.Fields(b.joined())) >= minClauseBefore {
+		// A clause ends before this piece when the speaker paused long enough, or
+		// when the piece opens a new clause ("if", "but", "because"...) — either
+		// is a boundary the ASR did not mark. The pause is measured from the last
+		// piece kept, so the time a skipped [Applause] took counts as the pause it
+		// was. Both wait until the clause so far is long enough to stand alone.
+		if bare && len(b.buf) > 0 && len(strings.Fields(b.joined())) >= minClauseBefore &&
+			(pauseBefore(b.buf[len(b.buf)-1], p) >= pauseSeconds || startsClause(p.text)) {
 			b.emit(len([]rune(b.joined())))
 		}
 		b.buf = append(b.buf, p)
