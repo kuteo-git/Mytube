@@ -100,12 +100,15 @@ func saveColdConfig(path string, cfg coldTranslateConfig) error {
 	})
 }
 
-// coldBatchConfig is the translateConfig a cold batch is sent with: the hot
-// config's router and key, under cold's own model.
-func (g *Gateway) coldBatchConfig() translateConfig {
+// coldBatchConfig is what a cold batch is sent with and where it is stored: the
+// hot config's router and key under cold's own model, and the hot model's cache
+// partition — the one the player reads (narration-cache.ts) — so the sweep's
+// work is found already done rather than retranslated on open.
+func (g *Gateway) coldBatchConfig() (cfg translateConfig, partition string) {
 	hot := loadTranslateConfig(g.translateConfigPath())
 	cold := loadColdConfig(g.coldConfigPath())
-	return translateConfig{BaseURL: hot.BaseURL, Model: cold.Model, APIKey: hot.APIKey}
+	cfg = translateConfig{BaseURL: hot.BaseURL, Model: cold.Model, APIKey: hot.APIKey}
+	return cfg, "omniroute:" + hot.Model
 }
 
 // coldDoneMarker names the file the sweep drops once a video is fully
@@ -209,17 +212,6 @@ func newColdRegistry() *coldRegistry {
 func (r *coldRegistry) setQueued(n int) {
 	r.mu.Lock()
 	r.queued = n
-	r.mu.Unlock()
-}
-
-// dropQueued takes one off the count without logging a finished item — for a
-// video the filename filter counted but that turns out to have nothing to
-// translate (no caption, already Vietnamese), so the count still reaches zero.
-func (r *coldRegistry) dropQueued() {
-	r.mu.Lock()
-	if r.queued > 0 {
-		r.queued--
-	}
 	r.mu.Unlock()
 }
 
@@ -490,30 +482,28 @@ func (g *Gateway) coldTitle(ctx context.Context, videoID string) string {
 // Returns whether the translate service stayed reachable, so the sweep can stop
 // and back off on an outage rather than churning the rest of the library.
 func (g *Gateway) runColdTranslate(ctx context.Context, videoID string) bool {
-	cues, translate, err := g.narrationCues(videoID)
-	if err != nil || !translate || len(cues) == 0 {
-		// Nothing to do: no caption yet (ingest fetches those and retries its own
-		// failures — a video simply is not a candidate until its subtitle file
-		// lands), already Vietnamese, or a folder that has gone. Not a service
-		// problem, so the sweep carries on and nothing is logged — but the count
-		// drops, since the filename filter had counted it.
-		g.coldTranslate.dropQueued()
-		return true
-	}
-	title := g.coldTitle(ctx, videoID)
-
-	cfg := g.coldBatchConfig()
+	cfg, partition := g.coldBatchConfig()
 	if strings.TrimSpace(cfg.Model) == "" || strings.TrimSpace(cfg.BaseURL) == "" {
-		g.coldTranslate.begin(videoID, title, len(cues))
-		g.coldTranslate.finish("failed", "no translation model configured")
 		// A missing config fails every video the same way, so treat it like an
 		// outage and let the sweep back off instead of churning the library.
+		g.logger.Warn("cold translate: no translation model configured")
 		return false
 	}
-	// The partition the player reads is named after the hot model (see
-	// narration-cache.ts). Cold fills that one — not one named after its own
-	// model — so its work is the work the player finds already done.
-	partition := "omniroute:" + loadTranslateConfig(g.translateConfigPath()).Model
+
+	cues, translate, err := g.narrationCues(videoID)
+	if err != nil {
+		// No folder, or a caption file that has gone — a transient race, not a
+		// service problem. Left uncounted and unmarked; the next scan re-reads it.
+		return true
+	}
+	if !translate || len(cues) == 0 {
+		// Nothing to translate, ever: already Vietnamese, or an empty caption.
+		// Marked done so the sweep does not read and re-count it every pass.
+		g.markColdDone(videoID)
+		return true
+	}
+
+	title := g.coldTitle(ctx, videoID)
 
 	translations := map[string]string{}
 	if cached, err := readNarrationCache(g.mediaRoot, videoID, partition); err == nil && cached != nil {
@@ -606,11 +596,7 @@ func coldTranslatedCount(cues []vttCue, translations map[string]string) int {
 // ---- handlers ---------------------------------------------------------------
 
 func (g *Gateway) handleGetColdConfig(w http.ResponseWriter, _ *http.Request) {
-	cfg := loadColdConfig(g.coldConfigPath())
-	writeJSON(w, http.StatusOK, map[string]any{
-		"model":   cfg.Model,
-		"enabled": cfg.Enabled,
-	})
+	writeJSON(w, http.StatusOK, loadColdConfig(g.coldConfigPath()))
 }
 
 func (g *Gateway) handleSaveColdConfig(w http.ResponseWriter, r *http.Request) {
@@ -630,7 +616,7 @@ func (g *Gateway) handleSaveColdConfig(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	g.logger.Info("cold config saved", "model", cfg.Model, "enabled", cfg.Enabled)
-	writeJSON(w, http.StatusOK, map[string]any{"model": cfg.Model, "enabled": cfg.Enabled})
+	writeJSON(w, http.StatusOK, cfg)
 }
 
 func (g *Gateway) handleColdStatus(w http.ResponseWriter, _ *http.Request) {

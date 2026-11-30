@@ -105,8 +105,7 @@ export interface ColdItem {
   title: string
   done: number
   total: number
-  /** 'translating' | 'done' | 'skipped' | 'failed'. */
-  state: string
+  state: 'translating' | 'done' | 'skipped' | 'failed'
   error?: string
   /** Unix milliseconds the item finished; 0 while still running. */
   at: number

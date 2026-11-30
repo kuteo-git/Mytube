@@ -550,12 +550,13 @@ export function ColdTranslateSettings({ headless = false }: { headless?: boolean
   const pct = (item: ColdItem) =>
     item.total > 0 ? Math.round((item.done / item.total) * 100) : 0
 
-  const stateLabel = (state: string) =>
-    state === 'done'
-      ? t('coldTranslate.stateDone')
-      : state === 'failed'
-        ? t('coldTranslate.stateFailed')
-        : t('coldTranslate.stateSkipped')
+  const stateLabel = (state: ColdItem['state']) => {
+    const labels: Partial<Record<ColdItem['state'], string>> = {
+      done: t('coldTranslate.stateDone'),
+      failed: t('coldTranslate.stateFailed'),
+    }
+    return labels[state] ?? t('coldTranslate.stateSkipped')
+  }
 
   return (
     <SettingsSection
@@ -567,7 +568,7 @@ export function ColdTranslateSettings({ headless = false }: { headless?: boolean
       <ToggleRow
         label={t('coldTranslate.enabled')}
         on={enabled}
-        onChange={(next) => save.mutate({ model: model || config?.model || '', enabled: next })}
+        onChange={(next) => save.mutate({ model: config?.model ?? '', enabled: next })}
       />
 
       <SettingRow label={t('coldTranslate.model')} hint={t('coldTranslate.modelHint')}>

@@ -118,6 +118,12 @@ def strip_budget(line: str) -> str:
 
 # ---- answer parsing ---------------------------------------------------------
 
+def _strip_think(text: str) -> str:
+    """Drop a reasoning model's <think> block, which may hold numbered lines of
+    its own that would be mistaken for translations."""
+    return re.sub(r"<think>.*?</think>", "", text, flags=re.S)
+
+
 def parse_numbered(text: str) -> dict[int, str]:
     """Pull "<n>. <text>" lines out of a model answer.
 
@@ -126,7 +132,7 @@ def parse_numbered(text: str) -> dict[int, str]:
     matters is whether every requested number came back, which aligned_or_none
     decides.
     """
-    text = re.sub(r"<think>.*?</think>", "", text, flags=re.S)
+    text = _strip_think(text)
     out: dict[int, str] = {}
     for num, body in re.findall(r"^\s*(\d+)[.)]\s*(.+)$", text, flags=re.M):
         out[int(num)] = strip_budget(body)
@@ -173,7 +179,7 @@ def parse_ordered(text: str, want: int) -> list[str] | None:
     A different count means the model merged, dropped or doubled a line, which is
     not something position can recover — that falls through to the per-cue retry.
     """
-    text = re.sub(r"<think>.*?</think>", "", text, flags=re.S)
+    text = _strip_think(text)
     out: list[str] = []
     for line in text.splitlines():
         if not line.strip() or not _LABELLED_LINE.match(line):

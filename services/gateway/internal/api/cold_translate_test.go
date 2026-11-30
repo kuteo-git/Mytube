@@ -59,13 +59,17 @@ func TestColdBatchConfigUsesHotRouterColdModel(t *testing.T) {
 		t.Fatalf("cold save: %v", err)
 	}
 
-	got := g.coldBatchConfig()
+	got, partition := g.coldBatchConfig()
 	// Router and key are the hot config's; only the model is cold's own.
 	if got.BaseURL != "http://router:1" || got.APIKey != "sk-hotkey01" {
 		t.Fatalf("router/key not inherited from hot: %+v", got)
 	}
 	if got.Model != "sub_translation_cold" {
 		t.Fatalf("cold model not used: %q", got.Model)
+	}
+	// The partition is the hot model's — the one the player reads.
+	if partition != "omniroute:sub_translation" {
+		t.Fatalf("partition should be the hot model's: %q", partition)
 	}
 }
 
