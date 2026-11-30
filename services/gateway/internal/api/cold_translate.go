@@ -307,6 +307,12 @@ func (g *Gateway) coldTranslateSweepOnce(ctx context.Context) bool {
 		if ctx.Err() != nil {
 			return true
 		}
+		// Re-read the switch between videos. A sweep walks thousands of videos,
+		// so without this, turning cold off would not take effect until the whole
+		// library had been worked through.
+		if !loadColdConfig(g.coldConfigPath()).Enabled {
+			return true
+		}
 		if !g.runColdTranslate(ctx, id) {
 			return false
 		}
