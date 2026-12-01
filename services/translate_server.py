@@ -18,6 +18,7 @@ import urllib.request
 
 import uvicorn
 from fastapi import FastAPI, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
@@ -554,7 +555,13 @@ async def translate_batch(req: Request):
     t0 = time.perf_counter()
     fell_back = False
 
-    out = omniroute_batch(cues, context, base_url, model, api_key, slots, style)
+    # omniroute_batch is a blocking urllib call. Called directly, it would hold
+    # uvicorn's single event loop for the whole request, so a cold sweep batch
+    # (slow, on Ollama) would stall a viewer's hot batch (on the cloud model)
+    # behind it — the two would serialize despite being different backends. The
+    # threadpool lets hot and cold run at the same time.
+    out = await run_in_threadpool(
+        omniroute_batch, cues, context, base_url, model, api_key, slots, style)
     if out is None:
         # The batch could not be trusted. Retry one cue at a time, where there
         # is no ordering left to get wrong.
@@ -571,8 +578,9 @@ async def translate_batch(req: Request):
             # translate" and is not counted, so it cannot reintroduce the shift
             # — and without it every pronoun and every bare noun phrase is
             # resolved by guesswork.
-            single = omniroute_batch([c], context_for(context, cues, i),
-                                     base_url, model, api_key, one_slot, style)
+            single = await run_in_threadpool(
+                omniroute_batch, [c], context_for(context, cues, i),
+                base_url, model, api_key, one_slot, style)
             out.append(single[0] if single else "")
 
     dt = time.perf_counter() - t0

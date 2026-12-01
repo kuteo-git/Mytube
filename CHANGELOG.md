@@ -22,6 +22,18 @@ account's second — deduped. A channel anyone here follows gets its new uploads
 pre-translated, and no one account's backlog crowds the others out of the
 per-sweep prefetch budget.
 
+**Cold and hot translate at the same time again.** Both the background sweep and
+a viewer's on-open pass post to the one translation sidecar (`:8005`). Its
+`/translate/batch` is an `async` handler that was calling the blocking
+`omniroute_batch` (a synchronous `urllib` request to OmniRoute) directly, which
+holds uvicorn's single event loop for the whole request. A cold batch runs on
+Ollama and takes 20-some seconds; while it held the loop, a viewer's hot batch —
+on the cloud model, ~1.5s of its own — waited behind it, so cold grinding the
+backlog made opening a video feel stalled. The handler now offloads each
+omniroute call with `run_in_threadpool`, so the event loop stays free and the two
+run concurrently: measured, a hot batch returns in ~1.3s while a 24s cold batch
+is in flight, where it used to block for the cold batch's full length.
+
 **New videos are translated into Vietnamese before anyone opens them.**
 Translation used to run only when a video was narrated — the first viewer waited
 through it, and a video nobody narrated never got a Vietnamese track. A
