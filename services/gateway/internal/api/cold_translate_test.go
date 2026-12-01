@@ -1,10 +1,19 @@
 package api
 
 import (
+	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
+
+	"connectrpc.com/connect"
+
+	catalogv1 "github.com/lucnguyen/local-youtube/gen/go/catalog/v1"
+	"github.com/lucnguyen/local-youtube/gen/go/catalog/v1/catalogv1connect"
+	recsysv1 "github.com/lucnguyen/local-youtube/gen/go/recsys/v1"
+	"github.com/lucnguyen/local-youtube/gen/go/recsys/v1/recsysv1connect"
 )
 
 func TestColdMoreUrgentPrefersFresher(t *testing.T) {
@@ -21,6 +30,41 @@ func TestColdMoreUrgentPrefersFresher(t *testing.T) {
 	b := coldCandidate{id: "bbb", mod: time.Unix(1000, 0)}
 	if !coldMoreUrgent(a, b) || coldMoreUrgent(b, a) {
 		t.Fatal("ties should order by id")
+	}
+}
+
+func TestColdMoreUrgentShortBeforeLong(t *testing.T) {
+	// A fresh long video still waits behind a stale short one.
+	freshLong := coldCandidate{id: "long", mod: time.Unix(5000, 0), long: true}
+	staleShort := coldCandidate{id: "short", mod: time.Unix(1000, 0), long: false}
+	if !coldMoreUrgent(staleShort, freshLong) {
+		t.Fatal("a short video should come before a long one even when older")
+	}
+	if coldMoreUrgent(freshLong, staleShort) {
+		t.Fatal("a long video should not jump ahead of a short one")
+	}
+	// Within the long group, fresher still wins.
+	newLong := coldCandidate{id: "a", mod: time.Unix(2000, 0), long: true}
+	oldLong := coldCandidate{id: "b", mod: time.Unix(1000, 0), long: true}
+	if !coldMoreUrgent(newLong, oldLong) {
+		t.Fatal("among long videos the fresher one comes first")
+	}
+}
+
+func TestColdVideoSecondsReadsLastCueFromTail(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "x.en.vtt")
+	// Last cue past 40 min, with trailing cue settings to strip.
+	vtt := "WEBVTT\n\n00:00:00.000 --> 00:00:02.000\nhi\n\n" +
+		"00:41:10.500 --> 00:41:15.000 align:start position:0%\nbye\n"
+	if err := os.WriteFile(path, []byte(vtt), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := coldVideoSeconds(path), 41.0*60+15.0; got != want {
+		t.Fatalf("coldVideoSeconds = %v, want %v", got, want)
+	}
+	if got := coldVideoSeconds(filepath.Join(dir, "missing.vtt")); got != 0 {
+		t.Fatalf("a missing file should size as short (0), got %v", got)
 	}
 }
 
@@ -305,5 +349,65 @@ func TestColdRegistryStopClearsCurrent(t *testing.T) {
 	snap := r.snapshot()
 	if snap.Running || snap.Current != nil {
 		t.Fatalf("a stopped sweep shows nothing in hand: %+v", snap)
+	}
+}
+
+// --- multi-account caption prefetch ---------------------------------------
+
+type fakeRecsys struct {
+	recsysv1connect.RecommendationServiceClient
+	missed map[string][]string // user id -> video ids its Missed feed returns
+}
+
+func (f *fakeRecsys) GetMissed(_ context.Context, req *connect.Request[recsysv1.GetMissedRequest]) (*connect.Response[recsysv1.GetMissedResponse], error) {
+	var vids []*recsysv1.RankedVideo
+	for _, id := range f.missed[req.Msg.GetUserId()] {
+		vids = append(vids, &recsysv1.RankedVideo{VideoId: id})
+	}
+	return connect.NewResponse(&recsysv1.GetMissedResponse{Videos: vids}), nil
+}
+
+type fakeCatalog struct {
+	catalogv1connect.CatalogServiceClient
+}
+
+func (f *fakeCatalog) BatchGetVideos(_ context.Context, req *connect.Request[catalogv1.BatchGetVideosRequest]) (*connect.Response[catalogv1.BatchGetVideosResponse], error) {
+	var vids []*catalogv1.Video
+	for _, id := range req.Msg.GetVideoIds() {
+		vids = append(vids, &catalogv1.Video{Id: id, SourceUrl: "https://yt/" + id})
+	}
+	return connect.NewResponse(&catalogv1.BatchGetVideosResponse{Videos: vids}), nil
+}
+
+func TestRecentSubscriptionVideosUnionsEveryProfile(t *testing.T) {
+	dir := t.TempDir()
+	profiles := `[{"id":"u_a","name":"A"},{"id":"u_b","name":"B"},{"id":"u_c","name":"C"}]`
+	if err := os.WriteFile(filepath.Join(dir, "profiles.json"), []byte(profiles), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	g := &Gateway{
+		configDir: dir,
+		logger:    discardLogger(),
+		recsys: &fakeRecsys{missed: map[string][]string{
+			"u_a": {"v1", "v2"},
+			"u_b": {"v2", "v3"}, // v2 also in u_a's feed: must not repeat
+			"u_c": {"v4"},
+		}},
+		catalog: &fakeCatalog{},
+	}
+
+	out := g.recentSubscriptionVideos(context.Background())
+	var got []string
+	for _, c := range out {
+		got = append(got, c.id)
+		if c.sourceURL == "" {
+			t.Errorf("candidate %s carries no source url", c.id)
+		}
+	}
+	// Round-robin across accounts: each one's freshest first (v1,v2,v4 — v2 is
+	// u_a's, so u_b's duplicate is skipped), then the next column (v3). Every
+	// account is represented before any account's second upload, and no repeats.
+	if want := "v1,v2,v4,v3"; strings.Join(got, ",") != want {
+		t.Fatalf("round-robin union = %v, want %s", got, want)
 	}
 }

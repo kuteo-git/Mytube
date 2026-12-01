@@ -5,6 +5,8 @@ import (
 	"crypto/sha1"
 	"encoding/hex"
 	"encoding/json"
+	"io"
+	"math"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -454,29 +456,83 @@ func (g *Gateway) coldTranslateSweepOnce(ctx context.Context) bool {
 	return true
 }
 
-// coldCandidate is a video the sweep could translate, with when its folder last
-// changed — used to translate the freshest ones first.
+// coldLongVideoSeconds is the length above which a video waits until the shorter
+// ones are done. The sweep translates one video at a time, so a long one (a
+// 40-minute talk runs well over a thousand cues) translated first holds the line
+// for the better part of an hour while short videos — the ones a viewer is more
+// likely to open next — sit untranslated behind it. Long videos are not skipped,
+// only moved to the back.
+const coldLongVideoSeconds = 40 * 60
+
+// coldCandidate is a video the sweep could translate: when its folder last
+// changed, and whether it is a long video — the two facts that order the sweep.
 type coldCandidate struct {
-	id  string
-	mod time.Time
+	id   string
+	mod  time.Time
+	long bool
 }
 
-// coldMoreUrgent orders candidates for the sweep: the more recently the folder
-// changed comes first.
+// coldMoreUrgent orders candidates for the sweep: short videos before long ones,
+// then within each group the more recently the folder changed comes first.
 //
 // A folder's mtime moves when a video is downloaded (a new video) and when a
 // viewer's hot pass writes a track into it (a just-watched one), so one cheap
 // filesystem fact serves both "new" and "recently watched" without asking the
 // catalog per sweep. The id breaks ties so the order is stable.
 func coldMoreUrgent(a, b coldCandidate) bool {
+	if a.long != b.long {
+		return !a.long // a short video (long == false) is more urgent
+	}
 	if !a.mod.Equal(b.mod) {
 		return a.mod.After(b.mod)
 	}
 	return a.id < b.id
 }
 
-// coldCandidates lists the videos that still want a Vietnamese track, freshest
-// first.
+// coldVideoSeconds returns the end time of the source track's last cue, used to
+// size a video for sweep ordering. It reads only the file's tail — the last cue
+// sits at EOF — so a long video is not fully read every sweep. A read that fails
+// sizes the video as short (0), which at worst translates it a little sooner,
+// never drops it.
+func coldVideoSeconds(path string) float64 {
+	f, err := os.Open(path)
+	if err != nil {
+		return 0
+	}
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil {
+		return 0
+	}
+	const tail = 8 << 10
+	if info.Size() > tail {
+		if _, err := f.Seek(info.Size()-tail, io.SeekStart); err != nil {
+			return 0
+		}
+	}
+	buf, err := io.ReadAll(f)
+	if err != nil {
+		return 0
+	}
+	last := 0.0
+	for _, line := range strings.Split(string(buf), "\n") {
+		i := strings.Index(line, "-->")
+		if i < 0 {
+			continue
+		}
+		end := strings.TrimSpace(line[i+len("-->"):])
+		if sp := strings.IndexByte(end, ' '); sp >= 0 {
+			end = end[:sp] // drop cue settings like "align:start position:0%"
+		}
+		if s := parseVTTTime(end); !math.IsNaN(s) && s > last {
+			last = s
+		}
+	}
+	return last
+}
+
+// coldCandidates lists the videos that still want a Vietnamese track, ordered
+// for the sweep: short videos first (freshest among them), long ones last.
 //
 // MEDIA_ROOT can be an external disk that is not mounted (CLAUDE.md §8.1), so a
 // read that fails is an empty library, not an error worth logging on every
@@ -526,7 +582,11 @@ func (g *Gateway) coldCandidates() []string {
 		if g.hotActive(videoID) {
 			continue
 		}
-		cands = append(cands, coldCandidate{id: videoID, mod: mod})
+		long := false
+		if src, _ := narrationSource(names); src != "" {
+			long = coldVideoSeconds(filepath.Join(g.mediaRoot, videoID, src)) >= coldLongVideoSeconds
+		}
+		cands = append(cands, coldCandidate{id: videoID, mod: mod, long: long})
 	}
 	sort.Slice(cands, func(i, j int) bool { return coldMoreUrgent(cands[i], cands[j]) })
 	ids := make([]string, len(cands))
@@ -603,25 +663,64 @@ func (g *Gateway) videoOnDisk(videoID string) bool {
 // watched it" is exactly the set worth pre-translating — but with a wider window,
 // because this is a backlog sweep rather than the feed's "today". A read that
 // fails is no candidates, not an error: the sweep tries again next pass.
+//
+// Every profile's feed, not just the dev user's: a video is one file on one disk
+// and its Vietnamese track is shared by all accounts (§2 is one household), so a
+// new upload is worth pre-translating if anyone here follows the channel.
+//
+// The feeds are interleaved round-robin — each account's freshest, then each
+// account's second, and so on — not concatenated, so no one account's backlog
+// crowds the others out of the per-sweep prefetch budget. First-seen wins, so a
+// video several people follow is fetched once, at its earliest position.
 func (g *Gateway) recentSubscriptionVideos(ctx context.Context) []coldPrefetchCand {
-	if strings.TrimSpace(g.devUserID) == "" {
-		return nil
+	profilesMu.Lock()
+	profiles := g.loadProfiles()
+	profilesMu.Unlock()
+
+	feeds := make([][]string, 0, len(profiles))
+	for _, p := range profiles {
+		if strings.TrimSpace(p.ID) == "" {
+			continue
+		}
+		ranked, err := g.recsys.GetMissed(ctx, connect.NewRequest(&recsysv1.GetMissedRequest{
+			UserId:      p.ID,
+			WithinHours: coldRecentWindowHours,
+			PageSize:    50,
+		}))
+		if err != nil {
+			continue
+		}
+		feed := make([]string, 0, len(ranked.Msg.GetVideos()))
+		for _, v := range ranked.Msg.GetVideos() {
+			if id := v.GetVideoId(); id != "" {
+				feed = append(feed, id)
+			}
+		}
+		feeds = append(feeds, feed)
 	}
-	ranked, err := g.recsys.GetMissed(ctx, connect.NewRequest(&recsysv1.GetMissedRequest{
-		UserId:      g.devUserID,
-		WithinHours: coldRecentWindowHours,
-		PageSize:    50,
-	}))
-	if err != nil {
-		return nil
-	}
-	ids := make([]string, 0, len(ranked.Msg.GetVideos()))
-	for _, v := range ranked.Msg.GetVideos() {
-		ids = append(ids, v.GetVideoId())
+
+	var ids []string
+	seen := make(map[string]bool)
+	for col := 0; ; col++ {
+		drained := true
+		for _, feed := range feeds {
+			if col >= len(feed) {
+				continue
+			}
+			drained = false
+			if id := feed[col]; !seen[id] {
+				seen[id] = true
+				ids = append(ids, id)
+			}
+		}
+		if drained {
+			break
+		}
 	}
 	if len(ids) == 0 {
 		return nil
 	}
+	g.logger.Info("cold prefetch union", "profiles", len(feeds), "videos", len(ids))
 	vids, err := g.catalog.BatchGetVideos(ctx, connect.NewRequest(&catalogv1.BatchGetVideosRequest{
 		VideoIds: ids,
 	}))

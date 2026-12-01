@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+**Short videos are translated first; long ones wait for the end.** The sweep
+translates one video at a time, so a 40-minute talk (well over a thousand cues)
+picked up first held the line for the better part of an hour while short videos a
+viewer was more likely to open next sat untranslated behind it. `coldCandidates`
+now orders short videos ahead of long ones (≥ 40 minutes, `coldLongVideoSeconds`),
+keeping freshest-first within each group; a long video is moved to the back, never
+skipped. Length is read from the source track's last cue, and only the file's tail
+is read, so sizing a long video does not cost a full read every sweep.
+
+**Pre-translation now covers every profile, not just the dev user.** The caption
+prefetch pulled its backlog from one account's Missed feed (`DEV_USER_ID`), so a
+new upload from a channel only another household member followed was never
+fetched ahead of time and waited to be translated until someone opened it. A
+video is one file on one disk and its Vietnamese track is shared by all accounts
+(§2 is one household), so `recentSubscriptionVideos` now interleaves every
+profile's Missed feed round-robin — each account's freshest upload before any
+account's second — deduped. A channel anyone here follows gets its new uploads
+pre-translated, and no one account's backlog crowds the others out of the
+per-sweep prefetch budget.
+
 **New videos are translated into Vietnamese before anyone opens them.**
 Translation used to run only when a video was narrated — the first viewer waited
 through it, and a video nobody narrated never got a Vietnamese track. A
