@@ -2,6 +2,8 @@ package api
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -409,5 +411,377 @@ func TestRecentSubscriptionVideosUnionsEveryProfile(t *testing.T) {
 	// account is represented before any account's second upload, and no repeats.
 	if want := "v1,v2,v4,v3"; strings.Join(got, ",") != want {
 		t.Fatalf("round-robin union = %v, want %s", got, want)
+	}
+}
+
+// --- QA: sizing a video from its source track's tail ------------------------
+
+// qaVTTTime renders seconds as a yt-dlp style hh:mm:ss.mmm timestamp.
+func qaVTTTime(sec float64) string {
+	total := int(sec)
+	ms := int((sec - float64(total)) * 1000)
+	return fmt.Sprintf("%02d:%02d:%02d.%03d", total/3600, (total%3600)/60, total%60, ms)
+}
+
+// writeVTT writes a track of n filler cues one second apart, each with text of
+// the given padding, followed by a final cue ending at lastEnd.
+func writeVTT(t *testing.T, path string, n, pad int, lastEnd float64) {
+	t.Helper()
+	var b strings.Builder
+	b.WriteString("WEBVTT\nKind: captions\nLanguage: en\n\n")
+	for i := 0; i < n; i++ {
+		fmt.Fprintf(&b, "%s --> %s\nline %d %s\n\n",
+			qaVTTTime(float64(i)), qaVTTTime(float64(i)+1), i, strings.Repeat("x", pad))
+	}
+	fmt.Fprintf(&b, "%s --> %s align:start position:0%%\nthe end\n", qaVTTTime(lastEnd-2), qaVTTTime(lastEnd))
+	if err := os.WriteFile(path, []byte(b.String()), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestColdVideoSecondsLargeFileReturnsFinalCueNotAnEarlierOne(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "big.en.vtt")
+	// Filler ends at ~600s, the real last cue at 2500s. The file is far past 8KB,
+	// so the head's cues are out of the window and only the tail may decide.
+	writeVTT(t, path, 600, 30, 2500)
+	if info, _ := os.Stat(path); info.Size() <= 8<<10 {
+		t.Fatalf("fixture must exceed the 8KB window, is %d bytes", info.Size())
+	}
+	if got := coldVideoSeconds(path); got != 2500 {
+		t.Fatalf("coldVideoSeconds = %v, want 2500 (the last cue, not an earlier one)", got)
+	}
+}
+
+func TestColdVideoSecondsIsRightAtEveryTailAlignment(t *testing.T) {
+	// The window starts at an arbitrary byte, so its first line is usually a cut
+	// fragment. Vary the text width so the cut lands in every position of a cue
+	// block, including inside a timing line; the answer must not move.
+	dir := t.TempDir()
+	for pad := 0; pad < 60; pad++ {
+		path := filepath.Join(dir, fmt.Sprintf("p%d.vtt", pad))
+		writeVTT(t, path, 400, pad, 3000)
+		if got := coldVideoSeconds(path); got != 3000 {
+			t.Fatalf("pad %d: coldVideoSeconds = %v, want 3000", pad, got)
+		}
+	}
+}
+
+func TestColdVideoSecondsFileExactlyAtTheWindowEdge(t *testing.T) {
+	// Sizes 8191..8194 straddle the "seek only when larger than 8KB" branch.
+	dir := t.TempDir()
+	head := "WEBVTT\n\n00:00:00.000 --> 00:00:01.000\n"
+	tailCue := "\n00:41:10.000 --> 00:41:15.000\nend\n"
+	for _, size := range []int{8<<10 - 1, 8 << 10, 8<<10 + 1, 8<<10 + 2} {
+		pad := size - len(head) - len(tailCue)
+		body := head + strings.Repeat("a", pad-1) + "\n" + tailCue
+		// Keep the padding on its own line so it is text, not a timing line.
+		body = body[:size]
+		path := filepath.Join(dir, fmt.Sprintf("e%d.vtt", size))
+		if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if got := coldVideoSeconds(path); got != 41*60+15 {
+			t.Fatalf("size %d: coldVideoSeconds = %v, want %v", size, got, 41*60+15)
+		}
+	}
+}
+
+func TestColdVideoSecondsStripsCueSettingsAndLineEndings(t *testing.T) {
+	dir := t.TempDir()
+	cases := []struct {
+		name, vtt string
+		want      float64
+	}{
+		{"settings", "WEBVTT\n\n00:41:10.000 --> 00:41:15.000 align:start position:0%\nx\n", 2475},
+		{"crlf", "WEBVTT\r\n\r\n00:41:10.000 --> 00:41:15.000\r\nx\r\n", 2475},
+		{"crlf with settings", "WEBVTT\r\n\r\n00:41:10.000 --> 00:41:15.000 align:start\r\nx\r\n", 2475},
+		{"tab before settings", "WEBVTT\n\n00:41:10.000 --> 00:41:15.000\talign:start\nx\n", 2475},
+		{"no trailing newline", "WEBVTT\n\n00:00:01.000 --> 00:00:09.250", 9.25},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			p := filepath.Join(dir, strings.ReplaceAll(c.name, " ", "_")+".vtt")
+			if err := os.WriteFile(p, []byte(c.vtt), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if got := coldVideoSeconds(p); got != c.want {
+				t.Fatalf("coldVideoSeconds = %v, want %v", got, c.want)
+			}
+		})
+	}
+}
+
+func TestColdVideoSecondsIgnoresArrowInSubtitleText(t *testing.T) {
+	// A speaker's text can contain "-->" (a diagram, an arrow). It is not a
+	// timing line and must neither raise nor zero the answer.
+	p := filepath.Join(t.TempDir(), "arrow.vtt")
+	vtt := "WEBVTT\n\n00:10:00.000 --> 00:10:05.000\nsend a --> b then c --> d\n\n" +
+		"00:10:06.000 --> 00:10:09.000\n-->\n\n" +
+		"00:10:10.000 --> 00:10:12.500\nuse x --> to point\n"
+	if err := os.WriteFile(p, []byte(vtt), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := coldVideoSeconds(p); got != 612.5 {
+		t.Fatalf("coldVideoSeconds = %v, want 612.5", got)
+	}
+}
+
+func TestColdVideoSecondsUnreadableSizesAsShort(t *testing.T) {
+	dir := t.TempDir()
+	empty := filepath.Join(dir, "empty.vtt")
+	if err := os.WriteFile(empty, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	headerOnly := filepath.Join(dir, "header.vtt")
+	if err := os.WriteFile(headerOnly, []byte("WEBVTT\n\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for name, p := range map[string]string{
+		"empty file":  empty,
+		"header only": headerOnly,
+		"missing":     filepath.Join(dir, "nope.vtt"),
+		"a directory": dir,
+	} {
+		if got := coldVideoSeconds(p); got != 0 {
+			t.Errorf("%s: coldVideoSeconds = %v, want 0", name, got)
+		}
+	}
+}
+
+func TestColdVideoSecondsCueBlockLargerThanWindowUndersizes(t *testing.T) {
+	// Accepted tradeoff, pinned so a change to it is deliberate: when the last
+	// cue's text alone is longer than the 8KB window, its timing line is outside
+	// the window, so the video is sized short (0) and is translated early rather
+	// than skipped. Real caption cues are a few hundred bytes, so this needs a
+	// pathological track.
+	p := filepath.Join(t.TempDir(), "huge.vtt")
+	vtt := "WEBVTT\n\n00:45:00.000 --> 00:45:05.000\n" + strings.Repeat("blah ", 4000) + "\n"
+	if err := os.WriteFile(p, []byte(vtt), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := coldVideoSeconds(p); got != 0 {
+		t.Fatalf("a timing line outside the window sizes as short (0), got %v", got)
+	}
+}
+
+func TestColdCandidatesPutsLongVideosLastByTheirTrackLength(t *testing.T) {
+	root := t.TempDir()
+	base := time.Now().Add(-time.Hour)
+	mk := func(id string, lastEnd float64, age time.Duration) {
+		dir := filepath.Join(root, id)
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		writeVTT(t, filepath.Join(dir, "1080p.mp4.en.vtt"), 300, 20, lastEnd)
+		mt := base.Add(age)
+		if err := os.Chtimes(dir, mt, mt); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Folder age: larger is fresher. The two long videos are the freshest.
+	mk("shortOld", 300, 1*time.Minute)
+	mk("shortNew", 600, 2*time.Minute)
+	mk("justUnder", 40*60-1, 3*time.Minute) // 39:59 is still short
+	mk("exactlyLong", 40*60, 4*time.Minute) // the boundary is long (>=)
+	mk("longNew", 90*60, 5*time.Minute)
+
+	g := &Gateway{
+		mediaRoot: root, configDir: t.TempDir(),
+		hot: newHotActivity(), narration: newNarrationRegistry(),
+	}
+	got := strings.Join(g.coldCandidates(), ",")
+	want := "justUnder,shortNew,shortOld,longNew,exactlyLong"
+	if got != want {
+		t.Fatalf("sweep order = %s, want %s", got, want)
+	}
+}
+
+func TestColdCandidatesKeepsALongVideoWithNoReadableTrackSizeAsShort(t *testing.T) {
+	// A source track that cannot be sized is queued as short, never dropped.
+	root := t.TempDir()
+	dir := filepath.Join(root, "vid")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "1080p.mp4.en.vtt"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	g := &Gateway{
+		mediaRoot: root, configDir: t.TempDir(),
+		hot: newHotActivity(), narration: newNarrationRegistry(),
+	}
+	if ids := g.coldCandidates(); len(ids) != 1 || ids[0] != "vid" {
+		t.Fatalf("an unsizable video must still be a candidate, got %v", ids)
+	}
+}
+
+// --- QA: the household-wide caption prefetch union --------------------------
+
+// flakyRecsys serves each profile's feed, fails for the ids in fail, and
+// records which accounts were asked.
+type flakyRecsys struct {
+	fakeRecsys
+	fail  map[string]bool
+	asked []string
+}
+
+func (f *flakyRecsys) GetMissed(ctx context.Context, req *connect.Request[recsysv1.GetMissedRequest]) (*connect.Response[recsysv1.GetMissedResponse], error) {
+	f.asked = append(f.asked, req.Msg.GetUserId())
+	if f.fail[req.Msg.GetUserId()] {
+		return nil, connect.NewError(connect.CodeUnavailable, errors.New("recsys down"))
+	}
+	return f.fakeRecsys.GetMissed(ctx, req)
+}
+
+// recordingCatalog remembers the ids it was asked for.
+type recordingCatalog struct {
+	fakeCatalog
+	asked  []string
+	called bool
+}
+
+func (r *recordingCatalog) BatchGetVideos(ctx context.Context, req *connect.Request[catalogv1.BatchGetVideosRequest]) (*connect.Response[catalogv1.BatchGetVideosResponse], error) {
+	r.called = true
+	r.asked = append(r.asked, req.Msg.GetVideoIds()...)
+	return r.fakeCatalog.BatchGetVideos(ctx, req)
+}
+
+func unionGateway(t *testing.T, profilesJSON string, recsys recsysv1connect.RecommendationServiceClient, cat catalogv1connect.CatalogServiceClient) *Gateway {
+	t.Helper()
+	dir := t.TempDir()
+	if profilesJSON != "" {
+		if err := os.WriteFile(filepath.Join(dir, "profiles.json"), []byte(profilesJSON), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return &Gateway{configDir: dir, logger: discardLogger(), recsys: recsys, catalog: cat}
+}
+
+func candIDs(c []coldPrefetchCand) string {
+	out := make([]string, len(c))
+	for i, x := range c {
+		out[i] = x.id
+	}
+	return strings.Join(out, ",")
+}
+
+const threeProfiles = `[{"id":"u_a","name":"A"},{"id":"u_b","name":"B"},{"id":"u_c","name":"C"}]`
+
+func TestRecentSubscriptionVideosStrictRoundRobinOverUnevenFeeds(t *testing.T) {
+	// One account with a deep backlog must not push the others past the budget:
+	// the order is column by column, A[0] B[0] C[0] A[1] B[1] C[1] ...
+	g := unionGateway(t, threeProfiles, &fakeRecsys{missed: map[string][]string{
+		"u_a": {"a1", "a2", "a3", "a4", "a5"},
+		"u_b": {"b1"},
+		"u_c": {"c1", "c2"},
+	}}, &fakeCatalog{})
+	got := candIDs(g.recentSubscriptionVideos(context.Background()))
+	if want := "a1,b1,c1,a2,c2,a3,a4,a5"; got != want {
+		t.Fatalf("order = %s, want %s", got, want)
+	}
+}
+
+func TestRecentSubscriptionVideosSharedVideoKeepsItsEarliestPosition(t *testing.T) {
+	// "s" is A's second but B's first. First-seen wins, scanning column by
+	// column, so it lands at B's slot (column 0) rather than A's (column 1).
+	g := unionGateway(t, threeProfiles, &fakeRecsys{missed: map[string][]string{
+		"u_a": {"a1", "s"},
+		"u_b": {"s", "b2"},
+		"u_c": {"c1", "s"},
+	}}, &fakeCatalog{})
+	got := candIDs(g.recentSubscriptionVideos(context.Background()))
+	if want := "a1,s,c1,b2"; got != want {
+		t.Fatalf("order = %s, want %s", got, want)
+	}
+}
+
+func TestRecentSubscriptionVideosSkipsAFailingProfileOnly(t *testing.T) {
+	rs := &flakyRecsys{
+		fakeRecsys: fakeRecsys{missed: map[string][]string{
+			"u_a": {"a1", "a2"}, "u_b": {"b1"}, "u_c": {"c1"},
+		}},
+		fail: map[string]bool{"u_b": true},
+	}
+	g := unionGateway(t, threeProfiles, rs, &fakeCatalog{})
+	got := candIDs(g.recentSubscriptionVideos(context.Background()))
+	if want := "a1,c1,a2"; got != want {
+		t.Fatalf("order = %s, want %s (B failed, the others still contribute)", got, want)
+	}
+	if len(rs.asked) != 3 {
+		t.Fatalf("every profile should be asked once, asked %v", rs.asked)
+	}
+}
+
+func TestRecentSubscriptionVideosEveryProfileFailingIsNoCandidates(t *testing.T) {
+	cat := &recordingCatalog{}
+	rs := &flakyRecsys{fail: map[string]bool{"u_a": true, "u_b": true, "u_c": true}}
+	g := unionGateway(t, threeProfiles, rs, cat)
+	if out := g.recentSubscriptionVideos(context.Background()); out != nil {
+		t.Fatalf("want nil, got %v", candIDs(out))
+	}
+	if cat.called {
+		t.Fatal("with nothing to look up the catalog must not be asked")
+	}
+}
+
+func TestRecentSubscriptionVideosAllEmptyFeedsIsNilWithoutACatalogCall(t *testing.T) {
+	cat := &recordingCatalog{}
+	g := unionGateway(t, threeProfiles, &fakeRecsys{missed: map[string][]string{}}, cat)
+	if out := g.recentSubscriptionVideos(context.Background()); out != nil {
+		t.Fatalf("want nil, got %v", candIDs(out))
+	}
+	if cat.called {
+		t.Fatal("empty feeds must not reach the catalog")
+	}
+}
+
+func TestRecentSubscriptionVideosSkipsBlankProfileIDsAndBlankVideoIDs(t *testing.T) {
+	cat := &recordingCatalog{}
+	rs := &flakyRecsys{fakeRecsys: fakeRecsys{missed: map[string][]string{
+		"u_a": {"", "a1"}, // a ranked row with no id is not a candidate
+		"":    {"ghost"},
+		"  ":  {"ghost2"},
+	}}}
+	profiles := `[{"id":"","name":"Nobody"},{"id":"  ","name":"Blank"},{"id":"u_a","name":"A"}]`
+	g := unionGateway(t, profiles, rs, cat)
+	got := candIDs(g.recentSubscriptionVideos(context.Background()))
+	if got != "a1" {
+		t.Fatalf("order = %q, want only a1", got)
+	}
+	for _, id := range rs.asked {
+		if strings.TrimSpace(id) == "" {
+			t.Fatalf("a blank profile id was sent to recsys: %q", id)
+		}
+	}
+	for _, id := range cat.asked {
+		if id == "" || strings.HasPrefix(id, "ghost") {
+			t.Fatalf("catalog was asked for %q", id)
+		}
+	}
+}
+
+func TestRecentSubscriptionVideosWithoutProfilesFileUsesTheDevUser(t *testing.T) {
+	// A household that predates profiles has one user id holding all history;
+	// that account's feed is still pre-translated.
+	g := unionGateway(t, "", &fakeRecsys{missed: map[string][]string{"u_dev": {"d1", "d2"}}}, &fakeCatalog{})
+	g.devUserID = "u_dev"
+	if got := candIDs(g.recentSubscriptionVideos(context.Background())); got != "d1,d2" {
+		t.Fatalf("order = %q, want d1,d2", got)
+	}
+	// And with no dev user either, there is nobody to ask.
+	g2 := unionGateway(t, "", &fakeRecsys{missed: map[string][]string{"": {"ghost"}}}, &fakeCatalog{})
+	if out := g2.recentSubscriptionVideos(context.Background()); out != nil {
+		t.Fatalf("no profiles and no dev user must be nil, got %v", candIDs(out))
+	}
+}
+
+func TestRecentSubscriptionVideosCandidateCarriesItsOwnSourceURL(t *testing.T) {
+	g := unionGateway(t, threeProfiles, &fakeRecsys{missed: map[string][]string{
+		"u_a": {"a1"}, "u_b": {"b1"},
+	}}, &fakeCatalog{})
+	for _, c := range g.recentSubscriptionVideos(context.Background()) {
+		if want := "https://yt/" + c.id; c.sourceURL != want {
+			t.Fatalf("%s source = %q, want %q", c.id, c.sourceURL, want)
+		}
 	}
 }

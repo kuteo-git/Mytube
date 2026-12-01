@@ -526,3 +526,194 @@ def test_the_retry_keeps_the_context(monkeypatch):
     assert calls[1] == (["a"], ["x", "y", "z"])             # then one at a time
     assert calls[2] == (["b"], ["y", "z", "a"])
     assert calls[3] == (["c"], ["z", "a", "b"])
+
+
+# ---- the event loop is not held by a slow batch --------------------------------
+#
+# omniroute_batch is blocking (urllib). The handler offloads it to a thread so a
+# slow cold batch on one backend cannot stall a hot batch on another. The fakes
+# below block the calling thread exactly as urllib would. The assertions use
+# thread rendezvous, not wall-clock thresholds, so they do not flake: a handler
+# that ran the call on the event loop makes the rendezvous time out instead.
+
+RENDEZVOUS_TIMEOUT = 3.0
+
+
+class _Req:
+    def __init__(self, cues):
+        self._body = {"cues": cues}
+
+    async def json(self):
+        return self._body
+
+
+def _decode(resp):
+    import json as _json
+
+    return _json.loads(resp.body)
+
+
+def test_two_batches_in_flight_overlap(monkeypatch):
+    """A cold batch and a hot batch are inside omniroute_batch at the same time.
+
+    Each fake waits at a two-party barrier. Only if both calls are running
+    concurrently does either get through; serialised on one thread the first one
+    waits out the timeout and the barrier breaks.
+    """
+    import asyncio
+    import threading
+
+    import translate_server
+
+    barrier = threading.Barrier(2, timeout=RENDEZVOUS_TIMEOUT)
+    outcomes = {}
+
+    def fake(cues, *a, **k):
+        try:
+            barrier.wait()
+            outcomes[cues[0]] = "met"
+        except threading.BrokenBarrierError:
+            outcomes[cues[0]] = "serialised"
+        return [f"vi:{c}" for c in cues]
+
+    monkeypatch.setattr(translate_server, "omniroute_batch", fake)
+
+    async def both():
+        return await asyncio.gather(
+            translate_server.translate_batch(_Req(["cold"])),
+            translate_server.translate_batch(_Req(["hot"])),
+        )
+
+    cold, hot = asyncio.run(both())
+
+    assert outcomes == {"cold": "met", "hot": "met"}
+    assert _decode(cold)["translations"] == ["vi:cold"]
+    assert _decode(hot)["translations"] == ["vi:hot"]
+
+
+def test_a_fast_batch_returns_while_a_slow_one_is_still_running(monkeypatch):
+    """The hot batch finishes before the cold one is released.
+
+    The cold fake blocks until the hot fake runs. If the cold call held the event
+    loop, the hot handler would never start and cold would time out unreleased.
+    """
+    import asyncio
+    import threading
+
+    import translate_server
+
+    hot_done = threading.Event()
+    cold_saw_hot_finish = []
+
+    def fake(cues, *a, **k):
+        if cues == ["cold"]:
+            cold_saw_hot_finish.append(hot_done.wait(RENDEZVOUS_TIMEOUT))
+        else:
+            hot_done.set()
+        return [f"vi:{c}" for c in cues]
+
+    monkeypatch.setattr(translate_server, "omniroute_batch", fake)
+
+    async def both():
+        # The cold request is sent first, as in production.
+        cold = asyncio.ensure_future(translate_server.translate_batch(_Req(["cold"])))
+        await asyncio.sleep(0.05)
+        hot = await translate_server.translate_batch(_Req(["hot"]))
+        assert not cold.done(), "cold must still be in flight when hot returns"
+        return await cold, hot
+
+    cold, hot = asyncio.run(both())
+
+    assert cold_saw_hot_finish == [True]
+    assert _decode(hot)["translations"] == ["vi:hot"]
+    assert _decode(cold)["translations"] == ["vi:cold"]
+
+
+def test_the_event_loop_keeps_ticking_during_a_blocking_batch(monkeypatch):
+    """Direct evidence the loop is free: a coroutine on it keeps getting turns."""
+    import asyncio
+    import time
+
+    import translate_server
+
+    def slow(cues, *a, **k):
+        time.sleep(0.3)  # blocks its thread, as urlopen does
+        return ["vi"] * len(cues)
+
+    monkeypatch.setattr(translate_server, "omniroute_batch", slow)
+
+    async def run():
+        ticks = 0
+
+        async def ticker():
+            nonlocal ticks
+            while True:
+                await asyncio.sleep(0.01)
+                ticks += 1
+
+        t = asyncio.ensure_future(ticker())
+        await translate_server.translate_batch(_Req(["a"]))
+        t.cancel()
+        return ticks
+
+    # 0.3s of blocking leaves room for dozens of 10ms ticks; a held loop gives ~0.
+    assert asyncio.run(run()) >= 10
+
+
+def test_the_per_cue_retry_also_leaves_the_loop_free(monkeypatch):
+    """The fallback path calls omniroute_batch once per cue; each is offloaded."""
+    import asyncio
+    import threading
+
+    import translate_server
+
+    barrier = threading.Barrier(2, timeout=RENDEZVOUS_TIMEOUT)
+    met = []
+
+    def fake(cues, *a, **k):
+        if len(cues) > 1:
+            return None  # the batch is refused, so the handler retries per cue
+        if cues == ["a"]:
+            try:
+                barrier.wait()
+                met.append(True)
+            except threading.BrokenBarrierError:
+                met.append(False)
+        return [f"vi:{c}" for c in cues]
+
+    monkeypatch.setattr(translate_server, "omniroute_batch", fake)
+
+    async def run():
+        async def other():
+            # A second request whose single call rendezvouses with the retry.
+            await asyncio.sleep(0.05)
+            try:
+                await asyncio.get_running_loop().run_in_executor(None, barrier.wait)
+            except threading.BrokenBarrierError:
+                met.append(False)
+
+        o = asyncio.ensure_future(other())
+        resp = await translate_server.translate_batch(_Req(["a", "b"]))
+        await o
+        return resp
+
+    resp = asyncio.run(run())
+    payload = _decode(resp)
+    assert payload["fell_back"] is True
+    assert payload["translations"] == ["vi:a", "vi:b"]
+    assert met == [True]
+
+
+def test_a_failed_single_in_the_retry_is_an_empty_line_not_a_crash(monkeypatch):
+    import asyncio
+
+    import translate_server
+
+    def fake(cues, *a, **k):
+        if len(cues) > 1:
+            return None
+        return None if cues == ["b"] else ["vi:" + cues[0]]
+
+    monkeypatch.setattr(translate_server, "omniroute_batch", fake)
+    payload = _decode(asyncio.run(translate_server.translate_batch(_Req(["a", "b", "c"]))))
+    assert payload == {"translations": ["vi:a", "", "vi:c"], "fell_back": True}

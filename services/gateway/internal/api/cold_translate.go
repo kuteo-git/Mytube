@@ -521,8 +521,10 @@ func coldVideoSeconds(path string) float64 {
 			continue
 		}
 		end := strings.TrimSpace(line[i+len("-->"):])
-		if sp := strings.IndexByte(end, ' '); sp >= 0 {
-			end = end[:sp] // drop cue settings like "align:start position:0%"
+		// Cue settings follow the time after a space or a tab (both are legal in
+		// WebVTT), e.g. "00:41:15.000\talign:start"; keep only the time.
+		if sp := strings.IndexAny(end, " \t"); sp >= 0 {
+			end = end[:sp]
 		}
 		if s := parseVTTTime(end); !math.IsNaN(s) && s > last {
 			last = s
