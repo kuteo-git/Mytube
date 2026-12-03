@@ -21,6 +21,16 @@ for _ in $(seq 1 150); do
 done
 [ -d "$ROOT" ] || echo "boot: $ROOT never appeared, starting anyway" >&2
 
+# The LAN address, which dev.sh hands the cast service as CAST_MEDIA_BASE_URL.
+# At login en0 can still be waiting on DHCP; read then it is empty, the cast
+# service exits for want of it, and nothing restarts it, so every cast answered
+# 503 for a day (2026-12-03). Waited on the same way as the disk.
+for _ in $(seq 1 150); do
+  [ -n "$(ipconfig getifaddr en0 2>/dev/null)" ] && break
+  sleep 2
+done
+[ -n "$(ipconfig getifaddr en0 2>/dev/null)" ] || echo "boot: en0 has no address, starting anyway" >&2
+
 # Postgres is its own launch agent (sh.brew.postgresql@17) and has no
 # ordering relationship with this one, so ask rather than assume. After a power
 # cut it can be refusing for ever over its own old lock; its agent retries
