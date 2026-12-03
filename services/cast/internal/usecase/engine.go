@@ -180,6 +180,16 @@ func (e *Engine) follow(ctx context.Context, sessionID string) {
 	cancel()
 
 	next, actions := domain.Reconcile(s, st, statusErr, e.now())
+	// [DEBUG-cast1] Temporary: every poll's raw speaker status and the decision
+	// it led to, to catch why a cast "stops midway" (a transient idle ending it,
+	// a silent stall where the position freezes while still "playing", a
+	// takeover, or the speaker going offline). Remove once the cause is found.
+	e.logger.Info("[DEBUG-cast1] poll",
+		"session", s.ID, "device", s.DeviceID,
+		"dev_state", st.State, "idle_reason", st.IdleReason, "media", st.MediaKey,
+		"pos", st.PositionS, "dur", st.DurationS, "err", statusErr,
+		"sess_state", s.State, "sess_pos", s.PositionS,
+		"next_state", next.State, "next_reason", next.EndedReason)
 	if next.State == domain.Ended {
 		// What the speaker said is the only account of why: an app closed
 		// under the session (no media, no reason) reads the same as a song
