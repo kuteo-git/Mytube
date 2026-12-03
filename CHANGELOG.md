@@ -1,6 +1,51 @@
 # Changelog
 
-## Unreleased
+## 0.1.10 — 2026-12-03
+
+**A new short video no longer waits for a long one to finish translating.**
+Ordering short videos first was not enough. The sweep scanned the library once,
+at the start of a pass, and worked through that list to its end, so a short video
+that arrived mid-pass waited behind everything the pass had started with,
+long videos included. Opened in the meantime, it was translated hot. The queue is
+now scanned again between every batch (`coldRescan`). When another video heads it,
+the one in hand steps aside (`yield`) and is resumed later from the cache, with
+nothing translated twice. The order is short before long, then newest caption
+first, and a viewer opening a video takes it away from the sweep at the next
+batch. Measured on the 3,481-folder library: a scan takes 66ms against a cold
+batch's ~24s.
+
+- **The order reads the caption file's mtime, not the folder's.** Every cache
+  write moves the folder, so the video the sweep had just touched always looked
+  like the newest arrival.
+- **The browser's SHA1 cache keys are written batch by batch, not once at the
+  end.** A viewer who opened a half-swept video on the web used to retranslate the
+  half that was already done.
+- **Caption prefetch runs on its own 60-second loop.** It was a step of the
+  sweep, so an hour on one long video was an hour with no new captions fetched.
+- **The settings page lists the whole queue** in sweep order, with long videos
+  marked, and counts new uploads still waiting for captions
+  (`awaitingCaptions`). The old `queued` count was taken once per pass from what
+  was on disk, and caption fetching is trickled three a minute, so the count sat
+  around three while the real backlog was not on disk to be counted.
+
+**Settings on the web is a menu, not a page of panels.** Seven screens, each with
+one line saying what it is for: Home feed, Narration, Translation (hot and cold
+together), Storage, Proxy, Activity, Advanced. Storage and Activity left the
+sidebar for it, and `/storage` and `/activity` redirect. One table
+(`SETTINGS_SECTIONS`) feeds the desktop menu, the phone menu and the phone's back
+bar, which once had no title for Proxy. Back from a settings screen returns to
+Settings, also when the screen was opened from a link (`navigateBack`, which
+replaces rather than pushes when there is no history to go back through).
+
+**Subscriptions are ordered by subscribers and can be searched.** The sidebar and
+the phone's Subscriptions page sort by subscriber count, show it on the right as
+Topics shows its video count, and filter by a search that ignores diacritics
+("truc nhan" finds Trúc Nhân). Subscriptions and Topics fold, closed by default,
+and the browser remembers which are open.
+
+**Home opens on the chip picked last.** The chip lived only in the address, so the
+logo, the Home link or a new tab put the row back to All. It is now remembered in
+the browser too, and an address that names a chip still wins.
 
 **Short videos are translated first; long ones wait for the end.** The sweep
 translates one video at a time, so a 40-minute talk (well over a thousand cues)
