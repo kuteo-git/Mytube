@@ -18,6 +18,7 @@ import { dismissFade, layerOpacity } from '@/features/watch/application/watch-ov
 import { ToastProvider } from '@/shared/ui/toast'
 import { CastProvider } from '@/features/cast/application/cast-context'
 import { CastMiniBar } from '@/features/cast/ui/CastMiniBar'
+import { castBarBottomOffset } from '@/features/cast/ui/mini-bar-offset'
 import { CastRemote } from '@/features/cast/ui/CastRemote'
 import { useTranslation } from 'react-i18next'
 import type { TranslationKey } from '@/shared/i18n/en'
@@ -337,9 +338,11 @@ function AppShellInner() {
       {/* Fades in exactly as the layer above it fades out — one number seen
           from two sides, so the navigation cannot arrive after the page it
           belongs to. */}
-      {/* A speaker playing, from any phone in the house, and its remote. Above
-          the tab bar and the miniplayer, by the same reserve the pages leave. */}
-      <CastMiniBar bottomOffset={(reservedBottom ?? 0) + 8} />
+      {/* A speaker playing, from any phone in the house, and its remote. On a
+          phone it sits above the tab bar and the full-width miniplayer; on a
+          wider screen the miniplayer is a corner window, so it stays at the
+          bottom rather than being lifted into the middle of the page. */}
+      <CastMiniBar bottomOffset={castBarBottomOffset(isMobile, reservedBottom)} />
       <CastRemote />
 
       <BottomNav opacity={chromeHidden ? fade : 1} />
