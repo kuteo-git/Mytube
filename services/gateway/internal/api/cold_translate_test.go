@@ -19,17 +19,17 @@ import (
 )
 
 func TestColdMoreUrgentPrefersFresher(t *testing.T) {
-	older := coldCandidate{id: "aaa", mod: time.Unix(1000, 0)}
-	newer := coldCandidate{id: "zzz", mod: time.Unix(2000, 0)}
+	older := coldCandidate{id: "aaa", arrived: time.Unix(1000, 0)}
+	newer := coldCandidate{id: "zzz", arrived: time.Unix(2000, 0)}
 	if !coldMoreUrgent(newer, older) {
-		t.Fatal("a fresher folder should come first, even with a later id")
+		t.Fatal("a fresher caption should come first, even with a later id")
 	}
 	if coldMoreUrgent(older, newer) {
-		t.Fatal("the older folder should not come first")
+		t.Fatal("the older caption should not come first")
 	}
-	// Same mtime: stable by id.
-	a := coldCandidate{id: "aaa", mod: time.Unix(1000, 0)}
-	b := coldCandidate{id: "bbb", mod: time.Unix(1000, 0)}
+	// Same arrival: stable by id.
+	a := coldCandidate{id: "aaa", arrived: time.Unix(1000, 0)}
+	b := coldCandidate{id: "bbb", arrived: time.Unix(1000, 0)}
 	if !coldMoreUrgent(a, b) || coldMoreUrgent(b, a) {
 		t.Fatal("ties should order by id")
 	}
@@ -37,8 +37,8 @@ func TestColdMoreUrgentPrefersFresher(t *testing.T) {
 
 func TestColdMoreUrgentShortBeforeLong(t *testing.T) {
 	// A fresh long video still waits behind a stale short one.
-	freshLong := coldCandidate{id: "long", mod: time.Unix(5000, 0), long: true}
-	staleShort := coldCandidate{id: "short", mod: time.Unix(1000, 0), long: false}
+	freshLong := coldCandidate{id: "long", arrived: time.Unix(5000, 0), long: true}
+	staleShort := coldCandidate{id: "short", arrived: time.Unix(1000, 0), long: false}
 	if !coldMoreUrgent(staleShort, freshLong) {
 		t.Fatal("a short video should come before a long one even when older")
 	}
@@ -46,8 +46,8 @@ func TestColdMoreUrgentShortBeforeLong(t *testing.T) {
 		t.Fatal("a long video should not jump ahead of a short one")
 	}
 	// Within the long group, fresher still wins.
-	newLong := coldCandidate{id: "a", mod: time.Unix(2000, 0), long: true}
-	oldLong := coldCandidate{id: "b", mod: time.Unix(1000, 0), long: true}
+	newLong := coldCandidate{id: "a", arrived: time.Unix(2000, 0), long: true}
+	oldLong := coldCandidate{id: "b", arrived: time.Unix(1000, 0), long: true}
 	if !coldMoreUrgent(newLong, oldLong) {
 		t.Fatal("among long videos the fresher one comes first")
 	}
@@ -213,11 +213,11 @@ func TestColdCandidatesSkipsHotActive(t *testing.T) {
 		mediaRoot: root, configDir: t.TempDir(),
 		hot: newHotActivity(), narration: newNarrationRegistry(),
 	}
-	if ids := g.coldCandidates(); len(ids) != 1 || ids[0] != vid {
+	if ids := coldCandidateIDs(g); len(ids) != 1 || ids[0] != vid {
 		t.Fatalf("a translatable video should be a candidate, got %v", ids)
 	}
 	g.hot.mark(vid)
-	if ids := g.coldCandidates(); len(ids) != 0 {
+	if ids := coldCandidateIDs(g); len(ids) != 0 {
 		t.Fatalf("a hot-active video must be skipped, got %v", ids)
 	}
 }
@@ -296,26 +296,6 @@ func TestColdRegistryLifecycle(t *testing.T) {
 	}
 	if len(r.snapshot().Finished) != 0 {
 		t.Fatalf("finished not cleared")
-	}
-}
-
-func TestColdRegistryQueuedCountsDownOnDone(t *testing.T) {
-	r := newColdRegistry()
-	r.setQueued(3)
-	if r.snapshot().Queued != 3 {
-		t.Fatalf("queued = %d, want 3", r.snapshot().Queued)
-	}
-	// A completed video is one fewer left.
-	r.begin("v1", "T", 10)
-	r.finish("done", "")
-	if r.snapshot().Queued != 2 {
-		t.Fatalf("after one done, queued = %d, want 2", r.snapshot().Queued)
-	}
-	// A failed one still needs doing, so the count holds.
-	r.begin("v2", "T", 10)
-	r.finish("failed", "unreachable")
-	if r.snapshot().Queued != 2 {
-		t.Fatalf("a failed video should not lower the count: %d", r.snapshot().Queued)
 	}
 }
 
@@ -572,13 +552,14 @@ func TestColdCandidatesPutsLongVideosLastByTheirTrackLength(t *testing.T) {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			t.Fatal(err)
 		}
-		writeVTT(t, filepath.Join(dir, "1080p.mp4.en.vtt"), 300, 20, lastEnd)
+		track := filepath.Join(dir, "1080p.mp4.en.vtt")
+		writeVTT(t, track, 300, 20, lastEnd)
 		mt := base.Add(age)
-		if err := os.Chtimes(dir, mt, mt); err != nil {
+		if err := os.Chtimes(track, mt, mt); err != nil {
 			t.Fatal(err)
 		}
 	}
-	// Folder age: larger is fresher. The two long videos are the freshest.
+	// Caption age: larger is fresher. The two long videos are the freshest.
 	mk("shortOld", 300, 1*time.Minute)
 	mk("shortNew", 600, 2*time.Minute)
 	mk("justUnder", 40*60-1, 3*time.Minute) // 39:59 is still short
@@ -589,7 +570,7 @@ func TestColdCandidatesPutsLongVideosLastByTheirTrackLength(t *testing.T) {
 		mediaRoot: root, configDir: t.TempDir(),
 		hot: newHotActivity(), narration: newNarrationRegistry(),
 	}
-	got := strings.Join(g.coldCandidates(), ",")
+	got := strings.Join(coldCandidateIDs(g), ",")
 	want := "justUnder,shortNew,shortOld,longNew,exactlyLong"
 	if got != want {
 		t.Fatalf("sweep order = %s, want %s", got, want)
@@ -610,7 +591,7 @@ func TestColdCandidatesKeepsALongVideoWithNoReadableTrackSizeAsShort(t *testing.
 		mediaRoot: root, configDir: t.TempDir(),
 		hot: newHotActivity(), narration: newNarrationRegistry(),
 	}
-	if ids := g.coldCandidates(); len(ids) != 1 || ids[0] != "vid" {
+	if ids := coldCandidateIDs(g); len(ids) != 1 || ids[0] != "vid" {
 		t.Fatalf("an unsizable video must still be a candidate, got %v", ids)
 	}
 }

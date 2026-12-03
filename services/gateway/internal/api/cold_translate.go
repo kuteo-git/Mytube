@@ -268,27 +268,57 @@ type coldItem struct {
 	At int64 `json:"at"`
 }
 
-// coldRegistry holds what the settings page watches: the video in hand and the
-// log of those already done. In memory on purpose — like the narration
-// registry, the expensive result is on disk and a restart re-scans cheaply.
+// coldQueued is one video waiting for the sweep, in the order it will be taken.
+type coldQueued struct {
+	VideoID string `json:"videoId"`
+	Title   string `json:"title"`
+	Long    bool   `json:"long"`
+}
+
+// coldRegistry holds what the settings page watches: the queue, the video in
+// hand and the log of those already done. In memory on purpose — like the
+// narration registry, the expensive result is on disk and a restart re-scans
+// cheaply.
 type coldRegistry struct {
 	mu       sync.Mutex
 	running  bool
 	current  *coldItem
 	finished []coldItem
-	// queued is how many videos still need a Vietnamese track, as of the last
-	// scan — the one being translated now included. Set at the start of a sweep
-	// and counted down as videos finish, so the page shows how much is left.
-	queued int
+	// queue is every video that still needs a Vietnamese track, the one in hand
+	// included, as of the latest scan — and the sweep scans between batches.
+	queue []coldQueued
+	// awaiting is how many recent subscription uploads have no caption on disk
+	// yet and have not been asked for one: work the queue does not hold yet.
+	awaiting int
 }
 
 func newColdRegistry() *coldRegistry {
 	return &coldRegistry{}
 }
 
-func (r *coldRegistry) setQueued(n int) {
+func (r *coldRegistry) setQueue(q []coldQueued) {
 	r.mu.Lock()
-	r.queued = n
+	r.queue = q
+	r.mu.Unlock()
+}
+
+// knownTitles is the catalog's name for every queued video it has named, so a
+// rescan between batches asks only about videos that arrived since.
+func (r *coldRegistry) knownTitles() map[string]string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	known := make(map[string]string, len(r.queue))
+	for _, q := range r.queue {
+		if q.Title != q.VideoID {
+			known[q.VideoID] = q.Title
+		}
+	}
+	return known
+}
+
+func (r *coldRegistry) setAwaiting(n int) {
+	r.mu.Lock()
+	r.awaiting = n
 	r.mu.Unlock()
 }
 
@@ -329,10 +359,16 @@ func (r *coldRegistry) finish(state, errMsg string) {
 		item.Done = item.Total
 	}
 	r.current = nil
-	// One fewer left to do, but only when it is actually done — a failed or
-	// interrupted video still needs translating and is counted again next scan.
-	if state == "done" && r.queued > 0 {
-		r.queued--
+	// Out of the queue at once, not at the next scan, but only when it is
+	// actually done — a failed or interrupted video still needs translating.
+	if state == "done" {
+		kept := make([]coldQueued, 0, len(r.queue))
+		for _, q := range r.queue {
+			if q.VideoID != item.VideoID {
+				kept = append(kept, q)
+			}
+		}
+		r.queue = kept
 	}
 	// One entry per video, newest first: drop any earlier attempt for the same
 	// video so a failure that has since succeeded does not linger beside the
@@ -351,6 +387,14 @@ func (r *coldRegistry) finish(state, errMsg string) {
 	r.finished = next
 }
 
+// yield puts the video in hand down without logging it: it has not finished,
+// it has stepped aside for a more urgent one and will be resumed from the cache.
+func (r *coldRegistry) yield() {
+	r.mu.Lock()
+	r.current = nil
+	r.mu.Unlock()
+}
+
 func (r *coldRegistry) clearFinished() int {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -364,8 +408,10 @@ type coldStatus struct {
 	Running  bool       `json:"running"`
 	Current  *coldItem  `json:"current"`
 	Finished []coldItem `json:"finished"`
-	// Queued is how many videos still need translating, as of the last scan.
-	Queued int `json:"queued"`
+	// Queue is every video still to translate, in the order the sweep takes them.
+	Queue []coldQueued `json:"queue"`
+	// AwaitingCaptions counts recent subscription uploads not on disk yet.
+	AwaitingCaptions int `json:"awaitingCaptions"`
 }
 
 func (r *coldRegistry) snapshot() coldStatus {
@@ -378,18 +424,22 @@ func (r *coldRegistry) snapshot() coldStatus {
 	}
 	out := make([]coldItem, len(r.finished))
 	copy(out, r.finished)
-	return coldStatus{Running: r.running, Current: cur, Finished: out, Queued: r.queued}
+	queue := make([]coldQueued, len(r.queue))
+	copy(queue, r.queue)
+	return coldStatus{Running: r.running, Current: cur, Finished: out, Queue: queue, AwaitingCaptions: r.awaiting}
 }
 
 // ---- the sweep --------------------------------------------------------------
 
 // RunColdTranslateSweep translates every library video that still needs it, one
-// at a time, for as long as the process lives.
+// at a time, for as long as the process lives, and fetches captions for new
+// uploads beside it.
 //
 // One at a time because the local model is one GPU shared with yt-dlp and
 // ffmpeg; running passes in parallel would only make each slower. A video whose
 // machine track already exists is skipped by filename before any file is read.
 func (g *Gateway) RunColdTranslateSweep(ctx context.Context) {
+	go g.runColdPrefetch(ctx)
 	backoff := 0
 	timer := time.NewTimer(0)
 	defer timer.Stop()
@@ -418,42 +468,82 @@ func (g *Gateway) RunColdTranslateSweep(ctx context.Context) {
 	}
 }
 
-// coldTranslateSweepOnce walks the library once and translates what it finds.
+// coldTranslateSweepOnce translates the queue until nothing in it is left to
+// try.
+//
+// The queue is scanned again before every video and between every batch of one
+// (runColdTranslate), so a video that arrives mid-pass is taken in its turn
+// rather than after everything the pass started with — a long video used to
+// hold a fresh short one back for the better part of an hour.
+//
+// tried holds the videos this pass has finished with, whatever the outcome; a
+// video that could not be read is not offered again until the next pass, or the
+// pass would spin on it. A video that stepped aside is not in it: it is resumed
+// in its turn.
 //
 // Returns whether the translate service stayed reachable. A video that fails on
 // transport stops the sweep — there is no point translating the rest against a
 // service that is down — and the caller backs off before the next pass.
 func (g *Gateway) coldTranslateSweepOnce(ctx context.Context) bool {
-	// Pull captions for a few recent uploads that are not on disk yet, so a
-	// later pass has them to translate. Done first, and even when the disk is
-	// caught up, because an idle sweep is exactly when the backlog should be
-	// fetched. Its own requests, independent of whether the translator is up.
-	g.coldPrefetchCaptions(ctx)
-
-	ids := g.coldCandidates()
-	g.coldTranslate.setQueued(len(ids))
-	if len(ids) == 0 {
-		return true
-	}
-
-	g.coldTranslate.sweepRunning(true)
-	defer g.coldTranslate.sweepRunning(false)
-
-	for _, id := range ids {
+	tried := map[string]bool{}
+	running := false
+	defer func() {
+		if running {
+			g.coldTranslate.sweepRunning(false)
+		}
+	}()
+	for {
 		if ctx.Err() != nil {
 			return true
 		}
-		// Re-read the switch between videos. A sweep walks thousands of videos,
-		// so without this, turning cold off would not take effect until the whole
-		// library had been worked through.
+		// Re-read the switch between videos, so turning cold off takes effect
+		// without waiting for the library to be worked through.
 		if !loadColdConfig(g.coldConfigPath()).Enabled {
 			return true
 		}
-		if !g.runColdTranslate(ctx, id) {
+		next := g.coldRescan(ctx, tried)
+		if next == "" {
+			return true
+		}
+		if !running {
+			g.coldTranslate.sweepRunning(true)
+			running = true
+		}
+		reached, yielded := g.runColdTranslate(ctx, next, tried)
+		if !reached {
 			return false
 		}
+		if !yielded {
+			tried[next] = true
+		}
 	}
-	return true
+}
+
+// coldRescan scans the library, publishes the queue to the settings page, and
+// names the video that should be in hand now ("" when there is none).
+func (g *Gateway) coldRescan(ctx context.Context, tried map[string]bool) string {
+	cands := g.coldCandidates()
+	ids := make([]string, len(cands))
+	for i, c := range cands {
+		ids[i] = c.id
+	}
+	titles := g.coldTitles(ctx, ids, g.coldTranslate.knownTitles())
+	queue := make([]coldQueued, len(cands))
+	for i, c := range cands {
+		queue[i] = coldQueued{VideoID: c.id, Title: titles[c.id], Long: c.long}
+	}
+	g.coldTranslate.setQueue(queue)
+	return coldNext(cands, tried)
+}
+
+// coldNext is the first video in the queue this pass has not finished with.
+func coldNext(queue []coldCandidate, tried map[string]bool) string {
+	for _, c := range queue {
+		if !tried[c.id] {
+			return c.id
+		}
+	}
+	return ""
 }
 
 // coldLongVideoSeconds is the length above which a video waits until the shorter
@@ -464,27 +554,27 @@ func (g *Gateway) coldTranslateSweepOnce(ctx context.Context) bool {
 // only moved to the back.
 const coldLongVideoSeconds = 40 * 60
 
-// coldCandidate is a video the sweep could translate: when its folder last
-// changed, and whether it is a long video — the two facts that order the sweep.
+// coldCandidate is a video the sweep could translate: when its caption arrived,
+// and whether it is a long video — the two facts that order the sweep.
 type coldCandidate struct {
-	id   string
-	mod  time.Time
-	long bool
+	id      string
+	arrived time.Time
+	long    bool
 }
 
 // coldMoreUrgent orders candidates for the sweep: short videos before long ones,
-// then within each group the more recently the folder changed comes first.
+// then within each group the caption that arrived most recently comes first.
 //
-// A folder's mtime moves when a video is downloaded (a new video) and when a
-// viewer's hot pass writes a track into it (a just-watched one), so one cheap
-// filesystem fact serves both "new" and "recently watched" without asking the
-// catalog per sweep. The id breaks ties so the order is stable.
+// Arrival is the source caption file's mtime, not the folder's: every cache
+// write into a folder (cold's own batches, a viewer's hot pass) moves the
+// folder's mtime, which made the video cold had just touched look like the
+// newest arrival. The id breaks ties so the order is stable.
 func coldMoreUrgent(a, b coldCandidate) bool {
 	if a.long != b.long {
 		return !a.long // a short video (long == false) is more urgent
 	}
-	if !a.mod.Equal(b.mod) {
-		return a.mod.After(b.mod)
+	if !a.arrived.Equal(b.arrived) {
+		return a.arrived.After(b.arrived)
 	}
 	return a.id < b.id
 }
@@ -534,12 +624,12 @@ func coldVideoSeconds(path string) float64 {
 }
 
 // coldCandidates lists the videos that still want a Vietnamese track, ordered
-// for the sweep: short videos first (freshest among them), long ones last.
+// for the sweep: short videos first (newest caption first), long ones last.
 //
 // MEDIA_ROOT can be an external disk that is not mounted (CLAUDE.md §8.1), so a
 // read that fails is an empty library, not an error worth logging on every
 // sweep.
-func (g *Gateway) coldCandidates() []string {
+func (g *Gateway) coldCandidates() []coldCandidate {
 	entries, err := os.ReadDir(g.mediaRoot)
 	if err != nil {
 		return nil
@@ -584,18 +674,17 @@ func (g *Gateway) coldCandidates() []string {
 		if g.hotActive(videoID) {
 			continue
 		}
-		long := false
-		if src, _ := narrationSource(names); src != "" {
-			long = coldVideoSeconds(filepath.Join(g.mediaRoot, videoID, src)) >= coldLongVideoSeconds
+		src, _ := narrationSource(names)
+		track := filepath.Join(g.mediaRoot, videoID, src)
+		arrived := mod
+		if info, err := os.Stat(track); err == nil {
+			arrived = info.ModTime()
 		}
-		cands = append(cands, coldCandidate{id: videoID, mod: mod, long: long})
+		long := coldVideoSeconds(track) >= coldLongVideoSeconds
+		cands = append(cands, coldCandidate{id: videoID, arrived: arrived, long: long})
 	}
 	sort.Slice(cands, func(i, j int) bool { return coldMoreUrgent(cands[i], cands[j]) })
-	ids := make([]string, len(cands))
-	for i, c := range cands {
-		ids[i] = c.id
-	}
-	return ids
+	return cands
 }
 
 // ---- caption prefetch: give the sweep something to translate ----------------
@@ -742,13 +831,34 @@ func (g *Gateway) recentSubscriptionVideos(ctx context.Context) []coldPrefetchCa
 	return out
 }
 
+// runColdPrefetch fetches captions on its own clock, every coldSweepInterval,
+// while cold is switched on.
+//
+// Its own loop rather than a step of the sweep: the sweep can spend an hour on
+// one long video, and the trickle of new captions must not wait on it.
+func (g *Gateway) runColdPrefetch(ctx context.Context) {
+	ticker := time.NewTicker(coldSweepInterval)
+	defer ticker.Stop()
+	for {
+		if loadColdConfig(g.coldConfigPath()).Enabled {
+			g.coldPrefetchCaptions(ctx)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+	}
+}
+
 // coldPrefetchCaptions fetches subtitles for a few recent, not-yet-downloaded
-// subscription uploads, so the next sweep has them to translate. Fire-and-forget
+// subscription uploads, so the sweep has them to translate. Fire-and-forget
 // per video (the ingest fetch returns at once and writes the file in the
 // background); trickled by coldPrefetchPerSweep and the per-video cooldown.
 func (g *Gateway) coldPrefetchCaptions(ctx context.Context) {
 	eligible := coldPrefetchPick(g.recentSubscriptionVideos(ctx), g.videoOnDisk)
 	now := time.Now()
+	defer func() { g.coldTranslate.setAwaiting(coldAwaitingCaptions(eligible, &g.captionsAsked, now)) }()
 	fetched := 0
 	for _, c := range eligible {
 		if fetched >= coldPrefetchPerSweep {
@@ -768,27 +878,52 @@ func (g *Gateway) coldPrefetchCaptions(ctx context.Context) {
 	}
 }
 
-// coldTitle asks the catalog for a video's name, so the log reads as a title
-// rather than an id.
-//
-// Asked per video, when the video's turn comes, rather than for the whole sweep
-// up front: the sweep's first pass can run before the catalog service has
-// finished starting, and a lookup that failed for the batch would leave every
-// video in that pass titled by its id. By its turn the catalog is up. A lookup
-// that still fails leaves the id, which is enough to recognise it by.
-func (g *Gateway) coldTitle(ctx context.Context, videoID string) string {
-	resp, err := g.catalog.BatchGetVideos(ctx, connect.NewRequest(&catalogv1.BatchGetVideosRequest{
-		VideoIds: []string{videoID},
-	}))
-	if err != nil {
-		return videoID
-	}
-	for _, v := range resp.Msg.GetVideos() {
-		if v.GetId() == videoID && v.GetTitle() != "" {
-			return v.GetTitle()
+// coldAwaitingCaptions counts the uploads still waiting for a caption: not on
+// disk (eligible is already that) and not asked for within the cooldown. One
+// that was asked and has no caption to give drops out until the cooldown ends,
+// rather than sitting in the count for ever.
+func coldAwaitingCaptions(eligible []coldPrefetchCand, asked *askedRecently, now time.Time) int {
+	n := 0
+	for _, c := range eligible {
+		if !asked.askedWithin(c.sourceURL, now, coldPrefetchCooldown) {
+			n++
 		}
 	}
-	return videoID
+	return n
+}
+
+// coldTitles asks the catalog for the videos' names, so the queue and the log
+// read as titles rather than ids.
+//
+// Asked at every scan rather than once: the sweep's first pass can run before
+// the catalog service has finished starting. A video the catalog does not name
+// keeps its id, which is enough to recognise it by.
+func (g *Gateway) coldTitles(ctx context.Context, ids []string, known map[string]string) map[string]string {
+	titles := make(map[string]string, len(ids))
+	var ask []string
+	for _, id := range ids {
+		if t, ok := known[id]; ok {
+			titles[id] = t
+			continue
+		}
+		titles[id] = id
+		ask = append(ask, id)
+	}
+	if len(ask) == 0 {
+		return titles
+	}
+	resp, err := g.catalog.BatchGetVideos(ctx, connect.NewRequest(&catalogv1.BatchGetVideosRequest{
+		VideoIds: ask,
+	}))
+	if err != nil {
+		return titles
+	}
+	for _, v := range resp.Msg.GetVideos() {
+		if _, asked := titles[v.GetId()]; asked && v.GetTitle() != "" {
+			titles[v.GetId()] = v.GetTitle()
+		}
+	}
+	return titles
 }
 
 // runColdTranslate translates one video's subtitles and writes the track.
@@ -801,45 +936,63 @@ func (g *Gateway) coldTitle(ctx context.Context, videoID string) string {
 // what the viewer's client actually looks at, so that is the hot partition. A
 // cue the player already translated is kept and only the gaps are filled.
 // Returns whether the translate service stayed reachable, so the sweep can stop
-// and back off on an outage rather than churning the rest of the library.
-func (g *Gateway) runColdTranslate(ctx context.Context, videoID string) bool {
+// and back off on an outage rather than churning the rest of the library, and
+// whether the video stepped aside: between batches the queue is scanned again,
+// and if another video now heads it (a newer short one, or this one taken by a
+// viewer who opened it), or cold has been switched off, this one is put down
+// and resumed from the cache in its turn. tried is the pass's, so the scan skips what the pass is done with.
+func (g *Gateway) runColdTranslate(ctx context.Context, videoID string, tried map[string]bool) (reached, yielded bool) {
 	cfg, partition := g.coldBatchConfig()
 	if strings.TrimSpace(cfg.Model) == "" || strings.TrimSpace(cfg.BaseURL) == "" {
 		// A missing config fails every video the same way, so treat it like an
 		// outage and let the sweep back off instead of churning the library.
 		g.logger.Warn("cold translate: no translation model configured")
-		return false
+		return false, false
 	}
 
 	cues, translate, err := g.narrationCues(videoID)
 	if err != nil {
 		// No folder, or a caption file that has gone — a transient race, not a
-		// service problem. Left uncounted and unmarked; the next scan re-reads it.
-		return true
+		// service problem. Left uncounted and unmarked; the next pass re-reads it.
+		return true, false
 	}
 	if !translate || len(cues) == 0 {
 		// Nothing to translate, ever: already Vietnamese, or an empty caption.
 		// Marked done so the sweep does not read and re-count it every pass.
 		g.markColdDone(videoID)
-		return true
+		return true, false
 	}
 
-	title := g.coldTitle(ctx, videoID)
+	title := g.coldTitles(ctx, []string{videoID}, g.coldTranslate.knownTitles())[videoID]
 
 	translations := map[string]string{}
+	// hashed is every key already in the cache, so each batch writes the
+	// browser's SHA1 keys for its own lines once and no more.
+	hashed := map[string]bool{}
 	if cached, err := readNarrationCache(g.mediaRoot, videoID, partition); err == nil && cached != nil {
 		translations = coldSeedTranslations(cached, cues)
+		for k := range cached {
+			hashed[k] = true
+		}
 	}
 
 	g.coldTranslate.begin(videoID, title, len(cues))
 
-	reached := true
+	reached = true
 	for i := 0; i < len(cues); {
 		if ctx.Err() != nil {
 			// A shutdown mid-video is not a failure; the next run resumes from the
 			// cache this pass has already filled, batch by batch.
 			g.coldTranslate.finish("skipped", "")
-			return true
+			return true, false
+		}
+		// Asked between batches, so turning cold off, or a more urgent video,
+		// takes effect within a batch rather than at the end of a long video.
+		if i > 0 && (!loadColdConfig(g.coldConfigPath()).Enabled || g.coldRescan(ctx, tried) != videoID) {
+			g.logger.Info("cold translate yielded", "video", videoID,
+				"done", coldTranslatedCount(cues, translations), "cues", len(cues))
+			g.coldTranslate.yield()
+			return true, true
 		}
 		size := narrationBatchSize
 		if i == 0 {
@@ -853,6 +1006,7 @@ func (g *Gateway) runColdTranslate(ctx context.Context, videoID string) bool {
 			reached = false
 			break
 		}
+		g.coldSaveHashed(videoID, partition, cues[i:end], translations, hashed)
 		g.coldTranslate.progress(coldTranslatedCount(cues, translations))
 		i = end
 	}
@@ -871,22 +1025,6 @@ func (g *Gateway) runColdTranslate(ctx context.Context, videoID string) bool {
 				g.logger.Warn("cold vtt write", "video", videoID, "error", err)
 			}
 		}
-		// Write the cache again keyed the way the web player reads it: by the
-		// SHA1 of the cue text (narration-cache.ts hashCue), not the raw text
-		// translateLines stores for the server's own narration pass. Without this
-		// the player never finds the sweep's work and retranslates the video from
-		// scratch on open.
-		hashed := make(map[string]string, len(cues))
-		for _, c := range cues {
-			if vi := strings.TrimSpace(translations[c.Text]); vi != "" {
-				hashed[cueHash(c.Text)] = vi
-			}
-		}
-		if len(hashed) > 0 {
-			if err := writeNarrationCache(g.mediaRoot, videoID, partition, hashed); err != nil {
-				g.logger.Warn("cold cache write", "video", videoID, "error", err)
-			}
-		}
 		g.markColdDone(videoID)
 	}
 	errMsg := ""
@@ -896,7 +1034,34 @@ func (g *Gateway) runColdTranslate(ctx context.Context, videoID string) bool {
 	g.logger.Info("cold translate", "video", videoID, "cues", len(cues),
 		"done", done, "state", state)
 	g.coldTranslate.finish(state, errMsg)
-	return reached
+	return reached, false
+}
+
+// coldSaveHashed writes a batch's lines into the cache keyed the way the web
+// player reads it: by the SHA1 of the cue text (narration-cache.ts hashCue), not
+// the raw text translateLines stores for the server's own narration pass.
+//
+// Batch by batch, not once at the end of a video: a viewer who opens a video the
+// sweep has half done finds that half, rather than the player retranslating it
+// from the start. have holds the keys already in the cache and is updated.
+func (g *Gateway) coldSaveHashed(videoID, partition string, batch []vttCue, translations map[string]string, have map[string]bool) {
+	fresh := map[string]string{}
+	for _, c := range batch {
+		key := cueHash(c.Text)
+		if vi := strings.TrimSpace(translations[c.Text]); vi != "" && !have[key] {
+			fresh[key] = vi
+		}
+	}
+	if len(fresh) == 0 {
+		return
+	}
+	if err := writeNarrationCache(g.mediaRoot, videoID, partition, fresh); err != nil {
+		g.logger.Warn("cold cache write", "video", videoID, "error", err)
+		return
+	}
+	for k := range fresh {
+		have[k] = true
+	}
 }
 
 // coldOutcome decides how a finished pass is recorded and whether its track is

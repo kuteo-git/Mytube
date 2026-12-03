@@ -595,6 +595,15 @@ func (a *askedRecently) claimFor(url string, now time.Time, cooldown time.Durati
 	return true
 }
 
+// askedWithin reports, without claiming, whether url was asked for within
+// cooldown of now.
+func (a *askedRecently) askedWithin(url string, now time.Time, cooldown time.Duration) bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	last, found := a.when[url]
+	return found && now.Sub(last) < cooldown
+}
+
 func (g *Gateway) ensureDownload(sourceURL, userID string) {
 	if !g.downloadsAsked.claim(sourceURL, time.Now()) {
 		return
