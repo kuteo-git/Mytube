@@ -21,6 +21,10 @@ vi.mock('@/features/settings/application/queries', () => ({
   useSaveProxyConfig: () => ({ mutate: () => {}, isPending: false, isSuccess: false }),
   useTestProxy: () => ({ mutate: () => {}, isPending: false, data: undefined }),
   useRanking: () => ({ data: {}, isPending: false, isError: false, refetch: () => {} }),
+  useColdConfig: () => ({ data: undefined }),
+  useSaveColdConfig: () => ({ mutate: () => {}, isPending: false, isSuccess: false }),
+  useColdStatus: () => ({ data: undefined }),
+  useClearColdFinished: () => ({ mutate: () => {}, isPending: false }),
   useSaveRanking: () => ({ mutate: () => {}, isPending: false }),
 }))
 
@@ -80,23 +84,20 @@ describe('Settings on a phone', () => {
     phone()
     expect(screen.queryByText('feed mix panel')).not.toBeInTheDocument()
     expect(screen.queryByText('advanced panel')).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Home feed' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /^Home feed/ })).toHaveAttribute(
       'href',
       '/settings/feed',
     )
   })
 
   it('leads to everything a phone cannot reach any other way', () => {
-    // The other half of the bottom bar's ceiling. Storage's banner appears only
-    // above 75% full and can be dismissed, Activity's bell lives on the desktop
-    // header, and Saved has nothing else at all — so dropping one from the bar
-    // without landing it here would strand it.
+    // The other half of the bottom bar's ceiling. Saved has nothing else at
+    // all, so dropping it from the bar without landing it here would strand
+    // it. Storage and Activity are settings screens now, among the ones below.
     phone()
     const hrefs = screen.getAllByRole('link').map((a) => a.getAttribute('href'))
     expect(hrefs).toEqual([
       '/saved',
-      '/storage',
-      '/activity',
       // Everything belonging to this account, in one group and in the order
       // the desktop rail uses. The profile leads it: it decides whose every
       // other setting here is. A phone has no sidebar and the bottom bar is
@@ -109,7 +110,9 @@ describe('Settings on a phone', () => {
       '/settings/feed',
       '/settings/narration',
       '/settings/translation',
+      '/settings/storage',
       '/settings/proxy',
+      '/settings/activity',
       '/settings/advanced',
     ])
   })
@@ -135,18 +138,28 @@ describe('Settings on a desktop', () => {
     expect(screen.queryByText('youtube account panel')).not.toBeInTheDocument()
   })
 
-  it('shows the panels themselves, with room for them', () => {
+  it('is a menu of the settings screens, not the panels stacked', () => {
     desktop()
-    expect(screen.getByText('feed mix panel')).toBeInTheDocument()
-    expect(screen.getByText('advanced panel')).toBeInTheDocument()
+    expect(screen.queryByText('feed mix panel')).not.toBeInTheDocument()
+    const hrefs = screen.getAllByRole('link').map((a) => a.getAttribute('href'))
+    expect(hrefs).toEqual([
+      '/settings/feed',
+      '/settings/narration',
+      '/settings/translation',
+      '/settings/storage',
+      '/settings/proxy',
+      '/settings/activity',
+      '/settings/advanced',
+    ])
   })
 
-  it('adds no links, because the sidebar already has them', () => {
-    // A second route to the same page would just be clutter next to a rail that
-    // lists all of them.
+  it('says under each screen what it is for', () => {
     desktop()
-    const hrefs = screen.queryAllByRole('link').map((a) => a.getAttribute('href'))
-    expect(hrefs).not.toContain('/saved')
-    expect(hrefs).not.toContain('/settings/feed')
+    expect(screen.getByRole('link', { name: /^Storage/ })).toHaveTextContent(
+      'Where videos are kept and how much disk they may use',
+    )
+    expect(screen.getByRole('link', { name: /^Activity/ })).toHaveTextContent(
+      'Library scans: what came in, and when',
+    )
   })
 })

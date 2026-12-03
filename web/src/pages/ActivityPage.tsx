@@ -12,6 +12,7 @@ import { useToast } from '@/shared/ui/toast'
 import { useFormat } from '@/shared/lib/useFormat'
 import { useTranslation } from 'react-i18next'
 import { PageHeading } from '@/shared/ui/PageHeading'
+import { SettingsBackButton } from '@/features/settings/ui/SettingsBackButton'
 
 /**
  * What the scanner has been doing, and what went wrong doing it.
@@ -45,6 +46,7 @@ export function ActivityPage() {
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-6 min-[700px]:px-6">
+      <SettingsBackButton />
       <PageHeading spacer={false}>{t('nav.activity')}</PageHeading>
 
       <ScanHistory

@@ -6,6 +6,7 @@ import type { ScanStatus } from '@/features/catalog/infrastructure/catalogReposi
 
 const listScans = vi.fn()
 
+vi.mock('@/features/settings/ui/SettingsBackButton', () => ({ SettingsBackButton: () => null }))
 vi.mock('@/features/catalog/infrastructure/catalogRepository', () => ({
   httpCatalogRepository: {
     listScans: (limit: number, offset: number) => listScans(limit, offset),

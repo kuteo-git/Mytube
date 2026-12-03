@@ -1,61 +1,77 @@
+import type { ReactNode } from 'react'
 import { AdvancedSettings } from '@/features/settings/ui/AdvancedSettings'
 import { ProfileSettings } from '@/features/identity/ui/ProfileSettings'
 import { YouTubeAccountSettings } from '@/features/settings/ui/YouTubeAccountSettings'
 import { FeedMixSettings } from '@/features/settings/ui/FeedMixSettings'
 import { usePlayer } from '@/features/watch/application/player-context'
-import { NarrationSettings, TranslationSettings } from './SettingsPage'
+import { ColdTranslateSettings, NarrationSettings, TranslationSettings } from './SettingsPage'
 import { ProxySettings } from '@/features/settings/ui/ProxySettings'
+import { SettingsBackButton } from '@/features/settings/ui/SettingsBackButton'
 
 /**
- * One panel of Settings, on a screen of its own.
+ * One screen of Settings, opened from its menu.
  *
- * A phone's Settings is a list of rows rather than three panels stacked down
- * one page: on a 390px column that is a page you scroll through hunting for the
- * one control you came for, and it is never the one on top. Each of these is
- * about a single thing, and the shell gives it a back bar and a title — see
- * bare-screens.ts.
- *
- * The panels themselves are unchanged and shared with the desktop page, which
- * still shows all three together. There is one implementation of each control,
- * and only the arrangement differs.
+ * On a phone the shell draws the back bar and names the screen (bare-screens.ts),
+ * so the panels go headless. A desktop has no such bar, so the screen draws its
+ * own back arrow and the panels keep their headings.
  */
-export function FeedSettingsPage() {
+function SettingsScreen({ children }: { children: ReactNode }) {
+  const { isMobile } = usePlayer()
+  if (isMobile) return <div className="px-4 pb-16">{children}</div>
   return (
-    <div className="px-4 pb-16">
-      <FeedMixSettings headless />
+    <div className="mx-auto max-w-3xl px-4 py-6 min-[700px]:px-6">
+      <SettingsBackButton />
+      {children}
     </div>
+  )
+}
+
+export function FeedSettingsPage() {
+  const { isMobile } = usePlayer()
+  return (
+    <SettingsScreen>
+      <FeedMixSettings headless={isMobile} />
+    </SettingsScreen>
   )
 }
 
 export function NarrationSettingsPage() {
+  const { isMobile } = usePlayer()
   return (
-    <div className="px-4 pb-16">
-      <NarrationSettings headless />
-    </div>
+    <SettingsScreen>
+      <NarrationSettings headless={isMobile} />
+    </SettingsScreen>
   )
 }
 
+/** Hot and cold together: two ways the same Vietnamese track gets written. */
 export function TranslationSettingsPage() {
+  const { isMobile } = usePlayer()
   return (
-    <div className="px-4 pb-16">
-      <TranslationSettings headless />
-    </div>
+    <SettingsScreen>
+      <TranslationSettings headless={isMobile} />
+      {/* Always with its heading: on a phone it is the second panel on a
+          screen the back bar names after the first. */}
+      <ColdTranslateSettings />
+    </SettingsScreen>
   )
 }
 
 export function ProxySettingsPage() {
+  const { isMobile } = usePlayer()
   return (
-    <div className="px-4 pb-16">
-      <ProxySettings headless />
-    </div>
+    <SettingsScreen>
+      <ProxySettings headless={isMobile} />
+    </SettingsScreen>
   )
 }
 
 export function AdvancedSettingsPage() {
+  const { isMobile } = usePlayer()
   return (
-    <div className="px-4 pb-16">
-      <AdvancedSettings headless />
-    </div>
+    <SettingsScreen>
+      <AdvancedSettings headless={isMobile} />
+    </SettingsScreen>
   )
 }
 

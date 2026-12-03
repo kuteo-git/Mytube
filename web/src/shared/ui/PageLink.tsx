@@ -3,7 +3,11 @@ import { flushSync } from 'react-dom'
 import { Link, NavLink, useNavigate, type LinkProps, type NavLinkProps } from 'react-router-dom'
 import type { NavigateFunction, NavigateOptions, To } from 'react-router-dom'
 
-import { canAnimatePages, markDirection } from '@/features/navigation/application/page-transition'
+import {
+  canAnimatePages,
+  historyIndex,
+  markDirection,
+} from '@/features/navigation/application/page-transition'
 
 /**
  * A link that animates the screen change.
@@ -75,6 +79,22 @@ export function navigateWithTransition(
   document.startViewTransition(() => {
     flushSync(go)
   })
+}
+
+/**
+ * Back one screen, or to `fallback` when there is nothing to pop.
+ *
+ * `navigate(-1)` walks out of the app when the screen was opened cold (a shared
+ * link, or a reload), so with no history behind it this replaces the entry with
+ * the screen's parent instead. Through navigateWithTransition, so the screen
+ * slides back out the way it slid in.
+ */
+export function navigateBack(navigate: NavigateFunction, fallback: string) {
+  if (historyIndex() === 0) {
+    navigateWithTransition(navigate, fallback, { replace: true })
+    return
+  }
+  navigateWithTransition(navigate, -1)
 }
 
 export const PageLink = forwardRef<HTMLAnchorElement, LinkProps>(function PageLink(

@@ -28,7 +28,11 @@ import { VideoCard, VideoCardSkeleton } from '@/features/catalog/ui/VideoCard'
 import { usePlayer } from '@/features/watch/application/player-context'
 import { PullIndicator } from '@/features/catalog/ui/PullIndicator'
 import { usePullToRefresh } from '@/features/catalog/application/use-pull-to-refresh'
-import { chipFromSearch, searchForChip } from '@/features/catalog/application/home-chip'
+import {
+  chipFromSearch,
+  searchForChip,
+  useRememberedChip,
+} from '@/features/catalog/application/home-chip'
 import { InfiniteList } from '@/shared/ui/InfiniteList'
 import { Trans, useTranslation } from 'react-i18next'
 import { PageLink } from '@/shared/ui/PageLink'
@@ -49,11 +53,18 @@ export function HomePage() {
   // `replace`, because a filter is not somewhere you went. Pushing would make
   // the back button walk out through every chip pressed on the way in, and the
   // way out of Home is out of Home.
+  //
+  // Remembered in the browser as well, for the ways back to Home that carry no
+  // address: the logo, the Home link, a tab opened again (home-chip.ts).
   const [search, setSearch] = useSearchParams()
-  const active = chipFromSearch(search, topicName)
+  const [remembered, remember] = useRememberedChip()
+  const active = chipFromSearch(search, topicName, remembered)
   const setSelected = useCallback(
-    (next: string) => setSearch(searchForChip(search, next), { replace: true }),
-    [search, setSearch],
+    (next: string) => {
+      remember(next)
+      setSearch(searchForChip(search, next), { replace: true })
+    },
+    [remember, search, setSearch],
   )
 
   // A different topic is a different grid, so it starts at its own beginning.

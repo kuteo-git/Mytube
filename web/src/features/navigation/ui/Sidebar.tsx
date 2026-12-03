@@ -3,10 +3,9 @@ import { useTranslation } from 'react-i18next'
 
 import type { Dictionary } from '@/shared/i18n/en'
 import {
-  Activity,
   Bookmark,
+  ChevronDown,
   Clock,
-  HardDrive,
   History,
   Home,
   KeyRound,
@@ -14,7 +13,7 @@ import {
   Settings,
   Tag,
 } from 'lucide-react'
-import type { ComponentType } from 'react'
+import type { ComponentType, ReactNode } from 'react'
 import {} from 'react-router-dom'
 import { useSubscriptions, useTopics } from '@/features/catalog/application/queries'
 import { Avatar } from '@/shared/ui/primitives'
@@ -22,6 +21,13 @@ import { hueFromId } from '@/shared/lib/hue'
 import { mediaURL } from '@/shared/lib/media'
 import { useCurrentProfile, useProfiles } from '@/features/identity/application/use-profile'
 import { PageNavLink } from '@/shared/ui/PageLink'
+import { useFormat } from '@/shared/lib/useFormat'
+import type { Channel } from '@/features/catalog/domain/video'
+import { useChannelSearch } from '@/features/catalog/application/subscription-list'
+import {
+  useSidebarSectionOpen,
+  type SidebarSection,
+} from '@/features/navigation/application/sidebar-sections'
 
 type Icon = ComponentType<{ size?: number }>
 
@@ -55,9 +61,7 @@ const PRIMARY: Item[] = [
   { icon: Home, label: 'nav.home', to: '/' },
   { icon: Bookmark, label: 'nav.saved', to: '/saved' },
   { icon: History, label: 'nav.history', to: '/history' },
-  { icon: HardDrive, label: 'nav.storage', to: '/storage' },
   { icon: Settings, label: 'nav.settings', to: '/settings' },
-  { icon: Activity, label: 'nav.activity', to: '/activity' },
 ]
 
 /**
@@ -179,56 +183,118 @@ export function Sidebar({ mini }: { mini: boolean }) {
       {subscriptions && subscriptions.length > 0 && (
         <>
           <hr className="my-3 border-0 border-t border-line" />
-          <section className="flex flex-col gap-0.5">
-            <h2 className="px-3 py-1.5 text-base font-medium">{t('nav.subscriptions')}</h2>
-            {subscriptions.map((channel) => (
-              <PageNavLink
-                key={channel.id}
-                to={`/channel/${channel.id}`}
-                className={({ isActive }) =>
-                  clsx(
-                    'flex h-10 items-center gap-6 rounded-[10px] px-3 transition-colors duration-150 ease-out hover:bg-surface-hover',
-                    isActive && 'bg-surface-hover font-medium',
-                  )
-                }
-              >
-                <Avatar
-                  hue={hueFromId(channel.id)}
-                  name={channel.name}
-                  src={mediaURL(channel.avatarPath)}
-                  size={24}
-                />
-                <span className="clamp-1 text-sm">{channel.name}</span>
-              </PageNavLink>
-            ))}
-          </section>
+          <FoldSection section="subscriptions" title={t('nav.subscriptions')} count={subscriptions.length}>
+            <SubscriptionRows channels={subscriptions} />
+          </FoldSection>
         </>
       )}
 
       {topics && topics.length > 0 && (
         <>
           <hr className="my-3 border-0 border-t border-line" />
-          <section className="flex flex-col gap-0.5">
-            <h2 className="px-3 py-1.5 text-base font-medium">{t('nav.topics')}</h2>
+          <FoldSection section="topics" title={t('nav.topics')} count={topics.length}>
             {topics.map((topic) => (
               <PageNavLink
                 key={topic.name}
                 to={`/topic/${encodeURIComponent(topic.name)}`}
-                className={({ isActive }) =>
-                  clsx(
-                    'flex h-10 items-center gap-6 rounded-[10px] px-3 transition-colors duration-150 ease-out hover:bg-surface-hover',
-                    isActive && 'bg-surface-hover font-medium',
-                  )
-                }
+                className={listRowClass}
               >
                 <Tag size={24} />
                 <span className="clamp-1 text-sm">{topic.name}</span>
                 <span className="ml-auto text-xs text-text-2">{topic.videoCount}</span>
               </PageNavLink>
             ))}
-          </section>
+          </FoldSection>
         </>
       )}
     </nav>
+  )
+}
+
+const listRowClass = ({ isActive }: { isActive: boolean }) =>
+  clsx(
+    'flex h-10 items-center gap-6 rounded-[10px] px-3 transition-colors duration-150 ease-out hover:bg-surface-hover',
+    isActive && 'bg-surface-hover font-medium',
+  )
+
+/** A long list under a heading that folds it away; the count stays in view. */
+function FoldSection({
+  section,
+  title,
+  count,
+  children,
+}: {
+  section: SidebarSection
+  title: string
+  count: number
+  children: ReactNode
+}) {
+  const [open, toggle] = useSidebarSectionOpen(section)
+  const listId = `sidebar-${section}`
+  return (
+    <section className="flex flex-col gap-0.5">
+      <h2>
+        <button
+          type="button"
+          onClick={toggle}
+          aria-expanded={open}
+          aria-controls={listId}
+          className="flex h-10 w-full items-center gap-2 rounded-[10px] px-3 text-base font-medium
+                     transition-colors duration-150 ease-out hover:bg-surface-hover"
+        >
+          <span className="flex-1 text-left">{title}</span>
+          <span className="text-xs font-normal text-text-2">{count}</span>
+          <ChevronDown
+            size={18}
+            className={clsx('shrink-0 transition-transform duration-150 ease-out', open && 'rotate-180')}
+          />
+        </button>
+      </h2>
+      {open && (
+        <div id={listId} className="flex flex-col gap-0.5">
+          {children}
+        </div>
+      )}
+    </section>
+  )
+}
+
+/** The channels followed, searchable, the largest audience first. */
+function SubscriptionRows({ channels }: { channels: Channel[] }) {
+  const { t } = useTranslation()
+  const format = useFormat()
+  const { query, setQuery, shown } = useChannelSearch(channels)
+  return (
+    <>
+      <input
+        type="search"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        placeholder={t('nav.searchChannels')}
+        aria-label={t('nav.searchChannels')}
+        className="mx-1 mb-1 h-9 rounded-lg bg-surface-input px-3 text-sm outline-none ring-1 ring-line
+                   focus:ring-2 focus:ring-ring"
+      />
+      {shown.length === 0 ? (
+        <p className="px-3 py-2 text-sm text-text-2">{t('nav.noChannelsMatch')}</p>
+      ) : (
+        shown.map((channel) => (
+          <PageNavLink key={channel.id} to={`/channel/${channel.id}`} className={listRowClass}>
+            <Avatar
+              hue={hueFromId(channel.id)}
+              name={channel.name}
+              src={mediaURL(channel.avatarPath)}
+              size={24}
+            />
+            <span className="clamp-1 text-sm">{channel.name}</span>
+            {channel.subscriberCount > 0 && (
+              <span className="ml-auto shrink-0 text-xs text-text-2">
+                {format.count(channel.subscriberCount)}
+              </span>
+            )}
+          </PageNavLink>
+        ))
+      )}
+    </>
   )
 }

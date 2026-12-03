@@ -39,13 +39,14 @@ import {
   saveNarrationAudioPrefs,
   type NarrationAudioPrefs,
 } from '@/features/settings/application/settings-prefs'
-import { AdvancedSettings } from '@/features/settings/ui/AdvancedSettings'
-import { FeedMixSettings } from '@/features/settings/ui/FeedMixSettings'
+import {
+  SETTINGS_SECTIONS,
+  type SettingsPath,
+} from '@/features/settings/application/settings-sections'
 import { usePlayer } from '@/features/watch/application/player-context'
 import { ModelPicker } from '@/features/settings/ui/ModelPicker'
 import { ToggleRow } from '@/features/settings/ui/ToggleRow'
 import { ActionBar } from '@/features/settings/ui/ActionBar'
-import { ProxySettings } from '@/features/settings/ui/ProxySettings'
 
 import {
   SettingRow,
@@ -62,40 +63,18 @@ export function SettingsPage() {
   const { t } = useTranslation()
   const { isMobile } = usePlayer()
 
-  // A phone gets a list of rows, each opening a screen of its own; a desktop
-  // gets the panels themselves, laid out down the page.
-  //
-  // Not a preference. Three panels of sliders on a 390px column is a page you
-  // scroll through looking for the one control you came for, and the thing you
-  // came for is never the one on top. A row you tap is the shape a phone uses
-  // for exactly this, and it means each screen is only about one thing.
-  if (isMobile) {
-    return (
-      <div className="px-4 py-6">
-        <h1 className="text-2xl font-bold">{t('ui.settings')}</h1>
-        <PhoneMenu />
-      </div>
-    )
-  }
-
+  // One menu, each row opening a screen of its own (SettingsSectionPage). A
+  // phone adds the pages it has no other way to reach; a desktop has the rail.
   return (
-    <div className="mx-auto max-w-3xl px-4 py-6 min-[700px]:px-6">
+    <div className={isMobile ? 'px-4 py-6' : 'mx-auto max-w-3xl px-4 py-6 min-[700px]:px-6'}>
       <h1 className="text-2xl font-bold">{t('ui.settings')}</h1>
-      {/* The profile and the YouTube connection are deliberately not here.
-          They have a place of their own — the Account group, on the rail and in
-          the phone's Settings alike — and this page went on rendering them as
-          well, so the desktop showed both panels twice over: once under their
-          own heading in the sidebar and once stacked at the top of Settings.
-          Two ways in is fine; two copies of the controls is not, because
-          changing one leaves somebody looking at the other. */}
-      <FeedMixSettings />
-      <NarrationSettings />
-      <TranslationSettings />
-      <ColdTranslateSettings />
-      <ProxySettings />
-      {/* Last, because it is the one section you arrive at having decided to
-          change how the ranking behaves rather than what the page contains. */}
-      <AdvancedSettings />
+      {isMobile ? (
+        <PhoneMenu />
+      ) : (
+        <nav className="mt-4" aria-label={t('ui.settings')}>
+          <MenuGroup items={SETTINGS_MENU} />
+        </nav>
+      )}
     </div>
   )
 }
@@ -103,26 +82,18 @@ export function SettingsPage() {
 /**
  * Everything Settings leads to on a phone, as one list.
  *
- * The first three are pages with nowhere else to be reached from: the bottom
- * bar holds at most five entries and what earns a place there is what you move
- * *between* while browsing, so Saved, Storage and Activity land here. None has
- * another way in — Storage's banner appears only above 75% full and can be
- * dismissed, Activity's bell lives on the desktop header, and Saved has nothing
- * else at all.
+ * The library group holds Saved, which has no other way in on a phone: the
+ * bottom bar holds at most five entries and what earns a place there is what
+ * you move *between* while browsing.
  *
- * The last three are the settings themselves, each on its own screen rather
- * than stacked down this one. Saved leads because it is the only entry here
- * that is content; the rest are read when you have decided to change or check
- * something.
+ * The preferences group is the same screens a desktop's Settings lists
+ * (SETTINGS_SECTIONS). Storage and Activity are among them rather than in the
+ * library: both are about the server, not about anything to watch.
  */
 // Keys, not words. These are module constants and cannot call a hook, so text
 // baked in here would never change language — the same rule the sidebar's
 // arrays follow, for the same reason.
-const PHONE_LIBRARY: MenuItem[] = [
-  { to: '/saved', icon: Bookmark, label: 'nav.saved' },
-  { to: '/storage', icon: HardDrive, label: 'nav.storage' },
-  { to: '/activity', icon: Activity, label: 'nav.activity' },
-]
+const PHONE_LIBRARY: MenuItem[] = [{ to: '/saved', icon: Bookmark, label: 'nav.saved' }]
 
 /**
  * Everything belonging to this account, in the order the desktop rail uses.
@@ -147,19 +118,30 @@ const PHONE_ACCOUNT: MenuItem[] = [
   { to: '/playlists', icon: ListVideo, label: 'nav.playlists' },
 ]
 
-const PHONE_PREFS: MenuItem[] = [
-  { to: '/settings/feed', icon: LayoutGrid, label: 'settings.feedMix.title' },
-  { to: '/settings/narration', icon: Headphones, label: 'phoneSettings.narration' },
-  { to: '/settings/translation', icon: Languages, label: 'phoneSettings.translation' },
-  { to: '/settings/proxy', icon: Globe, label: 'proxySettings.title' },
-  { to: '/settings/advanced', icon: SlidersHorizontal, label: 'phoneSettings.advanced' },
-]
+const SECTION_ICONS: Record<SettingsPath, typeof Bookmark> = {
+  '/settings/feed': LayoutGrid,
+  '/settings/narration': Headphones,
+  '/settings/translation': Languages,
+  '/settings/proxy': Globe,
+  '/settings/storage': HardDrive,
+  '/settings/activity': Activity,
+  '/settings/advanced': SlidersHorizontal,
+}
+
+const SETTINGS_MENU: MenuItem[] = SETTINGS_SECTIONS.map(({ path, label, description }) => ({
+  to: path,
+  icon: SECTION_ICONS[path],
+  label,
+  description,
+}))
 
 /** A row in the phone settings menu. `label` is a key — see the note above. */
 interface MenuItem {
   to: string
   icon: typeof Bookmark
   label: TranslationKey
+  /** One line on what the screen is for, under its name. */
+  description?: TranslationKey
 }
 
 function PhoneMenu() {
@@ -168,7 +150,7 @@ function PhoneMenu() {
     <nav className="mt-4 flex flex-col gap-6" aria-label={t('ui.settings')}>
       <MenuGroup label={t('phoneSettings.library')} items={PHONE_LIBRARY} />
       <MenuGroup label={t('phoneSettings.account')} items={PHONE_ACCOUNT} />
-      <MenuGroup label={t('phoneSettings.preferences')} items={PHONE_PREFS} />
+      <MenuGroup label={t('phoneSettings.preferences')} items={SETTINGS_MENU} />
     </nav>
   )
 }
@@ -178,18 +160,20 @@ function MenuGroup({
   items,
 }: {
   /** Already translated: the group headings are written at the call site. */
-  label: string
+  label?: string
   items: MenuItem[]
 }) {
   const { t } = useTranslation()
 
   return (
     <div>
-      <h2 className="px-1 text-xs font-medium uppercase tracking-wide text-text-2">
-        {label}
-      </h2>
+      {label && (
+        <h2 className="px-1 text-xs font-medium uppercase tracking-wide text-text-2">
+          {label}
+        </h2>
+      )}
       <div className="mt-1">
-        {items.map(({ to, icon: Icon, label }) => (
+        {items.map(({ to, icon: Icon, label, description }) => (
           <PageLink
             key={to}
             to={to}
@@ -197,7 +181,12 @@ function MenuGroup({
                        transition-colors hover:bg-surface-hover"
           >
             <Icon size={18} className="shrink-0 text-text-2" />
-            <span className="flex-1">{t(label)}</span>
+            <span className="min-w-0 flex-1">
+              <span className="block">{t(label)}</span>
+              {description && (
+                <span className="block text-xs text-text-2">{t(description)}</span>
+              )}
+            </span>
             <ChevronRight size={18} className="shrink-0 text-text-2" />
           </PageLink>
         ))}
@@ -601,7 +590,10 @@ export function ColdTranslateSettings({ headless = false }: { headless?: boolean
   const enabled = config?.enabled ?? true
   const current = status?.current ?? null
   const finished = status?.finished ?? []
-  const queued = status?.queued ?? 0
+  const queue = status?.queue ?? []
+  const awaiting = status?.awaitingCaptions ?? 0
+  // The one in hand has its own card above; the list is what comes after it.
+  const waiting = queue.filter((q) => q.videoId !== current?.videoId)
 
   const pct = (item: ColdItem) =>
     item.total > 0 ? Math.round((item.done / item.total) * 100) : 0
@@ -627,12 +619,11 @@ export function ColdTranslateSettings({ headless = false }: { headless?: boolean
         onChange={(next) => save.mutate({ model: config?.model ?? '', enabled: next })}
       />
 
-      <SettingRow label={t('coldTranslate.model')} hint={t('coldTranslate.modelHint')}>
+      <SettingRow label={t('ui.model')} hint={t('coldTranslate.modelHint')}>
         <input
           className="min-w-0 flex-1 rounded-lg bg-surface-input px-3 py-2 text-sm outline-none ring-1 ring-line focus:ring-2 focus:ring-ring"
           value={model}
-          placeholder="sub_translation_cold"
-          aria-label={t('coldTranslate.model')}
+          aria-label={t('ui.model')}
           onChange={(e) => setModel(e.target.value)}
         />
       </SettingRow>
@@ -651,10 +642,20 @@ export function ColdTranslateSettings({ headless = false }: { headless?: boolean
         <p className="text-xs text-text-2">{t('coldTranslate.saved')}</p>
       )}
 
-      {/* How many videos still need a Vietnamese track. */}
-      <p className="text-sm font-medium">
-        {queued > 0 ? t('coldTranslate.needed', { count: queued }) : t('coldTranslate.caughtUp')}
-      </p>
+      {/* How many videos still need a Vietnamese track, and how many new uploads
+          have not reached the disk to be counted among them yet. */}
+      <div className="space-y-1">
+        <p className="text-sm font-medium">
+          {queue.length > 0
+            ? t('coldTranslate.needed', { count: queue.length })
+            : t('coldTranslate.caughtUp')}
+        </p>
+        {awaiting > 0 && (
+          <p className="text-xs text-text-2">
+            {t('coldTranslate.awaitingCaptions', { count: awaiting })}
+          </p>
+        )}
+      </div>
 
       {/* What the sweep is translating right now: the video, how far through, and
           the percentage. The count line above already states the idle case. */}
@@ -676,6 +677,31 @@ export function ColdTranslateSettings({ headless = false }: { headless?: boolean
               pct: pct(current),
             })}
           </p>
+        </div>
+      )}
+
+      {/* The rest of the queue, in the order the sweep will take it. */}
+      {waiting.length > 0 && (
+        <div className="space-y-2">
+          <p className="text-xs font-medium text-text-2">{t('coldTranslate.queueTitle')}</p>
+          <ul
+            aria-label={t('coldTranslate.queueTitle')}
+            className="max-h-72 divide-y divide-line overflow-y-auto rounded-lg bg-surface-input"
+          >
+            {waiting.map((item) => (
+              <li
+                key={item.videoId}
+                className="flex items-center justify-between gap-3 px-3 py-2 text-sm"
+              >
+                <span className="min-w-0 flex-1 truncate" title={item.title}>
+                  {item.title}
+                </span>
+                {item.long && (
+                  <span className="shrink-0 text-xs text-text-2">{t('coldTranslate.long')}</span>
+                )}
+              </li>
+            ))}
+          </ul>
         </div>
       )}
 

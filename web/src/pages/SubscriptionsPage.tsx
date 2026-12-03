@@ -1,4 +1,7 @@
 import { ChevronRight } from 'lucide-react'
+import { useChannelSearch } from '@/features/catalog/application/subscription-list'
+import type { Channel } from '@/features/catalog/domain/video'
+import { useFormat } from '@/shared/lib/useFormat'
 import {} from 'react-router-dom'
 import { useSubscriptions } from '@/features/catalog/application/queries'
 import { Avatar } from '@/shared/ui/primitives'
@@ -19,9 +22,13 @@ import { PageLink } from '@/shared/ui/PageLink'
  * subscription — work in the service, not in this file. This answers the
  * question actually asked: which channels, and take me to one.
  */
+const NO_CHANNELS: Channel[] = []
+
 export function SubscriptionsPage() {
   const { t } = useTranslation()
   const { data: channels, isPending, isError } = useSubscriptions()
+  const format = useFormat()
+  const { query, setQuery, shown } = useChannelSearch(channels ?? NO_CHANNELS)
 
   if (isError) {
     return (
@@ -34,6 +41,17 @@ export function SubscriptionsPage() {
   return (
     <div className="px-4 pb-16 min-[700px]:px-6">
       <h1 className="py-4 text-2xl font-bold">{t('nav.subscriptions')}</h1>
+      {channels && channels.length > 0 && (
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder={t('nav.searchChannels')}
+          aria-label={t('nav.searchChannels')}
+          className="mb-2 h-11 w-full rounded-lg bg-surface-input px-3 text-sm outline-none ring-1 ring-line
+                     focus:ring-2 focus:ring-ring"
+        />
+      )}
 
       {isPending ? (
         <ul className="flex flex-col">
@@ -44,9 +62,11 @@ export function SubscriptionsPage() {
             </li>
           ))}
         </ul>
+      ) : channels && channels.length > 0 && shown.length === 0 ? (
+        <p className="py-16 text-center text-sm text-text-2">{t('nav.noChannelsMatch')}</p>
       ) : channels && channels.length > 0 ? (
         <ul className="flex flex-col">
-          {channels.map((channel) => (
+          {shown.map((channel) => (
             <li key={channel.id}>
               <PageLink
                 to={`/channel/${channel.id}`}
@@ -67,6 +87,11 @@ export function SubscriptionsPage() {
                     <span className="clamp-1 block text-xs text-text-2">{channel.handle}</span>
                   )}
                 </span>
+                {channel.subscriberCount > 0 && (
+                  <span className="shrink-0 text-xs text-text-2">
+                    {format.count(channel.subscriberCount)}
+                  </span>
+                )}
                 <ChevronRight size={18} className="shrink-0 text-text-2" />
               </PageLink>
             </li>

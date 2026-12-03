@@ -1,5 +1,4 @@
 import { Navigate, Route } from 'react-router-dom'
-import { ActivityPage } from '@/pages/ActivityPage'
 import { ChannelPage } from '@/pages/ChannelPage'
 import { HistoryPage } from '@/pages/HistoryPage'
 import { HomePage } from '@/pages/HomePage'
@@ -9,6 +8,8 @@ import { PlaylistsPage } from '@/pages/PlaylistsPage'
 import { PlaylistPage } from '@/pages/PlaylistPage'
 import { SearchResultsPage } from '@/pages/SearchResultsPage'
 import { SettingsPage } from '@/pages/SettingsPage'
+import { StoragePage } from '@/pages/StoragePage'
+import { ActivityPage } from '@/pages/ActivityPage'
 import {
   AdvancedSettingsPage,
   FeedSettingsPage,
@@ -19,7 +20,6 @@ import {
   TranslationSettingsPage,
 } from '@/pages/SettingsSectionPage'
 import { SubscriptionsPage } from '@/pages/SubscriptionsPage'
-import { StoragePage } from '@/pages/StoragePage'
 import { WatchPage } from '@/pages/WatchPage'
 
 /**
@@ -41,14 +41,16 @@ export const pageRoutes = (
     <Route path="/" element={<HomePage />} />
     <Route path="/topic/:topicName" element={<HomePage />} />
     <Route path="/results" element={<SearchResultsPage />} />
-    <Route path="/activity" element={<ActivityPage />} />
+    <Route path="/activity" element={<Navigate to="/settings/activity" replace />} />
     <Route path="/history" element={<HistoryPage />} />
     <Route path="/saved" element={<SavedPage />} />
     <Route path="/watch-later" element={<WatchLaterPage />} />
     <Route path="/playlists" element={<PlaylistsPage />} />
     <Route path="/playlist/:playlistId" element={<PlaylistPage />} />
     <Route path="/subscriptions" element={<SubscriptionsPage />} />
-    <Route path="/storage" element={<StoragePage />} />
+    {/* Storage moved under Settings; the old path still resolves for the
+        bookmarks and banners that carry it. */}
+    <Route path="/storage" element={<Navigate to="/settings/storage" replace />} />
     <Route path="/settings" element={<SettingsPage />} />
     {/* The account has a place of its own now, off Settings, because "who am I
         and what is my YouTube connection doing" is one subject and it was filed
@@ -66,6 +68,8 @@ export const pageRoutes = (
     <Route path="/settings/narration" element={<NarrationSettingsPage />} />
     <Route path="/settings/translation" element={<TranslationSettingsPage />} />
     <Route path="/settings/proxy" element={<ProxySettingsPage />} />
+    <Route path="/settings/storage" element={<StoragePage />} />
+    <Route path="/settings/activity" element={<ActivityPage />} />
     <Route path="/channel/:channelId" element={<ChannelPage />} />
     <Route path="/watch/:videoId" element={<WatchPage />} />
     <Route path="*" element={<Navigate to="/" replace />} />

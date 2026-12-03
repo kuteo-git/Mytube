@@ -113,12 +113,22 @@ export interface ColdItem {
   at: number
 }
 
+/** One video waiting for the sweep, in the order it will be taken. */
+export interface ColdQueued {
+  videoId: string
+  title: string
+  /** Forty minutes or more: waits behind every short video. */
+  long: boolean
+}
+
 export interface ColdStatus {
   running: boolean
   current: ColdItem | null
   finished: ColdItem[]
-  /** How many videos still need translating, as of the last scan. */
-  queued: number
+  /** Every video still to translate, the one in hand included, in sweep order. */
+  queue: ColdQueued[]
+  /** New subscription uploads whose captions have not been fetched yet. */
+  awaitingCaptions: number
 }
 
 async function json<T>(resp: Response): Promise<T> {

@@ -20,7 +20,7 @@ import { MOBILE_BREAKPOINT } from '@/features/watch/application/player-geometry'
 
 export type Direction = 'push' | 'pop'
 
-function historyIndex(): number {
+export function historyIndex(): number {
   return (window.history.state as { idx?: number } | null)?.idx ?? 0
 }
 

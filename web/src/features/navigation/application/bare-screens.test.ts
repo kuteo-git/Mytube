@@ -1,15 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import { bareTitle, isBareScreen, isWatchScreen } from './bare-screens'
+import { backFallback, bareTitle, isBareScreen, isWatchScreen } from './bare-screens'
 
 describe('which screens carry their own chrome', () => {
   it('counts everywhere you arrive on purpose', () => {
     for (const p of [
       '/saved',
-      '/storage',
-      '/activity',
+      '/settings/activity',
       '/settings/feed',
       '/settings/narration',
       '/settings/translation',
+      '/settings/proxy',
+      '/settings/storage',
+      '/settings/advanced',
       '/channel/UC123',
     ]) {
       expect(isBareScreen(p)).toBe(true)
@@ -97,8 +99,15 @@ describe('what the back bar calls a screen', () => {
     // Keys, not words: this list is a module constant and cannot call a hook,
     // so the shell translates what it returns. Asserting on the key is
     // asserting on what this function actually promises.
-    expect(bareTitle('/storage')).toBe('nav.storage')
+    expect(bareTitle('/settings/storage')).toBe('nav.storage')
     expect(bareTitle('/settings/narration')).toBe('phoneSettings.narration')
+    expect(bareTitle('/settings/proxy')).toBe('proxySettings.title')
+  })
+
+  it('sends back from a Settings screen opened cold to Settings, not Home', () => {
+    expect(backFallback('/settings/narration')).toBe('/settings')
+    expect(backFallback('/settings')).toBe('/')
+    expect(backFallback('/saved')).toBe('/')
   })
 
   it('leaves a channel to name itself', () => {

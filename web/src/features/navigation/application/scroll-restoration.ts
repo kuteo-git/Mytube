@@ -40,9 +40,7 @@ const TAB_ROOTS = new Set([
   '/watch-later',
   '/playlists',
   '/history',
-  '/storage',
   '/settings',
-  '/activity',
 ])
 
 export interface ScrollDecision {

@@ -50,6 +50,8 @@ export const vi: Dictionary = {
     settings: 'Cài đặt',
     activity: 'Hoạt động',
     subscriptions: 'Kênh đăng ký',
+    searchChannels: 'Tìm kênh',
+    noChannelsMatch: 'Không có kênh nào khớp',
     youtubeAccount: 'Tài khoản YouTube',
     watchLater: 'Xem sau',
     playlists: 'Danh sách phát',
@@ -469,11 +471,13 @@ export const vi: Dictionary = {
     description:
       'Tự dịch phụ đề mọi video mới sang tiếng Việt từ trước, để có sẵn track trước khi ai mở. Dịch nóng, lúc mở video, vẫn giữ nguyên.',
     enabled: 'Tự dịch video mới',
-    model: 'Model',
     modelHint:
       'Một model OmniRoute trỏ về model local. Mặc định sub_translation_cold.',
     needed: '{{count}} video cần dịch',
+    awaitingCaptions: '{{count}} video mới đang chờ tải phụ đề',
     caughtUp: 'Đã dịch hết video',
+    queueTitle: 'Chờ dịch',
+    long: 'Trên 40 phút',
     translating: 'Đang dịch',
     lines: '{{done}} / {{total}} dòng · {{pct}}%',
     finishedTitle: 'Đã dịch',
@@ -513,6 +517,16 @@ export const vi: Dictionary = {
     narration: 'Lồng tiếng',
     translation: 'Dịch',
     advanced: 'Nâng cao',
+  },
+
+  settingsMenu: {
+    feed: 'Video trên Trang chủ lấy từ đâu',
+    narration: 'Giọng đọc phụ đề thành tiếng',
+    translation: 'Phụ đề tiếng Việt, khi mở video và dịch sẵn',
+    storage: 'Video lưu ở đâu và được dùng bao nhiêu ổ đĩa',
+    proxy: 'Địa chỉ khác khi YouTube chặn mạng nhà',
+    activity: 'Các lần quét thư viện: lấy về gì, lúc nào',
+    advanced: 'Các con số gốc quyết định cách xếp Trang chủ',
   },
 
   ui: {

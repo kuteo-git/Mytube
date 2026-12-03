@@ -20,7 +20,7 @@ import { createPortal } from 'react-dom'
  * Deliberately not a notification system. It cannot be dismissed, carries no
  * action and stacks nothing: anything that needs to be acted on or read at
  * leisure belongs on a page, and this project already has one for that
- * (/activity). One message at a time — a second replaces the first, because two
+ * (/settings/activity). One message at a time — a second replaces the first, because two
  * lines about two things nobody asked to be told is worse than the newer one
  * alone.
  */

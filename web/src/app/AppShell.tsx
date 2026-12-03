@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { Routes, useLocation, useNavigate } from 'react-router-dom'
 import { pageRoutes } from './routes'
 import { useScrollRestoration } from '@/features/navigation/application/use-scroll-restoration'
-import { bareTitle, isWatchScreen } from '@/features/navigation/application/bare-screens'
+import { backFallback, bareTitle, isWatchScreen } from '@/features/navigation/application/bare-screens'
 import { observeDirection } from '@/features/navigation/application/page-transition'
 import { BackBar } from '@/features/catalog/ui/BackBar'
 import { BottomNav } from '@/features/navigation/ui/BottomNav'
@@ -207,7 +207,7 @@ function AppShellInner() {
           // constant and cannot call a hook, so the shell translates it here.
           title={t(bareTitle(pathname) as TranslationKey)}
           showTitle
-          fallback="/"
+          fallback={backFallback(pathname)}
         />
       )}
 

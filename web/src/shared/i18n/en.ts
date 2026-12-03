@@ -39,6 +39,8 @@ export const en = {
     settings: 'Settings',
     activity: 'Activity',
     subscriptions: 'Subscriptions',
+    searchChannels: 'Search channels',
+    noChannelsMatch: 'No channel matches',
     youtubeAccount: 'YouTube account',
     watchLater: 'Watch later',
     playlists: 'Playlists',
@@ -439,11 +441,13 @@ export const en = {
     description:
       'Translate every new video’s subtitles into Vietnamese ahead of time, so the track is there before anyone opens it. Hot translation, on opening a video, is unchanged.',
     enabled: 'Translate new videos automatically',
-    model: 'Model',
     modelHint:
       'An OmniRoute model that routes to a local model. sub_translation_cold by default.',
     needed: '{{count}} videos to translate',
+    awaitingCaptions: '{{count}} new videos waiting for captions',
     caughtUp: 'All videos translated',
+    queueTitle: 'Waiting to translate',
+    long: 'Over 40 min',
     translating: 'Translating',
     lines: '{{done}} / {{total}} lines · {{pct}}%',
     finishedTitle: 'Translated',
@@ -483,6 +487,16 @@ export const en = {
     narration: 'Narration',
     translation: 'Translation',
     advanced: 'Advanced',
+  },
+
+  settingsMenu: {
+    feed: 'Where the videos on Home come from',
+    narration: 'The voice that reads subtitles aloud',
+    translation: 'Subtitles in Vietnamese, on opening and ahead of time',
+    storage: 'Where videos are kept and how much disk they may use',
+    proxy: 'Another address for when YouTube refuses this house',
+    activity: 'Library scans: what came in, and when',
+    advanced: 'The raw numbers behind how Home is ranked',
   },
 
   ui: {

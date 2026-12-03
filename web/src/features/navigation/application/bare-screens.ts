@@ -1,3 +1,5 @@
+import { SETTINGS_SECTIONS } from '@/features/settings/application/settings-sections'
+
 /**
  * Screens that carry their own chrome on a phone.
  *
@@ -53,12 +55,9 @@ const TITLES: Array<[test: (path: string) => boolean, title: string | null]> = [
   // them.
   [(p) => p === '/profile', 'nav.profile'],
   [(p) => p === '/account', 'nav.youtubeAccount'],
-  [(p) => p === '/storage', 'nav.storage'],
-  [(p) => p === '/activity', 'nav.activity'],
-  [(p) => p === '/settings/feed', 'settings.feedMix.title'],
-  [(p) => p === '/settings/advanced', 'phoneSettings.advanced'],
-  [(p) => p === '/settings/narration', 'phoneSettings.narration'],
-  [(p) => p === '/settings/translation', 'phoneSettings.translation'],
+  ...SETTINGS_SECTIONS.map(
+    ({ path, label }): [(p: string) => boolean, string] => [(p) => p === path, label],
+  ),
 ]
 
 /**
@@ -92,4 +91,13 @@ export function isBareScreen(pathname: string): boolean {
  */
 export function bareTitle(pathname: string): string | null {
   return TITLES.find(([test]) => test(pathname))?.[1] ?? null
+}
+
+/**
+ * Where back goes from a screen opened with nothing behind it (a shared link, a
+ * reload): the screen it sits under. A Settings screen's parent is Settings, not
+ * Home.
+ */
+export function backFallback(pathname: string): string {
+  return pathname.startsWith('/settings/') ? '/settings' : '/'
 }

@@ -36,7 +36,7 @@ export function StorageBanner({
           })}
         </p>
         <PageLink
-          to="/storage"
+          to="/settings/storage"
           className="mt-2 inline-block text-sm font-medium text-link hover:underline"
         >
           {t('storagePage.manage')}

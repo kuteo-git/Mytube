@@ -120,9 +120,7 @@ describe('which paths behave like tabs', () => {
       '/subscriptions',
       '/saved',
       '/history',
-      '/activity',
       '/settings',
-      '/storage',
     ]) {
       expect(isTabRoot(p)).toBe(true)
     }
