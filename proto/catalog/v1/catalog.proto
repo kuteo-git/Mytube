@@ -55,6 +55,11 @@ service CatalogService {
   // fetching captions anyway, or when a player asks about one it does not
   // know — and catalog stores the answer, as with SetShort.
   rpc SetSpokenLanguage(SetSpokenLanguageRequest) returns (SetSpokenLanguageResponse);
+  // The language each channel usually speaks: the commonest spoken_language
+  // among its videos that have one. A new upload has none until it is fetched,
+  // and its channel's is the best guess before then. A channel with no video
+  // answered yet is left out.
+  rpc ListChannelSpokenLanguages(ListChannelSpokenLanguagesRequest) returns (ListChannelSpokenLanguagesResponse);
   // The videos nobody has asked about yet, newest first.
   rpc ListUncheckedShorts(ListUncheckedShortsRequest) returns (ListUncheckedShortsResponse);
   // Broadcasts on air right now, from channels this member follows.
@@ -528,6 +533,15 @@ message SetSpokenLanguageRequest {
 }
 
 message SetSpokenLanguageResponse {}
+
+message ListChannelSpokenLanguagesRequest {
+  repeated string channel_ids = 1;
+}
+
+message ListChannelSpokenLanguagesResponse {
+  // Channel id to a primary subtag ("vi", "en").
+  map<string, string> languages = 1;
+}
 
 message ListUncheckedShortsRequest {
   // Zero means the server's own bound rather than "all of them" — the same rule

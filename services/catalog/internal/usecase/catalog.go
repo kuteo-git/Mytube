@@ -226,6 +226,14 @@ func (c *Catalog) SetSpokenLanguage(ctx context.Context, videoID, language strin
 	return c.repo.SetSpokenLanguage(ctx, videoID, language)
 }
 
+// ChannelSpokenLanguages returns the language each channel usually speaks.
+func (c *Catalog) ChannelSpokenLanguages(ctx context.Context, channelIDs []string) (map[string]string, error) {
+	if len(channelIDs) == 0 {
+		return map[string]string{}, nil
+	}
+	return c.repo.ChannelSpokenLanguages(ctx, channelIDs)
+}
+
 // ListUncheckedShorts returns videos nobody has asked YouTube about yet.
 //
 // A zero limit means the server's own bound rather than "all of them", the same

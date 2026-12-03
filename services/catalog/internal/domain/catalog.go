@@ -277,6 +277,9 @@ type Repository interface {
 	SetShort(ctx context.Context, videoID string, isShort bool) error
 	// SetSpokenLanguage records the language spoken in one video.
 	SetSpokenLanguage(ctx context.Context, videoID, language string) error
+	// ChannelSpokenLanguages returns the commonest spoken language among each
+	// channel's answered videos. A channel with none is absent.
+	ChannelSpokenLanguages(ctx context.Context, channelIDs []string) (map[string]string, error)
 	// ListUncheckedShorts returns videos with no answer yet, newest first.
 	ListUncheckedShorts(ctx context.Context, limit int32) ([]string, error)
 	// ListLive returns the broadcasts on air now from channels this user

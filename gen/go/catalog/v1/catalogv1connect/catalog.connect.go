@@ -72,6 +72,9 @@ const (
 	// CatalogServiceSetSpokenLanguageProcedure is the fully-qualified name of the CatalogService's
 	// SetSpokenLanguage RPC.
 	CatalogServiceSetSpokenLanguageProcedure = "/catalog.v1.CatalogService/SetSpokenLanguage"
+	// CatalogServiceListChannelSpokenLanguagesProcedure is the fully-qualified name of the
+	// CatalogService's ListChannelSpokenLanguages RPC.
+	CatalogServiceListChannelSpokenLanguagesProcedure = "/catalog.v1.CatalogService/ListChannelSpokenLanguages"
 	// CatalogServiceListUncheckedShortsProcedure is the fully-qualified name of the CatalogService's
 	// ListUncheckedShorts RPC.
 	CatalogServiceListUncheckedShortsProcedure = "/catalog.v1.CatalogService/ListUncheckedShorts"
@@ -201,6 +204,11 @@ type CatalogServiceClient interface {
 	// fetching captions anyway, or when a player asks about one it does not
 	// know — and catalog stores the answer, as with SetShort.
 	SetSpokenLanguage(context.Context, *connect.Request[v1.SetSpokenLanguageRequest]) (*connect.Response[v1.SetSpokenLanguageResponse], error)
+	// The language each channel usually speaks: the commonest spoken_language
+	// among its videos that have one. A new upload has none until it is fetched,
+	// and its channel's is the best guess before then. A channel with no video
+	// answered yet is left out.
+	ListChannelSpokenLanguages(context.Context, *connect.Request[v1.ListChannelSpokenLanguagesRequest]) (*connect.Response[v1.ListChannelSpokenLanguagesResponse], error)
 	// The videos nobody has asked about yet, newest first.
 	ListUncheckedShorts(context.Context, *connect.Request[v1.ListUncheckedShortsRequest]) (*connect.Response[v1.ListUncheckedShortsResponse], error)
 	// Broadcasts on air right now, from channels this member follows.
@@ -388,6 +396,12 @@ func NewCatalogServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(catalogServiceMethods.ByName("SetSpokenLanguage")),
 			connect.WithClientOptions(opts...),
 		),
+		listChannelSpokenLanguages: connect.NewClient[v1.ListChannelSpokenLanguagesRequest, v1.ListChannelSpokenLanguagesResponse](
+			httpClient,
+			baseURL+CatalogServiceListChannelSpokenLanguagesProcedure,
+			connect.WithSchema(catalogServiceMethods.ByName("ListChannelSpokenLanguages")),
+			connect.WithClientOptions(opts...),
+		),
 		listUncheckedShorts: connect.NewClient[v1.ListUncheckedShortsRequest, v1.ListUncheckedShortsResponse](
 			httpClient,
 			baseURL+CatalogServiceListUncheckedShortsProcedure,
@@ -567,49 +581,50 @@ func NewCatalogServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 
 // catalogServiceClient implements CatalogServiceClient.
 type catalogServiceClient struct {
-	getVideo                *connect.Client[v1.GetVideoRequest, v1.GetVideoResponse]
-	batchGetVideos          *connect.Client[v1.BatchGetVideosRequest, v1.BatchGetVideosResponse]
-	searchVideos            *connect.Client[v1.SearchVideosRequest, v1.SearchVideosResponse]
-	suggest                 *connect.Client[v1.SuggestRequest, v1.SuggestResponse]
-	listChannelVideos       *connect.Client[v1.ListChannelVideosRequest, v1.ListChannelVideosResponse]
-	getChannel              *connect.Client[v1.GetChannelRequest, v1.GetChannelResponse]
-	listTopics              *connect.Client[v1.ListTopicsRequest, v1.ListTopicsResponse]
-	listVideoFeatures       *connect.Client[v1.ListVideoFeaturesRequest, v1.ListVideoFeaturesResponse]
-	upsertChannel           *connect.Client[v1.UpsertChannelRequest, v1.UpsertChannelResponse]
-	deleteUserData          *connect.Client[v1.DeleteUserDataRequest, v1.DeleteUserDataResponse]
-	upsertVideo             *connect.Client[v1.UpsertVideoRequest, v1.UpsertVideoResponse]
-	setMediaState           *connect.Client[v1.SetMediaStateRequest, v1.SetMediaStateResponse]
-	setShort                *connect.Client[v1.SetShortRequest, v1.SetShortResponse]
-	setSpokenLanguage       *connect.Client[v1.SetSpokenLanguageRequest, v1.SetSpokenLanguageResponse]
-	listUncheckedShorts     *connect.Client[v1.ListUncheckedShortsRequest, v1.ListUncheckedShortsResponse]
-	listLive                *connect.Client[v1.ListLiveRequest, v1.ListLiveResponse]
-	listStaleLive           *connect.Client[v1.ListStaleLiveRequest, v1.ListStaleLiveResponse]
-	findBySourceURL         *connect.Client[v1.FindBySourceURLRequest, v1.FindBySourceURLResponse]
-	listComments            *connect.Client[v1.ListCommentsRequest, v1.ListCommentsResponse]
-	createComment           *connect.Client[v1.CreateCommentRequest, v1.CreateCommentResponse]
-	importComments          *connect.Client[v1.ImportCommentsRequest, v1.ImportCommentsResponse]
-	recordWatchProgress     *connect.Client[v1.RecordWatchProgressRequest, v1.RecordWatchProgressResponse]
-	setReaction             *connect.Client[v1.SetReactionRequest, v1.SetReactionResponse]
-	setSubscription         *connect.Client[v1.SetSubscriptionRequest, v1.SetSubscriptionResponse]
-	listSubscriptions       *connect.Client[v1.ListSubscriptionsRequest, v1.ListSubscriptionsResponse]
-	listHistory             *connect.Client[v1.ListHistoryRequest, v1.ListHistoryResponse]
-	listWatchLater          *connect.Client[v1.ListWatchLaterRequest, v1.ListWatchLaterResponse]
-	importWatchLater        *connect.Client[v1.ImportWatchLaterRequest, v1.ImportWatchLaterResponse]
-	listPlaylists           *connect.Client[v1.ListPlaylistsRequest, v1.ListPlaylistsResponse]
-	getPlaylist             *connect.Client[v1.GetPlaylistRequest, v1.GetPlaylistResponse]
-	createPlaylist          *connect.Client[v1.CreatePlaylistRequest, v1.CreatePlaylistResponse]
-	addPlaylistItem         *connect.Client[v1.AddPlaylistItemRequest, v1.AddPlaylistItemResponse]
-	removePlaylistItem      *connect.Client[v1.RemovePlaylistItemRequest, v1.RemovePlaylistItemResponse]
-	updatePlaylist          *connect.Client[v1.UpdatePlaylistRequest, v1.UpdatePlaylistResponse]
-	deletePlaylist          *connect.Client[v1.DeletePlaylistRequest, v1.DeletePlaylistResponse]
-	importPlaylistItems     *connect.Client[v1.ImportPlaylistItemsRequest, v1.ImportPlaylistItemsResponse]
-	listStalePlaylists      *connect.Client[v1.ListStalePlaylistsRequest, v1.ListStalePlaylistsResponse]
-	listUnreadPlaylists     *connect.Client[v1.ListUnreadPlaylistsRequest, v1.ListUnreadPlaylistsResponse]
-	markPlaylistUnavailable *connect.Client[v1.MarkPlaylistUnavailableRequest, v1.MarkPlaylistUnavailableResponse]
-	pruneImportedPlaylists  *connect.Client[v1.PruneImportedPlaylistsRequest, v1.PruneImportedPlaylistsResponse]
-	getStorageUsage         *connect.Client[v1.GetStorageUsageRequest, v1.GetStorageUsageResponse]
-	setPinned               *connect.Client[v1.SetPinnedRequest, v1.SetPinnedResponse]
-	listPinnedVideos        *connect.Client[v1.ListPinnedVideosRequest, v1.ListPinnedVideosResponse]
+	getVideo                   *connect.Client[v1.GetVideoRequest, v1.GetVideoResponse]
+	batchGetVideos             *connect.Client[v1.BatchGetVideosRequest, v1.BatchGetVideosResponse]
+	searchVideos               *connect.Client[v1.SearchVideosRequest, v1.SearchVideosResponse]
+	suggest                    *connect.Client[v1.SuggestRequest, v1.SuggestResponse]
+	listChannelVideos          *connect.Client[v1.ListChannelVideosRequest, v1.ListChannelVideosResponse]
+	getChannel                 *connect.Client[v1.GetChannelRequest, v1.GetChannelResponse]
+	listTopics                 *connect.Client[v1.ListTopicsRequest, v1.ListTopicsResponse]
+	listVideoFeatures          *connect.Client[v1.ListVideoFeaturesRequest, v1.ListVideoFeaturesResponse]
+	upsertChannel              *connect.Client[v1.UpsertChannelRequest, v1.UpsertChannelResponse]
+	deleteUserData             *connect.Client[v1.DeleteUserDataRequest, v1.DeleteUserDataResponse]
+	upsertVideo                *connect.Client[v1.UpsertVideoRequest, v1.UpsertVideoResponse]
+	setMediaState              *connect.Client[v1.SetMediaStateRequest, v1.SetMediaStateResponse]
+	setShort                   *connect.Client[v1.SetShortRequest, v1.SetShortResponse]
+	setSpokenLanguage          *connect.Client[v1.SetSpokenLanguageRequest, v1.SetSpokenLanguageResponse]
+	listChannelSpokenLanguages *connect.Client[v1.ListChannelSpokenLanguagesRequest, v1.ListChannelSpokenLanguagesResponse]
+	listUncheckedShorts        *connect.Client[v1.ListUncheckedShortsRequest, v1.ListUncheckedShortsResponse]
+	listLive                   *connect.Client[v1.ListLiveRequest, v1.ListLiveResponse]
+	listStaleLive              *connect.Client[v1.ListStaleLiveRequest, v1.ListStaleLiveResponse]
+	findBySourceURL            *connect.Client[v1.FindBySourceURLRequest, v1.FindBySourceURLResponse]
+	listComments               *connect.Client[v1.ListCommentsRequest, v1.ListCommentsResponse]
+	createComment              *connect.Client[v1.CreateCommentRequest, v1.CreateCommentResponse]
+	importComments             *connect.Client[v1.ImportCommentsRequest, v1.ImportCommentsResponse]
+	recordWatchProgress        *connect.Client[v1.RecordWatchProgressRequest, v1.RecordWatchProgressResponse]
+	setReaction                *connect.Client[v1.SetReactionRequest, v1.SetReactionResponse]
+	setSubscription            *connect.Client[v1.SetSubscriptionRequest, v1.SetSubscriptionResponse]
+	listSubscriptions          *connect.Client[v1.ListSubscriptionsRequest, v1.ListSubscriptionsResponse]
+	listHistory                *connect.Client[v1.ListHistoryRequest, v1.ListHistoryResponse]
+	listWatchLater             *connect.Client[v1.ListWatchLaterRequest, v1.ListWatchLaterResponse]
+	importWatchLater           *connect.Client[v1.ImportWatchLaterRequest, v1.ImportWatchLaterResponse]
+	listPlaylists              *connect.Client[v1.ListPlaylistsRequest, v1.ListPlaylistsResponse]
+	getPlaylist                *connect.Client[v1.GetPlaylistRequest, v1.GetPlaylistResponse]
+	createPlaylist             *connect.Client[v1.CreatePlaylistRequest, v1.CreatePlaylistResponse]
+	addPlaylistItem            *connect.Client[v1.AddPlaylistItemRequest, v1.AddPlaylistItemResponse]
+	removePlaylistItem         *connect.Client[v1.RemovePlaylistItemRequest, v1.RemovePlaylistItemResponse]
+	updatePlaylist             *connect.Client[v1.UpdatePlaylistRequest, v1.UpdatePlaylistResponse]
+	deletePlaylist             *connect.Client[v1.DeletePlaylistRequest, v1.DeletePlaylistResponse]
+	importPlaylistItems        *connect.Client[v1.ImportPlaylistItemsRequest, v1.ImportPlaylistItemsResponse]
+	listStalePlaylists         *connect.Client[v1.ListStalePlaylistsRequest, v1.ListStalePlaylistsResponse]
+	listUnreadPlaylists        *connect.Client[v1.ListUnreadPlaylistsRequest, v1.ListUnreadPlaylistsResponse]
+	markPlaylistUnavailable    *connect.Client[v1.MarkPlaylistUnavailableRequest, v1.MarkPlaylistUnavailableResponse]
+	pruneImportedPlaylists     *connect.Client[v1.PruneImportedPlaylistsRequest, v1.PruneImportedPlaylistsResponse]
+	getStorageUsage            *connect.Client[v1.GetStorageUsageRequest, v1.GetStorageUsageResponse]
+	setPinned                  *connect.Client[v1.SetPinnedRequest, v1.SetPinnedResponse]
+	listPinnedVideos           *connect.Client[v1.ListPinnedVideosRequest, v1.ListPinnedVideosResponse]
 }
 
 // GetVideo calls catalog.v1.CatalogService.GetVideo.
@@ -680,6 +695,11 @@ func (c *catalogServiceClient) SetShort(ctx context.Context, req *connect.Reques
 // SetSpokenLanguage calls catalog.v1.CatalogService.SetSpokenLanguage.
 func (c *catalogServiceClient) SetSpokenLanguage(ctx context.Context, req *connect.Request[v1.SetSpokenLanguageRequest]) (*connect.Response[v1.SetSpokenLanguageResponse], error) {
 	return c.setSpokenLanguage.CallUnary(ctx, req)
+}
+
+// ListChannelSpokenLanguages calls catalog.v1.CatalogService.ListChannelSpokenLanguages.
+func (c *catalogServiceClient) ListChannelSpokenLanguages(ctx context.Context, req *connect.Request[v1.ListChannelSpokenLanguagesRequest]) (*connect.Response[v1.ListChannelSpokenLanguagesResponse], error) {
+	return c.listChannelSpokenLanguages.CallUnary(ctx, req)
 }
 
 // ListUncheckedShorts calls catalog.v1.CatalogService.ListUncheckedShorts.
@@ -868,6 +888,11 @@ type CatalogServiceHandler interface {
 	// fetching captions anyway, or when a player asks about one it does not
 	// know — and catalog stores the answer, as with SetShort.
 	SetSpokenLanguage(context.Context, *connect.Request[v1.SetSpokenLanguageRequest]) (*connect.Response[v1.SetSpokenLanguageResponse], error)
+	// The language each channel usually speaks: the commonest spoken_language
+	// among its videos that have one. A new upload has none until it is fetched,
+	// and its channel's is the best guess before then. A channel with no video
+	// answered yet is left out.
+	ListChannelSpokenLanguages(context.Context, *connect.Request[v1.ListChannelSpokenLanguagesRequest]) (*connect.Response[v1.ListChannelSpokenLanguagesResponse], error)
 	// The videos nobody has asked about yet, newest first.
 	ListUncheckedShorts(context.Context, *connect.Request[v1.ListUncheckedShortsRequest]) (*connect.Response[v1.ListUncheckedShortsResponse], error)
 	// Broadcasts on air right now, from channels this member follows.
@@ -1049,6 +1074,12 @@ func NewCatalogServiceHandler(svc CatalogServiceHandler, opts ...connect.Handler
 		CatalogServiceSetSpokenLanguageProcedure,
 		svc.SetSpokenLanguage,
 		connect.WithSchema(catalogServiceMethods.ByName("SetSpokenLanguage")),
+		connect.WithHandlerOptions(opts...),
+	)
+	catalogServiceListChannelSpokenLanguagesHandler := connect.NewUnaryHandler(
+		CatalogServiceListChannelSpokenLanguagesProcedure,
+		svc.ListChannelSpokenLanguages,
+		connect.WithSchema(catalogServiceMethods.ByName("ListChannelSpokenLanguages")),
 		connect.WithHandlerOptions(opts...),
 	)
 	catalogServiceListUncheckedShortsHandler := connect.NewUnaryHandler(
@@ -1255,6 +1286,8 @@ func NewCatalogServiceHandler(svc CatalogServiceHandler, opts ...connect.Handler
 			catalogServiceSetShortHandler.ServeHTTP(w, r)
 		case CatalogServiceSetSpokenLanguageProcedure:
 			catalogServiceSetSpokenLanguageHandler.ServeHTTP(w, r)
+		case CatalogServiceListChannelSpokenLanguagesProcedure:
+			catalogServiceListChannelSpokenLanguagesHandler.ServeHTTP(w, r)
 		case CatalogServiceListUncheckedShortsProcedure:
 			catalogServiceListUncheckedShortsHandler.ServeHTTP(w, r)
 		case CatalogServiceListLiveProcedure:
@@ -1376,6 +1409,10 @@ func (UnimplementedCatalogServiceHandler) SetShort(context.Context, *connect.Req
 
 func (UnimplementedCatalogServiceHandler) SetSpokenLanguage(context.Context, *connect.Request[v1.SetSpokenLanguageRequest]) (*connect.Response[v1.SetSpokenLanguageResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("catalog.v1.CatalogService.SetSpokenLanguage is not implemented"))
+}
+
+func (UnimplementedCatalogServiceHandler) ListChannelSpokenLanguages(context.Context, *connect.Request[v1.ListChannelSpokenLanguagesRequest]) (*connect.Response[v1.ListChannelSpokenLanguagesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("catalog.v1.CatalogService.ListChannelSpokenLanguages is not implemented"))
 }
 
 func (UnimplementedCatalogServiceHandler) ListUncheckedShorts(context.Context, *connect.Request[v1.ListUncheckedShortsRequest]) (*connect.Response[v1.ListUncheckedShortsResponse], error) {

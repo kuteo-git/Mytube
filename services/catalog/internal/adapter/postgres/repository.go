@@ -546,6 +546,29 @@ func (r *Repository) SetSpokenLanguage(ctx context.Context, videoID, language st
 	return err
 }
 
+// ChannelSpokenLanguages takes the mode of spoken_language over each channel's
+// videos, served by videos_channel_idx.
+func (r *Repository) ChannelSpokenLanguages(ctx context.Context, channelIDs []string) (map[string]string, error) {
+	rows, err := r.pool.Query(ctx,
+		`SELECT channel_id, mode() WITHIN GROUP (ORDER BY spoken_language)
+		   FROM videos
+		  WHERE channel_id = ANY($1) AND spoken_language <> ''
+		  GROUP BY channel_id`, channelIDs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := make(map[string]string, len(channelIDs))
+	for rows.Next() {
+		var channel, language string
+		if err := rows.Scan(&channel, &language); err != nil {
+			return nil, err
+		}
+		out[channel] = language
+	}
+	return out, rows.Err()
+}
+
 // ListUncheckedShorts returns videos nobody has asked about, likeliest first.
 //
 // The order is the whole of how long the feed stays wrong. The backlog is

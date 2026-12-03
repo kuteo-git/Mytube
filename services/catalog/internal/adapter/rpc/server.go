@@ -438,6 +438,14 @@ func (s *Server) SetSpokenLanguage(ctx context.Context, req *connect.Request[cat
 	return connect.NewResponse(&catalogv1.SetSpokenLanguageResponse{}), nil
 }
 
+func (s *Server) ListChannelSpokenLanguages(ctx context.Context, req *connect.Request[catalogv1.ListChannelSpokenLanguagesRequest]) (*connect.Response[catalogv1.ListChannelSpokenLanguagesResponse], error) {
+	langs, err := s.catalog.ChannelSpokenLanguages(ctx, req.Msg.GetChannelIds())
+	if err != nil {
+		return nil, toConnectErr(err)
+	}
+	return connect.NewResponse(&catalogv1.ListChannelSpokenLanguagesResponse{Languages: langs}), nil
+}
+
 func (s *Server) ListUncheckedShorts(ctx context.Context, req *connect.Request[catalogv1.ListUncheckedShortsRequest]) (*connect.Response[catalogv1.ListUncheckedShortsResponse], error) {
 	ids, err := s.catalog.ListUncheckedShorts(ctx, req.Msg.GetLimit())
 	if err != nil {
