@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.1.12 — 2026-12-03
+
+**Cold translation reaches the newest uploads, not only the top of the Missed
+ranking.** `u6KmgVaQqsM`, published that morning, was translated hot when it
+was opened while the settings page said all videos were translated. The caption
+prefetch read the first 50 of each profile's 72-hour Missed feed, and that feed
+held 1,268 videos for one profile, ranked by the channels a viewer watches most:
+this one was 313th, its captions were never fetched, and cold had nothing on disk
+to translate. The prefetch now reads every profile's whole window (2,669 videos
+across three profiles), newest upload first, looked up in batches of 200, which
+is all the catalog accepts in one request.
+
+- **The fetching is paced, because the whole window is too much to ask for.**
+  Fetched three a minute regardless, it would have been some 4,300 caption
+  requests to YouTube a day while cold translates a few dozen videos. Captions
+  are fetched only to keep five videos waiting for the sweep
+  (`coldPrefetchQueueTarget`), at most three a pass and twenty an hour
+  (`coldPrefetchPerHour`): a Vietnamese upload, a premiere or a video with no
+  caption never joins the queue, so the queue alone did not slow it. Measured:
+  three a minute from 20:01 to 20:06, two at 20:07, then none.
+- **Channels that usually speak Vietnamese are left out**, through a new catalog
+  call, `ListChannelSpokenLanguages` (the commonest `spoken_language` among a
+  channel's answered videos). They were 1,460 of the 2,316 uploads waiting for
+  captions, with nothing to translate; the settings page's count fell from 2,304
+  to 855. Against the library's 1,154 answered videos, the channel's usual
+  language caught 597 of 669 Vietnamese ones and wrongly took 22 of 485 others,
+  which are still translated on open. A title's diacritics caught 417.
+- **What did not cause the 429s seen that evening.** All three were one video,
+  `XBRZRrlzwDU`, whose only captions are Spanish: asking for `en` asked YouTube
+  to machine-translate them, and that request was refused while the captions of
+  four other videos landed in the same minutes.
+
 ## 0.1.11 — 2026-12-03
 
 **Casting survives a login before the network is up.** On 2026-12-03 the Mac
