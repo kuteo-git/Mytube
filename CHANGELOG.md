@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.1.11 — 2026-12-03
+
+**Casting survives a login before the network is up.** On 2026-12-03 the Mac
+started the stack at 05:51 while en0 was still waiting on DHCP. `dev.sh` read
+an empty address for `CAST_MEDIA_BASE_URL`, the cast service exited for want of
+it, and nothing restarted it: the boot summary said `cast :8186 DOWN` and every
+`/api/cast` request answered `503 device_offline`, on the phones and the web
+alike, for the rest of the day. `boot.sh` now waits for en0 to have an address
+the way it already waits for the media disk (two-second polls, five minutes,
+then it starts anyway and says so).
+
+**The cast bar stays at the bottom of a wide screen.** Casting pauses the video
+into the corner miniplayer, whose reserved height lifted the centred cast bar
+into the middle of the page. Only a phone's full-width bottom chrome lifts it
+now (`castBarBottomOffset`).
+
+- **The cast service logs every speaker poll** (`[DEBUG-cast1]`), temporarily,
+  while a cast that stops midway is hunted.
+
 ## 0.1.10 — 2026-12-03
 
 **A new short video no longer waits for a long one to finish translating.**
