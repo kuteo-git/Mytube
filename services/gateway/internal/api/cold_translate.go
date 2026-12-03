@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -722,8 +723,8 @@ type coldPrefetchCand struct {
 }
 
 // coldPrefetchPick keeps the videos worth fetching captions for: those with a
-// source to fetch from and no folder on disk yet, in the order given (the
-// ranking's, newest/most-worth first).
+// source to fetch from and no folder on disk yet, in the order given (newest
+// upload first).
 func coldPrefetchPick(cands []coldPrefetchCand, onDisk func(string) bool) []coldPrefetchCand {
 	out := make([]coldPrefetchCand, 0, len(cands))
 	for _, c := range cands {
@@ -747,10 +748,38 @@ func (g *Gateway) videoOnDisk(videoID string) bool {
 	return err == nil && info.IsDir()
 }
 
+// coldMissedPageSize asks for a profile's whole Missed window in one page.
+// recsys ranks the full window on every request whatever the page size, so one
+// large page costs what one small page did. It was 50, and on 2026-12-03 one
+// profile's 72 hours held 1,268 videos: u6KmgVaQqsM, published that morning,
+// ranked 313th and was never captioned, while the settings page said all
+// videos were translated.
+const coldMissedPageSize = 10000
+
+// catalogBatchLimit is the catalog's own limit on one BatchGetVideos request.
+const catalogBatchLimit = 200
+
+// catalogVideos looks the ids up in batches the catalog accepts. Best effort: a
+// batch that fails leaves its videos out, and the next pass asks again.
+func (g *Gateway) catalogVideos(ctx context.Context, ids []string) []*catalogv1.Video {
+	var out []*catalogv1.Video
+	for batch := range slices.Chunk(ids, catalogBatchLimit) {
+		resp, err := g.catalog.BatchGetVideos(ctx, connect.NewRequest(&catalogv1.BatchGetVideosRequest{
+			VideoIds: batch,
+		}))
+		if err != nil {
+			g.logger.Warn("catalog batch", "ids", len(batch), "error", err)
+			continue
+		}
+		out = append(out, resp.Msg.GetVideos()...)
+	}
+	return out
+}
+
 // recentSubscriptionVideos asks for the household's recent subscription uploads,
 // newest first, as (id, source) pairs.
 //
-// Reuses the Missed ranking — "channels you follow posted this and nobody has
+// Reuses the Missed set — "channels you follow posted this and nobody has
 // watched it" is exactly the set worth pre-translating — but with a wider window,
 // because this is a backlog sweep rather than the feed's "today". A read that
 // fails is no candidates, not an error: the sweep tries again next pass.
@@ -759,16 +788,25 @@ func (g *Gateway) videoOnDisk(videoID string) bool {
 // and its Vietnamese track is shared by all accounts (§2 is one household), so a
 // new upload is worth pre-translating if anyone here follows the channel.
 //
-// The feeds are interleaved round-robin — each account's freshest, then each
-// account's second, and so on — not concatenated, so no one account's backlog
-// crowds the others out of the per-sweep prefetch budget. First-seen wins, so a
-// video several people follow is fetched once, at its earliest position.
+// The whole window of every feed, ordered by publication, newest first, rather
+// than by the Missed ranking: the ranking puts the channels a viewer watches
+// most first, and read from the top a few at a time it never reached a fresh
+// upload from any other channel. A video several people follow is fetched once.
+// A video the catalog gives no publication time goes last.
+//
+// A channel that usually speaks Vietnamese is left out: its uploads have nothing
+// to translate, and on 2026-12-03 they were 1,460 of the 2,316 waiting, each a
+// caption request to YouTube. Measured against the library's answered videos,
+// the channel's usual language caught 597 of 669 Vietnamese videos and wrongly
+// took 22 of 485 others, which stay translatable on open.
 func (g *Gateway) recentSubscriptionVideos(ctx context.Context) []coldPrefetchCand {
 	profilesMu.Lock()
 	profiles := g.loadProfiles()
 	profilesMu.Unlock()
 
-	feeds := make([][]string, 0, len(profiles))
+	var ids []string
+	seen := make(map[string]bool)
+	feeds := 0
 	for _, p := range profiles {
 		if strings.TrimSpace(p.ID) == "" {
 			continue
@@ -776,59 +814,65 @@ func (g *Gateway) recentSubscriptionVideos(ctx context.Context) []coldPrefetchCa
 		ranked, err := g.recsys.GetMissed(ctx, connect.NewRequest(&recsysv1.GetMissedRequest{
 			UserId:      p.ID,
 			WithinHours: coldRecentWindowHours,
-			PageSize:    50,
+			PageSize:    coldMissedPageSize,
 		}))
 		if err != nil {
 			continue
 		}
-		feed := make([]string, 0, len(ranked.Msg.GetVideos()))
+		feeds++
 		for _, v := range ranked.Msg.GetVideos() {
-			if id := v.GetVideoId(); id != "" {
-				feed = append(feed, id)
-			}
-		}
-		feeds = append(feeds, feed)
-	}
-
-	var ids []string
-	seen := make(map[string]bool)
-	for col := 0; ; col++ {
-		drained := true
-		for _, feed := range feeds {
-			if col >= len(feed) {
-				continue
-			}
-			drained = false
-			if id := feed[col]; !seen[id] {
+			if id := v.GetVideoId(); id != "" && !seen[id] {
 				seen[id] = true
 				ids = append(ids, id)
 			}
-		}
-		if drained {
-			break
 		}
 	}
 	if len(ids) == 0 {
 		return nil
 	}
-	g.logger.Info("cold prefetch union", "profiles", len(feeds), "videos", len(ids))
-	vids, err := g.catalog.BatchGetVideos(ctx, connect.NewRequest(&catalogv1.BatchGetVideosRequest{
-		VideoIds: ids,
-	}))
-	if err != nil {
-		return nil
-	}
-	src := make(map[string]string, len(vids.Msg.GetVideos()))
-	for _, v := range vids.Msg.GetVideos() {
-		src[v.GetId()] = v.GetSourceUrl()
-	}
-	// The ranking's order, not the batch's: newest first is what a backlog sweep
-	// wants to reach before the viewer does.
-	out := make([]coldPrefetchCand, 0, len(ids))
-	for _, id := range ids {
-		out = append(out, coldPrefetchCand{id: id, sourceURL: src[id]})
+	g.logger.Info("cold prefetch union", "profiles", feeds, "videos", len(ids))
+
+	vids := g.catalogVideos(ctx, ids)
+	speaks := g.channelLanguages(ctx, vids)
+	// A missing publication time reads as 1970, so an undated video goes last.
+	sort.Slice(vids, func(i, j int) bool {
+		a, b := vids[i].GetPublishedAt().AsTime(), vids[j].GetPublishedAt().AsTime()
+		if !a.Equal(b) {
+			return a.After(b)
+		}
+		return vids[i].GetId() < vids[j].GetId()
+	})
+	out := make([]coldPrefetchCand, 0, len(vids))
+	for _, v := range vids {
+		if speaks[v.GetChannel().GetId()] != "vi" {
+			out = append(out, coldPrefetchCand{id: v.GetId(), sourceURL: v.GetSourceUrl()})
+		}
 	}
 	return out
+}
+
+// channelLanguages asks the catalog which language each of the videos'
+// channels usually speaks. Best effort: with no answer nothing is left out.
+func (g *Gateway) channelLanguages(ctx context.Context, vids []*catalogv1.Video) map[string]string {
+	channels := make([]string, 0, len(vids))
+	for _, v := range vids {
+		if c := v.GetChannel().GetId(); c != "" {
+			channels = append(channels, c)
+		}
+	}
+	slices.Sort(channels)
+	channels = slices.Compact(channels)
+	if len(channels) == 0 {
+		return nil
+	}
+	resp, err := g.catalog.ListChannelSpokenLanguages(ctx, connect.NewRequest(&catalogv1.ListChannelSpokenLanguagesRequest{
+		ChannelIds: channels,
+	}))
+	if err != nil {
+		g.logger.Warn("channel spoken languages", "channels", len(channels), "error", err)
+		return nil
+	}
+	return resp.Msg.GetLanguages()
 }
 
 // runColdPrefetch fetches captions on its own clock, every coldSweepInterval,
@@ -851,17 +895,42 @@ func (g *Gateway) runColdPrefetch(ctx context.Context) {
 	}
 }
 
-// coldPrefetchCaptions fetches subtitles for a few recent, not-yet-downloaded
+// coldPrefetchQueueTarget is how many videos the sweep should have waiting on
+// disk. Captions are fetched only to top the queue up to it, so YouTube is asked
+// about as fast as cold translates. On 2026-12-03, 2,315 uploads were waiting
+// for captions while cold translated a few dozen videos a day: three a minute
+// regardless would have been some 4,300 requests a day, most of them for
+// captions read days later or never. A translate service that is down fills the
+// queue, and the fetching stops with it.
+const coldPrefetchQueueTarget = 5
+
+// coldPrefetchPerHour caps the caption requests in any hour, whatever the
+// queue says. A Vietnamese upload, a premiere or a video with no caption never
+// joins the queue, so the queue alone does not slow the fetching: on
+// 2026-12-03 four of the first six fetched were Vietnamese and the sixth was
+// refused with HTTP 429. Before the whole Missed window was read, the prefetch
+// averaged about seven requests an hour.
+const coldPrefetchPerHour = 20
+
+// coldPrefetchBudget is how many captions one pass may fetch, with queued
+// videos already waiting for the sweep and askedLastHour requests made in the
+// hour before.
+func coldPrefetchBudget(queued, askedLastHour int) int {
+	return max(0, min(coldPrefetchPerSweep, coldPrefetchQueueTarget-queued, coldPrefetchPerHour-askedLastHour))
+}
+
+// coldPrefetchCaptions fetches subtitles for the newest not-yet-downloaded
 // subscription uploads, so the sweep has them to translate. Fire-and-forget
 // per video (the ingest fetch returns at once and writes the file in the
-// background); trickled by coldPrefetchPerSweep and the per-video cooldown.
+// background); paced by coldPrefetchBudget and the per-video cooldown.
 func (g *Gateway) coldPrefetchCaptions(ctx context.Context) {
 	eligible := coldPrefetchPick(g.recentSubscriptionVideos(ctx), g.videoOnDisk)
 	now := time.Now()
 	defer func() { g.coldTranslate.setAwaiting(coldAwaitingCaptions(eligible, &g.captionsAsked, now)) }()
+	budget := coldPrefetchBudget(len(g.coldCandidates()), g.captionsAsked.askedSince(now, time.Hour))
 	fetched := 0
 	for _, c := range eligible {
-		if fetched >= coldPrefetchPerSweep {
+		if fetched >= budget {
 			return
 		}
 		if !g.captionsAsked.claimFor(c.sourceURL, now, coldPrefetchCooldown) {
@@ -912,13 +981,7 @@ func (g *Gateway) coldTitles(ctx context.Context, ids []string, known map[string
 	if len(ask) == 0 {
 		return titles
 	}
-	resp, err := g.catalog.BatchGetVideos(ctx, connect.NewRequest(&catalogv1.BatchGetVideosRequest{
-		VideoIds: ask,
-	}))
-	if err != nil {
-		return titles
-	}
-	for _, v := range resp.Msg.GetVideos() {
+	for _, v := range g.catalogVideos(ctx, ask) {
 		if _, asked := titles[v.GetId()]; asked && v.GetTitle() != "" {
 			titles[v.GetId()] = v.GetTitle()
 		}

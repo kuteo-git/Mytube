@@ -604,6 +604,20 @@ func (a *askedRecently) askedWithin(url string, now time.Time, cooldown time.Dur
 	return found && now.Sub(last) < cooldown
 }
 
+// askedSince counts the URLs asked for within d of now. Exact for any d up to
+// the cooldown claims are made with, since nothing younger is swept.
+func (a *askedRecently) askedSince(now time.Time, d time.Duration) int {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	n := 0
+	for _, t := range a.when {
+		if now.Sub(t) < d {
+			n++
+		}
+	}
+	return n
+}
+
 func (g *Gateway) ensureDownload(sourceURL, userID string) {
 	if !g.downloadsAsked.claim(sourceURL, time.Now()) {
 		return
