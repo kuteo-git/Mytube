@@ -14,8 +14,11 @@ import (
 
 	catalogv1 "github.com/lucnguyen/local-youtube/gen/go/catalog/v1"
 	"github.com/lucnguyen/local-youtube/gen/go/catalog/v1/catalogv1connect"
+	ingestv1 "github.com/lucnguyen/local-youtube/gen/go/ingest/v1"
+	"github.com/lucnguyen/local-youtube/gen/go/ingest/v1/ingestv1connect"
 	recsysv1 "github.com/lucnguyen/local-youtube/gen/go/recsys/v1"
 	"github.com/lucnguyen/local-youtube/gen/go/recsys/v1/recsysv1connect"
+	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 func TestColdMoreUrgentPrefersFresher(t *testing.T) {
@@ -341,56 +344,122 @@ type fakeRecsys struct {
 	missed map[string][]string // user id -> video ids its Missed feed returns
 }
 
+// GetMissed honours page_size the way recsys does, so a gateway that asks for a
+// short page gets one.
 func (f *fakeRecsys) GetMissed(_ context.Context, req *connect.Request[recsysv1.GetMissedRequest]) (*connect.Response[recsysv1.GetMissedResponse], error) {
+	ids := f.missed[req.Msg.GetUserId()]
+	if n := int(req.Msg.GetPageSize()); n > 0 && n < len(ids) {
+		ids = ids[:n]
+	}
 	var vids []*recsysv1.RankedVideo
-	for _, id := range f.missed[req.Msg.GetUserId()] {
+	for _, id := range ids {
 		vids = append(vids, &recsysv1.RankedVideo{VideoId: id})
 	}
 	return connect.NewResponse(&recsysv1.GetMissedResponse{Videos: vids}), nil
 }
 
+// fakeCatalog refuses a batch over the catalog's limit, as the real one does.
+// A video's channel is "ch_" + its id unless channelOf names one.
 type fakeCatalog struct {
 	catalogv1connect.CatalogServiceClient
+	published   map[string]time.Time
+	channelOf   map[string]string
+	channelLang map[string]string
+	langErr     error
+}
+
+func (f *fakeCatalog) channel(videoID string) string {
+	if c, ok := f.channelOf[videoID]; ok {
+		return c
+	}
+	return "ch_" + videoID
+}
+
+func (f *fakeCatalog) ListChannelSpokenLanguages(_ context.Context, req *connect.Request[catalogv1.ListChannelSpokenLanguagesRequest]) (*connect.Response[catalogv1.ListChannelSpokenLanguagesResponse], error) {
+	if f.langErr != nil {
+		return nil, f.langErr
+	}
+	langs := map[string]string{}
+	for _, c := range req.Msg.GetChannelIds() {
+		if l, ok := f.channelLang[c]; ok {
+			langs[c] = l
+		}
+	}
+	return connect.NewResponse(&catalogv1.ListChannelSpokenLanguagesResponse{Languages: langs}), nil
 }
 
 func (f *fakeCatalog) BatchGetVideos(_ context.Context, req *connect.Request[catalogv1.BatchGetVideosRequest]) (*connect.Response[catalogv1.BatchGetVideosResponse], error) {
+	if len(req.Msg.GetVideoIds()) > catalogBatchLimit {
+		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("at most %d ids per batch", catalogBatchLimit))
+	}
 	var vids []*catalogv1.Video
 	for _, id := range req.Msg.GetVideoIds() {
-		vids = append(vids, &catalogv1.Video{Id: id, SourceUrl: "https://yt/" + id})
+		v := &catalogv1.Video{Id: id, SourceUrl: "https://yt/" + id, Channel: &catalogv1.Channel{Id: f.channel(id)}}
+		if at, ok := f.published[id]; ok {
+			v.PublishedAt = timestamppb.New(at)
+		}
+		vids = append(vids, v)
 	}
 	return connect.NewResponse(&catalogv1.BatchGetVideosResponse{Videos: vids}), nil
 }
 
-func TestRecentSubscriptionVideosUnionsEveryProfile(t *testing.T) {
-	dir := t.TempDir()
-	profiles := `[{"id":"u_a","name":"A"},{"id":"u_b","name":"B"},{"id":"u_c","name":"C"}]`
-	if err := os.WriteFile(filepath.Join(dir, "profiles.json"), []byte(profiles), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	g := &Gateway{
-		configDir: dir,
-		logger:    discardLogger(),
-		recsys: &fakeRecsys{missed: map[string][]string{
-			"u_a": {"v1", "v2"},
-			"u_b": {"v2", "v3"}, // v2 also in u_a's feed: must not repeat
-			"u_c": {"v4"},
-		}},
-		catalog: &fakeCatalog{},
-	}
-
+func TestRecentSubscriptionVideosNewestFirstAcrossProfiles(t *testing.T) {
+	base := time.Date(2026, 12, 3, 0, 0, 0, 0, time.UTC)
+	g := unionGateway(t, threeProfiles, &fakeRecsys{missed: map[string][]string{
+		"u_a": {"v1", "v2"},
+		"u_b": {"v2", "v3"},
+		"u_c": {"v4"},
+	}}, &fakeCatalog{published: map[string]time.Time{
+		"v1": base.Add(1 * time.Hour),
+		"v2": base.Add(4 * time.Hour),
+		"v3": base.Add(2 * time.Hour),
+		"v4": base.Add(3 * time.Hour),
+	}})
 	out := g.recentSubscriptionVideos(context.Background())
-	var got []string
 	for _, c := range out {
-		got = append(got, c.id)
 		if c.sourceURL == "" {
 			t.Errorf("candidate %s carries no source url", c.id)
 		}
 	}
-	// Round-robin across accounts: each one's freshest first (v1,v2,v4 — v2 is
-	// u_a's, so u_b's duplicate is skipped), then the next column (v3). Every
-	// account is represented before any account's second upload, and no repeats.
-	if want := "v1,v2,v4,v3"; strings.Join(got, ",") != want {
-		t.Fatalf("round-robin union = %v, want %s", got, want)
+	if got, want := candIDs(out), "v2,v4,v3,v1"; got != want {
+		t.Fatalf("order = %s, want %s (newest upload first, each once)", got, want)
+	}
+}
+
+func TestRecentSubscriptionVideosReachesPastTheFiftiethMissedVideo(t *testing.T) {
+	// u6KmgVaQqsM, 2026-12-03: published that morning, ranked 313th of 1,268 in
+	// one profile's Missed. Only the first 50 were read, so its captions were
+	// never fetched and cold never saw it.
+	base := time.Date(2026, 12, 3, 0, 0, 0, 0, time.UTC)
+	feed := make([]string, 450)
+	published := make(map[string]time.Time, len(feed))
+	for i := range feed {
+		feed[i] = fmt.Sprintf("m%03d", i+1)
+		published[feed[i]] = base.Add(-time.Duration(i) * time.Minute)
+	}
+	published["m313"] = base.Add(time.Hour)
+	g := unionGateway(t, `[{"id":"u_luc","name":"L"}]`,
+		&fakeRecsys{missed: map[string][]string{"u_luc": feed}},
+		&fakeCatalog{published: published})
+	out := g.recentSubscriptionVideos(context.Background())
+	if len(out) != len(feed) {
+		t.Fatalf("candidates = %d, want all %d of the Missed feed", len(out), len(feed))
+	}
+	if out[0].id != "m313" || out[0].sourceURL == "" {
+		t.Fatalf("first = %+v, want the newest upload m313 with its source", out[0])
+	}
+}
+
+func TestRecentSubscriptionVideosUnknownPublishTimeGoesLast(t *testing.T) {
+	base := time.Date(2026, 12, 3, 0, 0, 0, 0, time.UTC)
+	g := unionGateway(t, threeProfiles, &fakeRecsys{missed: map[string][]string{
+		"u_a": {"undated", "old", "new"},
+	}}, &fakeCatalog{published: map[string]time.Time{
+		"old": base,
+		"new": base.Add(time.Hour),
+	}})
+	if got, want := candIDs(g.recentSubscriptionVideos(context.Background())), "new,old,undated"; got != want {
+		t.Fatalf("order = %s, want %s", got, want)
 	}
 }
 
@@ -648,34 +717,6 @@ func candIDs(c []coldPrefetchCand) string {
 
 const threeProfiles = `[{"id":"u_a","name":"A"},{"id":"u_b","name":"B"},{"id":"u_c","name":"C"}]`
 
-func TestRecentSubscriptionVideosStrictRoundRobinOverUnevenFeeds(t *testing.T) {
-	// One account with a deep backlog must not push the others past the budget:
-	// the order is column by column, A[0] B[0] C[0] A[1] B[1] C[1] ...
-	g := unionGateway(t, threeProfiles, &fakeRecsys{missed: map[string][]string{
-		"u_a": {"a1", "a2", "a3", "a4", "a5"},
-		"u_b": {"b1"},
-		"u_c": {"c1", "c2"},
-	}}, &fakeCatalog{})
-	got := candIDs(g.recentSubscriptionVideos(context.Background()))
-	if want := "a1,b1,c1,a2,c2,a3,a4,a5"; got != want {
-		t.Fatalf("order = %s, want %s", got, want)
-	}
-}
-
-func TestRecentSubscriptionVideosSharedVideoKeepsItsEarliestPosition(t *testing.T) {
-	// "s" is A's second but B's first. First-seen wins, scanning column by
-	// column, so it lands at B's slot (column 0) rather than A's (column 1).
-	g := unionGateway(t, threeProfiles, &fakeRecsys{missed: map[string][]string{
-		"u_a": {"a1", "s"},
-		"u_b": {"s", "b2"},
-		"u_c": {"c1", "s"},
-	}}, &fakeCatalog{})
-	got := candIDs(g.recentSubscriptionVideos(context.Background()))
-	if want := "a1,s,c1,b2"; got != want {
-		t.Fatalf("order = %s, want %s", got, want)
-	}
-}
-
 func TestRecentSubscriptionVideosSkipsAFailingProfileOnly(t *testing.T) {
 	rs := &flakyRecsys{
 		fakeRecsys: fakeRecsys{missed: map[string][]string{
@@ -685,8 +726,8 @@ func TestRecentSubscriptionVideosSkipsAFailingProfileOnly(t *testing.T) {
 	}
 	g := unionGateway(t, threeProfiles, rs, &fakeCatalog{})
 	got := candIDs(g.recentSubscriptionVideos(context.Background()))
-	if want := "a1,c1,a2"; got != want {
-		t.Fatalf("order = %s, want %s (B failed, the others still contribute)", got, want)
+	if want := "a1,a2,c1"; got != want {
+		t.Fatalf("videos = %s, want %s (B failed, the others still contribute)", got, want)
 	}
 	if len(rs.asked) != 3 {
 		t.Fatalf("every profile should be asked once, asked %v", rs.asked)
@@ -764,5 +805,121 @@ func TestRecentSubscriptionVideosCandidateCarriesItsOwnSourceURL(t *testing.T) {
 		if want := "https://yt/" + c.id; c.sourceURL != want {
 			t.Fatalf("%s source = %q, want %q", c.id, c.sourceURL, want)
 		}
+	}
+}
+
+// fakeIngest records the caption fetches it is asked for.
+type fakeIngest struct {
+	ingestv1connect.IngestServiceClient
+	fetched []string
+}
+
+func (f *fakeIngest) FetchSubtitles(_ context.Context, req *connect.Request[ingestv1.FetchSubtitlesRequest]) (*connect.Response[ingestv1.FetchSubtitlesResponse], error) {
+	f.fetched = append(f.fetched, strings.TrimPrefix(req.Msg.GetUrl(), "https://yt/"))
+	return connect.NewResponse(&ingestv1.FetchSubtitlesResponse{}), nil
+}
+
+// prefetchGateway is a gateway with one profile whose Missed feed is feed, an
+// empty library, and an ingest that records what it is asked to fetch.
+func prefetchGateway(t *testing.T, feed []string, cat *fakeCatalog) (*Gateway, *fakeIngest) {
+	t.Helper()
+	g := unionGateway(t, `[{"id":"u_a","name":"A"}]`, &fakeRecsys{missed: map[string][]string{"u_a": feed}}, cat)
+	g.mediaRoot = t.TempDir()
+	g.coldTranslate, g.hot, g.narration = newColdRegistry(), newHotActivity(), newNarrationRegistry()
+	ing := &fakeIngest{}
+	g.ingest = ing
+	return g, ing
+}
+
+func TestColdPrefetchFetchesOnlyEnoughToKeepTheSweepBusy(t *testing.T) {
+	// 2,315 uploads were waiting for captions on 2026-12-03 while cold translated
+	// a few dozen videos a day. Fetching three a minute regardless would ask
+	// YouTube some 4,300 times a day for captions that wait days to be read.
+	base := time.Date(2026, 12, 3, 0, 0, 0, 0, time.UTC)
+	feed := []string{"n1", "n2", "n3", "n4", "n5", "n6"}
+	published := map[string]time.Time{}
+	for i, id := range feed {
+		published[id] = base.Add(-time.Duration(i) * time.Hour)
+	}
+	for _, tc := range []struct {
+		waiting int
+		want    string
+	}{
+		{0, "n1,n2,n3"},
+		{3, "n1,n2"},
+		{4, "n1"},
+		{5, ""},
+		{8, ""},
+	} {
+		t.Run(fmt.Sprintf("%d waiting", tc.waiting), func(t *testing.T) {
+			g, ing := prefetchGateway(t, feed, &fakeCatalog{published: published})
+			for i := 0; i < tc.waiting; i++ {
+				addSweepVideo(t, g.mediaRoot, fmt.Sprintf("disk%d", i), 3, 60, base)
+			}
+
+			g.coldPrefetchCaptions(context.Background())
+
+			if got := strings.Join(ing.fetched, ","); got != tc.want {
+				t.Fatalf("fetched %q, want %q", got, tc.want)
+			}
+			if got, want := g.coldTranslate.snapshot().AwaitingCaptions, len(feed)-len(ing.fetched); got != want {
+				t.Fatalf("awaiting = %d, want %d", got, want)
+			}
+		})
+	}
+}
+
+func TestColdPrefetchStopsAtTheHourlyCap(t *testing.T) {
+	// A Vietnamese upload, a premiere or a video with no caption never joins the
+	// queue, so the queue alone does not slow the fetching. On 2026-12-03 four
+	// of the first six fetched were Vietnamese, and the sixth was refused with
+	// HTTP 429.
+	now := time.Now()
+	for _, tc := range []struct {
+		name      string
+		recent    int
+		hourAgo   int
+		wantCount int
+	}{
+		{"room for three", 10, 0, 3},
+		{"one under the cap", coldPrefetchPerHour - 1, 0, 1},
+		{"at the cap", coldPrefetchPerHour, 0, 0},
+		{"older asks do not count", 0, coldPrefetchPerHour, 3},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			g, ing := prefetchGateway(t, []string{"n1", "n2", "n3", "n4"}, &fakeCatalog{})
+			for i := 0; i < tc.recent; i++ {
+				g.captionsAsked.claimFor(fmt.Sprintf("https://yt/recent%d", i), now.Add(-30*time.Minute), coldPrefetchCooldown)
+			}
+			for i := 0; i < tc.hourAgo; i++ {
+				g.captionsAsked.claimFor(fmt.Sprintf("https://yt/old%d", i), now.Add(-61*time.Minute), coldPrefetchCooldown)
+			}
+
+			g.coldPrefetchCaptions(context.Background())
+
+			if len(ing.fetched) != tc.wantCount {
+				t.Fatalf("fetched %v, want %d", ing.fetched, tc.wantCount)
+			}
+		})
+	}
+}
+
+func TestRecentSubscriptionVideosLeavesOutChannelsThatSpeakVietnamese(t *testing.T) {
+	// On 2026-12-03, 1,460 of the 2,316 uploads waiting for captions came from
+	// channels whose videos speak Vietnamese: nothing to translate, and each one
+	// still a request to YouTube.
+	feed := []string{"vi1", "en1", "new1", "vi2"}
+	cat := &fakeCatalog{
+		channelOf:   map[string]string{"vi1": "c_vi", "vi2": "c_vi", "en1": "c_en", "new1": "c_new"},
+		channelLang: map[string]string{"c_vi": "vi", "c_en": "en"},
+	}
+	g := unionGateway(t, `[{"id":"u_a","name":"A"}]`, &fakeRecsys{missed: map[string][]string{"u_a": feed}}, cat)
+	if got, want := candIDs(g.recentSubscriptionVideos(context.Background())), "en1,new1"; got != want {
+		t.Fatalf("candidates = %s, want %s (a channel not yet known stays in)", got, want)
+	}
+
+	cat.langErr = connect.NewError(connect.CodeUnimplemented, errors.New("old catalog"))
+	if got, want := candIDs(g.recentSubscriptionVideos(context.Background())), "en1,new1,vi1,vi2"; got != want {
+		t.Fatalf("with no languages to go on, candidates = %s, want all of %s", got, want)
 	}
 }
