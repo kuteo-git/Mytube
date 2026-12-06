@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.1.13 — 2026-12-06
+
+**Cold translation no longer stalls on a line the model answers unnumbered.**
+The settings page said "translation service unreachable" while the service
+answered the Test button in 590 ms. `bWrMAvRtQRE` stood at 123 of 124 lines
+from 07:34, retried every 15 minutes, and the sweep backed off with the queue
+behind it. The last line was "Thank you.": the cold model answered "Cảm ơn
+bạn." without the "1." it was asked for, the parser took only numbered lines,
+and the gateway reads a batch that comes back blank as an outage. A one-line
+answer to a one-line batch is now taken as the translation; the video finished
+at 11:20 and the sweep moved on.
+
+- **The prompt asks for the number on a single line too**, and says each line
+  is a subtitle to translate, not a message to answer. Measured on
+  `sub_translation_cold` over 26 short conversational lines and 3 batches,
+  three runs each: 76 of 87 answers numbered before, 87 of 87 after, with the
+  median latency 13.2 s before and 13.7 s after, interleaved. The model still
+  mistranslates a few of them ("You're welcome." as "Cảm ơn bạn.") with either
+  prompt; the format is what changed.
+- **Restarting the stack no longer kills the gateway it has just started.**
+  `dev.sh` freed port 8005 with `lsof -ti:8005`, which also lists a process
+  connected to that port. The gateway starts first and connects to a
+  translator that survived the last run, so it was killed with it. Only the
+  listener is killed now.
+
 ## 0.1.12 — 2026-12-03
 
 **Cold translation reaches the newest uploads, not only the top of the Missed
