@@ -235,8 +235,10 @@ if [ -x "$NLLB_VENV/bin/python" ] && [ -f services/translate_server.py ]; then
   # SIGKILLs this script on a `kickstart -k`, so cleanup never runs, and the
   # cold-translate sweep keeps the old uvicorn too busy to drain and exit. A
   # stale one left here would make the new server fail to bind and the stack run
-  # on a translator from before the deploy.
-  lsof -ti:8005 2>/dev/null | xargs -r kill -9 2>/dev/null || true
+  # on a translator from before the deploy. Only the listener: the gateway,
+  # started above, may hold a connection to that old translator, and a bare
+  # `lsof -ti:8005` lists it too and kills it.
+  lsof -ti tcp:8005 -sTCP:LISTEN 2>/dev/null | xargs -r kill -9 2>/dev/null || true
   echo "starting translation server (port 8005)..."
   "$NLLB_VENV/bin/python" services/translate_server.py >>"$LOG_DIR/translate.log" 2>&1 & pids+=($!)
 else

@@ -282,6 +282,15 @@ def test_parse_ordered_skips_a_lead_in_line():
     assert parse_ordered("Bản dịch:\n1. một\n2. hai", 2) == ["một", "hai"]
 
 
+def test_parse_ordered_takes_an_unnumbered_answer_to_a_single_cue():
+    # Copied from sub_translation_cold asked for the closing "Thank you." of
+    # bWrMAvRtQRE: right, but unnumbered. Refused, it was blank on every pass,
+    # and the cold sweep read the blank as an outage and stalled the library.
+    assert parse_ordered("Cảm ơn bạn.", 1) == ["Cảm ơn bạn."]
+    assert parse_ordered("Bản dịch:\nCảm ơn bạn.", 1) is None
+    assert parse_ordered("Cảm ơn.\nCảm ơn bạn.", 2) is None
+
+
 def test_parse_ordered_refuses_a_wrong_count():
     # A merged or dropped line is not something position can recover.
     assert parse_ordered("13.7s một\n4.5s hai", 3) is None
