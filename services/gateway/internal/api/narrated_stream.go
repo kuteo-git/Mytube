@@ -32,8 +32,8 @@ import (
 // faster than the song plays, so after the first seconds that wait is rare.
 // A seek far from where the pass is working moves the pass there.
 //
-// The R1 downloads a song whole before playing it, so it gets the file
-// (narrated_audio.go), which needs the whole pass anyway.
+// The R1 streams it too since 2026-12-07; the file (narrated_audio.go), which
+// needs the whole pass, is left for whatever cannot read as it plays.
 
 // How long a stream may wait for the pass in all, before blocks are sent
 // without the lines they are missing: a pass that has stopped moving (the

@@ -96,24 +96,24 @@ type song struct {
 	Silent    bool   `json:"_silent"`
 }
 
-// narratedSuffix marks the narrated sound of a song on the R1. It keeps its
-// download under `video_id` (play_youtube.py, `_download_url`), so the same id
-// would play the sound as it is from that cache; and it reports the id back,
-// which is how a switch between the two is told from a takeover.
+// narratedSuffix marks the narrated sound of a song on the R1. The R1 reports
+// the id back, which is how a switch between the two sounds is told from a
+// takeover.
 const narratedSuffix = "~narrated"
 
-// StreamsNarration: the R1 downloads a song whole before it plays it, so a
-// stream would be waited on to its end; it gets the finished file.
-func (d *Driver) StreamsNarration() bool { return false }
+// StreamsNarration: the R1 reads a song as it plays (play_youtube.py's music
+// player, 2026-12-07), so it is handed the narrated stream, seconds after
+// narration is switched on rather than when the whole pass is done.
+func (d *Driver) StreamsNarration() bool { return true }
 
-func (d *Driver) Load(ctx context.Context, deviceID string, it domain.Item, startS int, first, narrated bool) (string, error) {
+func (d *Driver) Load(ctx context.Context, deviceID, sessionID string, it domain.Item, startS int, first, narrated bool) (string, error) {
 	base, err := d.base(deviceID)
 	if err != nil {
 		return "", err
 	}
 	key, audio := it.VideoID, d.mediaBase+"/api/videos/"+url.PathEscape(it.VideoID)+"/audio"
 	if narrated {
-		key, audio = it.VideoID+narratedSuffix, audio+"/narrated"
+		key, audio = it.VideoID+narratedSuffix, audio+"/narrated.wav"
 	}
 	body, err := json.Marshal(map[string]any{
 		"items": []song{{
@@ -125,6 +125,9 @@ func (d *Driver) Load(ctx context.Context, deviceID string, it domain.Item, star
 			Silent: !first,
 		}},
 		"start_index": 0,
+		// Which cast this is, so a phone that asks the R1 what it plays finds the
+		// queue here and edits it here: the gateway owns it, not the speaker.
+		"cast": map[string]string{"gateway": d.mediaBase, "session_id": sessionID},
 	})
 	if err != nil {
 		return "", err

@@ -24,6 +24,10 @@ kept on a disk you own until a budget you set decides otherwise.
 - **Per person, one library.** Subscriptions, history and recommendations are
   yours; the videos are the household's.
 - **English and Tiếng Việt**, switchable from the avatar.
+- **Plays on the household's speakers**: Google Cast speakers and a Phicomm R1
+  running [robot-esp32](https://github.com/kuteo-git/robot-esp32). The queue
+  stays here, so [R1 Control](https://github.com/kuteo-git/r1-control) can
+  reorder, add to and trim it from a phone while the R1 plays.
 - **Optional**: subtitle translation, and reading them aloud, through any
   service that speaks OpenAI's API.
 
@@ -153,6 +157,10 @@ trên ổ đĩa của bạn cho tới khi hạn mức bạn đặt quyết đị
 - **Của riêng từng người, thư viện dùng chung.** Kênh đăng ký, lịch sử và gợi ý
   là của bạn; video là của cả nhà.
 - **English và Tiếng Việt**, đổi từ menu avatar.
+- **Phát ra loa trong nhà**: loa Google Cast và loa Phicomm R1 chạy
+  [robot-esp32](https://github.com/kuteo-git/robot-esp32). Hàng đợi nằm ở đây,
+  nên [R1 Control](https://github.com/kuteo-git/r1-control) sửa được thứ tự,
+  thêm hoặc bớt bài từ điện thoại trong lúc R1 đang phát.
 - **Tuỳ chọn**: dịch phụ đề và đọc phụ đề thành tiếng, qua bất kỳ dịch vụ nào nói
   được API của OpenAI.
 

@@ -51,7 +51,7 @@ func TestATelevisionIsNotASpeaker(t *testing.T) {
 
 func TestLoadHandsTheSpeakerTheAudioURL(t *testing.T) {
 	d, calls := bridge(t, nil)
-	key, err := d.Load(context.Background(), "u1",
+	key, err := d.Load(context.Background(), "u1", "s1",
 		domain.Item{VideoID: "abc", Title: "Bài", ThumbnailURL: "https://i.ytimg.com/a.jpg"}, 90, true, false)
 	if err != nil {
 		t.Fatal(err)
@@ -112,7 +112,7 @@ func TestABridgeThatIsDownIsAnError(t *testing.T) {
 
 func TestTheNarratedSoundHasItsOwnAddress(t *testing.T) {
 	d, calls := bridge(t, nil)
-	key, err := d.Load(context.Background(), "u1", domain.Item{VideoID: "abc"}, 47, false, true)
+	key, err := d.Load(context.Background(), "u1", "s1", domain.Item{VideoID: "abc"}, 47, false, true)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1955,10 +1955,15 @@ closing all of them changes nothing on the speaker. Plan and decisions:
   playing; the queue's version is kept). The R1 gets it as `<id>~narrated`,
   because it caches downloads by `video_id`. The key hashes the lines and the
   levels, so a new pass makes a new file and the old one is removed.
-- **A Nest gets the narrated sound as a stream, `narrated.wav`**, mixed as it is
-  fetched; a block waits only for the lines that start in it. The file above
-  needs the whole pass (minutes for a video never narrated) and is the R1's,
-  which downloads a song whole. `Driver.StreamsNarration` decides which.
+- **Every speaker gets the narrated sound as a stream, `narrated.wav`**, mixed
+  as it is fetched; a block waits only for the lines that start in it. The R1
+  streams it too since 2026-12-07, when xiaozhi-server stopped downloading a
+  song whole and began reading it through ffmpeg as it plays (on the R1, a
+  2-hour song sounded about a second after the play reached xiaozhi and a seek
+  to one hour took 0.3 s; the whole download it replaced took 42 s on the Mac). The file above needs the whole
+  pass and no driver plays it now, though `prepareNarrated` still builds it
+  (open: delete it once nothing else reads `GET /audio/narrated`).
+  `Driver.StreamsNarration` still decides which.
 - **A song that speaks Vietnamese is not narrated unless asked for on that
   song** (`domain.NarratesSong`): its narration would read its Vietnamese
   captions over its own voice. The language spoken is catalog's

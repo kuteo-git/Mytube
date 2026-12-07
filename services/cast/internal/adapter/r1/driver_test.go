@@ -58,7 +58,7 @@ func TestLoadSendsTheSongTheServerExpects(t *testing.T) {
 	d, _ := setup(t, fake)
 	item := domain.Item{VideoID: "abc", Title: "Bài", Channel: "Kênh", ThumbnailURL: "/media/abc/thumb.jpg", DurationS: 245}
 
-	key, err := d.Load(context.Background(), "r1-living", item, 90, false, false)
+	key, err := d.Load(context.Background(), "r1-living", "s1", item, 90, false, false)
 	if err != nil || key != "abc" {
 		t.Fatalf("load = %q %v", key, err)
 	}
@@ -83,7 +83,7 @@ func TestLoadSendsTheSongTheServerExpects(t *testing.T) {
 func TestOnlyTheFirstSongIsAnnounced(t *testing.T) {
 	fake := &fakeR1{media: `{"state":"idle"}`}
 	d, _ := setup(t, fake)
-	if _, err := d.Load(context.Background(), "r1-living", domain.Item{VideoID: "a"}, 0, true, false); err != nil {
+	if _, err := d.Load(context.Background(), "r1-living", "s1", domain.Item{VideoID: "a"}, 0, true, false); err != nil {
 		t.Fatal(err)
 	}
 	if got := fake.playBody["items"].([]any)[0].(map[string]any)["_silent"]; got != false {
@@ -172,22 +172,45 @@ func TestARefusedPlayIsAnError(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "d.json")
 	_ = os.WriteFile(file, []byte(`[{"id":"r","name":"R","url":"`+srv.URL+`"}]`), 0o644)
 	d := New(file, "http://x", time.Second)
-	if _, err := d.Load(context.Background(), "r", domain.Item{VideoID: "a"}, 0, true, false); err == nil {
+	if _, err := d.Load(context.Background(), "r", "s1", domain.Item{VideoID: "a"}, 0, true, false); err == nil {
 		t.Fatal("a refused play was taken as loaded")
 	}
 }
 
-// The R1 keeps a song's download under its video_id: the narrated sound under
-// the same id would be played from the cache of the sound as it is.
+// The R1 reads a song as it plays (2026-12-07), so it is handed the narrated
+// stream, there seconds after narration is switched on, like a Nest. Its id
+// stays apart from the song's: the R1 reports it back, which is how a switch
+// between the two is told from a takeover.
+// The R1 is told which cast a song belongs to, so a phone that asks the R1
+// what it plays finds the queue on the gateway, and edits it there.
+func TestTheR1IsToldWhichCastItPlays(t *testing.T) {
+	fake := &fakeR1{media: `{"state":"idle"}`}
+	d, _ := setup(t, fake)
+	if _, err := d.Load(context.Background(), "r1-living", "s1", domain.Item{VideoID: "abc"}, 0, true, false); err != nil {
+		t.Fatal(err)
+	}
+	cast, _ := fake.playBody["cast"].(map[string]any)
+	if cast["gateway"] != "http://10.0.0.2:8180" || cast["session_id"] != "s1" {
+		t.Fatalf("cast = %v", fake.playBody["cast"])
+	}
+}
+
+func TestTheR1StreamsTheNarratedSound(t *testing.T) {
+	d, _ := setup(t, &fakeR1{media: `{"state":"idle"}`})
+	if !d.StreamsNarration() {
+		t.Fatal("the R1 is handed the finished narrated file, waiting minutes for a song never narrated")
+	}
+}
+
 func TestTheNarratedSoundIsASongOfItsOwnOnTheR1(t *testing.T) {
 	fake := &fakeR1{media: `{"state":"idle"}`}
 	d, _ := setup(t, fake)
-	key, err := d.Load(context.Background(), "r1-living", domain.Item{VideoID: "abc"}, 47, false, true)
+	key, err := d.Load(context.Background(), "r1-living", "s1", domain.Item{VideoID: "abc"}, 47, false, true)
 	if err != nil || key != "abc~narrated" {
 		t.Fatalf("load = %q %v", key, err)
 	}
 	got := fake.playBody["items"].([]any)[0].(map[string]any)
-	if got["video_id"] != "abc~narrated" || got["audio_url"] != "http://10.0.0.2:8180/api/videos/abc/audio/narrated" {
+	if got["video_id"] != "abc~narrated" || got["audio_url"] != "http://10.0.0.2:8180/api/videos/abc/audio/narrated.wav" {
 		t.Fatalf("song = %v", got)
 	}
 }

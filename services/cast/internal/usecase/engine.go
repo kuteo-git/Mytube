@@ -31,7 +31,7 @@ type Repo interface {
 type Driver interface {
 	Kind() domain.Kind
 	Devices(ctx context.Context) ([]domain.Device, error)
-	Load(ctx context.Context, deviceID string, it domain.Item, startS int, first, narrated bool) (string, error)
+	Load(ctx context.Context, deviceID, sessionID string, it domain.Item, startS int, first, narrated bool) (string, error)
 	Pause(ctx context.Context, deviceID string) error
 	Resume(ctx context.Context, deviceID string) error
 	Stop(ctx context.Context, deviceID string) error
@@ -360,7 +360,7 @@ func (e *Engine) apply(ctx context.Context, drv Driver, s domain.Session, action
 		case domain.Load:
 			item := s.Queue[a.Index]
 			narrated := e.wantsNarrated(ctx, drv, s, item.VideoID, a.StartS)
-			key, err := drv.Load(ctx, s.DeviceID, item, a.StartS, a.First, narrated)
+			key, err := drv.Load(ctx, s.DeviceID, s.ID, item, a.StartS, a.First, narrated)
 			if err != nil {
 				e.logger.Warn("load refused, skipping", "session", s.ID, "video", item.VideoID, "error", err)
 				var more []domain.Action
@@ -469,7 +469,7 @@ func (e *Engine) StartSession(ctx context.Context, req StartRequest) (domain.Ses
 	}
 	s, load := domain.LoadAt(s, start, max(startS, 0), true, now)
 	narrated := e.wantsNarrated(ctx, drv, s, s.Queue[start].VideoID, load.(domain.Load).StartS)
-	key, err := drv.Load(ctx, s.DeviceID, s.Queue[start], load.(domain.Load).StartS, true, narrated)
+	key, err := drv.Load(ctx, s.DeviceID, s.ID, s.Queue[start], load.(domain.Load).StartS, true, narrated)
 	if err != nil {
 		return domain.Session{}, fmt.Errorf("load on %q: %v: %w", device.ID, err, domain.ErrDeviceOffline)
 	}

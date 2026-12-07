@@ -112,7 +112,7 @@ func (d *fakeDriver) record(c call) error {
 	return d.failErr
 }
 
-func (d *fakeDriver) Load(_ context.Context, dev string, it domain.Item, startS int, first, narrated bool) (string, error) {
+func (d *fakeDriver) Load(_ context.Context, dev, _ string, it domain.Item, startS int, first, narrated bool) (string, error) {
 	if err := d.record(call{op: "load", device: dev, video: it.VideoID, arg: startS, first: first, narrated: narrated}); err != nil {
 		return "", err
 	}

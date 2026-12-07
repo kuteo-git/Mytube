@@ -78,7 +78,7 @@ func (d *Driver) audioURL(videoID string, narrated bool) string {
 // narrated stream, which is there seconds after narration is switched on.
 func (d *Driver) StreamsNarration() bool { return true }
 
-func (d *Driver) Load(ctx context.Context, deviceID string, it domain.Item, startS int, _, narrated bool) (string, error) {
+func (d *Driver) Load(ctx context.Context, deviceID, _ string, it domain.Item, startS int, _, narrated bool) (string, error) {
 	media := d.audioURL(it.VideoID, narrated)
 	contentType := "audio/mp4"
 	if narrated {
