@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.15 — 2026-12-07
+
+**A narrated cast no longer makes a file nobody plays.** Since the R1
+streams (0.1.14), every speaker is handed the narrated sound as the stream
+`narrated.wav`, yet the gateway still mixed a whole `narrated-<key>.m4a`
+after each narration pass: one ffmpeg encode per narrated video, kept beside
+the media until eviction. The mix is gone; asking for a narrated sound only
+starts the narration pass. The four files on disk (72 MB) were deleted.
+
+- **The cast service logs a speaker poll no more** (`[DEBUG-cast1]`, from
+  0.1.10). The end of a cast is still logged with the speaker's account.
+
 ## 0.1.14 — 2026-12-07
 
 **The R1 streams a cast and tells the phone which cast it plays.** The R1
