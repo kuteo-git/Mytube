@@ -50,12 +50,15 @@ OMNIROUTE_TIMEOUT = float(os.environ.get("OMNIROUTE_TIMEOUT", "300"))
 # parsing.
 DEFAULT_STYLE = """Style:
 - Address the viewer as "bạn". Never "anh", "chị" or "quý vị".
-- Natural spoken Vietnamese. Do not translate word by word.
-- Translate what the line says. Do NOT add ideas, do NOT comment.
+- Translate in a goofy, funny, teasing voice. Keep the EXACT original meaning:
+  do NOT add ideas, do NOT comment, do NOT make anything up.
+- Casual everyday Vietnamese; use slang and social-media memes freely. Do not
+  translate word by word.
 - Keep English technical terms that Vietnamese speakers already use; translate
   ordinary words.
 - Translate idioms, slang and figures of speech by their MEANING, never
-  literally. A literal idiom is worse than a plain paraphrase."""
+  literally. Riff on them to make them funnier, but never change what the line
+  means."""
 
 BATCH_PROMPT = """Translate the following English subtitles into Vietnamese.
 
