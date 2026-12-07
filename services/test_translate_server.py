@@ -726,3 +726,41 @@ def test_a_failed_single_in_the_retry_is_an_empty_line_not_a_crash(monkeypatch):
     monkeypatch.setattr(translate_server, "omniroute_batch", fake)
     payload = _decode(asyncio.run(translate_server.translate_batch(_Req(["a", "b", "c"]))))
     assert payload == {"translations": ["vi:a", "", "vi:c"], "fell_back": True}
+
+
+# ---- a line in another script -------------------------------------------------
+#
+# qwen3:8b, measured on 270 lines of real cues, wrote Chinese inside 4 of them
+# ("việc tự曝 mình"), and gemma3:4b leaked a Thai syllable. The Vietnamese voice
+# cannot say either, and no alignment check sees it: the line is in its place
+# and the right length.
+
+def _answering(monkeypatch, answer):
+    import translate_server
+
+    monkeypatch.setattr(
+        translate_server, "_post_chat",
+        lambda url, payload, key: {"choices": [{"message": {"content": answer}}]},
+    )
+    return translate_server
+
+
+def test_a_batch_with_a_line_in_another_script_is_refused(monkeypatch):
+    ts = _answering(monkeypatch, "1. Việc tự曝 mình rất rủi ro.\n2. Đúng vậy.")
+    out = ts.omniroute_batch(["Exposing yourself is risky.", "Yeah."], [],
+                             base_url="http://router", model="m", api_key="k")
+    assert out is None
+
+
+def test_a_single_cue_in_another_script_is_refused(monkeypatch):
+    ts = _answering(monkeypatch, "1. Sao tao lại mua cái nàyวะ?")
+    out = ts.omniroute_batch(["Why did I buy this?"], [],
+                             base_url="http://router", model="m", api_key="k")
+    assert out is None
+
+
+def test_vietnamese_with_latin_names_is_kept(monkeypatch):
+    ts = _answering(monkeypatch, "1. GPT-5.6 Soul giá 19,10 đô.\n2. Tiếp theo là test MacBook Pro.")
+    out = ts.omniroute_batch(["GPT 5.6 Soul came in at $19.10.", "Next is the MacBook Pro test."], [],
+                             base_url="http://router", model="m", api_key="k")
+    assert out == ["GPT-5.6 Soul giá 19,10 đô.", "Tiếp theo là test MacBook Pro."]

@@ -126,6 +126,15 @@ _BUDGET_PREFIX = re.compile(r"^\[\s*\d+(?:[.,]\d+)?\s*s\s*\]\s*", re.I)
 _BARE_BUDGET_PREFIX = re.compile(r"^\d+[.,]\d+\s*s\b[\s.:)–-]*", re.I)
 
 
+# Han, kana, Hangul and Thai. The Vietnamese voice cannot read them, and local
+# models leak them into a line that is otherwise in place: qwen3:8b wrote
+# "tự曝" into 4 of 270 lines, gemma3:4b a Thai "วะ". Applied to single cues too,
+# where a refusal leaves the line untranslated rather than read as noise.
+FOREIGN_SCRIPT = re.compile(
+    "[\u0e00-\u0e7f\u1100-\u11ff\u3000-\u30ff\u3130-\u318f"
+    "\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af\uf900-\ufaff\uff00-\uffef]")
+
+
 def strip_budget(line: str) -> str:
     line = _BUDGET_PREFIX.sub("", line, count=1)
     line = _BARE_BUDGET_PREFIX.sub("", line, count=1)
@@ -457,6 +466,10 @@ def omniroute_batch(
         out = parse_ordered(content, len(cues))
     if out is None:
         return None
+    for i, line in enumerate(out):
+        if FOREIGN_SCRIPT.search(line):
+            print(f"[batch {model}] refused: line {i + 1} is in another script", flush=True)
+            return None
     # Only a batch can be misaligned. A single cue has no ordering to get wrong,
     # and it is what the caller retries with when this refuses — so applying the
     # check there would turn one suspicious batch into no translation at all.
