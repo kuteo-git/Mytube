@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.1.14 — 2026-12-07
+
+**The R1 streams a cast and tells the phone which cast it plays.** The R1
+used to download each song whole before its first sound; xiaozhi-server now
+reads it through ffmpeg as it plays (robot-esp32 1.6.0). Measured on the R1,
+a 2-hour song sounded about a second after the play reached xiaozhi, and a
+seek to one hour took 0.3 s. The whole download it replaced took 42 s on the
+Mac.
+
+- **The R1 gets the narrated sound as a stream** (`narrated.wav`), as a Nest
+  already did, instead of the file that needs the whole pass first.
+  `prepareNarrated` still builds that file; nothing plays it now.
+- **The R1's play carries the cast's gateway and session id**, which the
+  speaker reports back (xiaozhi-android 1.8.0). R1 Control 0.3.0 reads it and
+  edits the queue here, with its version, instead of on the speaker.
+  `Driver.Load` takes the session id; the Google Cast driver ignores it.
+
 ## 0.1.13 — 2026-12-06
 
 **Cold translation no longer stalls on a line the model answers unnumbered.**
