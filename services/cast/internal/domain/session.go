@@ -43,19 +43,12 @@ const (
 type Narrated string
 
 const (
-	// NarratedPreparing: its narration pass or the mix is still running.
+	// NarratedPreparing: its narration pass has not spoken a line yet.
 	NarratedPreparing Narrated = "preparing"
 	NarratedReady     Narrated = "ready"
 	// NarratedNone: nothing to narrate (no captions), or the pass failed.
 	NarratedNone Narrated = "none"
 )
-
-// NarratedAnswer is the gateway's word on both forms of a song's narrated
-// sound: the file, made once the whole pass is done, and the stream, made as
-// it is fetched and ready as soon as the pass knows its lines.
-type NarratedAnswer struct {
-	File, Stream Narrated
-}
 
 // NarrationStatus is what the remote shows about narration on the speaker.
 type NarrationStatus string

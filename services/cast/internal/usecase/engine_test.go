@@ -91,7 +91,6 @@ type call struct {
 }
 
 type fakeDriver struct {
-	streams bool
 	mu      sync.Mutex
 	calls   []call
 	status  domain.DeviceStatus
@@ -100,8 +99,6 @@ type fakeDriver struct {
 }
 
 func (d *fakeDriver) Kind() domain.Kind { return domain.KindR1 }
-
-func (d *fakeDriver) StreamsNarration() bool { return d.streams }
 
 func (d *fakeDriver) Devices(context.Context) ([]domain.Device, error) { return d.devices, nil }
 
@@ -186,12 +183,10 @@ func (c *fakeCatalog) RecordProgress(_ context.Context, _ string, videoID string
 	return nil
 }
 
-// fakeNarrator answers the file as set, and the stream as set by setStream
-// (preparing otherwise).
+// fakeNarrator answers as set, preparing otherwise.
 type fakeNarrator struct {
 	mu      sync.Mutex
 	answers map[string]domain.Narrated
-	streams map[string]domain.Narrated
 	spoken  map[string]string
 	// How many times the gateway was asked which language a song speaks.
 	spokenAsked int
@@ -210,31 +205,21 @@ func (n *fakeNarrator) SpokenLanguage(_ context.Context, videoID string) (string
 	return n.spoken[videoID], nil
 }
 
-func (n *fakeNarrator) Prepare(_ context.Context, videoID string, fromS int) (domain.NarratedAnswer, error) {
+func (n *fakeNarrator) Prepare(_ context.Context, videoID string, fromS int) (domain.Narrated, error) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	n.asked = append(n.asked, videoID)
 	n.from = append(n.from, fromS)
-	a := domain.NarratedAnswer{File: domain.NarratedPreparing, Stream: domain.NarratedPreparing}
-	if f, ok := n.answers[videoID]; ok {
-		a.File = f
+	if a, ok := n.answers[videoID]; ok {
+		return a, nil
 	}
-	if s, ok := n.streams[videoID]; ok {
-		a.Stream = s
-	}
-	return a, nil
+	return domain.NarratedPreparing, nil
 }
 
 func (n *fakeNarrator) set(videoID string, a domain.Narrated) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	n.answers[videoID] = a
-}
-
-func (n *fakeNarrator) setStream(videoID string, a domain.Narrated) {
-	n.mu.Lock()
-	defer n.mu.Unlock()
-	n.streams[videoID] = a
 }
 
 func (n *fakeNarrator) wasAsked(videoID string) bool {
@@ -280,7 +265,7 @@ func newRig() rig {
 	drv := &fakeDriver{devices: []domain.Device{{ID: "r1", Name: "Loa R1", Kind: domain.KindR1, Online: true}}}
 	cat := &fakeCatalog{live: map[string]bool{}, gone: map[string]bool{}}
 	clk := &clock{now: time.Date(2026, 10, 31, 21, 0, 0, 0, time.UTC)}
-	nar := &fakeNarrator{answers: map[string]domain.Narrated{}, streams: map[string]domain.Narrated{}, spoken: map[string]string{}}
+	nar := &fakeNarrator{answers: map[string]domain.Narrated{}, spoken: map[string]string{}}
 	log := &bytes.Buffer{}
 	e := NewEngine(repo, []Driver{drv}, cat, nar, clk.Now, slog.New(slog.NewTextHandler(log, nil)))
 	return rig{log: log, engine: e, repo: repo, driver: drv, catalog: cat, clock: clk, narrator: nar}

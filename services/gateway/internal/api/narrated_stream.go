@@ -16,9 +16,9 @@ import (
 	"time"
 )
 
-// The narrated sound as a stream, for a Google speaker: made as it is
-// fetched, so the voice is there seconds after narration is switched on
-// rather than when the whole pass and the mix are done — minutes for a video
+// The narrated sound as a stream, for every speaker: made as it is fetched,
+// so the voice is there seconds after narration is switched on rather than
+// when the whole pass is done — minutes for a video
 // never narrated before (130 lines took past a minute and the listener gave
 // up, 2026-11-01).
 //
@@ -32,8 +32,8 @@ import (
 // faster than the song plays, so after the first seconds that wait is rare.
 // A seek far from where the pass is working moves the pass there.
 //
-// The R1 streams it too since 2026-12-07; the file (narrated_audio.go), which
-// needs the whole pass, is left for whatever cannot read as it plays.
+// Every speaker is handed this stream: the R1 too, since it reads a song as
+// it plays (2026-12-07).
 
 // How long a stream may wait for the pass in all, before blocks are sent
 // without the lines they are missing: a pass that has stopped moving (the
@@ -297,9 +297,9 @@ func (g *Gateway) linesOf(clips []narrationClip) []narratedLine {
 
 // audioDuration is the song's length, asked of ffprobe once per video.
 func (g *Gateway) audioDuration(ctx context.Context, videoID, src string) (float64, error) {
-	g.narratedMixes.mu.Lock()
-	known, ok := g.narratedMixes.durations[videoID]
-	g.narratedMixes.mu.Unlock()
+	g.streamDurations.mu.Lock()
+	known, ok := g.streamDurations.byVideo[videoID]
+	g.streamDurations.mu.Unlock()
 	if ok {
 		return known, nil
 	}
@@ -314,8 +314,8 @@ func (g *Gateway) audioDuration(ctx context.Context, videoID, src string) (float
 	if err != nil || seconds <= 0 {
 		return 0, fmt.Errorf("ffprobe answered %q", strings.TrimSpace(string(raw)))
 	}
-	g.narratedMixes.mu.Lock()
-	g.narratedMixes.durations[videoID] = seconds
-	g.narratedMixes.mu.Unlock()
+	g.streamDurations.mu.Lock()
+	g.streamDurations.byVideo[videoID] = seconds
+	g.streamDurations.mu.Unlock()
 	return seconds, nil
 }

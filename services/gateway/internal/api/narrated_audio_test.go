@@ -7,8 +7,6 @@ import (
 	"io"
 	"log/slog"
 	"math"
-	"net/http"
-	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -122,84 +120,26 @@ func narratedGateway(t *testing.T) *Gateway {
 	t.Helper()
 	return &Gateway{
 		mediaRoot: t.TempDir(), configDir: t.TempDir(),
-		narration: newNarrationRegistry(), narratedMixes: newNarratedMixes(),
+		narration: newNarrationRegistry(), streamDurations: newStreamDurations(),
 		logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
 	}
 }
 
-func TestPrepareAnswersWhereTheNarratedSoundIs(t *testing.T) {
+func TestPrepareAnswersWhetherTheStreamCanBeOffered(t *testing.T) {
 	g := narratedGateway(t)
-	noSource := func() (string, error) { return "", os.ErrNotExist }
-	clip := narrationClip{StartSeconds: 1, DurationSeconds: 2, ClipURL: "/media/v/narration-tts/a.wav"}
 
 	g.narration.passes["v"] = &narrationPass{Status: narrationRunning, Done: 3, Total: 10}
-	if a := g.prepareNarrated(context.Background(), "v", 0, noSource); a.Status != "preparing" || a.Done != 3 || a.Total != 10 {
-		t.Errorf("running pass: %+v", a)
+	if a := g.prepareNarrated(context.Background(), "v", 0); a.Stream != "preparing" || a.Done != 3 || a.Total != 10 {
+		t.Errorf("running pass, nothing spoken: %+v", a)
 	}
-	g.narration.passes["v"] = &narrationPass{Status: narrationFailed}
-	if a := g.prepareNarrated(context.Background(), "v", 0, noSource); a.Status != "failed" {
+	g.narration.passes["v"] = &narrationPass{Status: narrationFailed,
+		Clips: []narrationClip{{StartSeconds: 1, DurationSeconds: 2, ClipURL: "/media/v/narration-tts/a.wav"}}}
+	if a := g.prepareNarrated(context.Background(), "v", 0); a.Stream != "none" {
 		t.Errorf("failed pass: %+v", a)
 	}
 	g.narration.passes["v"] = &narrationPass{Status: narrationDone}
-	if a := g.prepareNarrated(context.Background(), "v", 0, noSource); a.Status != "none" {
+	if a := g.prepareNarrated(context.Background(), "v", 0); a.Stream != "none" {
 		t.Errorf("a video with nothing to narrate: %+v", a)
-	}
-
-	clips := []narrationClip{clip}
-	g.narration.passes["v"] = &narrationPass{Status: narrationDone, Clips: clips}
-	dir := filepath.Join(g.mediaRoot, "v")
-	_ = os.MkdirAll(dir, 0o755)
-	if err := os.WriteFile(filepath.Join(dir, "narrated-"+narratedKey(clips)+".m4a"), []byte("m4a"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if a := g.prepareNarrated(context.Background(), "v", 0, noSource); a.Status != "ready" {
-		t.Errorf("mixed already: %+v", a)
-	}
-}
-
-func TestAMixThatFailedIsNotRetriedEverySecond(t *testing.T) {
-	g := narratedGateway(t)
-	clips := []narrationClip{{StartSeconds: 1, DurationSeconds: 2, ClipURL: "/media/v/narration-tts/a.wav"}}
-	g.narration.passes["v"] = &narrationPass{Status: narrationDone, Clips: clips}
-	calls := 0
-	source := func() (string, error) { calls++; return "", os.ErrNotExist }
-
-	if a := g.prepareNarrated(context.Background(), "v", 0, source); a.Status != "preparing" {
-		t.Fatalf("first ask: %+v", a)
-	}
-	waitFor(t, func() bool {
-		g.narratedMixes.mu.Lock()
-		defer g.narratedMixes.mu.Unlock()
-		return len(g.narratedMixes.failed) == 1
-	}, "the mix never failed")
-	if a := g.prepareNarrated(context.Background(), "v", 0, source); a.Status != "failed" {
-		t.Fatalf("asked again: %+v", a)
-	}
-	if calls != 1 {
-		t.Fatalf("mixed %d times", calls)
-	}
-}
-
-func TestTheNarratedSoundIsServedWithRanges(t *testing.T) {
-	g := narratedGateway(t)
-	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/api/videos/v/audio/narrated", nil)
-	req.SetPathValue("id", "v")
-	g.handleNarratedAudio(rec, req)
-	if rec.Code != http.StatusNotFound {
-		t.Fatalf("nothing mixed: %d", rec.Code)
-	}
-
-	dir := filepath.Join(g.mediaRoot, "v")
-	_ = os.MkdirAll(dir, 0o755)
-	_ = os.WriteFile(filepath.Join(dir, "narrated-abc.m4a"), []byte("0123456789"), 0o644)
-	rec = httptest.NewRecorder()
-	req = httptest.NewRequest(http.MethodGet, "/api/videos/v/audio/narrated", nil)
-	req.SetPathValue("id", "v")
-	req.Header.Set("Range", "bytes=2-4")
-	g.handleNarratedAudio(rec, req)
-	if rec.Code != http.StatusPartialContent || rec.Body.String() != "234" || rec.Header().Get("Content-Type") != "audio/mp4" {
-		t.Fatalf("status %d body %q type %q", rec.Code, rec.Body, rec.Header().Get("Content-Type"))
 	}
 }
 
@@ -217,39 +157,6 @@ func toneFixture(t *testing.T) string {
 	return src
 }
 
-// Through the real ffmpeg, both ways: a tone in, a line of silence over it,
-// and the file out is AAC, as long as the song, and quieter in the line's slot.
-func TestFFmpegMixesTheNarrationIntoTheSong(t *testing.T) {
-	src := toneFixture(t)
-	dir := t.TempDir()
-	clip := filepath.Join(dir, "line.wav")
-	_ = os.WriteFile(clip, wav(narratedRate, 1, make([]int16, narratedRate/2)), 0o644)
-	dst := filepath.Join(dir, "narrated.m4a")
-
-	if err := mixNarration(context.Background(), src, []narratedLine{{At: 1.5, Slot: 1, Path: clip}}, dst); err != nil {
-		t.Fatal(err)
-	}
-	probe, err := exec.Command("ffprobe", "-v", "error", "-show_entries", "stream=codec_name:format=duration",
-		"-of", "default=nw=1", dst).Output()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !bytes.Contains(probe, []byte("codec_name=aac")) {
-		t.Fatalf("probe = %s", probe)
-	}
-	pcm, err := exec.Command("ffmpeg", "-v", "error", "-i", dst, "-f", "s16le", "-ac", "2", "-ar", "48000", "pipe:1").Output()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if secs := float64(len(pcm)) / 4 / narratedRate; math.Abs(secs-4) > 0.1 {
-		t.Fatalf("%.2fs out of a 4s song", secs)
-	}
-	before, during := pcmRMS(pcm, 0.5, 1.4), pcmRMS(pcm, 1.7, 2.4)
-	if ratio := during / before; math.Abs(ratio-narratedDuckLevel) > 0.03 {
-		t.Fatalf("the song in the slot is %.2f of itself, want %.2f", ratio, narratedDuckLevel)
-	}
-}
-
 // "bật thuyết minh thì ko có work khi cast": a song with nothing to say is
 // not offered to a Nest as narrated. Handed the stream, the speaker played the
 // song as it is while the remote showed narration on, for good.
@@ -257,22 +164,20 @@ func TestASongWithNothingToSayIsNotOfferedAsNarrated(t *testing.T) {
 	g := narratedGateway(t)
 	g.catalog = &oneVideo{video: &catalogv1.Video{Id: "v"}}
 	_ = os.MkdirAll(filepath.Join(g.mediaRoot, "v"), 0o755) // no captions
-	noSource := func() (string, error) { return "", os.ErrNotExist }
-
-	if a := g.prepareNarrated(context.Background(), "v", 0, noSource); a.Stream == "ready" {
+	if a := g.prepareNarrated(context.Background(), "v", 0); a.Stream == "ready" {
 		t.Fatalf("no captions, offered as narrated: %+v", a)
 	}
 	waitFor(t, func() bool {
-		return g.prepareNarrated(context.Background(), "v", 0, noSource).Stream == "none"
+		return g.prepareNarrated(context.Background(), "v", 0).Stream == "none"
 	}, "never said there is nothing to narrate")
 
 	// Lines known, none spoken: whether any will be is not known yet.
 	g.narration.passes["v"] = &narrationPass{Status: narrationRunning, Total: 5}
-	if a := g.prepareNarrated(context.Background(), "v", 0, noSource); a.Stream != "preparing" {
+	if a := g.prepareNarrated(context.Background(), "v", 0); a.Stream != "preparing" {
 		t.Fatalf("nothing spoken yet: %+v", a)
 	}
 	g.narration.passes["v"].Clips = []narrationClip{{StartSeconds: 1, DurationSeconds: 2, ClipURL: "/media/v/narration-tts/a.wav"}}
-	if a := g.prepareNarrated(context.Background(), "v", 0, noSource); a.Stream != "ready" {
+	if a := g.prepareNarrated(context.Background(), "v", 0); a.Stream != "ready" {
 		t.Fatalf("a line spoken: %+v", a)
 	}
 }

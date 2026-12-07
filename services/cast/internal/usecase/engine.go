@@ -38,10 +38,6 @@ type Driver interface {
 	Seek(ctx context.Context, deviceID string, s int) error
 	SetVolume(ctx context.Context, deviceID string, pct int) error
 	Status(ctx context.Context, deviceID string) (domain.DeviceStatus, error)
-	// StreamsNarration: the speaker is handed the narrated sound as a stream
-	// made while it plays (a Nest), not the file made once the whole pass is
-	// done (an R1, which downloads a song whole before playing it).
-	StreamsNarration() bool
 }
 
 // CatalogVideo is what the catalogue says about a video being queued.
@@ -62,10 +58,10 @@ type Catalog interface {
 
 // Narrator is the gateway, as far as narration on a speaker needs it.
 type Narrator interface {
-	// Prepare asks for the song's narrated sound — starting its narration
-	// pass, from fromS, and the mix if they have not run — and says where it
-	// is. Asking again is how it is followed.
-	Prepare(ctx context.Context, videoID string, fromS int) (domain.NarratedAnswer, error)
+	// Prepare asks for the song's narrated sound, starting its narration pass
+	// from fromS when none runs, and says whether the stream can be offered.
+	// Asking again is how it is followed.
+	Prepare(ctx context.Context, videoID string, fromS int) (domain.Narrated, error)
 	// SpokenLanguage is the language spoken in the song ("vi", "en"), or
 	// empty when it is not known.
 	SpokenLanguage(ctx context.Context, videoID string) (string, error)
@@ -97,7 +93,7 @@ type Engine struct {
 	// it is asked again every tick it matters, and lost on a restart costs
 	// one question.
 	narratedMu sync.Mutex
-	narrated   map[string]domain.NarratedAnswer
+	narrated   map[string]domain.Narrated
 	// The language spoken in each song asked about, under narratedMu. An
 	// empty answer is kept too, with when it was given, and asked again after
 	// spokenRetry.
@@ -111,7 +107,7 @@ func NewEngine(repo Repo, drivers []Driver, catalog Catalog, narrator Narrator, 
 	}
 	return &Engine{
 		repo: repo, drivers: byKind, catalog: catalog, narrator: narrator, now: now, logger: logger,
-		locks: map[string]*sync.Mutex{}, narrated: map[string]domain.NarratedAnswer{},
+		locks: map[string]*sync.Mutex{}, narrated: map[string]domain.Narrated{},
 		spoken: map[string]spokenAnswer{},
 	}
 }
@@ -305,7 +301,7 @@ func (e *Engine) narratedForm(ctx context.Context, drv Driver, videoID string, f
 	e.narratedMu.Unlock()
 	// Ready is final; anything else is asked again, so a pass that failed
 	// for a moment (the TTS server restarting) is tried again.
-	if formFor(drv, known) == domain.NarratedReady {
+	if known == domain.NarratedReady {
 		return domain.NarratedReady
 	}
 	askCtx, cancel := context.WithTimeout(ctx, narratorTimeout)
@@ -318,14 +314,7 @@ func (e *Engine) narratedForm(ctx context.Context, drv Driver, videoID string, f
 	e.narratedMu.Lock()
 	e.narrated[videoID] = answer
 	e.narratedMu.Unlock()
-	return formFor(drv, answer)
-}
-
-func formFor(drv Driver, a domain.NarratedAnswer) domain.Narrated {
-	if drv != nil && drv.StreamsNarration() {
-		return a.Stream
-	}
-	return a.File
+	return answer
 }
 
 // NarrationStatus is what the remote shows about narration on s.
@@ -339,7 +328,7 @@ func (e *Engine) NarrationStatus(s domain.Session) domain.NarrationStatus {
 	spoken := e.spoken[item.VideoID].language
 	e.narratedMu.Unlock()
 	covers := domain.NarratesSong(s, item.VideoID, spoken)
-	return domain.NarrationStatusOf(s, covers, formFor(e.drivers[s.DeviceKind], known))
+	return domain.NarrationStatusOf(s, covers, known)
 }
 
 // apply carries out what a decision asked for. A load the speaker refuses

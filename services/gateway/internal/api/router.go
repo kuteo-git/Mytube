@@ -94,9 +94,9 @@ type Gateway struct {
 	// cold sweep leaves them alone instead of competing for the one model; see
 	// cold_translate.go. In memory for the same reason as the two above.
 	hot *hotActivity
-	// Mixes of a song with its narration, running or failed; see
+	// The song's length for the narrated stream's header; see
 	// narrated_audio.go.
-	narratedMixes *narratedMixes
+	streamDurations *streamDurations
 	// One resolve per broadcast per minute, shared by the stream answer and the
 	// playlist routes — see live_resolve.go.
 	liveResolves *liveResolveCache
@@ -128,23 +128,23 @@ func NewGateway(
 	}
 
 	return &Gateway{
-		catalog:       catalog,
-		recsys:        recsys,
-		ingest:        ingest,
-		logger:        logger,
-		devUserID:     devUserID,
-		ingestBaseURL: ingestBaseURL,
-		streamClient:  &http.Client{},
-		mediaRoot:     mediaRoot,
-		configDir:     configDir,
-		skipLocalTier: skipLocal,
-		narration:     newNarrationRegistry(),
-		coldTranslate: newColdRegistry(),
-		hot:           newHotActivity(),
-		narratedMixes: newNarratedMixes(),
-		liveResolves:  newLiveResolveCache(),
-		cast:          cast,
-		extractAudio:  ffmpegExtractAudio,
+		catalog:         catalog,
+		recsys:          recsys,
+		ingest:          ingest,
+		logger:          logger,
+		devUserID:       devUserID,
+		ingestBaseURL:   ingestBaseURL,
+		streamClient:    &http.Client{},
+		mediaRoot:       mediaRoot,
+		configDir:       configDir,
+		skipLocalTier:   skipLocal,
+		narration:       newNarrationRegistry(),
+		coldTranslate:   newColdRegistry(),
+		hot:             newHotActivity(),
+		streamDurations: newStreamDurations(),
+		liveResolves:    newLiveResolveCache(),
+		cast:            cast,
+		extractAudio:    ffmpegExtractAudio,
 	}
 }
 
@@ -282,11 +282,10 @@ func (g *Gateway) Routes() http.Handler {
 	mux.HandleFunc("GET /api/videos/{id}/remux/start", g.handleRemuxStart)
 	// The sound alone, fetched by a speaker the household casts to.
 	mux.HandleFunc("GET /api/videos/{id}/audio", g.handleCastAudio)
-	// The same sound with its narration mixed in; see narrated_audio.go.
+	// The same sound with its narration mixed in, made while it is fetched:
+	// the POST starts the narration pass (narrated_audio.go), the GET is the
+	// stream (narrated_stream.go).
 	mux.HandleFunc("POST /api/videos/{id}/audio/narrated", g.handlePrepareNarratedAudio)
-	mux.HandleFunc("GET /api/videos/{id}/audio/narrated", g.handleNarratedAudio)
-	// And as a stream made while it is fetched, for a Google speaker; see
-	// narrated_stream.go.
 	mux.HandleFunc("GET /api/videos/{id}/audio/narrated.wav", g.handleNarratedStream)
 	g.castRoutes(mux)
 

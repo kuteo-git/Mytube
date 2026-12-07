@@ -10,13 +10,11 @@ import (
 )
 
 func TestPrepareReadsTheGatewaysWord(t *testing.T) {
-	cases := map[string]domain.NarratedAnswer{
-		`{"status":"ready","stream":"ready"}`:         {File: domain.NarratedReady, Stream: domain.NarratedReady},
-		`{"status":"preparing","stream":"ready"}`:     {File: domain.NarratedPreparing, Stream: domain.NarratedReady},
-		`{"status":"preparing","stream":"preparing"}`: {File: domain.NarratedPreparing, Stream: domain.NarratedPreparing},
-		`{"status":"none","stream":"none"}`:           {File: domain.NarratedNone, Stream: domain.NarratedNone},
-		`{"status":"failed","stream":"ready"}`:        {File: domain.NarratedNone, Stream: domain.NarratedReady},
-		`{"status":"later"}`:                          {File: domain.NarratedPreparing, Stream: domain.NarratedPreparing},
+	cases := map[string]domain.Narrated{
+		`{"done":3,"total":10,"stream":"ready"}`: domain.NarratedReady,
+		`{"stream":"preparing"}`:                 domain.NarratedPreparing,
+		`{"stream":"none"}`:                      domain.NarratedNone,
+		`{}`:                                     domain.NarratedPreparing,
 	}
 	for body, want := range cases {
 		var path, method, from string

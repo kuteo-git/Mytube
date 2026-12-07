@@ -195,13 +195,6 @@ func TestTheR1IsToldWhichCastItPlays(t *testing.T) {
 	}
 }
 
-func TestTheR1StreamsTheNarratedSound(t *testing.T) {
-	d, _ := setup(t, &fakeR1{media: `{"state":"idle"}`})
-	if !d.StreamsNarration() {
-		t.Fatal("the R1 is handed the finished narrated file, waiting minutes for a song never narrated")
-	}
-}
-
 func TestTheNarratedSoundIsASongOfItsOwnOnTheR1(t *testing.T) {
 	fake := &fakeR1{media: `{"state":"idle"}`}
 	d, _ := setup(t, fake)

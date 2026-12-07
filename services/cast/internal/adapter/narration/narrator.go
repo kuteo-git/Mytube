@@ -1,7 +1,6 @@
 // Package narration asks the gateway for a song's narrated sound: the song
-// with its narration mixed in, as a file made once (the R1) or a stream
-// mixed as it is fetched (a Google speaker), either fetched and sought like
-// the sound as it is.
+// with its narration mixed in as it is fetched, sought like the sound as it
+// is.
 package narration
 
 import (
@@ -27,34 +26,34 @@ func New(gateway string, client *http.Client) *Narrator {
 	return &Narrator{gateway: strings.TrimRight(gateway, "/"), client: client}
 }
 
-// Prepare is POST /api/videos/{id}/audio/narrated, which starts what is
-// missing and answers at once.
-func (n *Narrator) Prepare(ctx context.Context, videoID string, fromS int) (domain.NarratedAnswer, error) {
+// Prepare is POST /api/videos/{id}/audio/narrated, which starts the
+// narration pass when none runs and answers at once whether the stream can be
+// offered.
+func (n *Narrator) Prepare(ctx context.Context, videoID string, fromS int) (domain.Narrated, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost,
 		n.gateway+"/api/videos/"+url.PathEscape(videoID)+"/audio/narrated?from="+strconv.Itoa(max(fromS, 0)), nil)
 	if err != nil {
-		return domain.NarratedAnswer{}, err
+		return domain.NarratedPreparing, err
 	}
 	resp, err := n.client.Do(req)
 	if err != nil {
-		return domain.NarratedAnswer{}, err
+		return domain.NarratedPreparing, err
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode == http.StatusUnprocessableEntity {
 		// A broadcast: never narrated on a speaker, it is never cast at all.
-		return domain.NarratedAnswer{File: domain.NarratedNone, Stream: domain.NarratedNone}, nil
+		return domain.NarratedNone, nil
 	}
 	if resp.StatusCode >= http.StatusBadRequest {
-		return domain.NarratedAnswer{}, fmt.Errorf("gateway answered %d for narrated sound of %s", resp.StatusCode, videoID)
+		return domain.NarratedPreparing, fmt.Errorf("gateway answered %d for narrated sound of %s", resp.StatusCode, videoID)
 	}
 	var body struct {
-		Status string `json:"status"`
 		Stream string `json:"stream"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
-		return domain.NarratedAnswer{}, err
+		return domain.NarratedPreparing, err
 	}
-	return domain.NarratedAnswer{File: narrated(body.Status), Stream: narrated(body.Stream)}, nil
+	return narrated(body.Stream), nil
 }
 
 // SpokenLanguage is GET /api/videos/{id}/spoken-language: the language

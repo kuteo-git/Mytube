@@ -1947,23 +1947,20 @@ closing all of them changes nothing on the speaker. Plan and decisions:
   `GET /audio/{id}`, the same AAC track the HLS ladder resolves, in pieces of at
   most 1 MiB — the audio track refuses ≥2 MiB (§4) and a speaker asks for the
   whole file. Pressing cast schedules the download as pressing play does.
-- **Narration on a speaker is a second file, `narrated-<key>.m4a`**, made by
-  the gateway once the narration pass is done: the song decoded by ffmpeg,
-  turned down under each line's slot and the line added in Go, AAC out. A
-  speaker cannot play a second voice over a URL. The session plays the song as
-  it is until the file is ready and then reloads from where it is (only while
-  playing; the queue's version is kept). The R1 gets it as `<id>~narrated`,
-  because it caches downloads by `video_id`. The key hashes the lines and the
-  levels, so a new pass makes a new file and the old one is removed.
-- **Every speaker gets the narrated sound as a stream, `narrated.wav`**, mixed
-  as it is fetched; a block waits only for the lines that start in it. The R1
-  streams it too since 2026-12-07, when xiaozhi-server stopped downloading a
-  song whole and began reading it through ffmpeg as it plays (on the R1, a
-  2-hour song sounded about a second after the play reached xiaozhi and a seek
-  to one hour took 0.3 s; the whole download it replaced took 42 s on the Mac). The file above needs the whole
-  pass and no driver plays it now, though `prepareNarrated` still builds it
-  (open: delete it once nothing else reads `GET /audio/narrated`).
-  `Driver.StreamsNarration` still decides which.
+- **Narration on a speaker is a stream, `narrated.wav`**, mixed as it is
+  fetched: the song decoded by ffmpeg, turned down under each line's slot and
+  the line added in Go; a block waits only for the lines that start in it. A
+  speaker cannot play a second voice over a URL. `POST /audio/narrated` starts
+  the narration pass from where the speaker is and says when the stream can be
+  offered (a line spoken); the session plays the song as it is until then and
+  reloads from where it is (only while playing; the queue's version is kept).
+  The R1 gets it as `<id>~narrated`, so a switch between the two sounds is told
+  from a takeover. The R1 streams it since 2026-12-07, when xiaozhi-server
+  stopped downloading a song whole and began reading it through ffmpeg as it
+  plays (a 2-hour song sounded about a second after the play reached xiaozhi
+  and a seek to one hour took 0.3 s; the whole download took 42 s). The
+  `narrated-<key>.m4a` file every speaker once waited a whole pass for is gone,
+  with `StreamsNarration` (2026-12-07).
 - **A song that speaks Vietnamese is not narrated unless asked for on that
   song** (`domain.NarratesSong`): its narration would read its Vietnamese
   captions over its own voice. The language spoken is catalog's

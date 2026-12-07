@@ -101,11 +101,6 @@ type song struct {
 // takeover.
 const narratedSuffix = "~narrated"
 
-// StreamsNarration: the R1 reads a song as it plays (play_youtube.py's music
-// player, 2026-12-07), so it is handed the narrated stream, seconds after
-// narration is switched on rather than when the whole pass is done.
-func (d *Driver) StreamsNarration() bool { return true }
-
 func (d *Driver) Load(ctx context.Context, deviceID, sessionID string, it domain.Item, startS int, first, narrated bool) (string, error) {
 	base, err := d.base(deviceID)
 	if err != nil {

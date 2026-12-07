@@ -74,10 +74,6 @@ func (d *Driver) audioURL(videoID string, narrated bool) string {
 	return u
 }
 
-// StreamsNarration: a Nest fetches by ranges as it plays, so it is handed the
-// narrated stream, which is there seconds after narration is switched on.
-func (d *Driver) StreamsNarration() bool { return true }
-
 func (d *Driver) Load(ctx context.Context, deviceID, _ string, it domain.Item, startS int, _, narrated bool) (string, error) {
 	media := d.audioURL(it.VideoID, narrated)
 	contentType := "audio/mp4"
