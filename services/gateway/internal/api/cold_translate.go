@@ -1063,7 +1063,7 @@ func (g *Gateway) runColdTranslate(ctx context.Context, videoID string, tried ma
 		}
 		end := min(i+size, len(cues))
 
-		if err := g.translateInto(ctx, cfg, cues[i:end], cues, i, translations, videoID, partition); err != nil {
+		if err := g.translateInto(ctx, cfg, cues[i:end], cues, i, translations, nil, videoID, partition); err != nil {
 			// The service did not answer. Stop here; the track is left unwritten
 			// so the next sweep finds this video again and resumes from the cache.
 			reached = false

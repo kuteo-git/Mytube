@@ -139,6 +139,12 @@ type narrationPass struct {
 	// rev changes whenever Clips does, so a stream can tell its lines are
 	// still the ones it has without copying them.
 	rev int
+
+	// improved is non-nil while a viewer's request for a better translation
+	// is being worked through: the lines the configured model has translated
+	// since. A cached line not in it, which the background sweep's local model
+	// may have written, is translated again. Cleared when a run finishes.
+	improved map[string]bool
 }
 
 type passCue struct {
@@ -178,19 +184,21 @@ func (g *Gateway) handleStartNarration(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	pass := g.startNarrationPass(r.Context(), videoID, narrationStartAt(r))
+	improve := r.URL.Query().Get("improve") == "1"
+	pass := g.startNarrationPass(r.Context(), videoID, narrationStartAt(r), improve)
 	writeJSON(w, http.StatusAccepted, pass)
 }
 
 // startNarrationPass begins a pass from `from`, or leaves the one already
 // running from about there, and answers it.
-func (g *Gateway) startNarrationPass(reqCtx context.Context, videoID string, from float64) *narrationPass {
+func (g *Gateway) startNarrationPass(reqCtx context.Context, videoID string, from float64, improve bool) *narrationPass {
 	g.narration.mu.Lock()
 	pass := g.narration.passes[videoID]
 	if pass != nil && pass.Status == narrationRunning {
 		// Already running from here. Pressing the switch twice, or a poll
-		// racing a start, must not begin the work again.
-		if math.Abs(pass.startedAt-from) < narrationRetargetSeconds {
+		// racing a start, must not begin the work again. Asking for a better
+		// translation does: the run in progress is reading the cache.
+		if !improve && math.Abs(pass.startedAt-from) < narrationRetargetSeconds {
 			g.narration.mu.Unlock()
 			return pass
 		}
@@ -204,6 +212,9 @@ func (g *Gateway) startNarrationPass(reqCtx context.Context, videoID string, fro
 		g.narration.passes[videoID] = pass
 	}
 
+	if improve {
+		pass.improved = map[string]bool{}
+	}
 	pass.Status = narrationRunning
 	pass.Error = ""
 	// Done counts this run, which walks every cue again from a new place.
@@ -366,6 +377,8 @@ func (g *Gateway) runNarration(ctx context.Context, videoID string, gen int, fro
 		}
 	}
 
+	stale := g.staleWhileImproving(videoID, gen, cues, translate)
+
 	voice := loadTTSConfig(g.ttsConfigPath()).Voice
 
 	// From where the viewer is, then back to fill in the start.
@@ -380,16 +393,43 @@ func (g *Gateway) runNarration(ctx context.Context, videoID string, gen int, fro
 	// watching it again tomorrow, wants those lines, and they are already paid
 	// for by the time anybody looks.
 	first := cueIndexAt(cues, fromSeconds)
-	if !g.narrateRange(ctx, cfg, videoID, gen, cues, first, len(cues), translations, voice, partition) {
+	if !g.narrateRange(ctx, cfg, videoID, gen, cues, first, len(cues), translations, stale, voice, partition) {
 		return
 	}
-	if !g.narrateRange(ctx, cfg, videoID, gen, cues, 0, first, translations, voice, partition) {
+	if !g.narrateRange(ctx, cfg, videoID, gen, cues, 0, first, translations, stale, voice, partition) {
 		return
 	}
 
+	g.narration.mu.Lock()
+	if pass := g.current(videoID, gen); pass != nil {
+		pass.improved = nil
+	}
+	g.narration.mu.Unlock()
 	g.finishNarration(videoID, gen, narrationDone)
 	g.logger.Info("narration pass", "video", videoID, "cues", len(cues),
 		"seconds", int(time.Since(start).Seconds()))
+}
+
+// staleWhileImproving is the lines to translate again although the cache has
+// them: while a better translation is asked for, every line not improved yet.
+// Nil otherwise, and for a source that is already Vietnamese.
+func (g *Gateway) staleWhileImproving(videoID string, gen int, cues []vttCue, translate bool) map[string]bool {
+	if !translate {
+		return nil
+	}
+	g.narration.mu.Lock()
+	defer g.narration.mu.Unlock()
+	pass := g.current(videoID, gen)
+	if pass == nil || pass.improved == nil {
+		return nil
+	}
+	stale := map[string]bool{}
+	for _, cue := range cues {
+		if !pass.improved[cue.Text] {
+			stale[cue.Text] = true
+		}
+	}
+	return stale
 }
 
 // cueIndexAt is the first cue that has not finished by this moment.
@@ -422,6 +462,7 @@ func (g *Gateway) narrateRange(
 	cues []vttCue,
 	from, to int,
 	translations map[string]string,
+	stale map[string]bool,
 	voice, partition string,
 ) bool {
 	for i := from; i < to; {
@@ -442,7 +483,9 @@ func (g *Gateway) narrateRange(
 		// Hot narration keeps its old behaviour: a failed batch leaves its cues
 		// untranslated and the pass speaks what it has. The cold sweep is the
 		// caller that reads this error, to retry a transient outage.
-		_ = g.translateInto(ctx, cfg, cues[i:end], cues, i, translations, videoID, partition)
+		if err := g.translateInto(ctx, cfg, cues[i:end], cues, i, translations, stale, videoID, partition); err == nil {
+			g.markImproved(videoID, gen, cues[i:end], stale)
+		}
 		// After every batch, as the web app does: the file is what makes the
 		// translation a subtitle anybody can pick, and a pass takes minutes.
 		// Only a translated pass writes one; a Vietnamese source already is the
@@ -559,12 +602,13 @@ func (g *Gateway) translateInto(
 	all []vttCue,
 	offset int,
 	translations map[string]string,
+	stale map[string]bool,
 	videoID, partition string,
 ) error {
 	var wanted []string
 	var slots []float64
 	for i, cue := range batch {
-		if _, have := translations[cue.Text]; have {
+		if _, have := translations[cue.Text]; have && !stale[cue.Text] {
 			continue
 		}
 		wanted = append(wanted, cue.Text)
@@ -824,6 +868,26 @@ func (g *Gateway) addNarrationClip(videoID string, gen int, clip narrationClip) 
 	pass.Clips = append(pass.Clips, narrationClip{})
 	copy(pass.Clips[at+1:], pass.Clips[at:])
 	pass.Clips[at] = clip
+}
+
+// markImproved records that a batch's stale lines now hold the configured
+// model's translation, so a restarted run does not ask for them again.
+func (g *Gateway) markImproved(videoID string, gen int, batch []vttCue, stale map[string]bool) {
+	if stale == nil {
+		return
+	}
+	g.narration.mu.Lock()
+	defer g.narration.mu.Unlock()
+	pass := g.current(videoID, gen)
+	for _, cue := range batch {
+		if !stale[cue.Text] {
+			continue
+		}
+		delete(stale, cue.Text)
+		if pass != nil && pass.improved != nil {
+			pass.improved[cue.Text] = true
+		}
+	}
 }
 
 func (g *Gateway) advanceNarration(videoID string, gen int) {
