@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.1.18 — 2026-12-08
+
+**The narration's translation can be improved on request.** The background
+sweep translates with the local model into the cache the player reads, and a
+pass asked only for lines it lacked, so a line the local model got wrong
+stayed wrong. `POST /api/videos/{id}/narration?from=<s>&improve=1` translates
+every line again with the configured model from the viewer's position, saves
+over the old lines and speaks the new ones. On aeCZebyhprs it replaced all 18
+lines in 26 s; an ordinary pass left the cache untouched.
+
+- **Web: "Improve translation" in the gear menu**, offered while narration
+  is on or the "VI (auto)" subtitles are chosen. Clips already placed ahead
+  read the old lines, so they are dropped and the voice waits for the new
+  ones. The Mytube app 0.2.6 has the same control.
+- **The cold sweep no longer stops at a line the model refuses.** qwen3:8b
+  ended one cue with "/no_think" every time it was asked. The guard added
+  that morning refused the line, the sidecar answered it blank, and the
+  gateway took a blank batch for the translator being down. The sweep
+  stopped at that line, backed off, and stopped there again. The switch is
+  now cut out of the line. The sidecar also says whether the router answered
+  at all, and blanks from a router that did answer are the model's final
+  word, not an outage.
+- **qwen3 lines handed back in English are refused** and retried cue by cue
+  (a line of four words or more that comes back exactly as it went in).
+
 ## 0.1.17 — 2026-12-08
 
 **Narration says the end of every line.** A line was hurried to fill the
