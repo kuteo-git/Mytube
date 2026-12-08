@@ -1547,9 +1547,9 @@ export function Player({
         hint={ttsReady ? undefined : t('narration.notConfigured')}
       />
       {/* Retranslate with the configured model from here, for a video the
-          background sweep translated with the local one. Only while the voice
-          is reading a translation. */}
-      {narrationSpeaks && canTranslate && !isLive && (
+          background sweep translated with the local one. Offered while the
+          translation is in use: spoken, or shown as the machine's subtitles. */}
+      {canTranslate && !isLive && (narrationSpeaks || captions === MACHINE_LANGUAGE) && (
         <ActionRow
           label={progress.improving ? t('player.improvingTranslation') : t('player.improveTranslation')}
           icon={<Sparkles size={18} />}
