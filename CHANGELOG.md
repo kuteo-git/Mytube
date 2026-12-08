@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.1.16 — 2026-12-08
+
+**A video with no captions no longer shuts the house out of YouTube.**
+Every "Sign in to confirm you're not a bot" from 2026-12-05 to 12-08 (23 of
+23) was a yt-dlp caption pass, and each one stopped every call to YouTube
+for two minutes: a video not yet downloaded could not play in that time.
+Those passes ran after the cheap path had found no tracks, and in the 121
+cases where the proxied transcript helper had already passed on YouTube's own
+answer (captions off, video unplayable, requests blocked) they found nothing
+every time. That answer now ends the search. A proxy the helper cannot
+connect through is not YouTube's answer, so it still falls back.
+
+- **The background translation runs on qwen3:8b** (OmniRoute combo
+  `sub_translation_cold`, on .122), and a translated line holding Han, kana,
+  Hangul or Thai letters refuses the batch, which is then retried cue by cue.
+  qwen3 leaked Chinese into about 1% of lines, and the Vietnamese voice
+  cannot read it. Fullwidth punctuation is not refused.
+
 ## 0.1.15 — 2026-12-07
 
 **A narrated cast no longer makes a file nobody plays.** Since the R1
