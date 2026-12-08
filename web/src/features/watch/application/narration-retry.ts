@@ -25,6 +25,17 @@ export const BATCH_ATTEMPTS = 3
 export const GIVE_UP_AFTER = 3
 
 /**
+ * How long a pass somebody is listening to waits after a batch could not reach
+ * the translator, before asking for the same batch again.
+ *
+ * The background sweep gives up after GIVE_UP_AFTER; a pass being listened to
+ * does not. Restarting the stack takes the translator away for about two
+ * minutes, and giving up left the voice silent for the rest of the video. One
+ * request every half minute is not an argument with anything.
+ */
+export const TRANSLATOR_DOWN_PAUSE_MS = 30_000
+
+/**
  * Wait before attempt n, counting from zero.
  *
  * The first retry is quick because most failures are momentary; the second

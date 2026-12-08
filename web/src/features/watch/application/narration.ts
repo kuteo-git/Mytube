@@ -25,6 +25,7 @@ import {
 import {
   BATCH_ATTEMPTS,
   GIVE_UP_AFTER,
+  TRANSLATOR_DOWN_PAUSE_MS,
   retryDelayMs,
   worthRetrying,
 } from './narration-retry'
@@ -445,7 +446,9 @@ export function startTranslationPass(videoId: string, fromTime: number) {
       _passStartedAt = Date.now()
       _passBaseline = _passDone
 
-      for (const { start, end } of planBatches(texts.length)) {
+      const batches = planBatches(texts.length)
+      for (let b = 0; b < batches.length; b++) {
+        const { start, end } = batches[b]
         if (generation !== _passGeneration) return
 
         const slice = texts.slice(start, end)
@@ -485,6 +488,16 @@ export function startTranslationPass(videoId: string, fromTime: number) {
         if (out.some(Boolean)) {
           consecutiveFailures = 0
         } else if (!signal.aborted) {
+          if (worthRetrying({ aborted: false, error: lastBatchError() })) {
+            // The translator is unreachable. Moving on would leave this batch
+            // a hole and, three batches later, end the pass; the same batch is
+            // asked for again after a pause, for as long as this pass is the
+            // current one.
+            await new Promise((r) => setTimeout(r, TRANSLATOR_DOWN_PAUSE_MS))
+            if (generation !== _passGeneration) return
+            b--
+            continue
+          }
           consecutiveFailures++
           if (consecutiveFailures >= GIVE_UP_AFTER) return
         }
