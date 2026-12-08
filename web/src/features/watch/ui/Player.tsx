@@ -11,6 +11,7 @@ import {
   Play,
   Settings,
   SkipForward,
+  Sparkles,
   SlidersVertical,
   Volume1,
   Volume2,
@@ -66,6 +67,7 @@ import {
   setNarrationGain,
   cancelTranslationPass,
   startTranslationPass,
+  improveTranslation,
   startNarrationPregen,
   cancelNarrationPregen,
   restartNarrationPregenForVoice,
@@ -1544,6 +1546,24 @@ export function Player({
         onToggle={ttsReady ? toggleSpeak : undefined}
         hint={ttsReady ? undefined : t('narration.notConfigured')}
       />
+      {/* Retranslate with the configured model from here, for a video the
+          background sweep translated with the local one. Only while the voice
+          is reading a translation. */}
+      {narrationSpeaks && canTranslate && !isLive && (
+        <ActionRow
+          label={progress.improving ? t('player.improvingTranslation') : t('player.improveTranslation')}
+          icon={<Sparkles size={18} />}
+          onPress={
+            progress.improving
+              ? undefined
+              : () => {
+                  const el = front()
+                  improveTranslation(videoId, el ? el.currentTime : 0)
+                  setProgress(narrationProgress())
+                }
+          }
+        />
+      )}
     </>
   ) : undefined
 
@@ -3232,6 +3252,34 @@ function SegmentedSetting<T extends string | number>({
           )
         })}
       </div>
+    </li>
+  )
+}
+
+function ActionRow({
+  label,
+  icon,
+  onPress,
+}: {
+  label: string
+  icon: React.ReactNode
+  /** Absent while the action is under way. */
+  onPress?: () => void
+}) {
+  return (
+    <li>
+      <button
+        type="button"
+        disabled={!onPress}
+        onClick={onPress}
+        className={clsx(
+          'flex w-full items-center justify-between gap-4 px-4 py-3 text-left',
+          !onPress && 'opacity-50',
+        )}
+      >
+        <span>{label}</span>
+        <span className="shrink-0">{icon}</span>
+      </button>
     </li>
   )
 }

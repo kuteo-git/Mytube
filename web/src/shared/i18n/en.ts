@@ -288,6 +288,8 @@ export const en = {
     closePlayer: 'Close player',
     readAloud: 'Read aloud',
     vietnameseNarration: 'Vietnamese narration',
+    improveTranslation: 'Improve translation',
+    improvingTranslation: 'Translating again…',
     unavailable: {
       membersOnly:
         'This video is members-only on YouTube. Join the channel there to watch it — it cannot be fetched into the library.',

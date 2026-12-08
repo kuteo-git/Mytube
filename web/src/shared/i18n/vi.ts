@@ -311,6 +311,8 @@ export const vi: Dictionary = {
     closePlayer: 'Đóng trình phát',
     readAloud: 'Đọc to',
     vietnameseNarration: 'Lồng tiếng Việt',
+    improveTranslation: 'Cải thiện bản dịch',
+    improvingTranslation: 'Đang dịch lại…',
     unavailable: {
       membersOnly:
         'Video này chỉ dành cho thành viên trên YouTube. Muốn xem thì tham gia kênh bên đó — không tải về thư viện được.',

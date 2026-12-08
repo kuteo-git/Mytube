@@ -105,6 +105,8 @@ const _tlCache = new Map<string, string>()
 
 let _passVideoId = ''
 let _passRunning = false
+/** The running pass was asked for by improveTranslation. */
+let _passImproving = false
 let _passGeneration = 0
 let _passTotal = 0
 let _passDone = 0
@@ -177,11 +179,14 @@ export function narrationProgress(): {
   etaSeconds: number | null
   /** Increments whenever the translated subtitle file has been written. */
   vttVersion: number
+  /** A pass retranslating lines already translated is running. */
+  improving: boolean
 } {
   return {
     done: _passDone,
     total: _passTotal,
     running: _passRunning,
+    improving: _passRunning && _passImproving,
     phase: _passPhase,
     vttVersion: _vttVersion,
     error: _passThrew || lastBatchError(),
@@ -339,14 +344,40 @@ export function startTranslationPass(videoId: string, fromTime: number) {
     log('pass already running', { videoId, phase: _passPhase })
     return
   }
+  beginPass(videoId, fromTime, false)
+}
+
+/**
+ * Translate this video again with the configured model, from where the viewer
+ * is, and say the new lines.
+ *
+ * The background sweep translates with a local model into the same cache this
+ * pass reads, and a pass only asks for lines it lacks, so a line the local
+ * model got wrong was otherwise never asked for again. Every line is asked for,
+ * and what comes back overwrites the saved translation. Clips already placed
+ * ahead of the playhead read the old lines, so they are dropped and the voice
+ * waits for the new ones.
+ */
+export function improveTranslation(videoId: string, fromTime: number) {
+  cancelTranslationPass()
+  _tlCache.clear()
+  rewindTo(fromTime)
+  beginPass(videoId, fromTime, true)
+  _pregen.restart()
+  seekNarrationPregen(fromTime)
+}
+
+function beginPass(videoId: string, fromTime: number, improve: boolean) {
   log('pass start', {
     videoId,
+    improve,
     fromTime: Math.round(fromTime),
     previous: _passVideoId,
     previousPhase: _passPhase,
   })
   _passVideoId = videoId
   _passRunning = true
+  _passImproving = improve
   _passGeneration++
   _passTotal = 0
   _passDone = 0
@@ -421,10 +452,12 @@ export function startTranslationPass(videoId: string, fromTime: number) {
       // meant a seek backwards fell silent over cues whose translations were
       // sitting on disk the whole time.
       const hashOf = new Map(allTexts.map((t, i) => [t, hashes[i]]))
-      allTexts.forEach((text, i) => {
-        const hit = byHash.get(hashes[i])
-        if (hit) _tlCache.set(text, hit)
-      })
+      if (!improve) {
+        allTexts.forEach((text, i) => {
+          const hit = byHash.get(hashes[i])
+          if (hit) _tlCache.set(text, hit)
+        })
+      }
 
       // Work outward from the playhead and wrap, so the whole video is covered
       // and the viewer's next line is still first in the queue.
@@ -841,6 +874,16 @@ function scheduleBuffer(ctx: AudioContext, buffer: AudioBuffer, when: number): n
   return when + duration
 }
 
+/** Drop every placed clip and put the cursor back at `time`. */
+function rewindTo(time: number) {
+  _generation++
+  stopEverything()
+  _pumping = false
+  _cursor = _cues ? firstCueAtOrAfter(_cues, time) : 0
+  _lastTime = time
+  _lastSpokeAt = time
+}
+
 function stopEverything() {
   for (const source of _activeSources) {
     try {
@@ -1088,14 +1131,7 @@ export function bindNarration(video: HTMLVideoElement): () => void {
    * in the future, so pressing play again skipped every cue in between: the
    * voice went quiet for up to a minute and read as broken.
    */
-  const rewindToPlayhead = () => {
-    _generation++
-    stopEverything()
-    _pumping = false
-    _cursor = _cues ? firstCueAtOrAfter(_cues, video.currentTime) : 0
-    _lastTime = video.currentTime
-    _lastSpokeAt = video.currentTime
-  }
+  const rewindToPlayhead = () => rewindTo(video.currentTime)
 
   /**
    * A jump also moves the preparation queue, but does not empty it.
