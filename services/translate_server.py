@@ -54,8 +54,6 @@ DEFAULT_STYLE = """Style:
   do NOT add ideas, do NOT comment, do NOT make anything up.
 - Casual everyday Vietnamese; use slang and social-media memes freely. Do not
   translate word by word.
-- Keep English technical terms that Vietnamese speakers already use; translate
-  ordinary words.
 - Translate idioms, slang and figures of speech by their MEANING, never
   literally. Riff on them to make them funnier, but never change what the line
   means."""
@@ -63,6 +61,17 @@ DEFAULT_STYLE = """Style:
 BATCH_PROMPT = """Translate the following English subtitles into Vietnamese.
 
 {style}
+
+Terms (ALWAYS follow, whatever the style above says):
+- Names stay as they are: people, companies, products, apps, websites, AI
+  models and their versions. Never translate a name word by word.
+- These tech words stay in English, the way Vietnamese tech viewers say them:
+  AI, agent, agentic, harness, frontier model, open-source, prompt, token,
+  context window, fine-tune, benchmark, workflow, use case, API, API key, MCP,
+  plugin, connector, instance, VPS, GPU, repo, deploy, backup.
+- The subtitles come from speech recognition and can mishear a name, such as
+  "Hooking Face" for Hugging Face. Write the name the speaker meant only when
+  the context makes it certain.
 
 Format (ALWAYS follow, whatever the style above says):
 - Each line is prefixed with the seconds available to say it, like "[2.4s]".

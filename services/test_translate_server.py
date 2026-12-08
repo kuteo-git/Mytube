@@ -771,3 +771,22 @@ def test_vietnamese_with_latin_names_is_kept(monkeypatch):
     out = ts.omniroute_batch(["GPT 5.6 Soul came in at $19.10.", "Next is the MacBook Pro test."], [],
                              base_url="http://router", model="m", api_key="k")
     assert out == ["GPT-5.6 Soul giá 19,10 đô.", "Tiếp theo là test MacBook Pro."]
+
+
+def test_tech_terms_stay_in_english_whatever_the_style(monkeypatch):
+    import translate_server
+
+    sent = []
+
+    def fake(url, payload, key):
+        sent.append(payload["messages"][-1]["content"])
+        return {"choices": [{"message": {"content": "1. Dùng một agent."}}]}
+
+    monkeypatch.setattr(translate_server, "_post_chat", fake)
+    for style in ("", "Style:\n- Formal, polite Vietnamese."):
+        translate_server.omniroute_batch(["Use an agent."], [], base_url="http://router",
+                                         model="m", api_key="k", style=style)
+    assert len(sent) == 2
+    for prompt in sent:
+        assert "agent, agentic, harness, frontier model" in prompt
+        assert "Names stay as they are" in prompt
