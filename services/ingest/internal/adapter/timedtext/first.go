@@ -12,6 +12,13 @@ type captionSource interface {
 	FetchSubtitles(ctx context.Context, videoURL, videoID string, height int32) ([]domain.SubtitleTrack, bool)
 }
 
+// remoteSource is the proxied helper. Beside its tracks it can say the video has
+// none to give, which the local path cannot say apart from a response it no
+// longer knows how to read.
+type remoteSource interface {
+	Transcript(ctx context.Context, videoID string, height int32) (tracks []domain.SubtitleTrack, absent bool)
+}
+
 // First tries three ways of getting captions, cheapest and nearest first.
 //
 //  1. the local player call — one request to list, one to take;
@@ -43,14 +50,14 @@ type captionSource interface {
 // gets refused too, louder.
 type First struct {
 	cheap    captionSource
-	remote   captionSource
+	remote   remoteSource
 	fallback captionSource
 	logger   *slog.Logger
 }
 
 // NewFirst wires the three. `remote` may be nil, and it answers nothing until a
 // proxy is configured — which is the ordinary state on a fresh install.
-func NewFirst(cheap, remote, fallback captionSource, logger *slog.Logger) *First {
+func NewFirst(cheap captionSource, remote remoteSource, fallback captionSource, logger *slog.Logger) *First {
 	return &First{cheap: cheap, remote: remote, fallback: fallback, logger: logger}
 }
 
@@ -68,8 +75,11 @@ func (f *First) FetchSubtitles(ctx context.Context, videoURL, videoID string, he
 	// before the premise was measured: another machine in the same house has
 	// the same public address and is refused in the same minute. What differs
 	// now is the address the request leaves by, not which computer makes it.
+	absent := false
 	if f.remote != nil {
-		if remoteTracks, _ := f.remote.FetchSubtitles(ctx, videoURL, videoID, height); len(remoteTracks) > 0 {
+		var remoteTracks []domain.SubtitleTrack
+		remoteTracks, absent = f.remote.Transcript(ctx, videoID, height)
+		if len(remoteTracks) > 0 {
 			f.logger.Info("captions came through the proxy", "video", videoID)
 			return remoteTracks, false
 		}
@@ -79,6 +89,16 @@ func (f *First) FetchSubtitles(ctx context.Context, videoURL, videoID string, he
 	// same door. The retry table waits the block out.
 	if refused {
 		return nil, true
+	}
+
+	// yt-dlp is behind the local path for the day YouTube's response changes
+	// shape and the local path reads "no tracks" out of a video that has them.
+	// A second reader, maintained by other people, saying the same is not that
+	// day. Asked anyway, yt-dlp found nothing 89 times in 89 and was refused
+	// with a bot check 19 times, shutting this address for two minutes.
+	if absent {
+		f.logger.Info("captions: none upstream", "video", videoID)
+		return nil, false
 	}
 
 	f.logger.Info("captions: falling back to yt-dlp", "video", videoID)

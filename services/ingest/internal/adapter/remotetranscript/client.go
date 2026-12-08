@@ -136,14 +136,14 @@ type answer struct {
 	Error     string `json:"error"`
 }
 
-// FetchSubtitles has the same shape as the other two caption sources, so the
-// three are interchangeable and the chain can try them in order.
+// Transcript asks the helper for one video's captions.
 //
-// `refused` is always false. It means "YouTube turned this address away", which
-// is a statement about the house and its purpose is to put the video in the
-// retry queue; a helper on another machine failing says nothing about that and
-// must not stand in for it. The chain goes on to yt-dlp instead.
-func (c *Client) FetchSubtitles(ctx context.Context, _, videoID string, height int32) ([]domain.SubtitleTrack, bool) {
+// `absent` is the helper reporting YouTube's own word that the video has no
+// captions to give: switched off, or a video that does not play (members only,
+// not yet premiered, taken down). It says nothing about refusal. YouTube
+// turning this address away is a statement about the house, and a helper going
+// out through a proxy failing says nothing about that.
+func (c *Client) Transcript(ctx context.Context, videoID string, height int32) (tracks []domain.SubtitleTrack, absent bool) {
 	proxy := c.proxyURL()
 	if proxy == "" {
 		return nil, false
@@ -155,7 +155,7 @@ func (c *Client) FetchSubtitles(ctx context.Context, _, videoID string, height i
 	got, err := c.ask(ctx, proxy, videoID)
 	if err != nil {
 		c.logger.Warn("remote transcript", "video", videoID, "error", err)
-		return nil, false
+		return nil, saysAbsent(err)
 	}
 
 	lang := primary(got.Language)
@@ -232,6 +232,22 @@ func (c *Client) ask(ctx context.Context, proxy, videoID string) (answer, error)
 		return answer{}, errors.New("answered with something that is not WebVTT")
 	}
 	return got, nil
+}
+
+// absentKinds are youtube_transcript_api's exception names for a video with no
+// captions to give, which the helper puts first in its error. Narrow on
+// purpose: each is measured to end in nothing from yt-dlp too (89 of 89
+// TranscriptsDisabled, 23 of 23 VideoUnplayable, 2026-12-05 to 12-08), and a
+// kind left out costs only the yt-dlp pass that runs today.
+var absentKinds = []string{"TranscriptsDisabled:", "VideoUnplayable:"}
+
+func saysAbsent(err error) bool {
+	for _, kind := range absentKinds {
+		if strings.HasPrefix(err.Error(), kind) {
+			return true
+		}
+	}
+	return false
 }
 
 // primary keeps the language tag the rest of the app matches on. The web app

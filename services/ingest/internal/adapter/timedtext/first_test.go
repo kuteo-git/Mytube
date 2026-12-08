@@ -20,11 +20,24 @@ func (s *stub) FetchSubtitles(context.Context, string, string, int32) ([]domain.
 	return s.tracks, s.refused
 }
 
+// remoteStub is the proxied helper: it answers tracks, or says the video has
+// none to give, or fails without saying either.
+type remoteStub struct {
+	calls  int
+	tracks []domain.SubtitleTrack
+	absent bool
+}
+
+func (s *remoteStub) Transcript(context.Context, string, int32) ([]domain.SubtitleTrack, bool) {
+	s.calls++
+	return s.tracks, s.absent
+}
+
 func chain(cheap, fallback *stub) *First {
 	return NewFirst(cheap, nil, fallback, slog.New(slog.NewTextHandler(io.Discard, nil)))
 }
 
-func chainWithRemote(cheap, remote, fallback *stub) *First {
+func chainWithRemote(cheap *stub, remote *remoteStub, fallback *stub) *First {
 	return NewFirst(cheap, remote, fallback, slog.New(slog.NewTextHandler(io.Discard, nil)))
 }
 
@@ -83,7 +96,7 @@ func TestNothingFoundFallsBackToYtDlp(t *testing.T) {
 // shut together.
 func TestARefusalGoesToTheOtherMachine(t *testing.T) {
 	cheap := &stub{refused: true}
-	remote := &stub{tracks: []domain.SubtitleTrack{{Language: "vi"}}}
+	remote := &remoteStub{tracks: []domain.SubtitleTrack{{Language: "vi"}}}
 	fallback := &stub{}
 
 	tracks, refused := chainWithRemote(cheap, remote, fallback).
@@ -105,7 +118,7 @@ func TestARefusalGoesToTheOtherMachine(t *testing.T) {
 // video still belongs in the retry queue, and yt-dlp is still the wrong answer.
 func TestARemoteThatCannotHelpLeavesTheRefusalStanding(t *testing.T) {
 	cheap := &stub{refused: true}
-	remote := &stub{}
+	remote := &remoteStub{}
 	fallback := &stub{}
 
 	_, refused := chainWithRemote(cheap, remote, fallback).
@@ -136,12 +149,50 @@ func TestNoRemoteConfiguredChangesNothing(t *testing.T) {
 // door, not a second opinion.
 func TestTheRemoteIsNotAskedWhenTheLocalPathWorked(t *testing.T) {
 	cheap := &stub{tracks: []domain.SubtitleTrack{{Language: "vi"}}}
-	remote := &stub{}
+	remote := &remoteStub{}
 	fallback := &stub{}
 
 	chainWithRemote(cheap, remote, fallback).FetchSubtitles(context.Background(), "", "v", 1080)
 
 	if remote.calls != 0 || fallback.calls != 0 {
 		t.Errorf("remote=%d fallback=%d, want 0 and 0", remote.calls, fallback.calls)
+	}
+}
+
+// Two readers of the player response that nobody maintains together, the local
+// one finding no tracks and youtube_transcript_api saying "TranscriptsDisabled",
+// are the question answered. yt-dlp was asked anyway 89 times from 2026-12-05
+// to 12-08, found nothing all 89 times, and its caption passes are what
+// YouTube answered with a bot check: 19 of the 23 that shut this address for
+// two minutes, and every playback of a video not yet downloaded with it.
+func TestCaptionsUpstreamSaysAreAbsentAreNotAskedForAgain(t *testing.T) {
+	cheap := &stub{}
+	remote := &remoteStub{absent: true}
+	fallback := &stub{tracks: []domain.SubtitleTrack{{Language: "en"}}}
+
+	tracks, refused := chainWithRemote(cheap, remote, fallback).
+		FetchSubtitles(context.Background(), "", "v", 1080)
+
+	if fallback.calls != 0 {
+		t.Errorf("fell back %d times for a video with no captions, want 0", fallback.calls)
+	}
+	if len(tracks) != 0 || refused {
+		t.Errorf("tracks=%+v refused=%v, want none and not refused", tracks, refused)
+	}
+}
+
+// A helper that failed for its own reasons (its proxy, its connection) has said
+// nothing about the video, so the local path's empty answer is still the one
+// that might be a changed response shape.
+func TestARemoteThatSaidNothingStillFallsBack(t *testing.T) {
+	cheap := &stub{}
+	remote := &remoteStub{}
+	fallback := &stub{tracks: []domain.SubtitleTrack{{Language: "en"}}}
+
+	tracks, _ := chainWithRemote(cheap, remote, fallback).
+		FetchSubtitles(context.Background(), "", "v", 1080)
+
+	if fallback.calls != 1 || len(tracks) != 1 {
+		t.Errorf("fallbackCalls=%d tracks=%+v, want the fallback's answer", fallback.calls, tracks)
 	}
 }
