@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.1.17 — 2026-12-08
+
+**Narration says the end of every line.** A line was hurried to fill the
+whole gap before the next one, so it ended exactly when the next was due.
+Every player starts a clip a little late, and the next line then cut off
+its last words, on the phone, the TV, the web and the speakers alike. A line
+now aims to end 0.25 s early, and gives that up before it gives up the line.
+On M9Yy1dAZEOY, clips ending within 0.15 s of the next line fell from 349 of
+407 to 24 (those already at 3x); no line was dropped.
+
+- **Web narration waits out a translator that is down.** Three batches that
+  could not reach it ended the pass after about twelve seconds; a restart
+  takes it away for about two minutes, and the voice went silent for the
+  rest of the video. The same batch is now asked for again every 30 s.
+  (The phone and TV app had the same fault against a restarted gateway;
+  fixed in Mytube app 0.2.5.)
+- **Translation keeps names and tech words in English**: agent, harness,
+  prompt, workflow, model names and the like. On two AI videos the tech
+  words kept rose from 58% to 79% and from 70% to 83%; names stayed at 100%.
+
 ## 0.1.16 — 2026-12-08
 
 **A video with no captions no longer shuts the house out of YouTube.**
