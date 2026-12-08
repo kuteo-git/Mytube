@@ -146,6 +146,20 @@ FOREIGN_SCRIPT = re.compile(
     "\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af\uf900-\ufaff\uff66-\uffdc]")
 
 
+# A model's thinking switch copied into a line. qwen3:8b on .122 carries
+# "/no_think" in its template, and the voice would read it out.
+THINK_SWITCH = re.compile(r"/?\bno_think\b|</?think>", re.I)
+
+# Lines this long that come back exactly as they went in were not translated.
+# Shorter ones can be names and stay as they are ("and Kimmy K3.").
+UNTRANSLATED_MIN_WORDS = 4
+
+
+def untranslated(source: str, line: str) -> bool:
+    return (len(source.split()) >= UNTRANSLATED_MIN_WORDS
+            and " ".join(line.split()).casefold() == " ".join(source.split()).casefold())
+
+
 def strip_budget(line: str) -> str:
     line = _BUDGET_PREFIX.sub("", line, count=1)
     line = _BARE_BUDGET_PREFIX.sub("", line, count=1)
@@ -480,6 +494,12 @@ def omniroute_batch(
     for i, line in enumerate(out):
         if FOREIGN_SCRIPT.search(line):
             print(f"[batch {model}] refused: line {i + 1} is in another script", flush=True)
+            return None
+        if THINK_SWITCH.search(line):
+            print(f"[batch {model}] refused: line {i + 1} holds a thinking switch", flush=True)
+            return None
+        if untranslated(cues[i], line):
+            print(f"[batch {model}] refused: line {i + 1} came back untranslated", flush=True)
             return None
     # Only a batch can be misaligned. A single cue has no ordering to get wrong,
     # and it is what the caller retries with when this refuses — so applying the

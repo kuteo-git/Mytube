@@ -790,3 +790,29 @@ def test_tech_terms_stay_in_english_whatever_the_style(monkeypatch):
     for prompt in sent:
         assert "agent, agentic, harness, frontier model" in prompt
         assert "Names stay as they are" in prompt
+
+
+def _one_cue(monkeypatch, source, answer):
+    import translate_server
+
+    def fake(url, payload, key):
+        return {"choices": [{"message": {"content": "1. " + answer}}]}
+
+    monkeypatch.setattr(translate_server, "_post_chat", fake)
+    return translate_server.omniroute_batch([source], [], base_url="http://router",
+                                            model="m", api_key="k")
+
+
+def test_a_line_handed_back_in_english_is_refused(monkeypatch):
+    # qwen3:8b answered a whole batch with its own English lines.
+    line = "It took quite a while; he left it from morning until afternoon."
+    assert _one_cue(monkeypatch, line, line) is None
+
+
+def test_a_short_line_kept_as_written_is_a_translation(monkeypatch):
+    assert _one_cue(monkeypatch, "and Kimmy K3.", "and Kimmy K3.") == ["and Kimmy K3."]
+
+
+def test_a_leaked_no_think_switch_is_refused(monkeypatch):
+    # The switch sits in qwen3's template on .122, and it was copied into a line.
+    assert _one_cue(monkeypatch, 'And we\'d be like, "Yeah,', 'Và tụi mình sẽ nói "Đúng vậy, /no_think"') is None
