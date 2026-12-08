@@ -21,13 +21,45 @@ func TestTempoForRoomySlotDoesNotDrawl(t *testing.T) {
 }
 
 func TestTempoForTightSlotSpeedsUp(t *testing.T) {
-	// 3s of speech into a 2s slot needs 1.5x.
+	// 3s of speech into a 2s slot, less the room left for the next line.
 	got, err := tempoFor(3.0, 2.0)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if math.Abs(got-1.5) > 1e-9 {
-		t.Fatalf("want 1.5, got %v", got)
+	if want := 3.0 / (2.0 - 0.25); math.Abs(got-want) > 1e-9 {
+		t.Fatalf("want %v, got %v", want, got)
+	}
+}
+
+// A clip fitted to the whole of its slot ends exactly when the next line is
+// due, and every player starts a clip a little late: the narrator's 100ms tick,
+// then the audio pipeline. The next line then replaces it and the last words
+// are cut. Measured on M9Yy1dAZEOY: 86% of clips, counting their own trailing
+// silence, ended within 0.15s of the next cue.
+func TestTempoForLeavesTheNextLineRoomToBeLate(t *testing.T) {
+	for _, c := range []struct{ natural, slot float64 }{
+		{3.0, 2.0}, {2.0, 1.9}, {4.4, 2.5},
+	} {
+		got, err := tempoFor(c.natural, c.slot)
+		if err != nil {
+			t.Fatalf("tempoFor(%v, %v): %v", c.natural, c.slot, err)
+		}
+		if spoken := c.natural / got; spoken > c.slot-0.25+1e-9 {
+			t.Fatalf("tempoFor(%v, %v) speaks for %.3fs, leaving %.3fs before the next line",
+				c.natural, c.slot, spoken, c.slot-spoken)
+		}
+	}
+}
+
+// The room is not worth a line: where leaving it would need more than
+// maxSpeed, the line uses its whole slot as before rather than being dropped.
+func TestTempoForGivesUpTheRoomBeforeTheLine(t *testing.T) {
+	got, err := tempoFor(5.8, 2.0)
+	if err != nil {
+		t.Fatalf("the line fits its whole slot and must be kept: %v", err)
+	}
+	if math.Abs(got-2.9) > 1e-9 {
+		t.Fatalf("want 2.9, got %v", got)
 	}
 }
 

@@ -40,6 +40,13 @@ const (
 	// whatever the timing says, so it is dropped rather than played — see
 	// errTooFast.
 	maxSpeed = 3.0
+
+	// tailRoom is how early a line aims to end before the next one is due.
+	//
+	// A line that ends exactly on time is cut: every player starts a clip a
+	// little late (the app's 100ms tick, then the audio pipeline) and the next
+	// line replaces it on time, so the lateness comes off the last words.
+	tailRoom = 0.25
 )
 
 // errTooFast reports a line that cannot be said in the time it has, even at
@@ -54,10 +61,14 @@ var errTooFast = errors.New("line does not fit even at maximum tempo")
 // tempoFor works out how fast to read a line so it fits the time available.
 //
 // Never below defaultSpeed — a slot with room to spare is not a reason to
-// drawl — and errTooFast rather than a clamp above maxSpeed.
+// drawl — and errTooFast rather than a clamp above maxSpeed. It aims to end
+// tailRoom early, and gives that up before it gives up the line.
 func tempoFor(naturalDuration, slot float64) (float64, error) {
 	if !(naturalDuration > 0) || !(slot > 0) {
 		return defaultSpeed, nil
+	}
+	if room := slot - tailRoom; room > 0 && naturalDuration/room <= maxSpeed {
+		return math.Max(defaultSpeed, naturalDuration/room), nil
 	}
 	needed := naturalDuration / slot
 	if needed > maxSpeed {
