@@ -147,8 +147,10 @@ FOREIGN_SCRIPT = re.compile(
 
 
 # A model's thinking switch copied into a line. qwen3:8b on .122 carries
-# "/no_think" in its template, and the voice would read it out.
-THINK_SWITCH = re.compile(r"/?\bno_think\b|</?think>", re.I)
+# "/no_think" in its template, and the voice would read it out. It is cut from
+# the line rather than refused: qwen3 appends it to the same cue every time, and
+# a refused line is a blank one.
+THINK_SWITCH = re.compile(r"\s*(?:/?\bno_think\b|</?think>)", re.I)
 
 # Lines this long that come back exactly as they went in were not translated.
 # Shorter ones can be names and stay as they are ("and Kimmy K3.").
@@ -442,8 +444,12 @@ def omniroute_batch(
     api_key: str = "",
     slots: list[float] | None = None,
     style: str = "",
+    answered: list | None = None,
 ) -> list[str] | None:
     """Translate a batch through the LAN router.
+
+    `answered`, when given, is appended to whenever the router answers, so the
+    caller can tell a refused line from a router that is down.
 
     `stream: False` is required, not optional: the server streams by default
     even when nothing asked it to, and a body of SSE frames is not JSON.
@@ -482,6 +488,8 @@ def omniroute_batch(
     data = _post_chat(chat_url(base_url), payload, api_key)
     if data is None:
         return None
+    if answered is not None:
+        answered.append(True)
     content = openai_content(data)
     out = aligned_or_none(parse_numbered(content), len(cues))
     if out is None:
@@ -492,11 +500,13 @@ def omniroute_batch(
     if out is None:
         return None
     for i, line in enumerate(out):
+        if THINK_SWITCH.search(line):
+            line = out[i] = THINK_SWITCH.sub("", line).strip()
+            if not line:
+                print(f"[batch {model}] refused: line {i + 1} is only a thinking switch", flush=True)
+                return None
         if FOREIGN_SCRIPT.search(line):
             print(f"[batch {model}] refused: line {i + 1} is in another script", flush=True)
-            return None
-        if THINK_SWITCH.search(line):
-            print(f"[batch {model}] refused: line {i + 1} holds a thinking switch", flush=True)
             return None
         if untranslated(cues[i], line):
             print(f"[batch {model}] refused: line {i + 1} came back untranslated", flush=True)
@@ -611,6 +621,7 @@ async def translate_batch(req: Request):
 
     t0 = time.perf_counter()
     fell_back = False
+    answered: list = []
 
     # omniroute_batch is a blocking urllib call. Called directly, it would hold
     # uvicorn's single event loop for the whole request, so a cold sweep batch
@@ -618,7 +629,7 @@ async def translate_batch(req: Request):
     # behind it — the two would serialize despite being different backends. The
     # threadpool lets hot and cold run at the same time.
     out = await run_in_threadpool(
-        omniroute_batch, cues, context, base_url, model, api_key, slots, style)
+        omniroute_batch, cues, context, base_url, model, api_key, slots, style, answered)
     if out is None:
         # The batch could not be trusted. Retry one cue at a time, where there
         # is no ordering left to get wrong.
@@ -637,7 +648,7 @@ async def translate_batch(req: Request):
             # resolved by guesswork.
             single = await run_in_threadpool(
                 omniroute_batch, [c], context_for(context, cues, i),
-                base_url, model, api_key, one_slot, style)
+                base_url, model, api_key, one_slot, style, answered)
             out.append(single[0] if single else "")
 
     dt = time.perf_counter() - t0
@@ -647,7 +658,7 @@ async def translate_batch(req: Request):
     # the process ends.
     print(f"[batch {model}] {len(cues)} cues / {words} words in {dt:.1f}s"
           f"{' FELL BACK' if fell_back else ''}", flush=True)
-    return JSONResponse({"translations": out, "fell_back": fell_back})
+    return JSONResponse({"translations": out, "fell_back": fell_back, "answered": bool(answered)})
 
 
 if __name__ == "__main__":

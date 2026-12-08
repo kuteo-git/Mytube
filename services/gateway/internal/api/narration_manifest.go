@@ -697,6 +697,12 @@ func (g *Gateway) translateLines(
 		}
 		return nil
 	}
+	// The router answered and the model refused every line: its final word on
+	// them, the same as a blank line in a batch that had others. Returning an
+	// error here stopped the cold sweep at a line the model refused every time.
+	if out.Answered {
+		return nil
+	}
 
 	// The sidecar answered but nothing usable came back for a batch that asked
 	// for something. The service is up; the translator behind it is not — the LAN

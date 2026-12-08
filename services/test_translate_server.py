@@ -725,7 +725,8 @@ def test_a_failed_single_in_the_retry_is_an_empty_line_not_a_crash(monkeypatch):
 
     monkeypatch.setattr(translate_server, "omniroute_batch", fake)
     payload = _decode(asyncio.run(translate_server.translate_batch(_Req(["a", "b", "c"]))))
-    assert payload == {"translations": ["vi:a", "", "vi:c"], "fell_back": True}
+    assert payload["translations"] == ["vi:a", "", "vi:c"]
+    assert payload["fell_back"] is True
 
 
 # ---- a line in another script -------------------------------------------------
@@ -813,6 +814,46 @@ def test_a_short_line_kept_as_written_is_a_translation(monkeypatch):
     assert _one_cue(monkeypatch, "and Kimmy K3.", "and Kimmy K3.") == ["and Kimmy K3."]
 
 
-def test_a_leaked_no_think_switch_is_refused(monkeypatch):
+def test_a_leaked_no_think_switch_is_cut_from_the_line(monkeypatch):
     # The switch sits in qwen3's template on .122, and it was copied into a line.
-    assert _one_cue(monkeypatch, 'And we\'d be like, "Yeah,', 'Và tụi mình sẽ nói "Đúng vậy, /no_think"') is None
+    assert _one_cue(monkeypatch, 'And we\'d be like, "Yeah,', 'Và tụi mình sẽ nói "Đúng vậy, /no_think"') \
+        == ['Và tụi mình sẽ nói "Đúng vậy,"']
+
+
+def test_a_switch_after_a_trailing_comma_is_cut_and_the_line_kept(monkeypatch):
+    # Reported 2026-12-08: qwen3 answered this cue the same way every time, and
+    # refusing it left the line blank and stopped the background sweep for good.
+    assert _one_cue(monkeypatch, "WHEN YOU TALK TO VOTERS, YES,",
+                    "[2.5s] Khi bạn nói chuyện với cử tri, có, /no_think") \
+        == ["Khi bạn nói chuyện với cử tri, có,"]
+
+
+def test_a_line_that_is_only_the_switch_is_refused(monkeypatch):
+    assert _one_cue(monkeypatch, "Right.", "/no_think") is None
+
+
+def _batch_against(monkeypatch, answer):
+    import asyncio
+
+    import translate_server
+
+    def fake(url, payload, key):
+        return None if answer is None else {"choices": [{"message": {"content": answer}}]}
+
+    monkeypatch.setattr(translate_server, "_post_chat", fake)
+    monkeypatch.setattr(translate_server, "OMNIROUTE_BASE_URL", "http://router")
+    return _decode(asyncio.run(translate_server.translate_batch(_Req(["One two three four."]))))
+
+
+def test_a_line_the_model_refused_is_answered_blank(monkeypatch):
+    # The router answered, so the blank is the model's final word on the line:
+    # the cold sweep must not read it as the service being down.
+    payload = _batch_against(monkeypatch, "1. One two three four.")
+    assert payload["translations"] == [""]
+    assert payload["answered"] is True
+
+
+def test_a_router_that_never_answered_is_not_answered(monkeypatch):
+    payload = _batch_against(monkeypatch, None)
+    assert payload["translations"] == [""]
+    assert payload["answered"] is False

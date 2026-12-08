@@ -16,6 +16,9 @@ type sidecarBatchResponse struct {
 	// Snake case because that is what the sidecar sends, and the browser has
 	// been reading this shape since before the gateway decoded it.
 	FellBack bool `json:"fell_back"`
+	// Answered says the router behind the sidecar answered at least once, so
+	// blank lines are the model refusing them rather than nothing to ask.
+	Answered bool `json:"answered"`
 }
 
 // postSidecarBatch sends an already-assembled body to the sidecar and reads the
