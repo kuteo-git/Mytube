@@ -41,13 +41,15 @@ type remoteSource interface {
 // It was written as "another machine", and that premise was wrong: another
 // machine in the same house has the same public address and is refused in the
 // same minute — measured on this household's Home Assistant box. A second door
-// in the same wall is not a second door. What the helper on :8009 provides is
+// in the same wall is not a second door. What the helper on :8185 provides is
 // not a different computer but a library that can be pointed at a proxy.
 //
 // The order is the point twice over. yt-dlp costs four hits on the endpoint
 // that is refusing us, so it is what happens last, never first. And a refusal
 // **skips** it: asking the same endpoint four more times in the same minute
-// gets refused too, louder.
+// gets refused too, louder. So does the helper passing on YouTube's own answer
+// about the video (captions off, unplayable, blocked): yt-dlp has never changed
+// that answer, and its passes are what YouTube meets with a bot check.
 type First struct {
 	cheap    captionSource
 	remote   remoteSource

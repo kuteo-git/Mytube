@@ -759,6 +759,13 @@ def test_a_single_cue_in_another_script_is_refused(monkeypatch):
     assert out is None
 
 
+def test_fullwidth_punctuation_is_not_another_script(monkeypatch):
+    ts = _answering(monkeypatch, "1. Thật hả？Không đùa chứ，bạn.\n2. Ừ。")
+    out = ts.omniroute_batch(["Really? No kidding, man.", "Yeah."], [],
+                             base_url="http://router", model="m", api_key="k")
+    assert out == ["Thật hả？Không đùa chứ，bạn.", "Ừ。"]
+
+
 def test_vietnamese_with_latin_names_is_kept(monkeypatch):
     ts = _answering(monkeypatch, "1. GPT-5.6 Soul giá 19,10 đô.\n2. Tiếp theo là test MacBook Pro.")
     out = ts.omniroute_batch(["GPT 5.6 Soul came in at $19.10.", "Next is the MacBook Pro test."], [],

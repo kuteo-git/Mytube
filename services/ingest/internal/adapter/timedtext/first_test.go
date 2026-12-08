@@ -196,3 +196,18 @@ func TestARemoteThatSaidNothingStillFallsBack(t *testing.T) {
 		t.Errorf("fallbackCalls=%d tracks=%+v, want the fallback's answer", fallback.calls, tracks)
 	}
 }
+
+// This address being refused outranks the helper's answer: the video belongs in
+// the retry queue, which a settled answer would take it out of.
+func TestARefusalOutranksASettledAnswer(t *testing.T) {
+	cheap := &stub{refused: true}
+	remote := &remoteStub{settled: true}
+	fallback := &stub{}
+
+	_, refused := chainWithRemote(cheap, remote, fallback).
+		FetchSubtitles(context.Background(), "", "v", 1080)
+
+	if !refused || fallback.calls != 0 {
+		t.Errorf("refused=%v fallbackCalls=%d, want true and 0", refused, fallback.calls)
+	}
+}

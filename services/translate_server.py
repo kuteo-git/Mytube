@@ -126,13 +126,15 @@ _BUDGET_PREFIX = re.compile(r"^\[\s*\d+(?:[.,]\d+)?\s*s\s*\]\s*", re.I)
 _BARE_BUDGET_PREFIX = re.compile(r"^\d+[.,]\d+\s*s\b[\s.:)–-]*", re.I)
 
 
-# Han, kana, Hangul and Thai. The Vietnamese voice cannot read them, and local
-# models leak them into a line that is otherwise in place: qwen3:8b wrote
-# "tự曝" into 4 of 270 lines, gemma3:4b a Thai "วะ". Applied to single cues too,
-# where a refusal leaves the line untranslated rather than read as noise.
+# Han, kana, Hangul and Thai letters. The Vietnamese voice cannot read them, and
+# local models leak them into a line that is otherwise in place: qwen3:8b wrote
+# "tự曝" into 4 of 270 lines, gemma3:4b a Thai "วะ".
+# Letters only: a fullwidth "？" or "，" is punctuation, and refusing a batch for
+# it costs a call per cue. Applied to single cues too, where a refusal leaves
+# the line untranslated rather than read as noise.
 FOREIGN_SCRIPT = re.compile(
-    "[\u0e00-\u0e7f\u1100-\u11ff\u3000-\u30ff\u3130-\u318f"
-    "\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af\uf900-\ufaff\uff00-\uffef]")
+    "[\u0e00-\u0e7f\u1100-\u11ff\u3040-\u30ff\u3130-\u318f"
+    "\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af\uf900-\ufaff\uff66-\uffdc]")
 
 
 def strip_budget(line: str) -> str:

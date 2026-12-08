@@ -98,6 +98,7 @@ type proxySource interface {
 
 type Client struct {
 	http    *http.Client
+	server  string
 	root    string
 	proxies proxySource
 	logger  *slog.Logger
@@ -106,6 +107,7 @@ type Client struct {
 func New(mediaRoot string, proxies proxySource, logger *slog.Logger) *Client {
 	return &Client{
 		http:    &http.Client{Timeout: 30 * time.Second},
+		server:  serverURL,
 		root:    mediaRoot,
 		proxies: proxies,
 		logger:  logger,
@@ -134,6 +136,7 @@ type answer struct {
 	Generated bool   `json:"generated"`
 	VTT       string `json:"vtt"`
 	Error     string `json:"error"`
+	Kind      string `json:"kind"`
 }
 
 // Transcript asks the helper for one video's captions.
@@ -188,7 +191,7 @@ func (c *Client) Transcript(ctx context.Context, videoID string, height int32) (
 
 func (c *Client) ask(ctx context.Context, proxy, videoID string) (answer, error) {
 	q := url.Values{"video_id": {videoID}, "langs": {languages}}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, serverURL+"?"+q.Encode(), nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.server+"?"+q.Encode(), nil)
 	if err != nil {
 		return answer{}, err
 	}
@@ -214,7 +217,7 @@ func (c *Client) ask(ctx context.Context, proxy, videoID string) (answer, error)
 		// taken the port while this stack was stopped.
 		if res.StatusCode == http.StatusNotFound {
 			return answer{}, fmt.Errorf(
-				"nothing answered at %s — is something else holding that port?", serverURL)
+				"nothing answered at %s — is something else holding that port?", c.server)
 		}
 		return answer{}, fmt.Errorf("server said %s", res.Status)
 	}
@@ -224,7 +227,7 @@ func (c *Client) ask(ctx context.Context, proxy, videoID string) (answer, error)
 		return answer{}, fmt.Errorf("not the answer shape: %w", err)
 	}
 	if got.Error != "" {
-		return answer{}, errors.New(got.Error)
+		return answer{}, &helperError{kind: got.Kind, msg: got.Error}
 	}
 	if !strings.HasPrefix(strings.TrimSpace(got.VTT), "WEBVTT") {
 		// Refused early rather than written to disk. A file that does not begin
@@ -235,6 +238,14 @@ func (c *Client) ask(ctx context.Context, proxy, videoID string) (answer, error)
 	return got, nil
 }
 
+// helperError is an answer the helper gave, with who it blames: "upstream"
+// for YouTube, "proxy" for a proxy that carries no request at all.
+type helperError struct {
+	kind, msg string
+}
+
+func (e *helperError) Error() string { return e.msg }
+
 // settledKinds are youtube_transcript_api's exception names the helper puts
 // first in its error. Each was followed by a yt-dlp caption pass that found
 // nothing, every time, from 2026-12-05 to 12-08: TranscriptsDisabled 89 of 89,
@@ -243,9 +254,16 @@ func (c *Client) ask(ctx context.Context, proxy, videoID string) (answer, error)
 // left out costs only the yt-dlp pass that runs for it today.
 var settledKinds = []string{"TranscriptsDisabled:", "VideoUnplayable:", "RequestBlocked:", "IpBlocked:"}
 
+// settles only on YouTube's own answer. The library reports a proxy it cannot
+// connect through as IpBlocked as well, and a wrong proxy password must not
+// stop a video's captions from ever being asked for again.
 func settles(err error) bool {
+	var answered *helperError
+	if !errors.As(err, &answered) || answered.kind != "upstream" {
+		return false
+	}
 	for _, kind := range settledKinds {
-		if strings.HasPrefix(err.Error(), kind) {
+		if strings.HasPrefix(answered.msg, kind) {
 			return true
 		}
 	}
