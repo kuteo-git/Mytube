@@ -138,12 +138,13 @@ type answer struct {
 
 // Transcript asks the helper for one video's captions.
 //
-// `absent` is the helper reporting YouTube's own word that the video has no
-// captions to give: switched off, or a video that does not play (members only,
-// not yet premiered, taken down). It says nothing about refusal. YouTube
-// turning this address away is a statement about the house, and a helper going
-// out through a proxy failing says nothing about that.
-func (c *Client) Transcript(ctx context.Context, videoID string, height int32) (tracks []domain.SubtitleTrack, absent bool) {
+// `settled` is YouTube's own answer about this video's captions, given to the
+// helper, of a kind yt-dlp has never changed: switched off, a video that does
+// not play (members only, not yet premiered, taken down), or caption requests
+// refused outright. It is not `refused` in the chain's sense: YouTube turning
+// the proxy away says nothing about this house's address, which is what puts a
+// video in the retry queue.
+func (c *Client) Transcript(ctx context.Context, videoID string, height int32) (tracks []domain.SubtitleTrack, settled bool) {
 	proxy := c.proxyURL()
 	if proxy == "" {
 		return nil, false
@@ -155,7 +156,7 @@ func (c *Client) Transcript(ctx context.Context, videoID string, height int32) (
 	got, err := c.ask(ctx, proxy, videoID)
 	if err != nil {
 		c.logger.Warn("remote transcript", "video", videoID, "error", err)
-		return nil, saysAbsent(err)
+		return nil, settles(err)
 	}
 
 	lang := primary(got.Language)
@@ -234,15 +235,16 @@ func (c *Client) ask(ctx context.Context, proxy, videoID string) (answer, error)
 	return got, nil
 }
 
-// absentKinds are youtube_transcript_api's exception names for a video with no
-// captions to give, which the helper puts first in its error. Narrow on
-// purpose: each is measured to end in nothing from yt-dlp too (89 of 89
-// TranscriptsDisabled, 23 of 23 VideoUnplayable, 2026-12-05 to 12-08), and a
-// kind left out costs only the yt-dlp pass that runs today.
-var absentKinds = []string{"TranscriptsDisabled:", "VideoUnplayable:"}
+// settledKinds are youtube_transcript_api's exception names the helper puts
+// first in its error. Each was followed by a yt-dlp caption pass that found
+// nothing, every time, from 2026-12-05 to 12-08: TranscriptsDisabled 89 of 89,
+// VideoUnplayable 23 of 23, RequestBlocked and IpBlocked 9 of 9. Those passes
+// drew 23 of 23 bot checks, each shutting this address for two minutes. A kind
+// left out costs only the yt-dlp pass that runs for it today.
+var settledKinds = []string{"TranscriptsDisabled:", "VideoUnplayable:", "RequestBlocked:", "IpBlocked:"}
 
-func saysAbsent(err error) bool {
-	for _, kind := range absentKinds {
+func settles(err error) bool {
+	for _, kind := range settledKinds {
 		if strings.HasPrefix(err.Error(), kind) {
 			return true
 		}

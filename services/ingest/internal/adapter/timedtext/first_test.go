@@ -20,17 +20,17 @@ func (s *stub) FetchSubtitles(context.Context, string, string, int32) ([]domain.
 	return s.tracks, s.refused
 }
 
-// remoteStub is the proxied helper: it answers tracks, or says the video has
-// none to give, or fails without saying either.
+// remoteStub is the proxied helper: it answers tracks, or passes on YouTube's
+// own answer about the video, or fails without saying either.
 type remoteStub struct {
-	calls  int
-	tracks []domain.SubtitleTrack
-	absent bool
+	calls   int
+	tracks  []domain.SubtitleTrack
+	settled bool
 }
 
 func (s *remoteStub) Transcript(context.Context, string, int32) ([]domain.SubtitleTrack, bool) {
 	s.calls++
-	return s.tracks, s.absent
+	return s.tracks, s.settled
 }
 
 func chain(cheap, fallback *stub) *First {
@@ -159,15 +159,15 @@ func TestTheRemoteIsNotAskedWhenTheLocalPathWorked(t *testing.T) {
 	}
 }
 
-// Two readers of the player response that nobody maintains together, the local
-// one finding no tracks and youtube_transcript_api saying "TranscriptsDisabled",
-// are the question answered. yt-dlp was asked anyway 89 times from 2026-12-05
-// to 12-08, found nothing all 89 times, and its caption passes are what
-// YouTube answered with a bot check: 19 of the 23 that shut this address for
-// two minutes, and every playback of a video not yet downloaded with it.
+// The local path finding no tracks and youtube_transcript_api passing on
+// YouTube's own answer ("TranscriptsDisabled", "RequestBlocked") is the
+// question answered. yt-dlp was asked anyway 121 times from 2026-12-05 to
+// 12-08, found nothing every time, and its caption passes are what YouTube
+// answered with a bot check, shutting this address for two minutes and every
+// playback of a video not yet downloaded with it.
 func TestCaptionsUpstreamSaysAreAbsentAreNotAskedForAgain(t *testing.T) {
 	cheap := &stub{}
-	remote := &remoteStub{absent: true}
+	remote := &remoteStub{settled: true}
 	fallback := &stub{tracks: []domain.SubtitleTrack{{Language: "en"}}}
 
 	tracks, refused := chainWithRemote(cheap, remote, fallback).

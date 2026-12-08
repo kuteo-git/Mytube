@@ -12,11 +12,11 @@ type captionSource interface {
 	FetchSubtitles(ctx context.Context, videoURL, videoID string, height int32) ([]domain.SubtitleTrack, bool)
 }
 
-// remoteSource is the proxied helper. Beside its tracks it can say the video has
-// none to give, which the local path cannot say apart from a response it no
-// longer knows how to read.
+// remoteSource is the proxied helper. Beside its tracks it can pass on YouTube's
+// own answer about the video's captions, which the local path cannot tell
+// apart from a response it no longer knows how to read.
 type remoteSource interface {
-	Transcript(ctx context.Context, videoID string, height int32) (tracks []domain.SubtitleTrack, absent bool)
+	Transcript(ctx context.Context, videoID string, height int32) (tracks []domain.SubtitleTrack, settled bool)
 }
 
 // First tries three ways of getting captions, cheapest and nearest first.
@@ -75,10 +75,10 @@ func (f *First) FetchSubtitles(ctx context.Context, videoURL, videoID string, he
 	// before the premise was measured: another machine in the same house has
 	// the same public address and is refused in the same minute. What differs
 	// now is the address the request leaves by, not which computer makes it.
-	absent := false
+	settled := false
 	if f.remote != nil {
 		var remoteTracks []domain.SubtitleTrack
-		remoteTracks, absent = f.remote.Transcript(ctx, videoID, height)
+		remoteTracks, settled = f.remote.Transcript(ctx, videoID, height)
 		if len(remoteTracks) > 0 {
 			f.logger.Info("captions came through the proxy", "video", videoID)
 			return remoteTracks, false
@@ -93,10 +93,10 @@ func (f *First) FetchSubtitles(ctx context.Context, videoURL, videoID string, he
 
 	// yt-dlp is behind the local path for the day YouTube's response changes
 	// shape and the local path reads "no tracks" out of a video that has them.
-	// A second reader, maintained by other people, saying the same is not that
-	// day. Asked anyway, yt-dlp found nothing 89 times in 89 and was refused
-	// with a bot check 19 times, shutting this address for two minutes.
-	if absent {
+	// A second reader, maintained by other people, answering for the video is
+	// not that day. Asked anyway, yt-dlp found nothing in 121 tries of 121
+	// and drew every bot check, each shutting this address for two minutes.
+	if settled {
 		f.logger.Info("captions: none upstream", "video", videoID)
 		return nil, false
 	}
