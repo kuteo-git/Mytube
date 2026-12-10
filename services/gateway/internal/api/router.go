@@ -106,6 +106,8 @@ type Gateway struct {
 	// video however many ask; see cast_audio.go. A field so tests can count it.
 	extractAudio func(ctx context.Context, src, dst string) error
 	audioCuts    singleflight.Group
+	// YouTube's music charts, kept under configDir; see charts.go.
+	charts *chartStore
 }
 
 func NewGateway(
@@ -137,6 +139,7 @@ func NewGateway(
 		streamClient:    &http.Client{},
 		mediaRoot:       mediaRoot,
 		configDir:       configDir,
+		charts:          newChartStore(configDir),
 		skipLocalTier:   skipLocal,
 		narration:       newNarrationRegistry(),
 		coldTranslate:   newColdRegistry(),
@@ -154,6 +157,7 @@ func (g *Gateway) Routes() http.Handler {
 	mux.HandleFunc("GET /api/feed", g.handleFeed)
 	mux.HandleFunc("GET /api/feed/explain", g.handleExplainFeed)
 	mux.HandleFunc("GET /api/feed/missed", g.handleMissed)
+	mux.HandleFunc("GET /api/charts/{chart}", g.handleChart)
 	mux.HandleFunc("GET /api/profiles", g.handleProfiles)
 	mux.HandleFunc("GET /api/settings/youtube-account", g.handleYouTubeAccount)
 	mux.HandleFunc("PUT /api/settings/youtube-account", g.handleYouTubeAccount)

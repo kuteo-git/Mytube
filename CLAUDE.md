@@ -2013,3 +2013,35 @@ service talks to localhost or the internet, and speakers fetching *from* the
 gateway is inbound. **The fix is one Allow** for `cast` and `Python` in System
 Settings → Privacy & Security → Local Network. Until then, `cast` and
 `castbridge` started from a terminal work; launchd's copies list no speakers.
+
+## YouTube's music charts — `GET /api/charts/{chart}?region=` (2026-12-10)
+
+The phone app's Charts page (and its TV shelves and the web's `/charts`) asked
+for YouTube's music charts. The gateway answers them; nothing below it changed.
+
+- **Read from playlists, not charts.youtube.com.** That site's API
+  (`youtubei/v1/browse`, client `WEB_MUSIC_ANALYTICS`) answered 403 with the
+  page's own client version. The "YouTube Music Global Charts" channel
+  (`UCrKZcyOJVWnJ60zM1XWllNw`) publishes every chart as a playlist and keeps it
+  current, and `ListPlaylistVideos` already reads playlists. One page holds all
+  hundred rows.
+- **Three charts, two regions, one table** (`chartPlaylists` in `charts.go`):
+  `top-videos` (weekly music videos), `daily-videos`, `top-songs` (weekly), each
+  `vn` or `global`. Anything else is a 404 without asking upstream. Top artists
+  has no playlist and is not offered; nor are the "Top Songs on Shorts" lists.
+- **Kept on disk** under `CONFIG_DIR/charts/<chart>-<region>.json`, refreshed when
+  older than six hours and only when somebody asks, one upstream request per
+  chart however many ask at once (singleflight). A failed refresh serves the
+  kept copy with its real `checkedAt`; only a chart never fetched fails.
+- **An empty playlist is a failure (502), never a chart**: the playlist reader
+  degrades to an empty list when YouTube's answer stops parsing.
+- **Movement is against the previous *different* order**, kept beside the
+  current one. Against the last fetch it would read "no change" on every row
+  for six days of seven. `hasPrevious` is false the first time a chart is seen,
+  and the client then draws no movement rather than calling every row new.
+- **`inLibrary` is as of the fetch.** A stale `false` costs the client one
+  `POST /api/videos/external` that answers at once; a stale `true` cannot
+  happen, because eviction keeps the catalogue row.
+- Every test was proven to fail against a seeded fault first. Measured on a
+  second gateway at `:8190`: all six charts 200, a cold read about 2 s, a kept
+  one 10 ms.
