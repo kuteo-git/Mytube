@@ -60,8 +60,9 @@ export const en = {
     topSongs: 'Top songs',
     vn: 'Vietnam',
     global: 'Global',
-    /** The region button's label for a screen reader: it names what pressing it does. */
-    switchRegion: 'Show {{region}}',
+    us: 'United States',
+    /** The region button's label for a screen reader, beside the country it shows. */
+    region: 'Country',
     playAll: 'Play all',
     updated: 'Updated {{ago}}',
     new: 'NEW',

@@ -35,6 +35,7 @@ type chartRegion string
 const (
 	regionVietnam chartRegion = "vn"
 	regionGlobal  chartRegion = "global"
+	regionUS      chartRegion = "us"
 )
 
 type chartKey struct {
@@ -53,6 +54,9 @@ var chartPlaylists = map[chartKey]string{
 	{chartDailyVideos, regionGlobal}:  "PL4fGSI1pDJn6t3TXLGiiJdD-sZbrG3tG0",
 	{chartTopSongs, regionVietnam}:    "PL4fGSI1pDJn4bRKr6tjRWaGlqRg_zY_is",
 	{chartTopSongs, regionGlobal}:     "PL4fGSI1pDJn6puJdseH2Rt9sMvt9E2M4i",
+	{chartTopVideos, regionUS}:        "PL4fGSI1pDJn69On1f-8NAvX_CYlx7QyZc",
+	{chartDailyVideos, regionUS}:      "PL4fGSI1pDJn61unMfmrUSz68RT8IFFnks",
+	{chartTopSongs, regionUS}:         "PL4fGSI1pDJn6O1LS0XSdF3RyO0Rq_LDeI",
 }
 
 const (

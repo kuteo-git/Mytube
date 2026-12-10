@@ -2025,9 +2025,11 @@ for YouTube's music charts. The gateway answers them; nothing below it changed.
   (`UCrKZcyOJVWnJ60zM1XWllNw`) publishes every chart as a playlist and keeps it
   current, and `ListPlaylistVideos` already reads playlists. One page holds all
   hundred rows.
-- **Three charts, two regions, one table** (`chartPlaylists` in `charts.go`):
+- **Three charts, three regions, one table** (`chartPlaylists` in `charts.go`):
   `top-videos` (weekly music videos), `daily-videos`, `top-songs` (weekly), each
-  `vn` or `global`. Anything else is a 404 without asking upstream. Top artists
+  `vn`, `global` or `us`. The United States was added because the global charts
+  read as mostly India's, YouTube's largest audience; the channel publishes
+  all three for 68 countries, so another is three lines. Anything else is a 404 without asking upstream. Top artists
   has no playlist and is not offered; nor are the "Top Songs on Shorts" lists.
 - **Kept on disk** under `CONFIG_DIR/charts/<chart>-<region>.json`, refreshed when
   older than six hours and only when somebody asks, one upstream request per
@@ -2049,7 +2051,7 @@ for YouTube's music charts. The gateway answers them; nothing below it changed.
 ### The web's `/charts`
 
 - **Laid out as the phone's page**: the three charts as tabs, the country as one
-  button on their row, rows ranked with how far each moved (`rankMove` in
+  button on their row opening a menu of the others, rows ranked with how far each moved (`rankMove` in
   `features/catalog/domain/chart.ts`, the phone's rule). Reached from the
   sidebar, and on a phone from the Settings menu beside Saved.
 - **The country is remembered per browser** (`mytube:chart-region`), Vietnam

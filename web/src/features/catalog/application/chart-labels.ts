@@ -15,4 +15,5 @@ export const CHART_LABEL = {
 export const REGION_LABEL = {
   vn: 'charts.vn',
   global: 'charts.global',
+  us: 'charts.us',
 } as const satisfies Record<ChartRegion, `charts.${string}`>

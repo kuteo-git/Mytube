@@ -173,6 +173,25 @@ func TestChartRegionDefaultsToVietnamAndGlobalIsItsOwnPlaylist(t *testing.T) {
 	}
 }
 
+func TestChartUnitedStatesIsItsOwnPlaylist(t *testing.T) {
+	ingest := &chartIngest{}
+	ingest.set("a")
+	g, _ := newChartGateway(t, ingest, t.TempDir())
+
+	for _, c := range []struct{ path, name, playlist string }{
+		{"/api/charts/top-videos?region=us", "top-videos", "PL4fGSI1pDJn69On1f-8NAvX_CYlx7QyZc"},
+		{"/api/charts/daily-videos?region=us", "daily-videos", "PL4fGSI1pDJn61unMfmrUSz68RT8IFFnks"},
+		{"/api/charts/top-songs?region=us", "top-songs", "PL4fGSI1pDJn6O1LS0XSdF3RyO0Rq_LDeI"},
+	} {
+		if code, _ := getChart(t, g, c.path, c.name); code != http.StatusOK {
+			t.Errorf("%s status = %d, want 200", c.path, code)
+		}
+		if ingest.playlist != c.playlist {
+			t.Errorf("%s asked %q, want %q", c.path, ingest.playlist, c.playlist)
+		}
+	}
+}
+
 func TestChartUnknownChartOrRegionIsNotFoundWithoutAskingUpstream(t *testing.T) {
 	ingest := &chartIngest{}
 	ingest.set("a")
@@ -180,7 +199,7 @@ func TestChartUnknownChartOrRegionIsNotFoundWithoutAskingUpstream(t *testing.T) 
 
 	for _, c := range []struct{ path, name string }{
 		{"/api/charts/top-artists", "top-artists"},
-		{"/api/charts/top-videos?region=us", "top-videos"},
+		{"/api/charts/top-videos?region=kr", "top-videos"},
 	} {
 		if code, _ := getChart(t, g, c.path, c.name); code != http.StatusNotFound {
 			t.Errorf("%s status = %d, want 404", c.path, code)

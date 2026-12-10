@@ -4,8 +4,8 @@ import type { ExternalVideo } from '@/features/catalog/infrastructure/catalogRep
 export const CHART_KINDS = ['top-videos', 'daily-videos', 'top-songs'] as const
 export type ChartKind = (typeof CHART_KINDS)[number]
 
-/** Whose chart: the household's country, or everyone's. */
-export const CHART_REGIONS = ['vn', 'global'] as const
+/** Whose chart: the household's country, everyone's, or one more country's. */
+export const CHART_REGIONS = ['vn', 'global', 'us'] as const
 export type ChartRegion = (typeof CHART_REGIONS)[number]
 
 export interface ChartEntry {

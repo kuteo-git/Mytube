@@ -12,14 +12,14 @@ describe('the charts page remembers its country per browser', () => {
 
   it('opens on the country picked last', () => {
     const { result } = renderHook(() => useChartRegion())
-    act(() => result.current[1]('global'))
+    act(() => result.current[1]('us'))
 
-    expect(result.current[0]).toBe('global')
-    expect(renderHook(() => useChartRegion()).result.current[0]).toBe('global')
+    expect(result.current[0]).toBe('us')
+    expect(renderHook(() => useChartRegion()).result.current[0]).toBe('us')
   })
 
   it('falls back to Vietnam for a stored value it does not know', () => {
-    localStorage.setItem('mytube:chart-region', 'us')
+    localStorage.setItem('mytube:chart-region', 'kr')
     expect(readChartRegion()).toBe('vn')
   })
 })

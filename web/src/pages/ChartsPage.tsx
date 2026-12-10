@@ -1,5 +1,5 @@
 import { Globe, Loader2, Triangle } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 
@@ -10,8 +10,10 @@ import {
   CHART_KINDS,
   rankMove,
   type Chart,
+  CHART_REGIONS,
   type ChartEntry,
   type ChartKind,
+  type ChartRegion,
   type RankMove,
 } from '@/features/catalog/domain/chart'
 import { chartQueueSearch } from '@/features/watch/application/queue'
@@ -33,7 +35,6 @@ export function ChartsPage() {
   const { t } = useTranslation()
   const [region, setRegion] = useChartRegion()
   const [kind, setKind] = useState<ChartKind>('top-videos')
-  const other = region === 'vn' ? 'global' : 'vn'
 
   return (
     <div className="px-4 pb-16 min-[700px]:px-6">
@@ -49,16 +50,54 @@ export function ChartsPage() {
             </Pill>
           ))}
         </div>
-        <Pill
-          aria-label={t('charts.switchRegion', { region: t(REGION_LABEL[other]) })}
-          onClick={() => setRegion(other)}
-        >
-          <Globe size={16} />
-          {t(REGION_LABEL[region])}
-        </Pill>
+        <RegionMenu region={region} onSelect={setRegion} />
       </div>
 
       <ChartList kind={kind} region={region} />
+    </div>
+  )
+}
+
+/** The country in use; a press opens the others, as the phone's pill does. */
+function RegionMenu({ region, onSelect }: { region: ChartRegion; onSelect: (region: ChartRegion) => void }) {
+  const { t } = useTranslation()
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    const close = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false)
+    }
+    document.addEventListener('click', close)
+    return () => document.removeEventListener('click', close)
+  }, [open])
+
+  return (
+    <div className="relative shrink-0" ref={ref}>
+      <Pill aria-label={t('charts.region')} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        <Globe size={16} />
+        {t(REGION_LABEL[region])}
+      </Pill>
+      {open && (
+        <ul role="menu" className="absolute right-0 top-11 z-40 min-w-40 overflow-hidden rounded-lg bg-surface py-1 text-sm shadow-lg ring-1 ring-line">
+          {CHART_REGIONS.filter((r) => r !== region).map((r) => (
+            <li key={r}>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  onSelect(r)
+                  setOpen(false)
+                }}
+                className="w-full px-4 py-2.5 text-left transition-colors duration-150 ease-out hover:bg-surface-hover"
+              >
+                {t(REGION_LABEL[r])}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   )
 }

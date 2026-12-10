@@ -139,6 +139,13 @@ describe('playing through a chart', () => {
     expect(result.current.search).toBe('?list=chart%3Atop-songs%3Avn')
   })
 
+  it('plays the United States chart too', async () => {
+    const { result } = renderQueue(chartQueueSearch('top-videos', 'us'), 'a')
+    await waitFor(() => expect(result.current.items).toHaveLength(3))
+    expect(result.current.next?.id).toBe('b')
+    expect(result.current.label).toBe('Top videos · United States')
+  })
+
   it('names the chart and its country in the reader\'s language', async () => {
     const { result } = renderQueue(chartQueueSearch('top-songs', 'vn'), 'a')
     await waitFor(() => expect(result.current.label).toBe('Top songs · Vietnam'))
@@ -151,7 +158,7 @@ describe('playing through a chart', () => {
   })
 
   it('is no queue at all for a country the gateway does not have', async () => {
-    const { result } = renderQueue('?list=chart%3Atop-songs%3Aus', 'a')
+    const { result } = renderQueue('?list=chart%3Atop-songs%3Akr', 'a')
     expect(result.current.items).toHaveLength(0)
     expect(result.current.label).toBe('')
   })
