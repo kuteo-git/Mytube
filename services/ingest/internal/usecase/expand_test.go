@@ -53,7 +53,10 @@ type recordingLibrary struct {
 }
 
 func (r *recordingLibrary) FindBySourceURL(_ context.Context, url string) (string, bool, error) {
-	return "", r.known[url], nil
+	if !r.known[url] {
+		return "", false, nil
+	}
+	return url[strings.LastIndex(url, "=")+1:], true, nil
 }
 func (r *recordingLibrary) UpsertChannel(context.Context, domain.ExternalVideo) error { return nil }
 func (r *recordingLibrary) UpsertVideo(_ context.Context, v domain.ExternalVideo, _ string) error {
@@ -163,8 +166,8 @@ func (d *deepenDownloader) FetchChannelFeed(context.Context, string) ([]domain.R
 
 type failingRelated struct{}
 
-func (failingRelated) Related(context.Context, string) ([]domain.ExternalVideo, error) {
-	return nil, errors.New("innertube is down")
+func (failingRelated) Related(context.Context, string, string) (domain.RelatedPage, error) {
+	return domain.RelatedPage{}, errors.New("innertube is down")
 }
 
 func newExpander(d domain.Downloader, related domain.RelatedSource, lib domain.Library, cursors domain.CursorStore) *Expander {
@@ -282,7 +285,7 @@ func (l *recordingLibrary) SetShort(_ context.Context, videoID string, isShort b
 // floodingRelated returns a great many videos from one channel.
 type floodingRelated struct{ n int }
 
-func (f floodingRelated) Related(context.Context, string) ([]domain.ExternalVideo, error) {
+func (f floodingRelated) Related(context.Context, string, string) (domain.RelatedPage, error) {
 	var out []domain.ExternalVideo
 	for i := 0; i < f.n; i++ {
 		id := fmt.Sprintf("flood%d", i)
@@ -292,7 +295,7 @@ func (f floodingRelated) Related(context.Context, string) ([]domain.ExternalVide
 			SourceURL: "https://youtube.test/watch?v=" + id,
 		})
 	}
-	return out, nil
+	return domain.RelatedPage{Videos: out}, nil
 }
 
 // Expansion may widen the library; it may not adopt a channel.
@@ -415,4 +418,34 @@ func (r *recordingLibrary) ListStalePlaylists(_ context.Context, limit int32) ([
 		return r.stalePlaylists[:limit], nil
 	}
 	return r.stalePlaylists, nil
+}
+
+// A speaker's queue of suggestions: each row written once from what the panel
+// said, the ones already here answered with their id, and none skipped for
+// sharing a channel, because every one of them is about to be played.
+func TestAddRelatedWritesEachSuggestionOnce(t *testing.T) {
+	library := &recordingLibrary{
+		known:    map[string]bool{"https://youtube.test/watch?v=held": true},
+		channels: map[string]domain.ExternalVideo{},
+	}
+	expander := newExpander(&deepenDownloader{}, failingRelated{}, library, &stubCursors{})
+
+	ids := expander.AddRelated(t.Context(), []domain.ExternalVideo{
+		{ID: "ep2", ChannelID: "ch", Title: "Tập 2", SourceURL: "https://youtube.test/watch?v=ep2"},
+		{ID: "held", ChannelID: "ch", SourceURL: "https://youtube.test/watch?v=held"},
+		{ID: "ep3", ChannelID: "ch", SourceURL: "https://youtube.test/watch?v=ep3"},
+		{ID: "ep4", ChannelID: "ch", SourceURL: "https://youtube.test/watch?v=ep4"},
+		{ID: "ep5", ChannelID: "ch", SourceURL: "https://youtube.test/watch?v=ep5"},
+		{ID: "nowhere", ChannelID: "ch"},
+	})
+
+	if got := strings.Join(ids, ","); got != "ep2,held,ep3,ep4,ep5" {
+		t.Errorf("ids = %s, want every row with an address, in order", got)
+	}
+	if got := strings.Join(library.added, ","); got != "ep2,ep3,ep4,ep5" {
+		t.Errorf("written = %s, want the four the catalogue lacked", got)
+	}
+	if v := library.channels["ep2"]; v.Title != "Tập 2" || v.DiscoveredVia != viaRelated {
+		t.Errorf("ep2 written as %+v, want its title and RELATED", v)
+	}
 }

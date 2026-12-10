@@ -115,6 +115,15 @@ service IngestService {
   // only: nothing is downloaded until someone presses play.
   rpc ExpandLibrary(ExpandLibraryRequest) returns (ExpandLibraryResponse);
 
+  // One page of the videos YouTube shows beside a video, in its order: the
+  // watch page's up next. Read signed out, as a viewer in Vietnam sees it;
+  // only what plays as one video (no Mix, Short or broadcast). Writes nothing.
+  rpc RelatedVideos(RelatedVideosRequest) returns (RelatedVideosResponse);
+  // Writes rows already read off YouTube into the catalogue, metadata only, so
+  // a speaker can be handed a queue of them without a fetch per video. A row
+  // the catalogue holds already is left as it is.
+  rpc AddRelatedVideos(AddRelatedVideosRequest) returns (AddRelatedVideosResponse);
+
   // A household member's own YouTube session.
   //
   // Write-only by design: there is no RPC that returns cookie content, because
@@ -425,6 +434,27 @@ message ExpandLibraryRequest {
 
 message ExpandLibraryResponse {
   int32 videos_added = 1;
+}
+
+message RelatedVideosRequest {
+  string video_id = 1;
+  // Empty for the first page, otherwise the last page's next_page_token.
+  string page_token = 2;
+}
+
+message RelatedVideosResponse {
+  repeated ExternalVideo videos = 1;
+  // Empty on the last page.
+  string next_page_token = 2;
+}
+
+message AddRelatedVideosRequest {
+  repeated ExternalVideo videos = 1;
+}
+
+message AddRelatedVideosResponse {
+  // The catalogue ids of the rows asked about that it now holds.
+  repeated string video_ids = 1;
 }
 
 enum JobState {

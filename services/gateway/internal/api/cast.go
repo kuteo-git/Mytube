@@ -216,6 +216,7 @@ func (g *Gateway) handleStartCast(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid body"})
 		return
 	}
+	g.writeSuggestions(r.Context(), g.userID(r), body.Items.ids())
 	resp, err := g.cast.StartSession(r.Context(), connect.NewRequest(&castv1.StartSessionRequest{
 		DeviceId: body.DeviceID, VideoIds: body.Items.ids(), StartIndex: body.StartIndex,
 		StartPositionSeconds: body.StartPositionS, UserId: g.userID(r), Narration: body.Narration,
@@ -368,6 +369,7 @@ func (g *Gateway) castQueue(r *http.Request, id string, body json.RawMessage) (*
 	if err := decode(body, &b); err != nil {
 		return nil, err
 	}
+	g.writeSuggestions(r.Context(), g.userID(r), b.Items.ids())
 	resp, err := g.cast.ReplaceQueue(r.Context(), connect.NewRequest(&castv1.ReplaceQueueRequest{
 		SessionId: id, Version: b.Version, VideoIds: b.Items.ids(), CurrentIndex: b.CurrentIndex,
 	}))

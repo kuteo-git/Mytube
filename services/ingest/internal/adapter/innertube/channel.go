@@ -462,6 +462,12 @@ func parseLockup(lockup map[string]any) (domain.ExternalVideo, bool) {
 			video.ViewCount = parseCompactCount(part)
 		case strings.Contains(part, "ago"):
 			video.PublishedAt = parseRelativeTime(part, time.Now())
+		case video.ChannelName != "" && bareCount.MatchString(part):
+			// The watch page's panel draws its count beside a play icon and
+			// drops the word: "34K". Only after the uploader's name, so a
+			// channel called "1975" on a row that omits the name is not read
+			// as a number.
+			video.ViewCount = parseCompactCount(part)
 		case video.ChannelName == "":
 			// Neither a count nor a date: the uploader's name. Taken only once,
 			// so a stray trailing part cannot overwrite it.
@@ -471,6 +477,12 @@ func parseLockup(lockup map[string]any) (domain.ExternalVideo, bool) {
 
 	if url, ok := largestThumbnail(lockup); ok {
 		video.ThumbnailURL = url
+	}
+	// The uploader's id, from the avatar beside the title. Only the watch
+	// page's panel draws one; a channel's own pages know their channel already.
+	if id, ok := stringAt(lockup, "metadata", "lockupMetadataViewModel", "image", "decoratedAvatarViewModel",
+		"rendererContext", "commandContext", "onTap", "innertubeCommand", "browseEndpoint", "browseId"); ok {
+		video.ChannelID = id
 	}
 	if d, ok := badgeDuration(lockup); ok {
 		video.DurationSeconds = d
@@ -646,7 +658,12 @@ func parseCompactCount(text string) int64 {
 	return int64(value)
 }
 
-var relativeTime = regexp.MustCompile(`(\d+)\s+(second|minute|hour|day|week|month|year)s?\s+ago`)
+var bareCount = regexp.MustCompile(`^[\d.,]+[KMB]?$`)
+
+// Both spellings YouTube uses: "2 years ago" on a channel's pages and "2y ago"
+// in the watch page's panel. Longer words first, so "mo" is a month and never
+// "m" followed by a stray letter.
+var relativeTime = regexp.MustCompile(`(\d+)\s*(second|sec|minute|min|hour|hr|day|week|wk|month|mo|year|yr|s|m|h|d|w|y)s?\s+ago`)
 
 // parseRelativeTime turns "2 years ago" into an absolute instant.
 //
@@ -665,19 +682,19 @@ func parseRelativeTime(text string, now time.Time) time.Time {
 	}
 
 	switch m[2] {
-	case "second":
+	case "second", "sec", "s":
 		return now.Add(-time.Duration(n) * time.Second)
-	case "minute":
+	case "minute", "min", "m":
 		return now.Add(-time.Duration(n) * time.Minute)
-	case "hour":
+	case "hour", "hr", "h":
 		return now.Add(-time.Duration(n) * time.Hour)
-	case "day":
+	case "day", "d":
 		return now.AddDate(0, 0, -n)
-	case "week":
+	case "week", "wk", "w":
 		return now.AddDate(0, 0, -7*n)
-	case "month":
+	case "month", "mo":
 		return now.AddDate(0, -n, 0)
-	case "year":
+	case "year", "yr", "y":
 		return now.AddDate(-n, 0, 0)
 	}
 	return time.Time{}

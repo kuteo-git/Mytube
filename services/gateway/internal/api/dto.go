@@ -64,6 +64,9 @@ type videoDTO struct {
 	// yt-dlp's own word. Empty where nobody has asked — which is most of the
 	// library, since the live scan visits subscribed channels only.
 	LiveStatus string `json:"liveStatus,omitempty"`
+	// Whether the catalogue holds this. False only for a suggestion read off
+	// YouTube (up_next.go), which a client writes in before opening it.
+	InLibrary bool `json:"inLibrary"`
 }
 
 type subtitleDTO struct {
@@ -174,6 +177,7 @@ func toVideoDTO(v *catalogv1.Video) videoDTO {
 		LikeCount:       v.GetLikeCount(),
 		IsLiveNow:       v.GetIsLiveNow(),
 		LiveStatus:      v.GetLiveStatus(),
+		InLibrary:       true,
 	}
 
 	dto.Subtitles = []subtitleDTO{}

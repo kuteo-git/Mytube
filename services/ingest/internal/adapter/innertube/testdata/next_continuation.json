@@ -1,0 +1,887 @@
+{
+ "onResponseReceivedEndpoints": [
+  {
+   "appendContinuationItemsAction": {
+    "continuationItems": [
+     {
+      "lockupViewModel": {
+       "contentImage": {
+        "thumbnailViewModel": {
+         "image": {
+          "sources": [
+           {
+            "url": "https://i.ytimg.com/vi/wp6mG57WqZs/hqdefault.jpg?sqp=-oaymwEiCKgBEF5IWvKriqkDFQgBFQAAAAAYASUAAMhCPQCAokN4AQ==&rs=AOn4CLBTCUw1POlrNZOVUV_Z5lHDa4XjIg",
+            "width": 168,
+            "height": 94
+           },
+           {
+            "url": "https://i.ytimg.com/vi/wp6mG57WqZs/hqdefault.jpg?sqp=-oaymwEjCNACELwBSFryq4qpAxUIARUAAAAAGAElAADIQj0AgKJDeAE=&rs=AOn4CLBO4FtRGvu9ipV4uKGEKc6v7CW_XQ",
+            "width": 336,
+            "height": 188
+           }
+          ]
+         },
+         "overlays": [
+          {
+           "thumbnailBottomOverlayViewModel": {
+            "badges": [
+             {
+              "thumbnailBadgeViewModel": {
+               "text": "45:36",
+               "badgeStyle": "THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT",
+               "animationActivationTargetId": "wp6mG57WqZs",
+               "animationActivationEntityKey": "Eh8veW91dHViZS9hcHAvd2F0Y2gvcGxheWVyX3N0YXRlIMMCKAE%3D",
+               "lottieData": {
+                "url": "https://www.gstatic.com/youtube/img/lottie/audio_indicator/audio_indicator_v2.json",
+                "settings": {
+                 "loop": true,
+                 "autoplay": true
+                }
+               },
+               "animatedText": "Now playing",
+               "animationActivationEntitySelectorType": "THUMBNAIL_BADGE_ANIMATION_ENTITY_SELECTOR_TYPE_PLAYER_STATE",
+               "rendererContext": {
+                "accessibilityContext": {
+                 "label": "45 minutes, 36 seconds"
+                }
+               }
+              }
+             }
+            ]
+           }
+          }
+         ]
+        }
+       },
+       "metadata": {
+        "lockupMetadataViewModel": {
+         "title": {
+          "content": "[THUYẾT MINH] Cốc Vũ - Tập 16 | Tỉnh Bách Nhiên & Tôn Nghệ Châu & Trương Tụng Văn | YOUKU"
+         },
+         "image": {
+          "decoratedAvatarViewModel": {
+           "avatar": {
+            "avatarViewModel": {
+             "image": {
+              "sources": [
+               {
+                "url": "https://yt3.ggpht.com/_t5o22TOrFWm0kequoabJj3agyCGfcFE1eUmYP7fowZRDK69f-6lqAEJvZvdkZEAQkgOIbmA=s68-c-k-c0x00ffffff-no-rj",
+                "width": 68,
+                "height": 68
+               }
+              ]
+             },
+             "avatarImageSize": "AVATAR_SIZE_M"
+            }
+           },
+           "a11yLabel": "Go to channel YOUKU Vietnam-Tải APP Ngay",
+           "rendererContext": {
+            "commandContext": {
+             "onTap": {
+              "innertubeCommand": {
+               "clickTrackingParams": "CGEQ1MQMGAIiEwi5ycnFl8iYAxUqKoMDHd0RIB3KAQTLuo2O",
+               "commandMetadata": {
+                "webCommandMetadata": {
+                 "url": "/@youkuvietnam",
+                 "webPageType": "WEB_PAGE_TYPE_CHANNEL",
+                 "rootVe": 3611,
+                 "apiUrl": "/youtubei/v1/browse"
+                }
+               },
+               "browseEndpoint": {
+                "browseId": "UCGL4rIvKrANb0_t0G-2hY0A",
+                "canonicalBaseUrl": "/@youkuvietnam"
+               }
+              }
+             }
+            }
+           }
+          }
+         },
+         "metadata": {
+          "contentMetadataViewModel": {
+           "metadataRows": [
+            {
+             "metadataParts": [
+              {
+               "text": {
+                "content": "YOUKU Vietnam-Tải APP Ngay",
+                "styleRuns": [
+                 {
+                  "startIndex": 26,
+                  "styleRunExtensions": {
+                   "styleRunColorMapExtension": {
+                    "colorMap": [
+                     {
+                      "key": "USER_INTERFACE_THEME_DARK",
+                      "value": 4289374890
+                     },
+                     {
+                      "key": "USER_INTERFACE_THEME_LIGHT",
+                      "value": 4284506208
+                     }
+                    ]
+                   }
+                  }
+                 }
+                ],
+                "attachmentRuns": [
+                 {
+                  "startIndex": 26,
+                  "length": 0,
+                  "element": {
+                   "type": {
+                    "imageType": {
+                     "image": {
+                      "sources": [
+                       {
+                        "clientResource": {
+                         "imageName": "CHECK_CIRCLE_FILLED"
+                        },
+                        "width": 14,
+                        "height": 14
+                       }
+                      ]
+                     }
+                    }
+                   },
+                   "properties": {
+                    "layoutProperties": {
+                     "height": {
+                      "value": 14,
+                      "unit": "DIMENSION_UNIT_POINT"
+                     },
+                     "width": {
+                      "value": 14,
+                      "unit": "DIMENSION_UNIT_POINT"
+                     },
+                     "margin": {
+                      "left": {
+                       "value": 4,
+                       "unit": "DIMENSION_UNIT_POINT"
+                      }
+                     }
+                    }
+                   }
+                  },
+                  "alignment": "ALIGNMENT_VERTICAL_CENTER"
+                 }
+                ]
+               }
+              }
+             ]
+            },
+            {
+             "metadataParts": [
+              {
+               "text": {
+                "content": "6.4K"
+               },
+               "accessibilityLabel": "6.4 thousand views",
+               "leadingIcon": {
+                "name": "PLAY_ARROW_OUTLINED",
+                "height": 12,
+                "width": 12,
+                "marginEndToken": {
+                 "spacing": 2
+                }
+               }
+              },
+              {
+               "text": {
+                "content": "2w ago"
+               },
+               "accessibilityLabel": "2 weeks ago"
+              }
+             ]
+            }
+           ],
+           "delimiter": " "
+          }
+         }
+        }
+       },
+       "contentId": "wp6mG57WqZs",
+       "contentType": "LOCKUP_CONTENT_TYPE_VIDEO",
+       "themedPalette": {
+        "lightThemePalette": {
+         "baseBackground": 4294963440,
+         "raisedBackground": 4294963440,
+         "additiveBackground": 567622969,
+         "textPrimary": 4282058244,
+         "textSecondary": 4287568921,
+         "outline": 861342474,
+         "keyLight": 4293958553,
+         "collectionStack": 4293094248,
+         "invertedBackground": 4287568921,
+         "textPrimaryInverse": 4294963440,
+         "textDisabled": 2136410890,
+         "dropShadow": 433405241,
+         "cardOutline": 181747001,
+         "overlayBackground": 3426420228,
+         "overlayTextPrimary": 4294963440,
+         "solidWash": 4283894538,
+         "solidRim": 4282058244,
+         "overlaySolidWash": 4294827741,
+         "overlaySolidRim": 4294963440,
+         "tonalWash": 2583687408,
+         "tonalRim": 202309632,
+         "overlayTonalWash": 436203760,
+         "overlayTonalRim": 436203760,
+         "outlineRim": 1280772874,
+         "overlayOutlineRim": 872006851,
+         "solidWashInverse": 4294558915,
+         "solidRimInverse": 2147344093,
+         "tonalWashInverse": 654307568,
+         "tonalRimInverse": 654171869,
+         "outlineRimInverse": 654307568,
+         "solidBackground": 4283894538,
+         "solidBackgroundInverse": 4293094248,
+         "tonalBackground": 870542184,
+         "tonalBackgroundInverse": 435799235,
+         "outlineInverse": 872275677,
+         "directionalLightStopPrimary": 4294827741,
+         "directionalLightStopSecondary": 4294963440,
+         "primary": 4279173120,
+         "filledStateLayer": 4282058244,
+         "tonalTouchLight": 4294963440,
+         "tonalHoverLight": 3439189725,
+         "tonalStateLayer": 420413440,
+         "overlayDisabledContainer": 872006851,
+         "overlayTonalTouchLight": 1291706077,
+         "overlayTonalHoverLight": 1291706077,
+         "overlayTonalStateLayer": 436203760,
+         "disabledContainer": 420413440,
+         "filledTouchLight": 4287568921,
+         "filledHoverLight": 4285731857,
+         "onOverlayDisabledContainer": 2583687408,
+         "overlayTonalContainer": 2583551709,
+         "overlayOutline": 872411376,
+         "onFilledContainer": 4294963440,
+         "filledContainer": 4280156673,
+         "tonalContainer": 641402372,
+         "overlayPrimary": 4294963440,
+         "onOverlayFilledContainer": 4279173120,
+         "overlayFilledTouchLight": 4294963440,
+         "overlayFilledHoverLight": 4294827741,
+         "overlayFilledStateLayer": 4293958553,
+         "overlayFilledContainer": 4294558915,
+         "onDisabledContainer": 1712259072,
+         "temporaryOutline": 861342474
+        },
+        "darkThemePalette": {
+         "baseBackground": 4280156673,
+         "raisedBackground": 4282058244,
+         "additiveBackground": 735395129,
+         "textPrimary": 4294827741,
+         "textSecondary": 4293958553,
+         "outline": 1073333443,
+         "keyLight": 4285731857,
+         "collectionStack": 4287568921,
+         "invertedBackground": 4293295225,
+         "textPrimaryInverse": 4280156673,
+         "textDisabled": 2147075267,
+         "dropShadow": 433405241,
+         "cardOutline": 181747001,
+         "overlayBackground": 3426420228,
+         "overlayTextPrimary": 4294963440,
+         "solidWash": 4294827741,
+         "solidRim": 4294963440,
+         "overlaySolidWash": 4294827741,
+         "overlaySolidRim": 4294963440,
+         "tonalWash": 217695427,
+         "tonalRim": 218099952,
+         "overlayTonalWash": 436203760,
+         "overlayTonalRim": 436203760,
+         "outlineRim": 872006851,
+         "overlayOutlineRim": 872006851,
+         "solidWashInverse": 4287568921,
+         "solidRimInverse": 872006851,
+         "tonalWashInverse": 872411376,
+         "tonalRimInverse": 871406489,
+         "outlineRimInverse": 1291841776,
+         "solidBackground": 4293094248,
+         "solidBackgroundInverse": 4283894538,
+         "tonalBackground": 435799235,
+         "tonalBackgroundInverse": 870542184,
+         "outlineInverse": 861342474,
+         "directionalLightStopPrimary": 4282058244,
+         "directionalLightStopSecondary": 4280156673,
+         "primary": 4294963440,
+         "filledStateLayer": 4293958553,
+         "tonalTouchLight": 1073602269,
+         "tonalHoverLight": 654171869,
+         "tonalStateLayer": 436203760,
+         "overlayDisabledContainer": 872006851,
+         "overlayTonalTouchLight": 1291706077,
+         "overlayTonalHoverLight": 1291706077,
+         "overlayTonalStateLayer": 436203760,
+         "disabledContainer": 436203760,
+         "filledTouchLight": 4294963440,
+         "filledHoverLight": 4294827741,
+         "onOverlayDisabledContainer": 2583687408,
+         "overlayTonalContainer": 2583551709,
+         "overlayOutline": 872411376,
+         "onFilledContainer": 4279173120,
+         "filledContainer": 4294558915,
+         "tonalContainer": 435799235,
+         "overlayPrimary": 4294963440,
+         "onOverlayFilledContainer": 4279173120,
+         "overlayFilledTouchLight": 4294963440,
+         "overlayFilledHoverLight": 4294827741,
+         "overlayFilledStateLayer": 4293958553,
+         "overlayFilledContainer": 4294558915,
+         "onDisabledContainer": 1728049392,
+         "temporaryOutline": 872006851
+        }
+       },
+       "rendererContext": {
+        "accessibilityContext": {
+         "label": "[THUYẾT MINH] Cốc Vũ - Tập 16 | Tỉnh Bách Nhiên & Tôn Nghệ Châu & Trương Tụng Văn | YOUKU 45 minutes"
+        },
+        "commandContext": {
+         "onTap": {
+          "innertubeCommand": {
+           "commandMetadata": {
+            "webCommandMetadata": {
+             "url": "/watch?v=wp6mG57WqZs",
+             "webPageType": "WEB_PAGE_TYPE_WATCH",
+             "rootVe": 3832
+            }
+           },
+           "watchEndpoint": {
+            "videoId": "wp6mG57WqZs"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     {
+      "lockupViewModel": {
+       "contentImage": {
+        "thumbnailViewModel": {
+         "image": {
+          "sources": [
+           {
+            "url": "https://i.ytimg.com/vi/1Z4w5-4bMfo/hqdefault.jpg?sqp=-oaymwEiCKgBEF5IWvKriqkDFQgBFQAAAAAYASUAAMhCPQCAokN4AQ==&rs=AOn4CLCu0y_Il5xR_EXKEaT3B8KxV9e_wA",
+            "width": 168,
+            "height": 94
+           },
+           {
+            "url": "https://i.ytimg.com/vi/1Z4w5-4bMfo/hqdefault.jpg?sqp=-oaymwEjCNACELwBSFryq4qpAxUIARUAAAAAGAElAADIQj0AgKJDeAE=&rs=AOn4CLAJ0q0zATm6sERGUL-VRYch2Q2HKg",
+            "width": 336,
+            "height": 188
+           }
+          ]
+         },
+         "overlays": [
+          {
+           "thumbnailBottomOverlayViewModel": {
+            "badges": [
+             {
+              "thumbnailBadgeViewModel": {
+               "text": "42:48",
+               "badgeStyle": "THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT",
+               "animationActivationTargetId": "1Z4w5-4bMfo",
+               "animationActivationEntityKey": "Eh8veW91dHViZS9hcHAvd2F0Y2gvcGxheWVyX3N0YXRlIMMCKAE%3D",
+               "lottieData": {
+                "url": "https://www.gstatic.com/youtube/img/lottie/audio_indicator/audio_indicator_v2.json",
+                "settings": {
+                 "loop": true,
+                 "autoplay": true
+                }
+               },
+               "animatedText": "Now playing",
+               "animationActivationEntitySelectorType": "THUMBNAIL_BADGE_ANIMATION_ENTITY_SELECTOR_TYPE_PLAYER_STATE",
+               "rendererContext": {
+                "accessibilityContext": {
+                 "label": "42 minutes, 48 seconds"
+                }
+               }
+              }
+             }
+            ]
+           }
+          }
+         ]
+        }
+       },
+       "metadata": {
+        "lockupMetadataViewModel": {
+         "title": {
+          "content": "EM LÀ NIỀM VUI ĐẾN MUỘN - Tập 01丨Phim Ngôn Tình Ngọt Ngào 2026 丨Ngụy Triết Minh - Trịnh Hợp Huệ Tử"
+         },
+         "image": {
+          "decoratedAvatarViewModel": {
+           "avatar": {
+            "avatarViewModel": {
+             "image": {
+              "sources": [
+               {
+                "url": "https://yt3.ggpht.com/Bmn1oCC3aaB6kdJONzoGPdP0eHF4lbywgKhbChw9lFshYQwikNiOtdl3VBlSyg2OQIWSawvZZA=s68-c-k-c0x00ffffff-no-rj",
+                "width": 68,
+                "height": 68
+               }
+              ]
+             },
+             "avatarImageSize": "AVATAR_SIZE_M"
+            }
+           },
+           "a11yLabel": "Go to channel Huace Croton TV Vietnam",
+           "rendererContext": {
+            "commandContext": {
+             "onTap": {
+              "innertubeCommand": {
+               "clickTrackingParams": "CFwQ1MQMGAMiEwi5ycnFl8iYAxUqKoMDHd0RIB3KAQTLuo2O",
+               "commandMetadata": {
+                "webCommandMetadata": {
+                 "url": "/@huacetvvietnam",
+                 "webPageType": "WEB_PAGE_TYPE_CHANNEL",
+                 "rootVe": 3611,
+                 "apiUrl": "/youtubei/v1/browse"
+                }
+               },
+               "browseEndpoint": {
+                "browseId": "UCXSz9Td0sWJX_JcCKUCHhZg",
+                "canonicalBaseUrl": "/@huacetvvietnam"
+               }
+              }
+             }
+            }
+           }
+          }
+         },
+         "metadata": {
+          "contentMetadataViewModel": {
+           "metadataRows": [
+            {
+             "metadataParts": [
+              {
+               "text": {
+                "content": "Huace Croton TV Vietnam",
+                "styleRuns": [
+                 {
+                  "startIndex": 23,
+                  "styleRunExtensions": {
+                   "styleRunColorMapExtension": {
+                    "colorMap": [
+                     {
+                      "key": "USER_INTERFACE_THEME_LIGHT",
+                      "value": 4284506208
+                     },
+                     {
+                      "key": "USER_INTERFACE_THEME_DARK",
+                      "value": 4289374890
+                     }
+                    ]
+                   }
+                  }
+                 }
+                ],
+                "attachmentRuns": [
+                 {
+                  "startIndex": 23,
+                  "length": 0,
+                  "element": {
+                   "type": {
+                    "imageType": {
+                     "image": {
+                      "sources": [
+                       {
+                        "clientResource": {
+                         "imageName": "CHECK_CIRCLE_FILLED"
+                        },
+                        "width": 14,
+                        "height": 14
+                       }
+                      ]
+                     }
+                    }
+                   },
+                   "properties": {
+                    "layoutProperties": {
+                     "height": {
+                      "value": 14,
+                      "unit": "DIMENSION_UNIT_POINT"
+                     },
+                     "width": {
+                      "value": 14,
+                      "unit": "DIMENSION_UNIT_POINT"
+                     },
+                     "margin": {
+                      "left": {
+                       "value": 4,
+                       "unit": "DIMENSION_UNIT_POINT"
+                      }
+                     }
+                    }
+                   }
+                  },
+                  "alignment": "ALIGNMENT_VERTICAL_CENTER"
+                 }
+                ]
+               }
+              }
+             ]
+            },
+            {
+             "metadataParts": [
+              {
+               "text": {
+                "content": "541K"
+               },
+               "accessibilityLabel": "541 thousand views",
+               "leadingIcon": {
+                "name": "PLAY_ARROW_OUTLINED",
+                "height": 12,
+                "width": 12,
+                "marginEndToken": {
+                 "spacing": 2
+                }
+               }
+              },
+              {
+               "text": {
+                "content": "6mo ago"
+               },
+               "accessibilityLabel": "6 months ago"
+              }
+             ]
+            }
+           ],
+           "delimiter": " "
+          }
+         }
+        }
+       },
+       "contentId": "1Z4w5-4bMfo",
+       "contentType": "LOCKUP_CONTENT_TYPE_VIDEO",
+       "themedPalette": {
+        "lightThemePalette": {
+         "baseBackground": 4294964208,
+         "raisedBackground": 4294964208,
+         "additiveBackground": 566846278,
+         "textPrimary": 4281799433,
+         "textSecondary": 4285809460,
+         "outline": 860692756,
+         "keyLight": 4292916649,
+         "collectionStack": 4291204229,
+         "invertedBackground": 4287575321,
+         "textPrimaryInverse": 4294964208,
+         "textDisabled": 2135761172,
+         "dropShadow": 432628550,
+         "cardOutline": 180970310,
+         "overlayBackground": 3426161417,
+         "overlayTextPrimary": 4294964208,
+         "solidWash": 4283244820,
+         "solidRim": 4281799433,
+         "overlaySolidWash": 4294698720,
+         "overlaySolidRim": 4294964208,
+         "tonalWash": 2583688176,
+         "tonalRim": 202310656,
+         "overlayTonalWash": 436204528,
+         "overlayTonalRim": 436204528,
+         "outlineRim": 1280123156,
+         "overlayOutlineRim": 871617225,
+         "solidWashInverse": 4294169289,
+         "solidRimInverse": 2147215072,
+         "tonalWashInverse": 654308336,
+         "tonalRimInverse": 654042848,
+         "outlineRimInverse": 654308336,
+         "solidBackground": 4283244820,
+         "solidBackgroundInverse": 4291204229,
+         "tonalBackground": 868652165,
+         "tonalBackgroundInverse": 435409609,
+         "outlineInverse": 872146656,
+         "directionalLightStopPrimary": 4294698720,
+         "directionalLightStopSecondary": 4294964208,
+         "primary": 4279174144,
+         "filledStateLayer": 4281799433,
+         "tonalTouchLight": 4294964208,
+         "tonalHoverLight": 3439060704,
+         "tonalStateLayer": 420414464,
+         "overlayDisabledContainer": 871617225,
+         "overlayTonalTouchLight": 1291577056,
+         "overlayTonalHoverLight": 1291577056,
+         "overlayTonalStateLayer": 436204528,
+         "disabledContainer": 420414464,
+         "filledTouchLight": 4285809460,
+         "filledHoverLight": 4284559908,
+         "onOverlayDisabledContainer": 2583688176,
+         "overlayTonalContainer": 2583422688,
+         "overlayOutline": 872412144,
+         "onFilledContainer": 4294964208,
+         "filledContainer": 4280027138,
+         "tonalContainer": 641143561,
+         "overlayPrimary": 4294964208,
+         "onOverlayFilledContainer": 4279174144,
+         "overlayFilledTouchLight": 4294964208,
+         "overlayFilledHoverLight": 4294698720,
+         "overlayFilledStateLayer": 4292916649,
+         "overlayFilledContainer": 4294169289,
+         "onDisabledContainer": 1712260096,
+         "temporaryOutline": 860692756
+        },
+        "darkThemePalette": {
+         "baseBackground": 4280027138,
+         "raisedBackground": 4281799433,
+         "additiveBackground": 734618438,
+         "textPrimary": 4294698720,
+         "textSecondary": 4292916649,
+         "outline": 1072943817,
+         "keyLight": 4284559908,
+         "collectionStack": 4285809460,
+         "invertedBackground": 4293104764,
+         "textPrimaryInverse": 4280027138,
+         "textDisabled": 2146685641,
+         "dropShadow": 432628550,
+         "cardOutline": 180970310,
+         "overlayBackground": 3426161417,
+         "overlayTextPrimary": 4294964208,
+         "solidWash": 4294698720,
+         "solidRim": 4294964208,
+         "overlaySolidWash": 4294698720,
+         "overlaySolidRim": 4294964208,
+         "tonalWash": 217305801,
+         "tonalRim": 218100720,
+         "overlayTonalWash": 436204528,
+         "overlayTonalRim": 436204528,
+         "outlineRim": 871617225,
+         "overlayOutlineRim": 871617225,
+         "solidWashInverse": 4285809460,
+         "solidRimInverse": 871617225,
+         "tonalWashInverse": 872412144,
+         "tonalRimInverse": 870364585,
+         "outlineRimInverse": 1291842544,
+         "solidBackground": 4291204229,
+         "solidBackgroundInverse": 4283244820,
+         "tonalBackground": 435409609,
+         "tonalBackgroundInverse": 868652165,
+         "outlineInverse": 860692756,
+         "directionalLightStopPrimary": 4281799433,
+         "directionalLightStopSecondary": 4280027138,
+         "primary": 4294964208,
+         "filledStateLayer": 4292916649,
+         "tonalTouchLight": 1073473248,
+         "tonalHoverLight": 654042848,
+         "tonalStateLayer": 436204528,
+         "overlayDisabledContainer": 871617225,
+         "overlayTonalTouchLight": 1291577056,
+         "overlayTonalHoverLight": 1291577056,
+         "overlayTonalStateLayer": 436204528,
+         "disabledContainer": 436204528,
+         "filledTouchLight": 4294964208,
+         "filledHoverLight": 4294698720,
+         "onOverlayDisabledContainer": 2583688176,
+         "overlayTonalContainer": 2583422688,
+         "overlayOutline": 872412144,
+         "onFilledContainer": 4279174144,
+         "filledContainer": 4294169289,
+         "tonalContainer": 435409609,
+         "overlayPrimary": 4294964208,
+         "onOverlayFilledContainer": 4279174144,
+         "overlayFilledTouchLight": 4294964208,
+         "overlayFilledHoverLight": 4294698720,
+         "overlayFilledStateLayer": 4292916649,
+         "overlayFilledContainer": 4294169289,
+         "onDisabledContainer": 1728050160,
+         "temporaryOutline": 871617225
+        }
+       },
+       "rendererContext": {
+        "accessibilityContext": {
+         "label": "EM LÀ NIỀM VUI ĐẾN MUỘN - Tập 01丨Phim Ngôn Tình Ngọt Ngào 2026 丨Ngụy Triết Minh - Trịnh Hợp Huệ Tử 42 minutes"
+        },
+        "commandContext": {
+         "onTap": {
+          "innertubeCommand": {
+           "commandMetadata": {
+            "webCommandMetadata": {
+             "url": "/watch?v=1Z4w5-4bMfo",
+             "webPageType": "WEB_PAGE_TYPE_WATCH",
+             "rootVe": 3832
+            }
+           },
+           "watchEndpoint": {
+            "videoId": "1Z4w5-4bMfo"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     {
+      "lockupViewModel": {
+       "contentImage": {
+        "collectionThumbnailViewModel": {
+         "primaryThumbnail": {
+          "thumbnailViewModel": {
+           "image": {
+            "sources": [
+             {
+              "url": "https://i.ytimg.com/vi/hGu7BVQy5G0/hqdefault.jpg?sqp=-oaymwEwCKgBEF5IWvKriqkDIwgBFQAAiEIYAfABAfgB_gmAAtAFigIMCAAQARhUIGIoZTAP&rs=AOn4CLCjzOhCn4atPgTvt6EcDVhT4DfcIg",
+              "width": 168,
+              "height": 94
+             },
+             {
+              "url": "https://i.ytimg.com/vi/hGu7BVQy5G0/hqdefault.jpg?sqp=-oaymwExCNACELwBSFryq4qpAyMIARUAAIhCGAHwAQH4Af4JgALQBYoCDAgAEAEYVCBiKGUwDw==&rs=AOn4CLDr7htG1TYd-zJMS212cD5xVs9GcQ",
+              "width": 336,
+              "height": 188
+             }
+            ]
+           },
+           "overlays": [
+            {
+             "thumbnailOverlayBadgeViewModel": {
+              "thumbnailBadges": [
+               {
+                "thumbnailBadgeViewModel": {
+                 "icon": {
+                  "sources": [
+                   {
+                    "clientResource": {
+                     "imageName": "MIX"
+                    }
+                   }
+                  ]
+                 },
+                 "text": "Mix",
+                 "badgeStyle": "THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT",
+                 "backgroundColor": {
+                  "lightTheme": 2040870,
+                  "darkTheme": 2040870
+                 }
+                }
+               }
+              ],
+              "position": "THUMBNAIL_OVERLAY_BADGE_POSITION_BOTTOM_END"
+             }
+            },
+            {
+             "thumbnailHoverOverlayViewModel": {
+              "icon": {
+               "sources": [
+                {
+                 "clientResource": {
+                  "imageName": "PLAY_ALL"
+                 }
+                }
+               ]
+              },
+              "text": {
+               "content": "Play all",
+               "styleRuns": [
+                {
+                 "startIndex": 0,
+                 "length": 8
+                }
+               ]
+              },
+              "style": "THUMBNAIL_HOVER_OVERLAY_STYLE_COVER"
+             }
+            }
+           ],
+           "backgroundColor": {
+            "lightTheme": 3423551,
+            "darkTheme": 3423551
+           }
+          }
+         },
+         "stackColor": {
+          "lightTheme": 8360857,
+          "darkTheme": 7636876
+         }
+        }
+       },
+       "metadata": {
+        "lockupMetadataViewModel": {
+         "title": {
+          "content": "Mix - Như Một Người Rưng - Chủ Tịch Mai x Giám Đốc Hà | Official M/V"
+         },
+         "metadata": {
+          "contentMetadataViewModel": {
+           "metadataRows": [
+            {
+             "metadataParts": [
+              {
+               "text": {
+                "content": "Hà An Huy, OSAD, Sơn Tùng M-TP, and more"
+               }
+              },
+              {
+               "text": {
+                "content": "Playlist"
+               }
+              }
+             ]
+            }
+           ],
+           "delimiter": " • "
+          }
+         }
+        }
+       },
+       "contentId": "RDhGu7BVQy5G0",
+       "contentType": "LOCKUP_CONTENT_TYPE_PLAYLIST",
+       "rendererContext": {
+        "commandContext": {
+         "onTap": {
+          "innertubeCommand": {
+           "clickTrackingParams": "CFkQitINGAUiEwimwvjRl8iYAxXkiqwCHf7SMfUyCmxpc3Rfb3RoZXJI7cjLodXg7rWEAZoBBQgMEPgdygEEZxaUIQ==",
+           "commandMetadata": {
+            "webCommandMetadata": {
+             "url": "/watch?v=hGu7BVQy5G0&list=RDhGu7BVQy5G0&start_radio=1&rv=hGu7BVQy5G0",
+             "webPageType": "WEB_PAGE_TYPE_WATCH",
+             "rootVe": 3832
+            }
+           },
+           "watchEndpoint": {
+            "videoId": "hGu7BVQy5G0",
+            "playlistId": "RDhGu7BVQy5G0",
+            "params": "OALAAQHCAwtoR3U3QlZReTVHMA%3D%3D",
+            "continuePlayback": true,
+            "loggingContext": {
+             "vssLoggingContext": {
+              "serializedContextData": "Gg1SRGhHdTdCVlF5NUcw"
+             }
+            },
+            "watchEndpointSupportedOnesieConfig": {
+             "html5PlaybackOnesieConfig": {
+              "commonConfig": {
+               "url": "https://rr2---sn-8pxuuxa-nbods.googlevideo.com/initplayback?source=youtube&oeis=1&c=WEB&oad=3200&ovd=3200&oaad=11000&oavd=11000&ocs=700&oewis=1&oputc=1&epbp=1&msp=1&odepv=1&id=846bbb055432e46d&ip=115.72.137.107&initcwndbps=2916500&mt=1796882743&oweuc="
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     {
+      "continuationItemRenderer": {
+       "trigger": "CONTINUATION_TRIGGER_ON_ITEM_SHOWN",
+       "continuationEndpoint": {
+        "clickTrackingParams": "CAAQg2ciEwi5ycnFl8iYAxUqKoMDHd0RIB3KAQTLuo2O",
+        "commandMetadata": {
+         "webCommandMetadata": {
+          "sendPost": true,
+          "apiUrl": "/youtubei/v1/next"
+         }
+        },
+        "continuationCommand": {
+         "token": "PAGE3",
+         "request": "CONTINUATION_REQUEST_TYPE_WATCH_NEXT"
+        }
+       }
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

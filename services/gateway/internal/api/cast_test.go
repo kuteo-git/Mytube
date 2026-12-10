@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -94,7 +95,7 @@ func (f *fakeCast) SetNarration(_ context.Context, req *connect.Request[castv1.S
 
 func castCall(t *testing.T, cast *fakeCast, method, path, body string) *httptest.ResponseRecorder {
 	t.Helper()
-	g := &Gateway{logger: discardLogger(), cast: cast, devUserID: "u_default"}
+	g := &Gateway{logger: discardLogger(), cast: cast, devUserID: "u_default", related: newRelatedCache(time.Now)}
 	req := httptest.NewRequest(method, path, strings.NewReader(body))
 	req.Header.Set("X-User-Id", "u_luc")
 	rec := httptest.NewRecorder()

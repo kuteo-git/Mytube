@@ -144,17 +144,56 @@ func (e *Expander) deepen(ctx context.Context, topic string) int {
 func (e *Expander) fromRelated(ctx context.Context, seedVideoIDs []string) int {
 	added := 0
 	for _, seed := range seedVideoIDs {
-		videos, err := e.related.Related(ctx, seed)
+		page, err := e.related.Related(ctx, seed, "")
 		if err != nil {
 			e.logger.Warn("related lookup", "seed", seed, "error", err)
 			continue
 		}
-		added += e.store(ctx, videos, viaRelated)
+		added += e.store(ctx, page.Videos, viaRelated)
 		if added >= expandTarget {
 			return added
 		}
 	}
 	return added
+}
+
+// Related reads one page of what YouTube shows beside a video, for the watch
+// page's up next. Nothing is written: a suggestion enters the catalogue when it
+// is played, not when it is shown.
+func (e *Expander) Related(ctx context.Context, videoID, pageToken string) (domain.RelatedPage, error) {
+	return e.related.Related(ctx, videoID, pageToken)
+}
+
+// AddRelated writes suggestions into the catalogue, metadata only, and returns
+// the ids of those it now holds.
+//
+// For a speaker's queue: the cast service plays what the catalogue has, and a
+// full fetch per row (EnsureVideo, seconds each and a yt-dlp call apiece)
+// would keep a queue of twenty waiting a minute. The panel already said what
+// the queue needs to show. No per-channel cap here, unlike store: these are
+// the rows somebody is about to hear, not a broadening of the library.
+func (e *Expander) AddRelated(ctx context.Context, videos []domain.ExternalVideo) []string {
+	ids := make([]string, 0, len(videos))
+	for _, v := range videos {
+		if v.ID == "" || v.SourceURL == "" {
+			continue
+		}
+		if id, found, err := e.library.FindBySourceURL(ctx, v.SourceURL); err == nil && found {
+			ids = append(ids, id)
+			continue
+		}
+		if err := e.library.UpsertChannel(ctx, v); err != nil {
+			e.logger.Warn("upsert channel", "video", v.ID, "error", err)
+			continue
+		}
+		v.DiscoveredVia = viaRelated
+		if err := e.library.UpsertVideo(ctx, v, "ABSENT"); err != nil {
+			e.logger.Warn("upsert video", "video", v.ID, "error", err)
+			continue
+		}
+		ids = append(ids, v.ID)
+	}
+	return ids
 }
 
 // store writes metadata only. Nothing is downloaded here: a video becomes a row

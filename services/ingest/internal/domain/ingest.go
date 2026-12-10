@@ -533,7 +533,16 @@ type ChannelSource interface {
 // callers are required to treat its failure as "no results" rather than as an
 // error worth surfacing.
 type RelatedSource interface {
-	Related(ctx context.Context, videoID string) ([]ExternalVideo, error)
+	// Related reads one page of the panel: the first when pageToken is empty,
+	// otherwise the page the last one's NextPageToken names.
+	Related(ctx context.Context, videoID, pageToken string) (RelatedPage, error)
+}
+
+// RelatedPage is one page of the watch-next panel, in YouTube's order.
+type RelatedPage struct {
+	Videos []ExternalVideo
+	// Empty on the last page.
+	NextPageToken string
 }
 
 // CursorStore remembers how far into each source the library has been filled,

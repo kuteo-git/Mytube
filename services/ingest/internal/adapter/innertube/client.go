@@ -53,9 +53,12 @@ func New(httpClient *http.Client) *Client {
 	}
 }
 
+// nextRequest asks for the first page by video, or a later page by the token
+// the page before it ended with. YouTube takes one or the other.
 type nextRequest struct {
-	VideoID string      `json:"videoId"`
-	Context nextContext `json:"context"`
+	VideoID      string      `json:"videoId,omitempty"`
+	Continuation string      `json:"continuation,omitempty"`
+	Context      nextContext `json:"context"`
 }
 
 type nextContext struct {
@@ -69,64 +72,48 @@ type nextClient struct {
 	Gl            string `json:"gl"`
 }
 
-// Only the fields that are actually read are declared. Everything else in the
-// response — and there is a great deal of it — is discarded by the decoder.
-type nextResponse struct {
-	Contents struct {
-		TwoColumnWatchNextResults struct {
-			SecondaryResults struct {
-				SecondaryResults struct {
-					Results []struct {
-						CompactVideoRenderer *compactVideoRenderer `json:"compactVideoRenderer"`
-					} `json:"results"`
-				} `json:"secondaryResults"`
-			} `json:"secondaryResults"`
-		} `json:"twoColumnWatchNextResults"`
-	} `json:"contents"`
-}
+// The panel as the household's own browser would see it, signed out.
+//
+// The region is Vietnam's because that is where the household is: the same
+// video's neighbours differ by country, and a Vietnamese drama's next episode
+// is what a viewer in Vietnam is shown. The language stays English because
+// parseLockup reads the metadata row's words ("views", "ago"), and those come
+// in the interface language; titles are the uploader's whatever it is.
+const (
+	relatedLanguage = "en"
+	relatedRegion   = "VN"
+)
 
-type compactVideoRenderer struct {
-	VideoID string `json:"videoId"`
-	Title   struct {
-		SimpleText string `json:"simpleText"`
-	} `json:"title"`
-	LongBylineText struct {
-		Runs []struct {
-			Text string `json:"text"`
-		} `json:"runs"`
-	} `json:"longBylineText"`
-	LengthText struct {
-		SimpleText string `json:"simpleText"`
-	} `json:"lengthText"`
-	Thumbnail struct {
-		Thumbnails []struct {
-			URL string `json:"url"`
-		} `json:"thumbnails"`
-	} `json:"thumbnail"`
-}
-
-// Related returns the videos YouTube would show beside the given one.
+// Related returns one page of the videos YouTube would show beside the given
+// one, in YouTube's order.
 //
 // Anonymous requests get a thinner list than a signed-in browser would, because
 // this panel is heavily personalised. That is accepted: the alternative is
-// storing YouTube credentials, which this project does not do.
-func (c *Client) Related(ctx context.Context, videoID string) ([]domain.ExternalVideo, error) {
-	body, err := json.Marshal(nextRequest{
-		VideoID: videoID,
-		Context: nextContext{Client: nextClient{
-			ClientName:    clientName,
-			ClientVersion: clientVersion,
-			Hl:            "en",
-			Gl:            "US",
-		}},
-	})
+// handing a household member's session to every page view.
+//
+// Only what plays as one video is kept: a Mix or a playlist opens a list, a
+// Short is a different player, and a broadcast (no length on its badge) would
+// leave autoplay waiting on something that never ends.
+func (c *Client) Related(ctx context.Context, videoID, pageToken string) (domain.RelatedPage, error) {
+	request := nextRequest{Context: nextContext{Client: nextClient{
+		ClientName:    clientName,
+		ClientVersion: clientVersion,
+		Hl:            relatedLanguage,
+		Gl:            relatedRegion,
+	}}}
+	if pageToken == "" {
+		request.VideoID = videoID
+	} else {
+		request.Continuation = pageToken
+	}
+	body, err := json.Marshal(request)
 	if err != nil {
-		return nil, err
+		return domain.RelatedPage{}, err
 	}
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.endpoint, bytes.NewReader(body))
 	if err != nil {
-		return nil, err
+		return domain.RelatedPage{}, err
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("X-Youtube-Client-Name", "1")
@@ -134,50 +121,69 @@ func (c *Client) Related(ctx context.Context, videoID string) ([]domain.External
 
 	resp, err := c.http.Do(req)
 	if err != nil {
-		return nil, err
+		return domain.RelatedPage{}, err
 	}
 	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("innertube next: status %d", resp.StatusCode)
+		return domain.RelatedPage{}, fmt.Errorf("innertube next: status %d", resp.StatusCode)
 	}
 
-	var decoded nextResponse
+	var decoded map[string]any
 	if err := json.NewDecoder(resp.Body).Decode(&decoded); err != nil {
 		// A shape change is not an error the caller can act on, and treating it
 		// as one would take the feed down with it.
-		return nil, nil
+		return domain.RelatedPage{}, nil
+	}
+	return parseRelated(decoded), nil
+}
+
+// parseRelated reads the panel's items wherever this page keeps them: the
+// first page under the watch page's secondary results, a later page as the
+// items a continuation appends.
+func parseRelated(decoded map[string]any) domain.RelatedPage {
+	var items []any
+	if first, ok := valueAt(decoded, "contents", "twoColumnWatchNextResults",
+		"secondaryResults", "secondaryResults", "results"); ok {
+		items, _ = first.([]any)
+	}
+	if endpoints, ok := decoded["onResponseReceivedEndpoints"].([]any); ok {
+		for _, endpoint := range endpoints {
+			if appended, ok := valueAt(endpoint, "appendContinuationItemsAction", "continuationItems"); ok {
+				list, _ := appended.([]any)
+				items = append(items, list...)
+			}
+		}
 	}
 
-	results := decoded.Contents.TwoColumnWatchNextResults.SecondaryResults.SecondaryResults.Results
-	out := make([]domain.ExternalVideo, 0, len(results))
-	for _, entry := range results {
-		r := entry.CompactVideoRenderer
-		if r == nil || r.VideoID == "" {
-			continue // continuation markers and ad slots live in this list too
+	var page domain.RelatedPage
+	for _, item := range items {
+		if token, ok := stringAt(item, "continuationItemRenderer",
+			"continuationEndpoint", "continuationCommand", "token"); ok {
+			page.NextPageToken = token
+			continue
 		}
-
-		channelName := ""
-		if len(r.LongBylineText.Runs) > 0 {
-			channelName = r.LongBylineText.Runs[0].Text
+		lockup, ok := valueAt(item, "lockupViewModel")
+		if !ok {
+			continue
 		}
-		thumbnail := ""
-		if n := len(r.Thumbnail.Thumbnails); n > 0 {
-			thumbnail = r.Thumbnail.Thumbnails[n-1].URL // last is largest
+		fields, _ := lockup.(map[string]any)
+		video, ok := parseLockup(fields)
+		if !ok || !opensInWatchPage(fields) || video.DurationSeconds == 0 {
+			continue
 		}
-
-		out = append(out, domain.ExternalVideo{
-			ID:              r.VideoID,
-			Title:           r.Title.SimpleText,
-			ChannelName:     channelName,
-			DurationSeconds: parseDuration(r.LengthText.SimpleText),
-			ThumbnailURL:    thumbnail,
-			SourceURL:       "https://www.youtube.com/watch?v=" + r.VideoID,
-			// Deliberately no Topics. Topics say "the curator chose this
-			// source"; a related video was chosen by YouTube.
-		})
+		// Deliberately no Topics. Topics say "the curator chose this source";
+		// a related video was chosen by YouTube.
+		page.Videos = append(page.Videos, video)
 	}
-	return out, nil
+	return page
+}
+
+// opensInWatchPage says the card opens the ordinary player. A Short opens the
+// Shorts player instead, and says so with a different endpoint on its tap.
+func opensInWatchPage(lockup map[string]any) bool {
+	_, ok := valueAt(lockup, "rendererContext", "commandContext", "onTap", "innertubeCommand", "watchEndpoint")
+	return ok
 }
 
 // parseDuration reads "12:34" and "1:02:03". Live streams have no length and

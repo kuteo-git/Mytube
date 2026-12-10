@@ -177,6 +177,26 @@ func videoToProto(v domain.ExternalVideo) *ingestv1.ExternalVideo {
 	}
 }
 
+// videoFromProto is a row a caller read off YouTube earlier, handed back to be
+// written. Only what a metadata row holds; topics and hashtags stay unfiled, as
+// for every related video.
+func videoFromProto(v *ingestv1.ExternalVideo) domain.ExternalVideo {
+	video := domain.ExternalVideo{
+		ID:              v.GetId(),
+		Title:           v.GetTitle(),
+		ChannelID:       v.GetChannelId(),
+		ChannelName:     v.GetChannelName(),
+		DurationSeconds: v.GetDurationSeconds(),
+		ViewCount:       v.GetViewCount(),
+		ThumbnailURL:    v.GetThumbnailUrl(),
+		SourceURL:       v.GetSourceUrl(),
+	}
+	if at := v.GetPublishedAt(); at != nil && at.AsTime().Unix() > 0 {
+		video.PublishedAt = at.AsTime()
+	}
+	return video
+}
+
 func (s *Server) Search(ctx context.Context, req *connect.Request[ingestv1.SearchRequest]) (*connect.Response[ingestv1.SearchResponse], error) {
 	videos, err := s.ingest.Search(ctx, req.Msg.GetQuery(), req.Msg.GetLimit())
 	if err != nil {
@@ -552,6 +572,26 @@ func (s *Server) ExpandLibrary(ctx context.Context, req *connect.Request[ingestv
 		return nil, toConnectErr(err)
 	}
 	return connect.NewResponse(&ingestv1.ExpandLibraryResponse{VideosAdded: int32(added)}), nil
+}
+
+func (s *Server) RelatedVideos(ctx context.Context, req *connect.Request[ingestv1.RelatedVideosRequest]) (*connect.Response[ingestv1.RelatedVideosResponse], error) {
+	page, err := s.expander.Related(ctx, req.Msg.GetVideoId(), req.Msg.GetPageToken())
+	if err != nil {
+		return nil, toConnectErr(err)
+	}
+	out := make([]*ingestv1.ExternalVideo, 0, len(page.Videos))
+	for _, v := range page.Videos {
+		out = append(out, videoToProto(v))
+	}
+	return connect.NewResponse(&ingestv1.RelatedVideosResponse{Videos: out, NextPageToken: page.NextPageToken}), nil
+}
+
+func (s *Server) AddRelatedVideos(ctx context.Context, req *connect.Request[ingestv1.AddRelatedVideosRequest]) (*connect.Response[ingestv1.AddRelatedVideosResponse], error) {
+	videos := make([]domain.ExternalVideo, 0, len(req.Msg.GetVideos()))
+	for _, v := range req.Msg.GetVideos() {
+		videos = append(videos, videoFromProto(v))
+	}
+	return connect.NewResponse(&ingestv1.AddRelatedVideosResponse{VideoIds: s.expander.AddRelated(ctx, videos)}), nil
 }
 
 func (s *Server) FetchComments(ctx context.Context, req *connect.Request[ingestv1.FetchCommentsRequest]) (*connect.Response[ingestv1.FetchCommentsResponse], error) {

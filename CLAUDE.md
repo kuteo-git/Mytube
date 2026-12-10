@@ -971,6 +971,32 @@ Result: 54 videos excluded, and hi/ne/ml gone from the feed. **Vietnamese stays 
 
 ### Up-next
 
+**Up next is YouTube's own panel, since 2026-12-10** (`up_next.go`; ingest's
+`RelatedVideos`). The ranker below answered a drama's first episode with
+whatever the household had half watched; YouTube's watch-next panel, read
+signed out with `gl=VN`, put the second episode first three times out of three
+and the rest in the same genre. So:
+
+- **The page is the panel, in its order**, through `GET /api/videos/{id}/up-next`:
+  videos only (no Mix, Short or broadcast), the video itself removed, a page
+  kept six hours. A row the catalogue holds is sent as the catalogue's, with the
+  profile's state; the rest as suggestions, `inLibrary: false` with their
+  address, written into the catalogue only when played. Pages go on with
+  YouTube's continuation (`pageToken` prefixed `yt.`).
+- **The next episode first**: same channel, the title before "Tập/Episode/Part/
+  Phần" read alike, numbered one more; watched episodes stepped over, a missing
+  one never skipped past (`nextEpisodeFirst`). **Watched through (90%) goes
+  last**; a dislike is left out.
+- **The ranker stays for `?channel=`** ("from this channel") and when YouTube
+  fails or has nothing; a later page that fails ends the list.
+- **A speaker's queue of suggestions is written first**, metadata only, from
+  what the panel served (`AddRelatedVideos`): the cast service plays what the
+  catalogue holds, and an `EnsureVideo` per row is seconds each.
+- The panel reader had been empty since YouTube moved it to `lockupViewModel`,
+  which also silenced `ExpandLibrary`'s related step; both read the new shape.
+
+The ranker, as it still answers a channel's own list:
+
 Reversed 2026-07-29: subject leads, channel is one way of sharing the subject. `weightSameChannel = weightSharedTags = 2.5` per matching tag, with a hard cap of 3 videos per channel in the rail.
 
 In up-next, everything not a relationship to the video playing (channel affinity, topic affinity, retention, continue-watching) is multiplied by `upNextTasteDamping = 0.35`. Relatedness leads; taste only breaks ties.

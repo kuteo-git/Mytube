@@ -88,6 +88,12 @@ const (
 	// IngestServiceExpandLibraryProcedure is the fully-qualified name of the IngestService's
 	// ExpandLibrary RPC.
 	IngestServiceExpandLibraryProcedure = "/ingest.v1.IngestService/ExpandLibrary"
+	// IngestServiceRelatedVideosProcedure is the fully-qualified name of the IngestService's
+	// RelatedVideos RPC.
+	IngestServiceRelatedVideosProcedure = "/ingest.v1.IngestService/RelatedVideos"
+	// IngestServiceAddRelatedVideosProcedure is the fully-qualified name of the IngestService's
+	// AddRelatedVideos RPC.
+	IngestServiceAddRelatedVideosProcedure = "/ingest.v1.IngestService/AddRelatedVideos"
 	// IngestServiceSetAccountCookiesProcedure is the fully-qualified name of the IngestService's
 	// SetAccountCookies RPC.
 	IngestServiceSetAccountCookiesProcedure = "/ingest.v1.IngestService/SetAccountCookies"
@@ -224,6 +230,14 @@ type IngestServiceClient interface {
 	// Brings new material into the library when the feed is running low. Metadata
 	// only: nothing is downloaded until someone presses play.
 	ExpandLibrary(context.Context, *connect.Request[v1.ExpandLibraryRequest]) (*connect.Response[v1.ExpandLibraryResponse], error)
+	// One page of the videos YouTube shows beside a video, in its order: the
+	// watch page's up next. Read signed out, as a viewer in Vietnam sees it;
+	// only what plays as one video (no Mix, Short or broadcast). Writes nothing.
+	RelatedVideos(context.Context, *connect.Request[v1.RelatedVideosRequest]) (*connect.Response[v1.RelatedVideosResponse], error)
+	// Writes rows already read off YouTube into the catalogue, metadata only, so
+	// a speaker can be handed a queue of them without a fetch per video. A row
+	// the catalogue holds already is left as it is.
+	AddRelatedVideos(context.Context, *connect.Request[v1.AddRelatedVideosRequest]) (*connect.Response[v1.AddRelatedVideosResponse], error)
 	// A household member's own YouTube session.
 	//
 	// Write-only by design: there is no RPC that returns cookie content, because
@@ -434,6 +448,18 @@ func NewIngestServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(ingestServiceMethods.ByName("ExpandLibrary")),
 			connect.WithClientOptions(opts...),
 		),
+		relatedVideos: connect.NewClient[v1.RelatedVideosRequest, v1.RelatedVideosResponse](
+			httpClient,
+			baseURL+IngestServiceRelatedVideosProcedure,
+			connect.WithSchema(ingestServiceMethods.ByName("RelatedVideos")),
+			connect.WithClientOptions(opts...),
+		),
+		addRelatedVideos: connect.NewClient[v1.AddRelatedVideosRequest, v1.AddRelatedVideosResponse](
+			httpClient,
+			baseURL+IngestServiceAddRelatedVideosProcedure,
+			connect.WithSchema(ingestServiceMethods.ByName("AddRelatedVideos")),
+			connect.WithClientOptions(opts...),
+		),
 		setAccountCookies: connect.NewClient[v1.SetAccountCookiesRequest, v1.SetAccountCookiesResponse](
 			httpClient,
 			baseURL+IngestServiceSetAccountCookiesProcedure,
@@ -538,6 +564,8 @@ type ingestServiceClient struct {
 	clearScans           *connect.Client[v1.ClearScansRequest, v1.ClearScansResponse]
 	cancelVideoDownload  *connect.Client[v1.CancelVideoDownloadRequest, v1.CancelVideoDownloadResponse]
 	expandLibrary        *connect.Client[v1.ExpandLibraryRequest, v1.ExpandLibraryResponse]
+	relatedVideos        *connect.Client[v1.RelatedVideosRequest, v1.RelatedVideosResponse]
+	addRelatedVideos     *connect.Client[v1.AddRelatedVideosRequest, v1.AddRelatedVideosResponse]
 	setAccountCookies    *connect.Client[v1.SetAccountCookiesRequest, v1.SetAccountCookiesResponse]
 	listAccounts         *connect.Client[v1.ListAccountsRequest, v1.ListAccountsResponse]
 	removeAccount        *connect.Client[v1.RemoveAccountRequest, v1.RemoveAccountResponse]
@@ -656,6 +684,16 @@ func (c *ingestServiceClient) CancelVideoDownload(ctx context.Context, req *conn
 // ExpandLibrary calls ingest.v1.IngestService.ExpandLibrary.
 func (c *ingestServiceClient) ExpandLibrary(ctx context.Context, req *connect.Request[v1.ExpandLibraryRequest]) (*connect.Response[v1.ExpandLibraryResponse], error) {
 	return c.expandLibrary.CallUnary(ctx, req)
+}
+
+// RelatedVideos calls ingest.v1.IngestService.RelatedVideos.
+func (c *ingestServiceClient) RelatedVideos(ctx context.Context, req *connect.Request[v1.RelatedVideosRequest]) (*connect.Response[v1.RelatedVideosResponse], error) {
+	return c.relatedVideos.CallUnary(ctx, req)
+}
+
+// AddRelatedVideos calls ingest.v1.IngestService.AddRelatedVideos.
+func (c *ingestServiceClient) AddRelatedVideos(ctx context.Context, req *connect.Request[v1.AddRelatedVideosRequest]) (*connect.Response[v1.AddRelatedVideosResponse], error) {
+	return c.addRelatedVideos.CallUnary(ctx, req)
 }
 
 // SetAccountCookies calls ingest.v1.IngestService.SetAccountCookies.
@@ -818,6 +856,14 @@ type IngestServiceHandler interface {
 	// Brings new material into the library when the feed is running low. Metadata
 	// only: nothing is downloaded until someone presses play.
 	ExpandLibrary(context.Context, *connect.Request[v1.ExpandLibraryRequest]) (*connect.Response[v1.ExpandLibraryResponse], error)
+	// One page of the videos YouTube shows beside a video, in its order: the
+	// watch page's up next. Read signed out, as a viewer in Vietnam sees it;
+	// only what plays as one video (no Mix, Short or broadcast). Writes nothing.
+	RelatedVideos(context.Context, *connect.Request[v1.RelatedVideosRequest]) (*connect.Response[v1.RelatedVideosResponse], error)
+	// Writes rows already read off YouTube into the catalogue, metadata only, so
+	// a speaker can be handed a queue of them without a fetch per video. A row
+	// the catalogue holds already is left as it is.
+	AddRelatedVideos(context.Context, *connect.Request[v1.AddRelatedVideosRequest]) (*connect.Response[v1.AddRelatedVideosResponse], error)
 	// A household member's own YouTube session.
 	//
 	// Write-only by design: there is no RPC that returns cookie content, because
@@ -1024,6 +1070,18 @@ func NewIngestServiceHandler(svc IngestServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(ingestServiceMethods.ByName("ExpandLibrary")),
 		connect.WithHandlerOptions(opts...),
 	)
+	ingestServiceRelatedVideosHandler := connect.NewUnaryHandler(
+		IngestServiceRelatedVideosProcedure,
+		svc.RelatedVideos,
+		connect.WithSchema(ingestServiceMethods.ByName("RelatedVideos")),
+		connect.WithHandlerOptions(opts...),
+	)
+	ingestServiceAddRelatedVideosHandler := connect.NewUnaryHandler(
+		IngestServiceAddRelatedVideosProcedure,
+		svc.AddRelatedVideos,
+		connect.WithSchema(ingestServiceMethods.ByName("AddRelatedVideos")),
+		connect.WithHandlerOptions(opts...),
+	)
 	ingestServiceSetAccountCookiesHandler := connect.NewUnaryHandler(
 		IngestServiceSetAccountCookiesProcedure,
 		svc.SetAccountCookies,
@@ -1146,6 +1204,10 @@ func NewIngestServiceHandler(svc IngestServiceHandler, opts ...connect.HandlerOp
 			ingestServiceCancelVideoDownloadHandler.ServeHTTP(w, r)
 		case IngestServiceExpandLibraryProcedure:
 			ingestServiceExpandLibraryHandler.ServeHTTP(w, r)
+		case IngestServiceRelatedVideosProcedure:
+			ingestServiceRelatedVideosHandler.ServeHTTP(w, r)
+		case IngestServiceAddRelatedVideosProcedure:
+			ingestServiceAddRelatedVideosHandler.ServeHTTP(w, r)
 		case IngestServiceSetAccountCookiesProcedure:
 			ingestServiceSetAccountCookiesHandler.ServeHTTP(w, r)
 		case IngestServiceListAccountsProcedure:
@@ -1263,6 +1325,14 @@ func (UnimplementedIngestServiceHandler) CancelVideoDownload(context.Context, *c
 
 func (UnimplementedIngestServiceHandler) ExpandLibrary(context.Context, *connect.Request[v1.ExpandLibraryRequest]) (*connect.Response[v1.ExpandLibraryResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ingest.v1.IngestService.ExpandLibrary is not implemented"))
+}
+
+func (UnimplementedIngestServiceHandler) RelatedVideos(context.Context, *connect.Request[v1.RelatedVideosRequest]) (*connect.Response[v1.RelatedVideosResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ingest.v1.IngestService.RelatedVideos is not implemented"))
+}
+
+func (UnimplementedIngestServiceHandler) AddRelatedVideos(context.Context, *connect.Request[v1.AddRelatedVideosRequest]) (*connect.Response[v1.AddRelatedVideosResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ingest.v1.IngestService.AddRelatedVideos is not implemented"))
 }
 
 func (UnimplementedIngestServiceHandler) SetAccountCookies(context.Context, *connect.Request[v1.SetAccountCookiesRequest]) (*connect.Response[v1.SetAccountCookiesResponse], error) {

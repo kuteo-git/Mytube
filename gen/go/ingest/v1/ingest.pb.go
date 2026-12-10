@@ -1884,6 +1884,201 @@ func (x *ExpandLibraryResponse) GetVideosAdded() int32 {
 	return 0
 }
 
+type RelatedVideosRequest struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	VideoId string                 `protobuf:"bytes,1,opt,name=video_id,json=videoId,proto3" json:"video_id,omitempty"`
+	// Empty for the first page, otherwise the last page's next_page_token.
+	PageToken     string `protobuf:"bytes,2,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RelatedVideosRequest) Reset() {
+	*x = RelatedVideosRequest{}
+	mi := &file_ingest_v1_ingest_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RelatedVideosRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RelatedVideosRequest) ProtoMessage() {}
+
+func (x *RelatedVideosRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_ingest_v1_ingest_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RelatedVideosRequest.ProtoReflect.Descriptor instead.
+func (*RelatedVideosRequest) Descriptor() ([]byte, []int) {
+	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{31}
+}
+
+func (x *RelatedVideosRequest) GetVideoId() string {
+	if x != nil {
+		return x.VideoId
+	}
+	return ""
+}
+
+func (x *RelatedVideosRequest) GetPageToken() string {
+	if x != nil {
+		return x.PageToken
+	}
+	return ""
+}
+
+type RelatedVideosResponse struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Videos []*ExternalVideo       `protobuf:"bytes,1,rep,name=videos,proto3" json:"videos,omitempty"`
+	// Empty on the last page.
+	NextPageToken string `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RelatedVideosResponse) Reset() {
+	*x = RelatedVideosResponse{}
+	mi := &file_ingest_v1_ingest_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RelatedVideosResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RelatedVideosResponse) ProtoMessage() {}
+
+func (x *RelatedVideosResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_ingest_v1_ingest_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RelatedVideosResponse.ProtoReflect.Descriptor instead.
+func (*RelatedVideosResponse) Descriptor() ([]byte, []int) {
+	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{32}
+}
+
+func (x *RelatedVideosResponse) GetVideos() []*ExternalVideo {
+	if x != nil {
+		return x.Videos
+	}
+	return nil
+}
+
+func (x *RelatedVideosResponse) GetNextPageToken() string {
+	if x != nil {
+		return x.NextPageToken
+	}
+	return ""
+}
+
+type AddRelatedVideosRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Videos        []*ExternalVideo       `protobuf:"bytes,1,rep,name=videos,proto3" json:"videos,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AddRelatedVideosRequest) Reset() {
+	*x = AddRelatedVideosRequest{}
+	mi := &file_ingest_v1_ingest_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AddRelatedVideosRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AddRelatedVideosRequest) ProtoMessage() {}
+
+func (x *AddRelatedVideosRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_ingest_v1_ingest_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AddRelatedVideosRequest.ProtoReflect.Descriptor instead.
+func (*AddRelatedVideosRequest) Descriptor() ([]byte, []int) {
+	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{33}
+}
+
+func (x *AddRelatedVideosRequest) GetVideos() []*ExternalVideo {
+	if x != nil {
+		return x.Videos
+	}
+	return nil
+}
+
+type AddRelatedVideosResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The catalogue ids of the rows asked about that it now holds.
+	VideoIds      []string `protobuf:"bytes,1,rep,name=video_ids,json=videoIds,proto3" json:"video_ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AddRelatedVideosResponse) Reset() {
+	*x = AddRelatedVideosResponse{}
+	mi := &file_ingest_v1_ingest_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AddRelatedVideosResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AddRelatedVideosResponse) ProtoMessage() {}
+
+func (x *AddRelatedVideosResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_ingest_v1_ingest_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AddRelatedVideosResponse.ProtoReflect.Descriptor instead.
+func (*AddRelatedVideosResponse) Descriptor() ([]byte, []int) {
+	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{34}
+}
+
+func (x *AddRelatedVideosResponse) GetVideoIds() []string {
+	if x != nil {
+		return x.VideoIds
+	}
+	return nil
+}
+
 // A video discovered upstream but not necessarily present locally. Produced by
 // the scanner; the RPC surface no longer returns these directly.
 type ExternalVideo struct {
@@ -1910,7 +2105,7 @@ type ExternalVideo struct {
 
 func (x *ExternalVideo) Reset() {
 	*x = ExternalVideo{}
-	mi := &file_ingest_v1_ingest_proto_msgTypes[31]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1922,7 +2117,7 @@ func (x *ExternalVideo) String() string {
 func (*ExternalVideo) ProtoMessage() {}
 
 func (x *ExternalVideo) ProtoReflect() protoreflect.Message {
-	mi := &file_ingest_v1_ingest_proto_msgTypes[31]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1935,7 +2130,7 @@ func (x *ExternalVideo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExternalVideo.ProtoReflect.Descriptor instead.
 func (*ExternalVideo) Descriptor() ([]byte, []int) {
-	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{31}
+	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *ExternalVideo) GetId() string {
@@ -2039,7 +2234,7 @@ type SearchRequest struct {
 
 func (x *SearchRequest) Reset() {
 	*x = SearchRequest{}
-	mi := &file_ingest_v1_ingest_proto_msgTypes[32]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2051,7 +2246,7 @@ func (x *SearchRequest) String() string {
 func (*SearchRequest) ProtoMessage() {}
 
 func (x *SearchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ingest_v1_ingest_proto_msgTypes[32]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2064,7 +2259,7 @@ func (x *SearchRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchRequest.ProtoReflect.Descriptor instead.
 func (*SearchRequest) Descriptor() ([]byte, []int) {
-	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{32}
+	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *SearchRequest) GetQuery() string {
@@ -2090,7 +2285,7 @@ type SearchResponse struct {
 
 func (x *SearchResponse) Reset() {
 	*x = SearchResponse{}
-	mi := &file_ingest_v1_ingest_proto_msgTypes[33]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2102,7 +2297,7 @@ func (x *SearchResponse) String() string {
 func (*SearchResponse) ProtoMessage() {}
 
 func (x *SearchResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ingest_v1_ingest_proto_msgTypes[33]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2115,7 +2310,7 @@ func (x *SearchResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchResponse.ProtoReflect.Descriptor instead.
 func (*SearchResponse) Descriptor() ([]byte, []int) {
-	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{33}
+	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *SearchResponse) GetVideos() []*ExternalVideo {
@@ -2134,7 +2329,7 @@ type PreviewVideoRequest struct {
 
 func (x *PreviewVideoRequest) Reset() {
 	*x = PreviewVideoRequest{}
-	mi := &file_ingest_v1_ingest_proto_msgTypes[34]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2146,7 +2341,7 @@ func (x *PreviewVideoRequest) String() string {
 func (*PreviewVideoRequest) ProtoMessage() {}
 
 func (x *PreviewVideoRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ingest_v1_ingest_proto_msgTypes[34]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2159,7 +2354,7 @@ func (x *PreviewVideoRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PreviewVideoRequest.ProtoReflect.Descriptor instead.
 func (*PreviewVideoRequest) Descriptor() ([]byte, []int) {
-	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{34}
+	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *PreviewVideoRequest) GetUrl() string {
@@ -2178,7 +2373,7 @@ type PreviewVideoResponse struct {
 
 func (x *PreviewVideoResponse) Reset() {
 	*x = PreviewVideoResponse{}
-	mi := &file_ingest_v1_ingest_proto_msgTypes[35]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2190,7 +2385,7 @@ func (x *PreviewVideoResponse) String() string {
 func (*PreviewVideoResponse) ProtoMessage() {}
 
 func (x *PreviewVideoResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ingest_v1_ingest_proto_msgTypes[35]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2203,7 +2398,7 @@ func (x *PreviewVideoResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PreviewVideoResponse.ProtoReflect.Descriptor instead.
 func (*PreviewVideoResponse) Descriptor() ([]byte, []int) {
-	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{35}
+	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *PreviewVideoResponse) GetVideo() *ExternalVideo {
@@ -2222,7 +2417,7 @@ type EnsureVideoRequest struct {
 
 func (x *EnsureVideoRequest) Reset() {
 	*x = EnsureVideoRequest{}
-	mi := &file_ingest_v1_ingest_proto_msgTypes[36]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2234,7 +2429,7 @@ func (x *EnsureVideoRequest) String() string {
 func (*EnsureVideoRequest) ProtoMessage() {}
 
 func (x *EnsureVideoRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ingest_v1_ingest_proto_msgTypes[36]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2247,7 +2442,7 @@ func (x *EnsureVideoRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EnsureVideoRequest.ProtoReflect.Descriptor instead.
 func (*EnsureVideoRequest) Descriptor() ([]byte, []int) {
-	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{36}
+	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *EnsureVideoRequest) GetUrl() string {
@@ -2267,7 +2462,7 @@ type EnsureVideoResponse struct {
 
 func (x *EnsureVideoResponse) Reset() {
 	*x = EnsureVideoResponse{}
-	mi := &file_ingest_v1_ingest_proto_msgTypes[37]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2279,7 +2474,7 @@ func (x *EnsureVideoResponse) String() string {
 func (*EnsureVideoResponse) ProtoMessage() {}
 
 func (x *EnsureVideoResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ingest_v1_ingest_proto_msgTypes[37]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2292,7 +2487,7 @@ func (x *EnsureVideoResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EnsureVideoResponse.ProtoReflect.Descriptor instead.
 func (*EnsureVideoResponse) Descriptor() ([]byte, []int) {
-	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{37}
+	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *EnsureVideoResponse) GetVideoId() string {
@@ -2313,7 +2508,7 @@ type RefreshVideoMetadataRequest struct {
 
 func (x *RefreshVideoMetadataRequest) Reset() {
 	*x = RefreshVideoMetadataRequest{}
-	mi := &file_ingest_v1_ingest_proto_msgTypes[38]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2325,7 +2520,7 @@ func (x *RefreshVideoMetadataRequest) String() string {
 func (*RefreshVideoMetadataRequest) ProtoMessage() {}
 
 func (x *RefreshVideoMetadataRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ingest_v1_ingest_proto_msgTypes[38]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2338,7 +2533,7 @@ func (x *RefreshVideoMetadataRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RefreshVideoMetadataRequest.ProtoReflect.Descriptor instead.
 func (*RefreshVideoMetadataRequest) Descriptor() ([]byte, []int) {
-	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{38}
+	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *RefreshVideoMetadataRequest) GetVideoId() string {
@@ -2360,7 +2555,7 @@ type RefreshVideoMetadataResponse struct {
 
 func (x *RefreshVideoMetadataResponse) Reset() {
 	*x = RefreshVideoMetadataResponse{}
-	mi := &file_ingest_v1_ingest_proto_msgTypes[39]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2372,7 +2567,7 @@ func (x *RefreshVideoMetadataResponse) String() string {
 func (*RefreshVideoMetadataResponse) ProtoMessage() {}
 
 func (x *RefreshVideoMetadataResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ingest_v1_ingest_proto_msgTypes[39]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2385,7 +2580,7 @@ func (x *RefreshVideoMetadataResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RefreshVideoMetadataResponse.ProtoReflect.Descriptor instead.
 func (*RefreshVideoMetadataResponse) Descriptor() ([]byte, []int) {
-	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{39}
+	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *RefreshVideoMetadataResponse) GetUpdated() bool {
@@ -2408,7 +2603,7 @@ type VideoStoryboardRequest struct {
 
 func (x *VideoStoryboardRequest) Reset() {
 	*x = VideoStoryboardRequest{}
-	mi := &file_ingest_v1_ingest_proto_msgTypes[40]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2420,7 +2615,7 @@ func (x *VideoStoryboardRequest) String() string {
 func (*VideoStoryboardRequest) ProtoMessage() {}
 
 func (x *VideoStoryboardRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ingest_v1_ingest_proto_msgTypes[40]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2433,7 +2628,7 @@ func (x *VideoStoryboardRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VideoStoryboardRequest.ProtoReflect.Descriptor instead.
 func (*VideoStoryboardRequest) Descriptor() ([]byte, []int) {
-	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{40}
+	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *VideoStoryboardRequest) GetVideoId() string {
@@ -2468,7 +2663,7 @@ type VideoStoryboardResponse struct {
 
 func (x *VideoStoryboardResponse) Reset() {
 	*x = VideoStoryboardResponse{}
-	mi := &file_ingest_v1_ingest_proto_msgTypes[41]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2480,7 +2675,7 @@ func (x *VideoStoryboardResponse) String() string {
 func (*VideoStoryboardResponse) ProtoMessage() {}
 
 func (x *VideoStoryboardResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ingest_v1_ingest_proto_msgTypes[41]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2493,7 +2688,7 @@ func (x *VideoStoryboardResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VideoStoryboardResponse.ProtoReflect.Descriptor instead.
 func (*VideoStoryboardResponse) Descriptor() ([]byte, []int) {
-	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{41}
+	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *VideoStoryboardResponse) GetTileWidth() int32 {
@@ -2553,7 +2748,7 @@ type BackfillTopicsRequest struct {
 
 func (x *BackfillTopicsRequest) Reset() {
 	*x = BackfillTopicsRequest{}
-	mi := &file_ingest_v1_ingest_proto_msgTypes[42]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2565,7 +2760,7 @@ func (x *BackfillTopicsRequest) String() string {
 func (*BackfillTopicsRequest) ProtoMessage() {}
 
 func (x *BackfillTopicsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ingest_v1_ingest_proto_msgTypes[42]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2578,7 +2773,7 @@ func (x *BackfillTopicsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BackfillTopicsRequest.ProtoReflect.Descriptor instead.
 func (*BackfillTopicsRequest) Descriptor() ([]byte, []int) {
-	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{42}
+	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *BackfillTopicsRequest) GetLimit() int32 {
@@ -2596,7 +2791,7 @@ type GetBackfillStatusRequest struct {
 
 func (x *GetBackfillStatusRequest) Reset() {
 	*x = GetBackfillStatusRequest{}
-	mi := &file_ingest_v1_ingest_proto_msgTypes[43]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2608,7 +2803,7 @@ func (x *GetBackfillStatusRequest) String() string {
 func (*GetBackfillStatusRequest) ProtoMessage() {}
 
 func (x *GetBackfillStatusRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ingest_v1_ingest_proto_msgTypes[43]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2621,7 +2816,7 @@ func (x *GetBackfillStatusRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetBackfillStatusRequest.ProtoReflect.Descriptor instead.
 func (*GetBackfillStatusRequest) Descriptor() ([]byte, []int) {
-	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{43}
+	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{47}
 }
 
 // BackfillStatus is the progress of a topic backfill pass, whether it is still
@@ -2644,7 +2839,7 @@ type BackfillStatus struct {
 
 func (x *BackfillStatus) Reset() {
 	*x = BackfillStatus{}
-	mi := &file_ingest_v1_ingest_proto_msgTypes[44]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2656,7 +2851,7 @@ func (x *BackfillStatus) String() string {
 func (*BackfillStatus) ProtoMessage() {}
 
 func (x *BackfillStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_ingest_v1_ingest_proto_msgTypes[44]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2669,7 +2864,7 @@ func (x *BackfillStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BackfillStatus.ProtoReflect.Descriptor instead.
 func (*BackfillStatus) Descriptor() ([]byte, []int) {
-	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{44}
+	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *BackfillStatus) GetExamined() int32 {
@@ -2723,7 +2918,7 @@ type BackfillTopicsResponse struct {
 
 func (x *BackfillTopicsResponse) Reset() {
 	*x = BackfillTopicsResponse{}
-	mi := &file_ingest_v1_ingest_proto_msgTypes[45]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2735,7 +2930,7 @@ func (x *BackfillTopicsResponse) String() string {
 func (*BackfillTopicsResponse) ProtoMessage() {}
 
 func (x *BackfillTopicsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ingest_v1_ingest_proto_msgTypes[45]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2748,7 +2943,7 @@ func (x *BackfillTopicsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BackfillTopicsResponse.ProtoReflect.Descriptor instead.
 func (*BackfillTopicsResponse) Descriptor() ([]byte, []int) {
-	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{45}
+	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *BackfillTopicsResponse) GetStatus() *BackfillStatus {
@@ -2767,7 +2962,7 @@ type GetBackfillStatusResponse struct {
 
 func (x *GetBackfillStatusResponse) Reset() {
 	*x = GetBackfillStatusResponse{}
-	mi := &file_ingest_v1_ingest_proto_msgTypes[46]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2779,7 +2974,7 @@ func (x *GetBackfillStatusResponse) String() string {
 func (*GetBackfillStatusResponse) ProtoMessage() {}
 
 func (x *GetBackfillStatusResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ingest_v1_ingest_proto_msgTypes[46]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2792,7 +2987,7 @@ func (x *GetBackfillStatusResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetBackfillStatusResponse.ProtoReflect.Descriptor instead.
 func (*GetBackfillStatusResponse) Descriptor() ([]byte, []int) {
-	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{46}
+	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *GetBackfillStatusResponse) GetStatus() *BackfillStatus {
@@ -2810,7 +3005,7 @@ type RefreshRequest struct {
 
 func (x *RefreshRequest) Reset() {
 	*x = RefreshRequest{}
-	mi := &file_ingest_v1_ingest_proto_msgTypes[47]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2822,7 +3017,7 @@ func (x *RefreshRequest) String() string {
 func (*RefreshRequest) ProtoMessage() {}
 
 func (x *RefreshRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ingest_v1_ingest_proto_msgTypes[47]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2835,7 +3030,7 @@ func (x *RefreshRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RefreshRequest.ProtoReflect.Descriptor instead.
 func (*RefreshRequest) Descriptor() ([]byte, []int) {
-	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{47}
+	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{51}
 }
 
 type RefreshResponse struct {
@@ -2847,7 +3042,7 @@ type RefreshResponse struct {
 
 func (x *RefreshResponse) Reset() {
 	*x = RefreshResponse{}
-	mi := &file_ingest_v1_ingest_proto_msgTypes[48]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2859,7 +3054,7 @@ func (x *RefreshResponse) String() string {
 func (*RefreshResponse) ProtoMessage() {}
 
 func (x *RefreshResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ingest_v1_ingest_proto_msgTypes[48]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2872,7 +3067,7 @@ func (x *RefreshResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RefreshResponse.ProtoReflect.Descriptor instead.
 func (*RefreshResponse) Descriptor() ([]byte, []int) {
-	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{48}
+	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *RefreshResponse) GetStatus() *ScanStatus {
@@ -2890,7 +3085,7 @@ type GetScanStatusRequest struct {
 
 func (x *GetScanStatusRequest) Reset() {
 	*x = GetScanStatusRequest{}
-	mi := &file_ingest_v1_ingest_proto_msgTypes[49]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2902,7 +3097,7 @@ func (x *GetScanStatusRequest) String() string {
 func (*GetScanStatusRequest) ProtoMessage() {}
 
 func (x *GetScanStatusRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ingest_v1_ingest_proto_msgTypes[49]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2915,7 +3110,7 @@ func (x *GetScanStatusRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetScanStatusRequest.ProtoReflect.Descriptor instead.
 func (*GetScanStatusRequest) Descriptor() ([]byte, []int) {
-	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{49}
+	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{53}
 }
 
 type GetScanStatusResponse struct {
@@ -2927,7 +3122,7 @@ type GetScanStatusResponse struct {
 
 func (x *GetScanStatusResponse) Reset() {
 	*x = GetScanStatusResponse{}
-	mi := &file_ingest_v1_ingest_proto_msgTypes[50]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2939,7 +3134,7 @@ func (x *GetScanStatusResponse) String() string {
 func (*GetScanStatusResponse) ProtoMessage() {}
 
 func (x *GetScanStatusResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ingest_v1_ingest_proto_msgTypes[50]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2952,7 +3147,7 @@ func (x *GetScanStatusResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetScanStatusResponse.ProtoReflect.Descriptor instead.
 func (*GetScanStatusResponse) Descriptor() ([]byte, []int) {
-	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{50}
+	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *GetScanStatusResponse) GetStatus() *ScanStatus {
@@ -2980,7 +3175,7 @@ type ScanStatus struct {
 
 func (x *ScanStatus) Reset() {
 	*x = ScanStatus{}
-	mi := &file_ingest_v1_ingest_proto_msgTypes[51]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2992,7 +3187,7 @@ func (x *ScanStatus) String() string {
 func (*ScanStatus) ProtoMessage() {}
 
 func (x *ScanStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_ingest_v1_ingest_proto_msgTypes[51]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3005,7 +3200,7 @@ func (x *ScanStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScanStatus.ProtoReflect.Descriptor instead.
 func (*ScanStatus) Descriptor() ([]byte, []int) {
-	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{51}
+	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *ScanStatus) GetStartedAt() *timestamppb.Timestamp {
@@ -3081,7 +3276,7 @@ type ResolveStreamRequest struct {
 
 func (x *ResolveStreamRequest) Reset() {
 	*x = ResolveStreamRequest{}
-	mi := &file_ingest_v1_ingest_proto_msgTypes[52]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3093,7 +3288,7 @@ func (x *ResolveStreamRequest) String() string {
 func (*ResolveStreamRequest) ProtoMessage() {}
 
 func (x *ResolveStreamRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ingest_v1_ingest_proto_msgTypes[52]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3106,7 +3301,7 @@ func (x *ResolveStreamRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolveStreamRequest.ProtoReflect.Descriptor instead.
 func (*ResolveStreamRequest) Descriptor() ([]byte, []int) {
-	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{52}
+	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *ResolveStreamRequest) GetVideoId() string {
@@ -3139,7 +3334,7 @@ type ResolveStreamResponse struct {
 
 func (x *ResolveStreamResponse) Reset() {
 	*x = ResolveStreamResponse{}
-	mi := &file_ingest_v1_ingest_proto_msgTypes[53]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3151,7 +3346,7 @@ func (x *ResolveStreamResponse) String() string {
 func (*ResolveStreamResponse) ProtoMessage() {}
 
 func (x *ResolveStreamResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ingest_v1_ingest_proto_msgTypes[53]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3164,7 +3359,7 @@ func (x *ResolveStreamResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolveStreamResponse.ProtoReflect.Descriptor instead.
 func (*ResolveStreamResponse) Descriptor() ([]byte, []int) {
-	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{53}
+	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *ResolveStreamResponse) GetUrl() string {
@@ -3207,7 +3402,7 @@ type SubmitRequest struct {
 
 func (x *SubmitRequest) Reset() {
 	*x = SubmitRequest{}
-	mi := &file_ingest_v1_ingest_proto_msgTypes[54]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3219,7 +3414,7 @@ func (x *SubmitRequest) String() string {
 func (*SubmitRequest) ProtoMessage() {}
 
 func (x *SubmitRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ingest_v1_ingest_proto_msgTypes[54]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3232,7 +3427,7 @@ func (x *SubmitRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubmitRequest.ProtoReflect.Descriptor instead.
 func (*SubmitRequest) Descriptor() ([]byte, []int) {
-	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{54}
+	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *SubmitRequest) GetUrl() string {
@@ -3265,7 +3460,7 @@ type SubmitResponse struct {
 
 func (x *SubmitResponse) Reset() {
 	*x = SubmitResponse{}
-	mi := &file_ingest_v1_ingest_proto_msgTypes[55]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3277,7 +3472,7 @@ func (x *SubmitResponse) String() string {
 func (*SubmitResponse) ProtoMessage() {}
 
 func (x *SubmitResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ingest_v1_ingest_proto_msgTypes[55]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3290,7 +3485,7 @@ func (x *SubmitResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubmitResponse.ProtoReflect.Descriptor instead.
 func (*SubmitResponse) Descriptor() ([]byte, []int) {
-	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{55}
+	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *SubmitResponse) GetJob() *Job {
@@ -3322,7 +3517,7 @@ type Job struct {
 
 func (x *Job) Reset() {
 	*x = Job{}
-	mi := &file_ingest_v1_ingest_proto_msgTypes[56]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3334,7 +3529,7 @@ func (x *Job) String() string {
 func (*Job) ProtoMessage() {}
 
 func (x *Job) ProtoReflect() protoreflect.Message {
-	mi := &file_ingest_v1_ingest_proto_msgTypes[56]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3347,7 +3542,7 @@ func (x *Job) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Job.ProtoReflect.Descriptor instead.
 func (*Job) Descriptor() ([]byte, []int) {
-	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{56}
+	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *Job) GetId() string {
@@ -3443,7 +3638,7 @@ type GetJobRequest struct {
 
 func (x *GetJobRequest) Reset() {
 	*x = GetJobRequest{}
-	mi := &file_ingest_v1_ingest_proto_msgTypes[57]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3455,7 +3650,7 @@ func (x *GetJobRequest) String() string {
 func (*GetJobRequest) ProtoMessage() {}
 
 func (x *GetJobRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ingest_v1_ingest_proto_msgTypes[57]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3468,7 +3663,7 @@ func (x *GetJobRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetJobRequest.ProtoReflect.Descriptor instead.
 func (*GetJobRequest) Descriptor() ([]byte, []int) {
-	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{57}
+	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *GetJobRequest) GetJobId() string {
@@ -3487,7 +3682,7 @@ type GetJobResponse struct {
 
 func (x *GetJobResponse) Reset() {
 	*x = GetJobResponse{}
-	mi := &file_ingest_v1_ingest_proto_msgTypes[58]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3499,7 +3694,7 @@ func (x *GetJobResponse) String() string {
 func (*GetJobResponse) ProtoMessage() {}
 
 func (x *GetJobResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ingest_v1_ingest_proto_msgTypes[58]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3512,7 +3707,7 @@ func (x *GetJobResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetJobResponse.ProtoReflect.Descriptor instead.
 func (*GetJobResponse) Descriptor() ([]byte, []int) {
-	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{58}
+	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *GetJobResponse) GetJob() *Job {
@@ -3539,7 +3734,7 @@ type ListJobsRequest struct {
 
 func (x *ListJobsRequest) Reset() {
 	*x = ListJobsRequest{}
-	mi := &file_ingest_v1_ingest_proto_msgTypes[59]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3551,7 +3746,7 @@ func (x *ListJobsRequest) String() string {
 func (*ListJobsRequest) ProtoMessage() {}
 
 func (x *ListJobsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ingest_v1_ingest_proto_msgTypes[59]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3564,7 +3759,7 @@ func (x *ListJobsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListJobsRequest.ProtoReflect.Descriptor instead.
 func (*ListJobsRequest) Descriptor() ([]byte, []int) {
-	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{59}
+	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *ListJobsRequest) GetActiveOnly() bool {
@@ -3597,7 +3792,7 @@ type ListJobsResponse struct {
 
 func (x *ListJobsResponse) Reset() {
 	*x = ListJobsResponse{}
-	mi := &file_ingest_v1_ingest_proto_msgTypes[60]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3609,7 +3804,7 @@ func (x *ListJobsResponse) String() string {
 func (*ListJobsResponse) ProtoMessage() {}
 
 func (x *ListJobsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ingest_v1_ingest_proto_msgTypes[60]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3622,7 +3817,7 @@ func (x *ListJobsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListJobsResponse.ProtoReflect.Descriptor instead.
 func (*ListJobsResponse) Descriptor() ([]byte, []int) {
-	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{60}
+	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *ListJobsResponse) GetJobs() []*Job {
@@ -3641,7 +3836,7 @@ type CancelJobRequest struct {
 
 func (x *CancelJobRequest) Reset() {
 	*x = CancelJobRequest{}
-	mi := &file_ingest_v1_ingest_proto_msgTypes[61]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3653,7 +3848,7 @@ func (x *CancelJobRequest) String() string {
 func (*CancelJobRequest) ProtoMessage() {}
 
 func (x *CancelJobRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ingest_v1_ingest_proto_msgTypes[61]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3666,7 +3861,7 @@ func (x *CancelJobRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelJobRequest.ProtoReflect.Descriptor instead.
 func (*CancelJobRequest) Descriptor() ([]byte, []int) {
-	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{61}
+	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{65}
 }
 
 func (x *CancelJobRequest) GetJobId() string {
@@ -3684,7 +3879,7 @@ type CancelJobResponse struct {
 
 func (x *CancelJobResponse) Reset() {
 	*x = CancelJobResponse{}
-	mi := &file_ingest_v1_ingest_proto_msgTypes[62]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3696,7 +3891,7 @@ func (x *CancelJobResponse) String() string {
 func (*CancelJobResponse) ProtoMessage() {}
 
 func (x *CancelJobResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ingest_v1_ingest_proto_msgTypes[62]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3709,7 +3904,7 @@ func (x *CancelJobResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelJobResponse.ProtoReflect.Descriptor instead.
 func (*CancelJobResponse) Descriptor() ([]byte, []int) {
-	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{62}
+	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{66}
 }
 
 type DismissJobRequest struct {
@@ -3721,7 +3916,7 @@ type DismissJobRequest struct {
 
 func (x *DismissJobRequest) Reset() {
 	*x = DismissJobRequest{}
-	mi := &file_ingest_v1_ingest_proto_msgTypes[63]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[67]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3733,7 +3928,7 @@ func (x *DismissJobRequest) String() string {
 func (*DismissJobRequest) ProtoMessage() {}
 
 func (x *DismissJobRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ingest_v1_ingest_proto_msgTypes[63]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[67]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3746,7 +3941,7 @@ func (x *DismissJobRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DismissJobRequest.ProtoReflect.Descriptor instead.
 func (*DismissJobRequest) Descriptor() ([]byte, []int) {
-	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{63}
+	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{67}
 }
 
 func (x *DismissJobRequest) GetJobId() string {
@@ -3764,7 +3959,7 @@ type DismissJobResponse struct {
 
 func (x *DismissJobResponse) Reset() {
 	*x = DismissJobResponse{}
-	mi := &file_ingest_v1_ingest_proto_msgTypes[64]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[68]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3776,7 +3971,7 @@ func (x *DismissJobResponse) String() string {
 func (*DismissJobResponse) ProtoMessage() {}
 
 func (x *DismissJobResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ingest_v1_ingest_proto_msgTypes[64]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[68]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3789,7 +3984,7 @@ func (x *DismissJobResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DismissJobResponse.ProtoReflect.Descriptor instead.
 func (*DismissJobResponse) Descriptor() ([]byte, []int) {
-	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{64}
+	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{68}
 }
 
 type DismissJobsRequest struct {
@@ -3802,7 +3997,7 @@ type DismissJobsRequest struct {
 
 func (x *DismissJobsRequest) Reset() {
 	*x = DismissJobsRequest{}
-	mi := &file_ingest_v1_ingest_proto_msgTypes[65]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[69]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3814,7 +4009,7 @@ func (x *DismissJobsRequest) String() string {
 func (*DismissJobsRequest) ProtoMessage() {}
 
 func (x *DismissJobsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ingest_v1_ingest_proto_msgTypes[65]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[69]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3827,7 +4022,7 @@ func (x *DismissJobsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DismissJobsRequest.ProtoReflect.Descriptor instead.
 func (*DismissJobsRequest) Descriptor() ([]byte, []int) {
-	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{65}
+	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{69}
 }
 
 func (x *DismissJobsRequest) GetState() string {
@@ -3846,7 +4041,7 @@ type DismissJobsResponse struct {
 
 func (x *DismissJobsResponse) Reset() {
 	*x = DismissJobsResponse{}
-	mi := &file_ingest_v1_ingest_proto_msgTypes[66]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[70]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3858,7 +4053,7 @@ func (x *DismissJobsResponse) String() string {
 func (*DismissJobsResponse) ProtoMessage() {}
 
 func (x *DismissJobsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ingest_v1_ingest_proto_msgTypes[66]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[70]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3871,7 +4066,7 @@ func (x *DismissJobsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DismissJobsResponse.ProtoReflect.Descriptor instead.
 func (*DismissJobsResponse) Descriptor() ([]byte, []int) {
-	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{66}
+	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{70}
 }
 
 func (x *DismissJobsResponse) GetDismissed() int64 {
@@ -3891,7 +4086,7 @@ type RetryJobRequest struct {
 
 func (x *RetryJobRequest) Reset() {
 	*x = RetryJobRequest{}
-	mi := &file_ingest_v1_ingest_proto_msgTypes[67]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[71]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3903,7 +4098,7 @@ func (x *RetryJobRequest) String() string {
 func (*RetryJobRequest) ProtoMessage() {}
 
 func (x *RetryJobRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ingest_v1_ingest_proto_msgTypes[67]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[71]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3916,7 +4111,7 @@ func (x *RetryJobRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RetryJobRequest.ProtoReflect.Descriptor instead.
 func (*RetryJobRequest) Descriptor() ([]byte, []int) {
-	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{67}
+	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{71}
 }
 
 func (x *RetryJobRequest) GetJobId() string {
@@ -3943,7 +4138,7 @@ type RetryJobResponse struct {
 
 func (x *RetryJobResponse) Reset() {
 	*x = RetryJobResponse{}
-	mi := &file_ingest_v1_ingest_proto_msgTypes[68]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[72]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3955,7 +4150,7 @@ func (x *RetryJobResponse) String() string {
 func (*RetryJobResponse) ProtoMessage() {}
 
 func (x *RetryJobResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ingest_v1_ingest_proto_msgTypes[68]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[72]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3968,7 +4163,7 @@ func (x *RetryJobResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RetryJobResponse.ProtoReflect.Descriptor instead.
 func (*RetryJobResponse) Descriptor() ([]byte, []int) {
-	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{68}
+	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{72}
 }
 
 func (x *RetryJobResponse) GetJob() *Job {
@@ -3988,7 +4183,7 @@ type ListScansRequest struct {
 
 func (x *ListScansRequest) Reset() {
 	*x = ListScansRequest{}
-	mi := &file_ingest_v1_ingest_proto_msgTypes[69]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[73]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4000,7 +4195,7 @@ func (x *ListScansRequest) String() string {
 func (*ListScansRequest) ProtoMessage() {}
 
 func (x *ListScansRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ingest_v1_ingest_proto_msgTypes[69]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[73]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4013,7 +4208,7 @@ func (x *ListScansRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListScansRequest.ProtoReflect.Descriptor instead.
 func (*ListScansRequest) Descriptor() ([]byte, []int) {
-	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{69}
+	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{73}
 }
 
 func (x *ListScansRequest) GetLimit() int32 {
@@ -4041,7 +4236,7 @@ type ListScansResponse struct {
 
 func (x *ListScansResponse) Reset() {
 	*x = ListScansResponse{}
-	mi := &file_ingest_v1_ingest_proto_msgTypes[70]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[74]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4053,7 +4248,7 @@ func (x *ListScansResponse) String() string {
 func (*ListScansResponse) ProtoMessage() {}
 
 func (x *ListScansResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ingest_v1_ingest_proto_msgTypes[70]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[74]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4066,7 +4261,7 @@ func (x *ListScansResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListScansResponse.ProtoReflect.Descriptor instead.
 func (*ListScansResponse) Descriptor() ([]byte, []int) {
-	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{70}
+	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{74}
 }
 
 func (x *ListScansResponse) GetScans() []*ScanStatus {
@@ -4091,7 +4286,7 @@ type ClearScansRequest struct {
 
 func (x *ClearScansRequest) Reset() {
 	*x = ClearScansRequest{}
-	mi := &file_ingest_v1_ingest_proto_msgTypes[71]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[75]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4103,7 +4298,7 @@ func (x *ClearScansRequest) String() string {
 func (*ClearScansRequest) ProtoMessage() {}
 
 func (x *ClearScansRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ingest_v1_ingest_proto_msgTypes[71]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[75]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4116,7 +4311,7 @@ func (x *ClearScansRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClearScansRequest.ProtoReflect.Descriptor instead.
 func (*ClearScansRequest) Descriptor() ([]byte, []int) {
-	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{71}
+	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{75}
 }
 
 type ClearScansResponse struct {
@@ -4127,7 +4322,7 @@ type ClearScansResponse struct {
 
 func (x *ClearScansResponse) Reset() {
 	*x = ClearScansResponse{}
-	mi := &file_ingest_v1_ingest_proto_msgTypes[72]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[76]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4139,7 +4334,7 @@ func (x *ClearScansResponse) String() string {
 func (*ClearScansResponse) ProtoMessage() {}
 
 func (x *ClearScansResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ingest_v1_ingest_proto_msgTypes[72]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[76]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4152,7 +4347,7 @@ func (x *ClearScansResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClearScansResponse.ProtoReflect.Descriptor instead.
 func (*ClearScansResponse) Descriptor() ([]byte, []int) {
-	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{72}
+	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{76}
 }
 
 type CancelVideoDownloadRequest struct {
@@ -4164,7 +4359,7 @@ type CancelVideoDownloadRequest struct {
 
 func (x *CancelVideoDownloadRequest) Reset() {
 	*x = CancelVideoDownloadRequest{}
-	mi := &file_ingest_v1_ingest_proto_msgTypes[73]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[77]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4176,7 +4371,7 @@ func (x *CancelVideoDownloadRequest) String() string {
 func (*CancelVideoDownloadRequest) ProtoMessage() {}
 
 func (x *CancelVideoDownloadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ingest_v1_ingest_proto_msgTypes[73]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[77]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4189,7 +4384,7 @@ func (x *CancelVideoDownloadRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelVideoDownloadRequest.ProtoReflect.Descriptor instead.
 func (*CancelVideoDownloadRequest) Descriptor() ([]byte, []int) {
-	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{73}
+	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{77}
 }
 
 func (x *CancelVideoDownloadRequest) GetVideoId() string {
@@ -4209,7 +4404,7 @@ type CancelVideoDownloadResponse struct {
 
 func (x *CancelVideoDownloadResponse) Reset() {
 	*x = CancelVideoDownloadResponse{}
-	mi := &file_ingest_v1_ingest_proto_msgTypes[74]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[78]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4221,7 +4416,7 @@ func (x *CancelVideoDownloadResponse) String() string {
 func (*CancelVideoDownloadResponse) ProtoMessage() {}
 
 func (x *CancelVideoDownloadResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ingest_v1_ingest_proto_msgTypes[74]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[78]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4234,7 +4429,7 @@ func (x *CancelVideoDownloadResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelVideoDownloadResponse.ProtoReflect.Descriptor instead.
 func (*CancelVideoDownloadResponse) Descriptor() ([]byte, []int) {
-	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{74}
+	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{78}
 }
 
 func (x *CancelVideoDownloadResponse) GetCancelled() int32 {
@@ -4265,7 +4460,7 @@ type YouTubeComment struct {
 
 func (x *YouTubeComment) Reset() {
 	*x = YouTubeComment{}
-	mi := &file_ingest_v1_ingest_proto_msgTypes[75]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[79]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4277,7 +4472,7 @@ func (x *YouTubeComment) String() string {
 func (*YouTubeComment) ProtoMessage() {}
 
 func (x *YouTubeComment) ProtoReflect() protoreflect.Message {
-	mi := &file_ingest_v1_ingest_proto_msgTypes[75]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[79]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4290,7 +4485,7 @@ func (x *YouTubeComment) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use YouTubeComment.ProtoReflect.Descriptor instead.
 func (*YouTubeComment) Descriptor() ([]byte, []int) {
-	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{75}
+	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{79}
 }
 
 func (x *YouTubeComment) GetId() string {
@@ -4358,7 +4553,7 @@ type FetchCommentsRequest struct {
 
 func (x *FetchCommentsRequest) Reset() {
 	*x = FetchCommentsRequest{}
-	mi := &file_ingest_v1_ingest_proto_msgTypes[76]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[80]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4370,7 +4565,7 @@ func (x *FetchCommentsRequest) String() string {
 func (*FetchCommentsRequest) ProtoMessage() {}
 
 func (x *FetchCommentsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ingest_v1_ingest_proto_msgTypes[76]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[80]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4383,7 +4578,7 @@ func (x *FetchCommentsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FetchCommentsRequest.ProtoReflect.Descriptor instead.
 func (*FetchCommentsRequest) Descriptor() ([]byte, []int) {
-	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{76}
+	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{80}
 }
 
 func (x *FetchCommentsRequest) GetVideoId() string {
@@ -4402,7 +4597,7 @@ type FetchCommentsResponse struct {
 
 func (x *FetchCommentsResponse) Reset() {
 	*x = FetchCommentsResponse{}
-	mi := &file_ingest_v1_ingest_proto_msgTypes[77]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[81]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4414,7 +4609,7 @@ func (x *FetchCommentsResponse) String() string {
 func (*FetchCommentsResponse) ProtoMessage() {}
 
 func (x *FetchCommentsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ingest_v1_ingest_proto_msgTypes[77]
+	mi := &file_ingest_v1_ingest_proto_msgTypes[81]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4427,7 +4622,7 @@ func (x *FetchCommentsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FetchCommentsResponse.ProtoReflect.Descriptor instead.
 func (*FetchCommentsResponse) Descriptor() ([]byte, []int) {
-	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{77}
+	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{81}
 }
 
 func (x *FetchCommentsResponse) GetComments() []*YouTubeComment {
@@ -4568,7 +4763,18 @@ const file_ingest_v1_ingest_proto_rawDesc = "" +
 	"\x05topic\x18\x01 \x01(\tR\x05topic\x12$\n" +
 	"\x0eseed_video_ids\x18\x02 \x03(\tR\fseedVideoIds\":\n" +
 	"\x15ExpandLibraryResponse\x12!\n" +
-	"\fvideos_added\x18\x01 \x01(\x05R\vvideosAdded\"\xb9\x03\n" +
+	"\fvideos_added\x18\x01 \x01(\x05R\vvideosAdded\"P\n" +
+	"\x14RelatedVideosRequest\x12\x19\n" +
+	"\bvideo_id\x18\x01 \x01(\tR\avideoId\x12\x1d\n" +
+	"\n" +
+	"page_token\x18\x02 \x01(\tR\tpageToken\"q\n" +
+	"\x15RelatedVideosResponse\x120\n" +
+	"\x06videos\x18\x01 \x03(\v2\x18.ingest.v1.ExternalVideoR\x06videos\x12&\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"K\n" +
+	"\x17AddRelatedVideosRequest\x120\n" +
+	"\x06videos\x18\x01 \x03(\v2\x18.ingest.v1.ExternalVideoR\x06videos\"7\n" +
+	"\x18AddRelatedVideosResponse\x12\x1b\n" +
+	"\tvideo_ids\x18\x01 \x03(\tR\bvideoIds\"\xb9\x03\n" +
 	"\rExternalVideo\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x1d\n" +
@@ -4744,7 +4950,7 @@ const file_ingest_v1_ingest_proto_rawDesc = "" +
 	"\x11JOB_STATE_RUNNING\x10\x02\x12\x17\n" +
 	"\x13JOB_STATE_SUCCEEDED\x10\x03\x12\x14\n" +
 	"\x10JOB_STATE_FAILED\x10\x04\x12\x17\n" +
-	"\x13JOB_STATE_CANCELLED\x10\x052\x9c\x16\n" +
+	"\x13JOB_STATE_CANCELLED\x10\x052\xcd\x17\n" +
 	"\rIngestService\x12=\n" +
 	"\x06Search\x12\x18.ingest.v1.SearchRequest\x1a\x19.ingest.v1.SearchResponse\x12L\n" +
 	"\vEnsureVideo\x12\x1d.ingest.v1.EnsureVideoRequest\x1a\x1e.ingest.v1.EnsureVideoResponse\x12O\n" +
@@ -4768,7 +4974,9 @@ const file_ingest_v1_ingest_proto_rawDesc = "" +
 	"\n" +
 	"ClearScans\x12\x1c.ingest.v1.ClearScansRequest\x1a\x1d.ingest.v1.ClearScansResponse\x12d\n" +
 	"\x13CancelVideoDownload\x12%.ingest.v1.CancelVideoDownloadRequest\x1a&.ingest.v1.CancelVideoDownloadResponse\x12R\n" +
-	"\rExpandLibrary\x12\x1f.ingest.v1.ExpandLibraryRequest\x1a .ingest.v1.ExpandLibraryResponse\x12^\n" +
+	"\rExpandLibrary\x12\x1f.ingest.v1.ExpandLibraryRequest\x1a .ingest.v1.ExpandLibraryResponse\x12R\n" +
+	"\rRelatedVideos\x12\x1f.ingest.v1.RelatedVideosRequest\x1a .ingest.v1.RelatedVideosResponse\x12[\n" +
+	"\x10AddRelatedVideos\x12\".ingest.v1.AddRelatedVideosRequest\x1a#.ingest.v1.AddRelatedVideosResponse\x12^\n" +
 	"\x11SetAccountCookies\x12#.ingest.v1.SetAccountCookiesRequest\x1a$.ingest.v1.SetAccountCookiesResponse\x12O\n" +
 	"\fListAccounts\x12\x1e.ingest.v1.ListAccountsRequest\x1a\x1f.ingest.v1.ListAccountsResponse\x12R\n" +
 	"\rRemoveAccount\x12\x1f.ingest.v1.RemoveAccountRequest\x1a .ingest.v1.RemoveAccountResponse\x12O\n" +
@@ -4798,7 +5006,7 @@ func file_ingest_v1_ingest_proto_rawDescGZIP() []byte {
 }
 
 var file_ingest_v1_ingest_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_ingest_v1_ingest_proto_msgTypes = make([]protoimpl.MessageInfo, 78)
+var file_ingest_v1_ingest_proto_msgTypes = make([]protoimpl.MessageInfo, 82)
 var file_ingest_v1_ingest_proto_goTypes = []any{
 	(JobState)(0),                        // 0: ingest.v1.JobState
 	(*ListChannelUploadsRequest)(nil),    // 1: ingest.v1.ListChannelUploadsRequest
@@ -4832,159 +5040,169 @@ var file_ingest_v1_ingest_proto_goTypes = []any{
 	(*ScanAccountsResponse)(nil),         // 29: ingest.v1.ScanAccountsResponse
 	(*ExpandLibraryRequest)(nil),         // 30: ingest.v1.ExpandLibraryRequest
 	(*ExpandLibraryResponse)(nil),        // 31: ingest.v1.ExpandLibraryResponse
-	(*ExternalVideo)(nil),                // 32: ingest.v1.ExternalVideo
-	(*SearchRequest)(nil),                // 33: ingest.v1.SearchRequest
-	(*SearchResponse)(nil),               // 34: ingest.v1.SearchResponse
-	(*PreviewVideoRequest)(nil),          // 35: ingest.v1.PreviewVideoRequest
-	(*PreviewVideoResponse)(nil),         // 36: ingest.v1.PreviewVideoResponse
-	(*EnsureVideoRequest)(nil),           // 37: ingest.v1.EnsureVideoRequest
-	(*EnsureVideoResponse)(nil),          // 38: ingest.v1.EnsureVideoResponse
-	(*RefreshVideoMetadataRequest)(nil),  // 39: ingest.v1.RefreshVideoMetadataRequest
-	(*RefreshVideoMetadataResponse)(nil), // 40: ingest.v1.RefreshVideoMetadataResponse
-	(*VideoStoryboardRequest)(nil),       // 41: ingest.v1.VideoStoryboardRequest
-	(*VideoStoryboardResponse)(nil),      // 42: ingest.v1.VideoStoryboardResponse
-	(*BackfillTopicsRequest)(nil),        // 43: ingest.v1.BackfillTopicsRequest
-	(*GetBackfillStatusRequest)(nil),     // 44: ingest.v1.GetBackfillStatusRequest
-	(*BackfillStatus)(nil),               // 45: ingest.v1.BackfillStatus
-	(*BackfillTopicsResponse)(nil),       // 46: ingest.v1.BackfillTopicsResponse
-	(*GetBackfillStatusResponse)(nil),    // 47: ingest.v1.GetBackfillStatusResponse
-	(*RefreshRequest)(nil),               // 48: ingest.v1.RefreshRequest
-	(*RefreshResponse)(nil),              // 49: ingest.v1.RefreshResponse
-	(*GetScanStatusRequest)(nil),         // 50: ingest.v1.GetScanStatusRequest
-	(*GetScanStatusResponse)(nil),        // 51: ingest.v1.GetScanStatusResponse
-	(*ScanStatus)(nil),                   // 52: ingest.v1.ScanStatus
-	(*ResolveStreamRequest)(nil),         // 53: ingest.v1.ResolveStreamRequest
-	(*ResolveStreamResponse)(nil),        // 54: ingest.v1.ResolveStreamResponse
-	(*SubmitRequest)(nil),                // 55: ingest.v1.SubmitRequest
-	(*SubmitResponse)(nil),               // 56: ingest.v1.SubmitResponse
-	(*Job)(nil),                          // 57: ingest.v1.Job
-	(*GetJobRequest)(nil),                // 58: ingest.v1.GetJobRequest
-	(*GetJobResponse)(nil),               // 59: ingest.v1.GetJobResponse
-	(*ListJobsRequest)(nil),              // 60: ingest.v1.ListJobsRequest
-	(*ListJobsResponse)(nil),             // 61: ingest.v1.ListJobsResponse
-	(*CancelJobRequest)(nil),             // 62: ingest.v1.CancelJobRequest
-	(*CancelJobResponse)(nil),            // 63: ingest.v1.CancelJobResponse
-	(*DismissJobRequest)(nil),            // 64: ingest.v1.DismissJobRequest
-	(*DismissJobResponse)(nil),           // 65: ingest.v1.DismissJobResponse
-	(*DismissJobsRequest)(nil),           // 66: ingest.v1.DismissJobsRequest
-	(*DismissJobsResponse)(nil),          // 67: ingest.v1.DismissJobsResponse
-	(*RetryJobRequest)(nil),              // 68: ingest.v1.RetryJobRequest
-	(*RetryJobResponse)(nil),             // 69: ingest.v1.RetryJobResponse
-	(*ListScansRequest)(nil),             // 70: ingest.v1.ListScansRequest
-	(*ListScansResponse)(nil),            // 71: ingest.v1.ListScansResponse
-	(*ClearScansRequest)(nil),            // 72: ingest.v1.ClearScansRequest
-	(*ClearScansResponse)(nil),           // 73: ingest.v1.ClearScansResponse
-	(*CancelVideoDownloadRequest)(nil),   // 74: ingest.v1.CancelVideoDownloadRequest
-	(*CancelVideoDownloadResponse)(nil),  // 75: ingest.v1.CancelVideoDownloadResponse
-	(*YouTubeComment)(nil),               // 76: ingest.v1.YouTubeComment
-	(*FetchCommentsRequest)(nil),         // 77: ingest.v1.FetchCommentsRequest
-	(*FetchCommentsResponse)(nil),        // 78: ingest.v1.FetchCommentsResponse
-	(*timestamppb.Timestamp)(nil),        // 79: google.protobuf.Timestamp
+	(*RelatedVideosRequest)(nil),         // 32: ingest.v1.RelatedVideosRequest
+	(*RelatedVideosResponse)(nil),        // 33: ingest.v1.RelatedVideosResponse
+	(*AddRelatedVideosRequest)(nil),      // 34: ingest.v1.AddRelatedVideosRequest
+	(*AddRelatedVideosResponse)(nil),     // 35: ingest.v1.AddRelatedVideosResponse
+	(*ExternalVideo)(nil),                // 36: ingest.v1.ExternalVideo
+	(*SearchRequest)(nil),                // 37: ingest.v1.SearchRequest
+	(*SearchResponse)(nil),               // 38: ingest.v1.SearchResponse
+	(*PreviewVideoRequest)(nil),          // 39: ingest.v1.PreviewVideoRequest
+	(*PreviewVideoResponse)(nil),         // 40: ingest.v1.PreviewVideoResponse
+	(*EnsureVideoRequest)(nil),           // 41: ingest.v1.EnsureVideoRequest
+	(*EnsureVideoResponse)(nil),          // 42: ingest.v1.EnsureVideoResponse
+	(*RefreshVideoMetadataRequest)(nil),  // 43: ingest.v1.RefreshVideoMetadataRequest
+	(*RefreshVideoMetadataResponse)(nil), // 44: ingest.v1.RefreshVideoMetadataResponse
+	(*VideoStoryboardRequest)(nil),       // 45: ingest.v1.VideoStoryboardRequest
+	(*VideoStoryboardResponse)(nil),      // 46: ingest.v1.VideoStoryboardResponse
+	(*BackfillTopicsRequest)(nil),        // 47: ingest.v1.BackfillTopicsRequest
+	(*GetBackfillStatusRequest)(nil),     // 48: ingest.v1.GetBackfillStatusRequest
+	(*BackfillStatus)(nil),               // 49: ingest.v1.BackfillStatus
+	(*BackfillTopicsResponse)(nil),       // 50: ingest.v1.BackfillTopicsResponse
+	(*GetBackfillStatusResponse)(nil),    // 51: ingest.v1.GetBackfillStatusResponse
+	(*RefreshRequest)(nil),               // 52: ingest.v1.RefreshRequest
+	(*RefreshResponse)(nil),              // 53: ingest.v1.RefreshResponse
+	(*GetScanStatusRequest)(nil),         // 54: ingest.v1.GetScanStatusRequest
+	(*GetScanStatusResponse)(nil),        // 55: ingest.v1.GetScanStatusResponse
+	(*ScanStatus)(nil),                   // 56: ingest.v1.ScanStatus
+	(*ResolveStreamRequest)(nil),         // 57: ingest.v1.ResolveStreamRequest
+	(*ResolveStreamResponse)(nil),        // 58: ingest.v1.ResolveStreamResponse
+	(*SubmitRequest)(nil),                // 59: ingest.v1.SubmitRequest
+	(*SubmitResponse)(nil),               // 60: ingest.v1.SubmitResponse
+	(*Job)(nil),                          // 61: ingest.v1.Job
+	(*GetJobRequest)(nil),                // 62: ingest.v1.GetJobRequest
+	(*GetJobResponse)(nil),               // 63: ingest.v1.GetJobResponse
+	(*ListJobsRequest)(nil),              // 64: ingest.v1.ListJobsRequest
+	(*ListJobsResponse)(nil),             // 65: ingest.v1.ListJobsResponse
+	(*CancelJobRequest)(nil),             // 66: ingest.v1.CancelJobRequest
+	(*CancelJobResponse)(nil),            // 67: ingest.v1.CancelJobResponse
+	(*DismissJobRequest)(nil),            // 68: ingest.v1.DismissJobRequest
+	(*DismissJobResponse)(nil),           // 69: ingest.v1.DismissJobResponse
+	(*DismissJobsRequest)(nil),           // 70: ingest.v1.DismissJobsRequest
+	(*DismissJobsResponse)(nil),          // 71: ingest.v1.DismissJobsResponse
+	(*RetryJobRequest)(nil),              // 72: ingest.v1.RetryJobRequest
+	(*RetryJobResponse)(nil),             // 73: ingest.v1.RetryJobResponse
+	(*ListScansRequest)(nil),             // 74: ingest.v1.ListScansRequest
+	(*ListScansResponse)(nil),            // 75: ingest.v1.ListScansResponse
+	(*ClearScansRequest)(nil),            // 76: ingest.v1.ClearScansRequest
+	(*ClearScansResponse)(nil),           // 77: ingest.v1.ClearScansResponse
+	(*CancelVideoDownloadRequest)(nil),   // 78: ingest.v1.CancelVideoDownloadRequest
+	(*CancelVideoDownloadResponse)(nil),  // 79: ingest.v1.CancelVideoDownloadResponse
+	(*YouTubeComment)(nil),               // 80: ingest.v1.YouTubeComment
+	(*FetchCommentsRequest)(nil),         // 81: ingest.v1.FetchCommentsRequest
+	(*FetchCommentsResponse)(nil),        // 82: ingest.v1.FetchCommentsResponse
+	(*timestamppb.Timestamp)(nil),        // 83: google.protobuf.Timestamp
 }
 var file_ingest_v1_ingest_proto_depIdxs = []int32{
-	32, // 0: ingest.v1.ListChannelUploadsResponse.videos:type_name -> ingest.v1.ExternalVideo
+	36, // 0: ingest.v1.ListChannelUploadsResponse.videos:type_name -> ingest.v1.ExternalVideo
 	2,  // 1: ingest.v1.ListChannelUploadsResponse.sort_options:type_name -> ingest.v1.SortOption
 	5,  // 2: ingest.v1.ListChannelPlaylistsResponse.playlists:type_name -> ingest.v1.ChannelPlaylist
-	32, // 3: ingest.v1.ListPlaylistVideosResponse.videos:type_name -> ingest.v1.ExternalVideo
+	36, // 3: ingest.v1.ListPlaylistVideosResponse.videos:type_name -> ingest.v1.ExternalVideo
 	14, // 4: ingest.v1.ResolveLiveResponse.renditions:type_name -> ingest.v1.LiveRendition
 	22, // 5: ingest.v1.ListAccountsResponse.accounts:type_name -> ingest.v1.Account
-	79, // 6: ingest.v1.Account.added_at:type_name -> google.protobuf.Timestamp
-	79, // 7: ingest.v1.Account.last_scan_at:type_name -> google.protobuf.Timestamp
+	83, // 6: ingest.v1.Account.added_at:type_name -> google.protobuf.Timestamp
+	83, // 7: ingest.v1.Account.last_scan_at:type_name -> google.protobuf.Timestamp
 	28, // 8: ingest.v1.GetAccountScanStatusResponse.status:type_name -> ingest.v1.AccountScanStatus
-	79, // 9: ingest.v1.AccountScanStatus.started_at:type_name -> google.protobuf.Timestamp
-	79, // 10: ingest.v1.ExternalVideo.published_at:type_name -> google.protobuf.Timestamp
-	32, // 11: ingest.v1.SearchResponse.videos:type_name -> ingest.v1.ExternalVideo
-	32, // 12: ingest.v1.PreviewVideoResponse.video:type_name -> ingest.v1.ExternalVideo
-	79, // 13: ingest.v1.BackfillStatus.started_at:type_name -> google.protobuf.Timestamp
-	79, // 14: ingest.v1.BackfillStatus.finished_at:type_name -> google.protobuf.Timestamp
-	45, // 15: ingest.v1.BackfillTopicsResponse.status:type_name -> ingest.v1.BackfillStatus
-	45, // 16: ingest.v1.GetBackfillStatusResponse.status:type_name -> ingest.v1.BackfillStatus
-	52, // 17: ingest.v1.RefreshResponse.status:type_name -> ingest.v1.ScanStatus
-	52, // 18: ingest.v1.GetScanStatusResponse.status:type_name -> ingest.v1.ScanStatus
-	79, // 19: ingest.v1.ScanStatus.started_at:type_name -> google.protobuf.Timestamp
-	79, // 20: ingest.v1.ResolveStreamResponse.expires_at:type_name -> google.protobuf.Timestamp
-	57, // 21: ingest.v1.SubmitResponse.job:type_name -> ingest.v1.Job
-	0,  // 22: ingest.v1.Job.state:type_name -> ingest.v1.JobState
-	79, // 23: ingest.v1.Job.created_at:type_name -> google.protobuf.Timestamp
-	79, // 24: ingest.v1.Job.finished_at:type_name -> google.protobuf.Timestamp
-	57, // 25: ingest.v1.GetJobResponse.job:type_name -> ingest.v1.Job
-	57, // 26: ingest.v1.ListJobsResponse.jobs:type_name -> ingest.v1.Job
-	57, // 27: ingest.v1.RetryJobResponse.job:type_name -> ingest.v1.Job
-	52, // 28: ingest.v1.ListScansResponse.scans:type_name -> ingest.v1.ScanStatus
-	76, // 29: ingest.v1.FetchCommentsResponse.comments:type_name -> ingest.v1.YouTubeComment
-	33, // 30: ingest.v1.IngestService.Search:input_type -> ingest.v1.SearchRequest
-	37, // 31: ingest.v1.IngestService.EnsureVideo:input_type -> ingest.v1.EnsureVideoRequest
-	35, // 32: ingest.v1.IngestService.PreviewVideo:input_type -> ingest.v1.PreviewVideoRequest
-	39, // 33: ingest.v1.IngestService.RefreshVideoMetadata:input_type -> ingest.v1.RefreshVideoMetadataRequest
-	41, // 34: ingest.v1.IngestService.VideoStoryboard:input_type -> ingest.v1.VideoStoryboardRequest
-	48, // 35: ingest.v1.IngestService.Refresh:input_type -> ingest.v1.RefreshRequest
-	43, // 36: ingest.v1.IngestService.BackfillTopics:input_type -> ingest.v1.BackfillTopicsRequest
-	44, // 37: ingest.v1.IngestService.GetBackfillStatus:input_type -> ingest.v1.GetBackfillStatusRequest
-	50, // 38: ingest.v1.IngestService.GetScanStatus:input_type -> ingest.v1.GetScanStatusRequest
-	53, // 39: ingest.v1.IngestService.ResolveStream:input_type -> ingest.v1.ResolveStreamRequest
-	55, // 40: ingest.v1.IngestService.Submit:input_type -> ingest.v1.SubmitRequest
-	58, // 41: ingest.v1.IngestService.GetJob:input_type -> ingest.v1.GetJobRequest
-	60, // 42: ingest.v1.IngestService.ListJobs:input_type -> ingest.v1.ListJobsRequest
-	62, // 43: ingest.v1.IngestService.CancelJob:input_type -> ingest.v1.CancelJobRequest
-	64, // 44: ingest.v1.IngestService.DismissJob:input_type -> ingest.v1.DismissJobRequest
-	66, // 45: ingest.v1.IngestService.DismissJobs:input_type -> ingest.v1.DismissJobsRequest
-	68, // 46: ingest.v1.IngestService.RetryJob:input_type -> ingest.v1.RetryJobRequest
-	70, // 47: ingest.v1.IngestService.ListScans:input_type -> ingest.v1.ListScansRequest
-	72, // 48: ingest.v1.IngestService.ClearScans:input_type -> ingest.v1.ClearScansRequest
-	74, // 49: ingest.v1.IngestService.CancelVideoDownload:input_type -> ingest.v1.CancelVideoDownloadRequest
-	30, // 50: ingest.v1.IngestService.ExpandLibrary:input_type -> ingest.v1.ExpandLibraryRequest
-	18, // 51: ingest.v1.IngestService.SetAccountCookies:input_type -> ingest.v1.SetAccountCookiesRequest
-	20, // 52: ingest.v1.IngestService.ListAccounts:input_type -> ingest.v1.ListAccountsRequest
-	23, // 53: ingest.v1.IngestService.RemoveAccount:input_type -> ingest.v1.RemoveAccountRequest
-	25, // 54: ingest.v1.IngestService.ScanAccounts:input_type -> ingest.v1.ScanAccountsRequest
-	26, // 55: ingest.v1.IngestService.GetAccountScanStatus:input_type -> ingest.v1.GetAccountScanStatusRequest
-	1,  // 56: ingest.v1.IngestService.ListChannelUploads:input_type -> ingest.v1.ListChannelUploadsRequest
-	4,  // 57: ingest.v1.IngestService.ListChannelPlaylists:input_type -> ingest.v1.ListChannelPlaylistsRequest
-	7,  // 58: ingest.v1.IngestService.ListPlaylistVideos:input_type -> ingest.v1.ListPlaylistVideosRequest
-	16, // 59: ingest.v1.IngestService.ResolveChannel:input_type -> ingest.v1.ResolveChannelRequest
-	9,  // 60: ingest.v1.IngestService.FetchSubtitles:input_type -> ingest.v1.FetchSubtitlesRequest
-	11, // 61: ingest.v1.IngestService.SpokenLanguage:input_type -> ingest.v1.SpokenLanguageRequest
-	13, // 62: ingest.v1.IngestService.ResolveLive:input_type -> ingest.v1.ResolveLiveRequest
-	77, // 63: ingest.v1.IngestService.FetchComments:input_type -> ingest.v1.FetchCommentsRequest
-	34, // 64: ingest.v1.IngestService.Search:output_type -> ingest.v1.SearchResponse
-	38, // 65: ingest.v1.IngestService.EnsureVideo:output_type -> ingest.v1.EnsureVideoResponse
-	36, // 66: ingest.v1.IngestService.PreviewVideo:output_type -> ingest.v1.PreviewVideoResponse
-	40, // 67: ingest.v1.IngestService.RefreshVideoMetadata:output_type -> ingest.v1.RefreshVideoMetadataResponse
-	42, // 68: ingest.v1.IngestService.VideoStoryboard:output_type -> ingest.v1.VideoStoryboardResponse
-	49, // 69: ingest.v1.IngestService.Refresh:output_type -> ingest.v1.RefreshResponse
-	46, // 70: ingest.v1.IngestService.BackfillTopics:output_type -> ingest.v1.BackfillTopicsResponse
-	47, // 71: ingest.v1.IngestService.GetBackfillStatus:output_type -> ingest.v1.GetBackfillStatusResponse
-	51, // 72: ingest.v1.IngestService.GetScanStatus:output_type -> ingest.v1.GetScanStatusResponse
-	54, // 73: ingest.v1.IngestService.ResolveStream:output_type -> ingest.v1.ResolveStreamResponse
-	56, // 74: ingest.v1.IngestService.Submit:output_type -> ingest.v1.SubmitResponse
-	59, // 75: ingest.v1.IngestService.GetJob:output_type -> ingest.v1.GetJobResponse
-	61, // 76: ingest.v1.IngestService.ListJobs:output_type -> ingest.v1.ListJobsResponse
-	63, // 77: ingest.v1.IngestService.CancelJob:output_type -> ingest.v1.CancelJobResponse
-	65, // 78: ingest.v1.IngestService.DismissJob:output_type -> ingest.v1.DismissJobResponse
-	67, // 79: ingest.v1.IngestService.DismissJobs:output_type -> ingest.v1.DismissJobsResponse
-	69, // 80: ingest.v1.IngestService.RetryJob:output_type -> ingest.v1.RetryJobResponse
-	71, // 81: ingest.v1.IngestService.ListScans:output_type -> ingest.v1.ListScansResponse
-	73, // 82: ingest.v1.IngestService.ClearScans:output_type -> ingest.v1.ClearScansResponse
-	75, // 83: ingest.v1.IngestService.CancelVideoDownload:output_type -> ingest.v1.CancelVideoDownloadResponse
-	31, // 84: ingest.v1.IngestService.ExpandLibrary:output_type -> ingest.v1.ExpandLibraryResponse
-	19, // 85: ingest.v1.IngestService.SetAccountCookies:output_type -> ingest.v1.SetAccountCookiesResponse
-	21, // 86: ingest.v1.IngestService.ListAccounts:output_type -> ingest.v1.ListAccountsResponse
-	24, // 87: ingest.v1.IngestService.RemoveAccount:output_type -> ingest.v1.RemoveAccountResponse
-	29, // 88: ingest.v1.IngestService.ScanAccounts:output_type -> ingest.v1.ScanAccountsResponse
-	27, // 89: ingest.v1.IngestService.GetAccountScanStatus:output_type -> ingest.v1.GetAccountScanStatusResponse
-	3,  // 90: ingest.v1.IngestService.ListChannelUploads:output_type -> ingest.v1.ListChannelUploadsResponse
-	6,  // 91: ingest.v1.IngestService.ListChannelPlaylists:output_type -> ingest.v1.ListChannelPlaylistsResponse
-	8,  // 92: ingest.v1.IngestService.ListPlaylistVideos:output_type -> ingest.v1.ListPlaylistVideosResponse
-	17, // 93: ingest.v1.IngestService.ResolveChannel:output_type -> ingest.v1.ResolveChannelResponse
-	10, // 94: ingest.v1.IngestService.FetchSubtitles:output_type -> ingest.v1.FetchSubtitlesResponse
-	12, // 95: ingest.v1.IngestService.SpokenLanguage:output_type -> ingest.v1.SpokenLanguageResponse
-	15, // 96: ingest.v1.IngestService.ResolveLive:output_type -> ingest.v1.ResolveLiveResponse
-	78, // 97: ingest.v1.IngestService.FetchComments:output_type -> ingest.v1.FetchCommentsResponse
-	64, // [64:98] is the sub-list for method output_type
-	30, // [30:64] is the sub-list for method input_type
-	30, // [30:30] is the sub-list for extension type_name
-	30, // [30:30] is the sub-list for extension extendee
-	0,  // [0:30] is the sub-list for field type_name
+	83, // 9: ingest.v1.AccountScanStatus.started_at:type_name -> google.protobuf.Timestamp
+	36, // 10: ingest.v1.RelatedVideosResponse.videos:type_name -> ingest.v1.ExternalVideo
+	36, // 11: ingest.v1.AddRelatedVideosRequest.videos:type_name -> ingest.v1.ExternalVideo
+	83, // 12: ingest.v1.ExternalVideo.published_at:type_name -> google.protobuf.Timestamp
+	36, // 13: ingest.v1.SearchResponse.videos:type_name -> ingest.v1.ExternalVideo
+	36, // 14: ingest.v1.PreviewVideoResponse.video:type_name -> ingest.v1.ExternalVideo
+	83, // 15: ingest.v1.BackfillStatus.started_at:type_name -> google.protobuf.Timestamp
+	83, // 16: ingest.v1.BackfillStatus.finished_at:type_name -> google.protobuf.Timestamp
+	49, // 17: ingest.v1.BackfillTopicsResponse.status:type_name -> ingest.v1.BackfillStatus
+	49, // 18: ingest.v1.GetBackfillStatusResponse.status:type_name -> ingest.v1.BackfillStatus
+	56, // 19: ingest.v1.RefreshResponse.status:type_name -> ingest.v1.ScanStatus
+	56, // 20: ingest.v1.GetScanStatusResponse.status:type_name -> ingest.v1.ScanStatus
+	83, // 21: ingest.v1.ScanStatus.started_at:type_name -> google.protobuf.Timestamp
+	83, // 22: ingest.v1.ResolveStreamResponse.expires_at:type_name -> google.protobuf.Timestamp
+	61, // 23: ingest.v1.SubmitResponse.job:type_name -> ingest.v1.Job
+	0,  // 24: ingest.v1.Job.state:type_name -> ingest.v1.JobState
+	83, // 25: ingest.v1.Job.created_at:type_name -> google.protobuf.Timestamp
+	83, // 26: ingest.v1.Job.finished_at:type_name -> google.protobuf.Timestamp
+	61, // 27: ingest.v1.GetJobResponse.job:type_name -> ingest.v1.Job
+	61, // 28: ingest.v1.ListJobsResponse.jobs:type_name -> ingest.v1.Job
+	61, // 29: ingest.v1.RetryJobResponse.job:type_name -> ingest.v1.Job
+	56, // 30: ingest.v1.ListScansResponse.scans:type_name -> ingest.v1.ScanStatus
+	80, // 31: ingest.v1.FetchCommentsResponse.comments:type_name -> ingest.v1.YouTubeComment
+	37, // 32: ingest.v1.IngestService.Search:input_type -> ingest.v1.SearchRequest
+	41, // 33: ingest.v1.IngestService.EnsureVideo:input_type -> ingest.v1.EnsureVideoRequest
+	39, // 34: ingest.v1.IngestService.PreviewVideo:input_type -> ingest.v1.PreviewVideoRequest
+	43, // 35: ingest.v1.IngestService.RefreshVideoMetadata:input_type -> ingest.v1.RefreshVideoMetadataRequest
+	45, // 36: ingest.v1.IngestService.VideoStoryboard:input_type -> ingest.v1.VideoStoryboardRequest
+	52, // 37: ingest.v1.IngestService.Refresh:input_type -> ingest.v1.RefreshRequest
+	47, // 38: ingest.v1.IngestService.BackfillTopics:input_type -> ingest.v1.BackfillTopicsRequest
+	48, // 39: ingest.v1.IngestService.GetBackfillStatus:input_type -> ingest.v1.GetBackfillStatusRequest
+	54, // 40: ingest.v1.IngestService.GetScanStatus:input_type -> ingest.v1.GetScanStatusRequest
+	57, // 41: ingest.v1.IngestService.ResolveStream:input_type -> ingest.v1.ResolveStreamRequest
+	59, // 42: ingest.v1.IngestService.Submit:input_type -> ingest.v1.SubmitRequest
+	62, // 43: ingest.v1.IngestService.GetJob:input_type -> ingest.v1.GetJobRequest
+	64, // 44: ingest.v1.IngestService.ListJobs:input_type -> ingest.v1.ListJobsRequest
+	66, // 45: ingest.v1.IngestService.CancelJob:input_type -> ingest.v1.CancelJobRequest
+	68, // 46: ingest.v1.IngestService.DismissJob:input_type -> ingest.v1.DismissJobRequest
+	70, // 47: ingest.v1.IngestService.DismissJobs:input_type -> ingest.v1.DismissJobsRequest
+	72, // 48: ingest.v1.IngestService.RetryJob:input_type -> ingest.v1.RetryJobRequest
+	74, // 49: ingest.v1.IngestService.ListScans:input_type -> ingest.v1.ListScansRequest
+	76, // 50: ingest.v1.IngestService.ClearScans:input_type -> ingest.v1.ClearScansRequest
+	78, // 51: ingest.v1.IngestService.CancelVideoDownload:input_type -> ingest.v1.CancelVideoDownloadRequest
+	30, // 52: ingest.v1.IngestService.ExpandLibrary:input_type -> ingest.v1.ExpandLibraryRequest
+	32, // 53: ingest.v1.IngestService.RelatedVideos:input_type -> ingest.v1.RelatedVideosRequest
+	34, // 54: ingest.v1.IngestService.AddRelatedVideos:input_type -> ingest.v1.AddRelatedVideosRequest
+	18, // 55: ingest.v1.IngestService.SetAccountCookies:input_type -> ingest.v1.SetAccountCookiesRequest
+	20, // 56: ingest.v1.IngestService.ListAccounts:input_type -> ingest.v1.ListAccountsRequest
+	23, // 57: ingest.v1.IngestService.RemoveAccount:input_type -> ingest.v1.RemoveAccountRequest
+	25, // 58: ingest.v1.IngestService.ScanAccounts:input_type -> ingest.v1.ScanAccountsRequest
+	26, // 59: ingest.v1.IngestService.GetAccountScanStatus:input_type -> ingest.v1.GetAccountScanStatusRequest
+	1,  // 60: ingest.v1.IngestService.ListChannelUploads:input_type -> ingest.v1.ListChannelUploadsRequest
+	4,  // 61: ingest.v1.IngestService.ListChannelPlaylists:input_type -> ingest.v1.ListChannelPlaylistsRequest
+	7,  // 62: ingest.v1.IngestService.ListPlaylistVideos:input_type -> ingest.v1.ListPlaylistVideosRequest
+	16, // 63: ingest.v1.IngestService.ResolveChannel:input_type -> ingest.v1.ResolveChannelRequest
+	9,  // 64: ingest.v1.IngestService.FetchSubtitles:input_type -> ingest.v1.FetchSubtitlesRequest
+	11, // 65: ingest.v1.IngestService.SpokenLanguage:input_type -> ingest.v1.SpokenLanguageRequest
+	13, // 66: ingest.v1.IngestService.ResolveLive:input_type -> ingest.v1.ResolveLiveRequest
+	81, // 67: ingest.v1.IngestService.FetchComments:input_type -> ingest.v1.FetchCommentsRequest
+	38, // 68: ingest.v1.IngestService.Search:output_type -> ingest.v1.SearchResponse
+	42, // 69: ingest.v1.IngestService.EnsureVideo:output_type -> ingest.v1.EnsureVideoResponse
+	40, // 70: ingest.v1.IngestService.PreviewVideo:output_type -> ingest.v1.PreviewVideoResponse
+	44, // 71: ingest.v1.IngestService.RefreshVideoMetadata:output_type -> ingest.v1.RefreshVideoMetadataResponse
+	46, // 72: ingest.v1.IngestService.VideoStoryboard:output_type -> ingest.v1.VideoStoryboardResponse
+	53, // 73: ingest.v1.IngestService.Refresh:output_type -> ingest.v1.RefreshResponse
+	50, // 74: ingest.v1.IngestService.BackfillTopics:output_type -> ingest.v1.BackfillTopicsResponse
+	51, // 75: ingest.v1.IngestService.GetBackfillStatus:output_type -> ingest.v1.GetBackfillStatusResponse
+	55, // 76: ingest.v1.IngestService.GetScanStatus:output_type -> ingest.v1.GetScanStatusResponse
+	58, // 77: ingest.v1.IngestService.ResolveStream:output_type -> ingest.v1.ResolveStreamResponse
+	60, // 78: ingest.v1.IngestService.Submit:output_type -> ingest.v1.SubmitResponse
+	63, // 79: ingest.v1.IngestService.GetJob:output_type -> ingest.v1.GetJobResponse
+	65, // 80: ingest.v1.IngestService.ListJobs:output_type -> ingest.v1.ListJobsResponse
+	67, // 81: ingest.v1.IngestService.CancelJob:output_type -> ingest.v1.CancelJobResponse
+	69, // 82: ingest.v1.IngestService.DismissJob:output_type -> ingest.v1.DismissJobResponse
+	71, // 83: ingest.v1.IngestService.DismissJobs:output_type -> ingest.v1.DismissJobsResponse
+	73, // 84: ingest.v1.IngestService.RetryJob:output_type -> ingest.v1.RetryJobResponse
+	75, // 85: ingest.v1.IngestService.ListScans:output_type -> ingest.v1.ListScansResponse
+	77, // 86: ingest.v1.IngestService.ClearScans:output_type -> ingest.v1.ClearScansResponse
+	79, // 87: ingest.v1.IngestService.CancelVideoDownload:output_type -> ingest.v1.CancelVideoDownloadResponse
+	31, // 88: ingest.v1.IngestService.ExpandLibrary:output_type -> ingest.v1.ExpandLibraryResponse
+	33, // 89: ingest.v1.IngestService.RelatedVideos:output_type -> ingest.v1.RelatedVideosResponse
+	35, // 90: ingest.v1.IngestService.AddRelatedVideos:output_type -> ingest.v1.AddRelatedVideosResponse
+	19, // 91: ingest.v1.IngestService.SetAccountCookies:output_type -> ingest.v1.SetAccountCookiesResponse
+	21, // 92: ingest.v1.IngestService.ListAccounts:output_type -> ingest.v1.ListAccountsResponse
+	24, // 93: ingest.v1.IngestService.RemoveAccount:output_type -> ingest.v1.RemoveAccountResponse
+	29, // 94: ingest.v1.IngestService.ScanAccounts:output_type -> ingest.v1.ScanAccountsResponse
+	27, // 95: ingest.v1.IngestService.GetAccountScanStatus:output_type -> ingest.v1.GetAccountScanStatusResponse
+	3,  // 96: ingest.v1.IngestService.ListChannelUploads:output_type -> ingest.v1.ListChannelUploadsResponse
+	6,  // 97: ingest.v1.IngestService.ListChannelPlaylists:output_type -> ingest.v1.ListChannelPlaylistsResponse
+	8,  // 98: ingest.v1.IngestService.ListPlaylistVideos:output_type -> ingest.v1.ListPlaylistVideosResponse
+	17, // 99: ingest.v1.IngestService.ResolveChannel:output_type -> ingest.v1.ResolveChannelResponse
+	10, // 100: ingest.v1.IngestService.FetchSubtitles:output_type -> ingest.v1.FetchSubtitlesResponse
+	12, // 101: ingest.v1.IngestService.SpokenLanguage:output_type -> ingest.v1.SpokenLanguageResponse
+	15, // 102: ingest.v1.IngestService.ResolveLive:output_type -> ingest.v1.ResolveLiveResponse
+	82, // 103: ingest.v1.IngestService.FetchComments:output_type -> ingest.v1.FetchCommentsResponse
+	68, // [68:104] is the sub-list for method output_type
+	32, // [32:68] is the sub-list for method input_type
+	32, // [32:32] is the sub-list for extension type_name
+	32, // [32:32] is the sub-list for extension extendee
+	0,  // [0:32] is the sub-list for field type_name
 }
 
 func init() { file_ingest_v1_ingest_proto_init() }
@@ -4992,14 +5210,14 @@ func file_ingest_v1_ingest_proto_init() {
 	if File_ingest_v1_ingest_proto != nil {
 		return
 	}
-	file_ingest_v1_ingest_proto_msgTypes[75].OneofWrappers = []any{}
+	file_ingest_v1_ingest_proto_msgTypes[79].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_ingest_v1_ingest_proto_rawDesc), len(file_ingest_v1_ingest_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   78,
+			NumMessages:   82,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

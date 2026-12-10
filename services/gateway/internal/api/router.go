@@ -108,6 +108,8 @@ type Gateway struct {
 	audioCuts    singleflight.Group
 	// YouTube's music charts, kept under configDir; see charts.go.
 	charts *chartStore
+	// Pages of YouTube's watch-next panel, and the rows they held; see up_next.go.
+	related *relatedCache
 }
 
 func NewGateway(
@@ -140,6 +142,7 @@ func NewGateway(
 		mediaRoot:       mediaRoot,
 		configDir:       configDir,
 		charts:          newChartStore(configDir),
+		related:         newRelatedCache(time.Now),
 		skipLocalTier:   skipLocal,
 		narration:       newNarrationRegistry(),
 		coldTranslate:   newColdRegistry(),
@@ -512,7 +515,9 @@ func (g *Gateway) expandLibrary(topic string, seedVideoIDs []string) {
 	g.logger.Info("library expanded", "topic", topic, "added", resp.Msg.GetVideosAdded())
 }
 
-func (g *Gateway) handleUpNext(w http.ResponseWriter, r *http.Request) {
+// upNextFromLibrary is the ranker's answer: a channel's own list, and the
+// fallback when YouTube's panel says nothing. See up_next.go.
+func (g *Gateway) upNextFromLibrary(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	userID := g.userID(r)
 
