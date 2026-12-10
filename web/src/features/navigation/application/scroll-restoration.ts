@@ -40,6 +40,7 @@ const TAB_ROOTS = new Set([
   '/watch-later',
   '/playlists',
   '/history',
+  '/charts',
   '/settings',
 ])
 

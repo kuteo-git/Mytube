@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 
 import {
+  chartQueueSearch,
   playlistQueueSearch,
   useQueue,
   watchLaterQueueSearch,
@@ -65,6 +66,27 @@ vi.mock('@/features/catalog/infrastructure/catalogRepository', () => ({
     listChannelVideos: vi.fn(async () => ({ videos: [] })),
     getChannel: vi.fn(async () => ({ channel: {}, videoCount: 0 })),
     listTopPlayed: vi.fn(async () => []),
+    getChart: vi.fn(async (chart: string, region: string) => ({
+      chart,
+      region,
+      title: 'Top 100 Songs Vietnam',
+      checkedAt: '2026-12-10T04:19:32Z',
+      hasPrevious: false,
+      entries: ['a', 'b', 'c'].map((id, i) => ({
+        rank: i + 1,
+        previousRank: 0,
+        video: {
+          id,
+          title: `Song ${id}`,
+          channelName: 'Artist',
+          durationSeconds: 200,
+          viewCount: 0,
+          thumbnailUrl: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
+          sourceUrl: `https://www.youtube.com/watch?v=${id}`,
+          inLibrary: false,
+        },
+      })),
+    })),
   },
 }))
 
@@ -102,6 +124,36 @@ describe('playing through a playlist', () => {
     const { result } = renderQueue(playlistQueueSearch('pl_1'), 'c')
     await waitFor(() => expect(result.current.items).toHaveLength(3))
     expect(result.current.next).toBeUndefined()
+  })
+})
+
+// A chart is played through in rank order, as the phone does with its rest of
+// the chart as up next.
+describe('playing through a chart', () => {
+  it('makes the next rank the next video and keeps the chart in the link', async () => {
+    const { result } = renderQueue(chartQueueSearch('top-songs', 'vn'), 'b')
+
+    await waitFor(() => expect(result.current.items).toHaveLength(3))
+    expect(result.current.currentIndex).toBe(1)
+    expect(result.current.next?.id).toBe('c')
+    expect(result.current.search).toBe('?list=chart%3Atop-songs%3Avn')
+  })
+
+  it('names the chart and its country in the reader\'s language', async () => {
+    const { result } = renderQueue(chartQueueSearch('top-songs', 'vn'), 'a')
+    await waitFor(() => expect(result.current.label).toBe('Top songs · Vietnam'))
+  })
+
+  it('is no queue at all for a chart the gateway does not have', async () => {
+    const { result } = renderQueue('?list=chart%3Atop-artists%3Avn', 'a')
+    expect(result.current.items).toHaveLength(0)
+    expect(result.current.label).toBe('')
+  })
+
+  it('is no queue at all for a country the gateway does not have', async () => {
+    const { result } = renderQueue('?list=chart%3Atop-songs%3Aus', 'a')
+    expect(result.current.items).toHaveLength(0)
+    expect(result.current.label).toBe('')
   })
 })
 

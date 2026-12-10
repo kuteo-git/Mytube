@@ -12,6 +12,7 @@ import {
   ListVideo,
   Settings,
   Tag,
+  TrendingUp,
 } from 'lucide-react'
 import type { ComponentType, ReactNode } from 'react'
 import {} from 'react-router-dom'
@@ -61,6 +62,7 @@ const PRIMARY: Item[] = [
   { icon: Home, label: 'nav.home', to: '/' },
   { icon: Bookmark, label: 'nav.saved', to: '/saved' },
   { icon: History, label: 'nav.history', to: '/history' },
+  { icon: TrendingUp, label: 'nav.charts', to: '/charts' },
   { icon: Settings, label: 'nav.settings', to: '/settings' },
 ]
 

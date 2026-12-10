@@ -1,4 +1,5 @@
 import type { Storyboard } from '@/features/watch/domain/storyboard'
+import type { Chart, ChartKind, ChartRegion } from '@/features/catalog/domain/chart'
 import { apiFetch } from '@/shared/api/http'
 import type {
   Channel,
@@ -60,6 +61,8 @@ export interface CatalogRepository {
    */
   resolveChannel(query: string): Promise<string | null>
   ensureExternal(sourceUrl: string): Promise<string>
+  /** One of YouTube's music charts, as the gateway last confirmed it. */
+  getChart(chart: ChartKind, region: ChartRegion): Promise<Chart>
   getStorage(): Promise<StorageUsage>
   /** Videos the viewer has pinned as worth keeping. */
   listPinned(pageToken?: string): Promise<Feed>
@@ -464,6 +467,10 @@ export const httpCatalogRepository: CatalogRepository = {
       body: JSON.stringify({ url: sourceUrl }),
     })
     return videoId
+  },
+
+  getChart(chart, region) {
+    return request<Chart>(`/charts/${chart}${query({ region })}`)
   },
 
   getStorage() {

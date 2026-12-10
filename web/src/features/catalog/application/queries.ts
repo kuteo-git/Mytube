@@ -1,4 +1,5 @@
 import { useProfileScope } from '@/features/identity/application/use-profile-scope'
+import type { ChartKind, ChartRegion } from '@/features/catalog/domain/chart'
 import { useCallback, useEffect, useRef } from 'react'
 import {
   useInfiniteQuery,
@@ -119,6 +120,19 @@ export function useDiscover(query: string, limit: number) {
 export function useOpenExternal() {
   return useMutation({
     mutationFn: (sourceUrl: string) => repo.ensureExternal(sourceUrl),
+  })
+}
+
+/**
+ * One chart. Kept fresh for as long as the gateway keeps its own copy: it asks
+ * YouTube again only after six hours, so asking it sooner returns the same rows.
+ */
+export function useChart(chart: ChartKind, region: ChartRegion, enabled = true) {
+  return useQuery({
+    queryKey: ['chart', chart, region],
+    queryFn: () => repo.getChart(chart, region),
+    enabled,
+    staleTime: 10 * 60_000,
   })
 }
 

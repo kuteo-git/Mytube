@@ -148,6 +148,7 @@ describe('Sidebar links', () => {
       '/',
       '/saved',
       '/history',
+      '/charts',
       '/settings',
       '/account',
       '/watch-later',

@@ -1,5 +1,6 @@
 import { Navigate, Route } from 'react-router-dom'
 import { ChannelPage } from '@/pages/ChannelPage'
+import { ChartsPage } from '@/pages/ChartsPage'
 import { HistoryPage } from '@/pages/HistoryPage'
 import { HomePage } from '@/pages/HomePage'
 import { SavedPage } from '@/pages/SavedPage'
@@ -43,6 +44,7 @@ export const pageRoutes = (
     <Route path="/results" element={<SearchResultsPage />} />
     <Route path="/activity" element={<Navigate to="/settings/activity" replace />} />
     <Route path="/history" element={<HistoryPage />} />
+    <Route path="/charts" element={<ChartsPage />} />
     <Route path="/saved" element={<SavedPage />} />
     <Route path="/watch-later" element={<WatchLaterPage />} />
     <Route path="/playlists" element={<PlaylistsPage />} />

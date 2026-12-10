@@ -2045,3 +2045,18 @@ for YouTube's music charts. The gateway answers them; nothing below it changed.
 - Every test was proven to fail against a seeded fault first. Measured on a
   second gateway at `:8190`: all six charts 200, a cold read about 2 s, a kept
   one 10 ms.
+
+### The web's `/charts`
+
+- **Laid out as the phone's page**: the three charts as tabs, the country as one
+  button on their row, rows ranked with how far each moved (`rankMove` in
+  `features/catalog/domain/chart.ts`, the phone's rule). Reached from the
+  sidebar, and on a phone from the Settings menu beside Saved.
+- **The country is remembered per browser** (`mytube:chart-region`), Vietnam
+  first, as the phone remembers it per device.
+- **A row opens as a chart, not alone**: `?list=chart:<chart>:<region>` joins
+  the queue kinds in `queue.ts`, so next is the next rank and the rail reads
+  "Top songs · Global". A `list` naming a chart or country the gateway lacks is
+  no queue at all. The row is written to the catalogue first
+  (`useOpenExternal`), whose id for a YouTube video is the video's own, which is
+  what lets the queue find it.

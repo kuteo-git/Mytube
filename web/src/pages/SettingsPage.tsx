@@ -11,6 +11,7 @@ import {
   Languages,
   LayoutGrid,
   ListVideo,
+  TrendingUp,
   KeyRound,
   SlidersHorizontal,
   Trash2,
@@ -93,7 +94,10 @@ export function SettingsPage() {
 // Keys, not words. These are module constants and cannot call a hook, so text
 // baked in here would never change language — the same rule the sidebar's
 // arrays follow, for the same reason.
-const PHONE_LIBRARY: MenuItem[] = [{ to: '/saved', icon: Bookmark, label: 'nav.saved' }]
+const PHONE_LIBRARY: MenuItem[] = [
+  { to: '/saved', icon: Bookmark, label: 'nav.saved' },
+  { to: '/charts', icon: TrendingUp, label: 'nav.charts' },
+]
 
 /**
  * Everything belonging to this account, in the order the desktop rail uses.

@@ -98,6 +98,8 @@ describe('Settings on a phone', () => {
     const hrefs = screen.getAllByRole('link').map((a) => a.getAttribute('href'))
     expect(hrefs).toEqual([
       '/saved',
+      // YouTube's charts: in the sidebar on a desktop, and nowhere else here.
+      '/charts',
       // Everything belonging to this account, in one group and in the order
       // the desktop rail uses. The profile leads it: it decides whose every
       // other setting here is. A phone has no sidebar and the bottom bar is

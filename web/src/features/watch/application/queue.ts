@@ -2,12 +2,20 @@ import { useEffect, useMemo } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import {
   useChannel,
+  useChart,
   useChannelVideos,
   usePlaylist,
   useTopPlayed,
   useWatchLater,
 } from '@/features/catalog/application/queries'
 import type { Video } from '@/features/catalog/domain/video'
+import {
+  CHART_KINDS,
+  CHART_REGIONS,
+  type ChartKind,
+  type ChartRegion,
+} from '@/features/catalog/domain/chart'
+import { CHART_LABEL, REGION_LABEL } from '@/features/catalog/application/chart-labels'
 import { mediaURL } from '@/shared/lib/media'
 import { useTranslation } from 'react-i18next'
 
@@ -38,6 +46,7 @@ function fromCatalogVideo(v: Video): QueueItem {
  *   ?list=top-played                         the most-watched collection
  *   ?list=playlist:<playlistId>              a playlist, in the playlist's order
  *   ?list=watch-later                        the member's Watch later
+ *   ?list=chart:<chart>:<region>             one of YouTube's charts, in rank order
  *
  * The last two are what makes a playlist a playlist rather than a page of
  * links: opening one of its videos and pressing next has to stay inside the
@@ -47,6 +56,7 @@ export const CHANNEL_LIST_PREFIX = 'channel:'
 export const TOP_PLAYED_LIST = 'top-played'
 export const PLAYLIST_LIST_PREFIX = 'playlist:'
 export const WATCH_LATER_LIST = 'watch-later'
+export const CHART_LIST_PREFIX = 'chart:'
 
 /** Videos left to play before the next page of a channel is pulled in. */
 const QUEUE_PREFETCH_MARGIN = 3
@@ -104,6 +114,19 @@ export function watchLaterQueueSearch(): string {
   return `?list=${WATCH_LATER_LIST}`
 }
 
+export function chartQueueSearch(chart: ChartKind, region: ChartRegion): string {
+  return `?${new URLSearchParams({ list: `${CHART_LIST_PREFIX}${chart}:${region}` }).toString()}`
+}
+
+/** The chart a `list` value names, or undefined when it names none the gateway has. */
+function chartOf(list: string): { chart: ChartKind; region: ChartRegion } | undefined {
+  if (!list.startsWith(CHART_LIST_PREFIX)) return undefined
+  const [chart, region] = list.slice(CHART_LIST_PREFIX.length).split(':')
+  const kind = CHART_KINDS.find((k) => k === chart)
+  const where = CHART_REGIONS.find((r) => r === region)
+  return kind && where ? { chart: kind, region: where } : undefined
+}
+
 export function useQueue(currentVideoId: string | undefined): Queue {
   const { t } = useTranslation()
   const [params] = useSearchParams()
@@ -116,6 +139,7 @@ export function useQueue(currentVideoId: string | undefined): Queue {
   const playlistId = list.startsWith(PLAYLIST_LIST_PREFIX)
     ? list.slice(PLAYLIST_LIST_PREFIX.length)
     : ''
+  const chart = useMemo(() => chartOf(list), [list])
 
   // Both hooks are called unconditionally — hooks must be — but each is
   // disabled unless its kind of list is the one in the URL, so only the
@@ -132,6 +156,8 @@ export function useQueue(currentVideoId: string | undefined): Queue {
   // channel queue already has.
   const playlistQuery = usePlaylist(playlistId)
   const watchLaterQuery = useWatchLater(list === WATCH_LATER_LIST)
+  // Shares its cache key with the charts page, so opening a row costs nothing.
+  const chartQuery = useChart(chart?.chart ?? 'top-videos', chart?.region ?? 'vn', Boolean(chart))
   // The playlist's own name, which arrives with its first page.
   const playlistTitle = playlistQuery.data?.pages[0]?.playlist.title ?? ''
 
@@ -155,6 +181,15 @@ export function useQueue(currentVideoId: string | undefined): Queue {
     } else if (list === WATCH_LATER_LIST) {
       items =
         watchLaterQuery.data?.pages.flatMap((page) => page.videos.map(fromCatalogVideo)) ?? []
+    } else if (chart) {
+      items = (chartQuery.data?.entries ?? []).map(({ video: v }) => ({
+        id: v.id,
+        title: v.title,
+        channelName: v.channelName,
+        thumbnailUrl: v.thumbnailUrl,
+        durationSeconds: v.durationSeconds,
+        publishedAt: v.publishedAt ?? '',
+      }))
     } else if (list === TOP_PLAYED_LIST) {
       items = (topPlayedQuery.data ?? []).map((v) => ({
         id: v.id,
@@ -180,6 +215,12 @@ export function useQueue(currentVideoId: string | undefined): Queue {
     else if (playlistId) label = playlistTitle
     else if (list === WATCH_LATER_LIST) label = t('queue.watchLater')
     else if (list === TOP_PLAYED_LIST) label = t('queue.topPlayed')
+    else if (chart) {
+      label = t('charts.queueLabel', {
+        chart: t(CHART_LABEL[chart.chart]),
+        region: t(REGION_LABEL[chart.region]),
+      })
+    }
 
     return { items, currentIndex, next, search, label }
   }, [
@@ -192,6 +233,8 @@ export function useQueue(currentVideoId: string | undefined): Queue {
     sort,
     currentVideoId,
     channelQuery.data,
+    chart,
+    chartQuery.data,
     topPlayedQuery.data,
     playlistQuery.data,
     watchLaterQuery.data,

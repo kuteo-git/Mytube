@@ -79,6 +79,8 @@ describe('the dictionaries', () => {
       'proxySettings.url',
       // "ms" is the SI symbol. It is the same in both, as "GB" and "%" are.
       'more.milliseconds',
+      // Only a separator between two words that are themselves translated.
+      'charts.queueLabel',
     ])
 
     const untranslated = paths(en).filter(

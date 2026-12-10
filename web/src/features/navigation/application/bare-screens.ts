@@ -40,6 +40,7 @@ import { SETTINGS_SECTIONS } from '@/features/settings/application/settings-sect
 const TITLES: Array<[test: (path: string) => boolean, title: string | null]> = [
   [(p) => p.startsWith('/channel/'), null],
   [(p) => p === '/saved', 'nav.saved'],
+  [(p) => p === '/charts', 'nav.charts'],
   // A playlist names itself, like a channel, so the shell draws no bar for it
   // and the page draws its own — see the note above on null.
   [(p) => p.startsWith('/playlist/'), null],

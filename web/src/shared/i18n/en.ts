@@ -51,6 +51,25 @@ export const en = {
     homeFeed: 'Home feed',
     topics: 'Topics',
     profile: 'Profile',
+    charts: 'Charts',
+  },
+
+  charts: {
+    topVideos: 'Top videos',
+    daily: 'Daily',
+    topSongs: 'Top songs',
+    vn: 'Vietnam',
+    global: 'Global',
+    /** The region button's label for a screen reader: it names what pressing it does. */
+    switchRegion: 'Show {{region}}',
+    playAll: 'Play all',
+    updated: 'Updated {{ago}}',
+    new: 'NEW',
+    up: 'Up {{places}}',
+    down: 'Down {{places}}',
+    same: 'No change',
+    queueLabel: '{{chart}} · {{region}}',
+    couldNotLoad: 'This chart could not be loaded.',
   },
 
   playlists: {

@@ -62,6 +62,24 @@ export const vi: Dictionary = {
     homeFeed: 'Trang chủ',
     topics: 'Chủ đề',
     profile: 'Hồ sơ',
+    charts: 'Bảng xếp hạng',
+  },
+
+  charts: {
+    topVideos: 'Top MV',
+    daily: 'Hằng ngày',
+    topSongs: 'Top bài hát',
+    vn: 'Việt Nam',
+    global: 'Toàn cầu',
+    switchRegion: 'Xem {{region}}',
+    playAll: 'Phát tất cả',
+    updated: 'Cập nhật {{ago}}',
+    new: 'MỚI',
+    up: 'Lên {{places}} hạng',
+    down: 'Xuống {{places}} hạng',
+    same: 'Giữ hạng',
+    queueLabel: '{{chart}} · {{region}}',
+    couldNotLoad: 'Không tải được bảng này.',
   },
 
   playlists: {
