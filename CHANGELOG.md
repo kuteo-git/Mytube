@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.1.19 — 2026-12-10
+
+**Up next is YouTube's own panel.** The library's ranker could only suggest
+what the household already had, and answered a drama's first episode with
+whatever had been half watched. `GET /api/videos/{id}/up-next` now reads
+YouTube's watch-next panel, signed out from Vietnam: the next episode first,
+the same genre after it, paged as the viewer scrolls (each page kept six
+hours), watched-through videos last and dislikes left out. Rows the
+catalogue lacks are sent as openable suggestions and written into the
+library only when played. The ranker still answers `?channel=` and any video
+YouTube says nothing about. On three drama first episodes, the panel put
+episode two first three times out of three. The panel reader had returned
+nothing since YouTube moved it to `lockupViewModel`; it reads that shape and
+its continuation pages now, which also revives `ExpandLibrary`'s related
+step.
+
+- **YouTube's music charts at `/api/charts/{chart}?region=`**: top music
+  videos, the day's music videos and top songs, for Vietnam, Global and the
+  United States, read from the playlists of the "YouTube Music Global Charts"
+  channel. Each chart is kept on disk under `CONFIG_DIR/charts` and refreshed
+  when older than six hours, once however many readers ask. A failed refresh
+  serves the kept copy with its real `checkedAt`; an empty playlist is a 502,
+  never an empty chart. Each row carries its previous rank.
+- **Web: `/charts`**, in the sidebar (and on a phone in the Settings menu),
+  with the chart as tabs and the country as a menu. A row plays with its
+  chart as the queue (`chart:<chart>:<region>`), so next is the next rank.
+- The Mytube app 0.2.8 reads both: up next from the panel, and Charts on the
+  phone and as three Vietnam shelves on the TV.
+
 ## 0.1.18 — 2026-12-08
 
 **The narration's translation can be improved on request.** The background
