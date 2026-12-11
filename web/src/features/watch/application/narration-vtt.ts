@@ -412,11 +412,13 @@ function groupIntoClauses(pieces: Piece[], bare: boolean): CueText[] {
 /**
  * Parse a WebVTT file into the cues the narration speaks.
  *
- * `sourceLang` decides whether clause splitting applies: it is tuned for the
- * punctuation of English and Vietnamese, and a language it does not know is
- * better left in whole cues than cut on rules that do not hold there.
+ * A transcription is cut into clauses whatever its language. The rules were
+ * written for English and Vietnamese, and where they do not describe a language
+ * they simply never fire. Before, any other language was left in the
+ * transcription's pieces, which are single words, and was translated word by
+ * word (XBRZRrlzwDU, Spanish, 2026-12-03).
  */
-export function parseVTT(raw: string, sourceLang = 'vi'): CueText[] {
+export function parseVTT(raw: string): CueText[] {
   const blocks = readBlocks(raw)
   const isAuto = blocks.some((b) => b.lines.some((l) => l.includes('<c>')))
 
@@ -448,12 +450,6 @@ export function parseVTT(raw: string, sourceLang = 'vi'): CueText[] {
 
   if (!isAuto) {
     return manual.map((c) => ({ ...c, text: stripBrackets(c.text) })).filter((c) => c.text)
-  }
-
-  if (sourceLang !== 'en' && sourceLang !== 'vi') {
-    return pieces
-      .map((p) => ({ start: p.start, end: p.end, text: stripBrackets(p.text) }))
-      .filter((c) => c.text)
   }
 
   return groupIntoClauses(pieces, lacksPunctuation(pieces))

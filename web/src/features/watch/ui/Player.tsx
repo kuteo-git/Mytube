@@ -120,6 +120,7 @@ import {
   desiredTrackMode,
   hasHumanVietnamese,
   subtitleOptions,
+  translationSource,
 } from '@/features/watch/domain/subtitle-language'
 import {
   canGoFullscreen,
@@ -733,12 +734,12 @@ export function Player({
       : undefined
   // Narration is available when there are Vietnamese subtitles. We don't know
   // until the <track> elements load, so we check via hasVietnameseSubs().
-  // Narration is available when there are Vietnamese or English subtitles.
-  // English cues are translated via NLLB-200 before TTS.
+  // Narration is available when there are Vietnamese subtitles or a track to
+  // translate from (see translationSource), translated before TTS.
   // Our own translation does not count — see hasHumanVietnamese.
   const hasVi = hasHumanVietnamese(subtitles)
-  const hasEn = subtitles.some((s) => /^en/.test(s.language))
-  const narrationAvailable = hasVi || hasEn
+  const hasSource = translationSource(subtitles) !== undefined
+  const narrationAvailable = hasVi || hasSource
   // Whether anything can speak at all. Asked of the server rather than assumed:
   // there is no built-in synthesiser address any more, deliberately, so a fresh
   // install has none until somebody sets one.
@@ -746,10 +747,10 @@ export function Player({
   const ttsReady = Boolean(ttsConfig?.baseUrl)
   // Translation only happens when there is nothing Vietnamese to read already:
   // loadViSubtitles takes a Vietnamese track in preference to translating one.
-  // Whether this video can be translated at all: there is English to work from
+  // Whether this video can be translated at all: there is a track to work from
   // and no Vietnamese track to prefer over it. Decides whether the translation
   // group appears — never whether it runs, which is the switch's job.
-  const canTranslate = hasEn && !hasVi
+  const canTranslate = hasSource && !hasVi
   // Every track's address, so an effect can depend on the list actually
   // changing rather than on its length.
   const subtitleKey = subtitles.map((t) => t.url).join('|')
@@ -1056,8 +1057,8 @@ export function Player({
       (s) => /^vi/.test(s.language) && s.language !== MACHINE_LANGUAGE,
     )
     if (viSub) { loadViSubtitles(viSub.url, 'vi'); return }
-    const enSub = subtitles.find((s) => /^en/.test(s.language))
-    if (enSub) loadViSubtitles(enSub.url, 'en')
+    const source = translationSource(subtitles)
+    if (source) loadViSubtitles(source.url, source.language)
     // Keyed on the addresses, not on the array.
     //
     // `subtitleKey` exists for this and nothing used it: the array arrives from

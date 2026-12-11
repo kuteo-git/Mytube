@@ -36,10 +36,10 @@ const dir = join(dirname(fileURLToPath(import.meta.url)), '__fixtures__')
 const read = (name: string) => readFileSync(join(dir, name), 'utf8')
 
 const FIXTURES = [
-  { name: 'auto-en.vtt', lang: 'en', auto: true },
-  { name: 'auto-vi.vtt', lang: 'vi', auto: true },
-  { name: 'manual-en.vtt', lang: 'en', auto: false },
-  { name: 'manual-vi.vtt', lang: 'vi', auto: false },
+  { name: 'auto-en.vtt', auto: true },
+  { name: 'auto-vi.vtt', auto: true },
+  { name: 'manual-en.vtt', auto: false },
+  { name: 'manual-vi.vtt', auto: false },
 ] as const
 
 const words = (s: string) => s.trim().split(/\s+/).filter(Boolean)
@@ -76,9 +76,9 @@ function speechBlocks(raw: string): { start: number; end: number }[] {
   return out
 }
 
-describe.each(FIXTURES)('$name', ({ name, lang, auto }) => {
+describe.each(FIXTURES)('$name', ({ name, auto }) => {
   const raw = read(name)
-  const cues: CueText[] = parseVTT(raw, lang)
+  const cues: CueText[] = parseVTT(raw)
 
   it('produces cues at all', () => {
     expect(cues.length).toBeGreaterThan(0)
@@ -223,7 +223,7 @@ describe('shapes that broke the old parser', () => {
       '',
     ].join('\n')
 
-    const cues = parseVTT(raw, 'en')
+    const cues = parseVTT(raw)
     expect(cues.map((c) => c.text)).toEqual(['first line', 'second line'])
   })
 
@@ -241,7 +241,7 @@ describe('shapes that broke the old parser', () => {
       '',
     ].join('\n')
 
-    const cues = parseVTT(raw, 'en')
+    const cues = parseVTT(raw)
     const all = cues.map((c) => c.text).join(' ')
     expect(all).toBe('hello there friend of mine.')
     // "hello there" appears once, not twice.
@@ -259,7 +259,7 @@ describe('shapes that broke the old parser', () => {
       '',
     ].join('\n')
 
-    const cues = parseVTT(raw, 'en')
+    const cues = parseVTT(raw)
     expect(cues.length).toBe(2)
     expect(cues[0].text).toBe('one two.')
     expect(cues[1].text).toBe('three four')
@@ -285,7 +285,7 @@ describe('a cue with no speech in it', () => {
       '',
     ].join('\n')
 
-    const cues = parseVTT(raw, 'vi')
+    const cues = parseVTT(raw)
     expect(cues.length).toBeGreaterThan(0)
     expect(cues[0].start).toBeCloseTo(11.44)
   })
@@ -364,7 +364,7 @@ describe('clauses break at punctuation, not mid-phrase', () => {
 
   for (const c of cases) {
     it(c.name, () => {
-      expect(parseVTT(rolling(c.sentence), 'en').map((cue) => cue.text)).toEqual(c.want)
+      expect(parseVTT(rolling(c.sentence)).map((cue) => cue.text)).toEqual(c.want)
     })
   }
 })
@@ -427,7 +427,7 @@ describe('automatic captions with no punctuation', () => {
   ]
 
   it('ends a clause at a pause in speech', () => {
-    const cues = parseVTT(bareEn, 'en')
+    const cues = parseVTT(bareEn)
     expectCues(cues, [...FIRST_SEVEN, [38.239, 'just something basic can you be totally starving but have no idea what you want to']])
 
     // A clause ends where the last word of it ends: "california" runs until "and".
@@ -440,7 +440,7 @@ describe('automatic captions with no punctuation', () => {
 
   it('starts the cue after applause at the next word, not at the applause', () => {
     // "[Applause]" runs from 6.29 to 8.07 and "i" is spoken at 8.08.
-    const cues = parseVTT(bareEn, 'en')
+    const cues = parseVTT(bareEn)
     expect(cues[0].text.endsWith("that's what i want to know")).toBe(true)
     expect(cues[0].text + cues[1].text).not.toMatch(/applause/i)
     expect(near(cues[1].start, 8.08)).toBe(true)
@@ -455,11 +455,11 @@ describe('automatic captions with no punctuation', () => {
     const punctuated = bare.replace('immediately</c>', 'immediately.</c>')
     expect(punctuated).not.toBe(bare)
 
-    expectCues(parseVTT(bare, 'en'), [
+    expectCues(parseVTT(bare), [
       [8.08, 'i i live in los angeles california'],
       [10.08, 'and uh every new idea that comes out of there they adopted immediately'],
     ])
-    expect(parseVTT(punctuated, 'en').map((c) => [c.start, c.text])).toEqual([
+    expect(parseVTT(punctuated).map((c) => [c.start, c.text])).toEqual([
       [8.08, 'i i live in los angeles california and uh every new idea that comes out of there they adopted immediately.'],
     ])
   })
@@ -477,14 +477,14 @@ describe('automatic captions with no punctuation', () => {
     const line = ws.map((w, i) => (i === 0 ? w : `<${at(i * 0.25)}><c> ${w}</c>`)).join('')
     const raw = `WEBVTT\n\n00:00:00.000 --> 00:00:11.500\n \n${line}\n`
 
-    expect(parseVTT(raw, 'en').map((c) => c.text)).toEqual([ws.slice(0, 40).join(' '), ws.slice(40).join(' ')])
+    expect(parseVTT(raw).map((c) => c.text)).toEqual([ws.slice(0, 40).join(' '), ws.slice(40).join(' ')])
   })
 
   it('needs five words before a pause ends a clause', () => {
     // "and uh every new idea" with the pause after the fourth word, then after
     // the fifth. Times are the fixture's, 10.08 onward, with one gap widened.
     const cue = (line: string) =>
-      parseVTT(`WEBVTT\n\n00:00:10.080 --> 00:00:13.000\n \n${line}\n`, 'en').map((c) => c.text)
+      parseVTT(`WEBVTT\n\n00:00:10.080 --> 00:00:13.000\n \n${line}\n`).map((c) => c.text)
 
     expect(
       cue('and<00:00:10.320><c> uh</c><00:00:10.719><c> every</c><00:00:11.120><c> new</c><00:00:12.000><c> idea</c><00:00:12.240><c> that</c>'),
@@ -499,7 +499,7 @@ describe('automatic captions with no punctuation', () => {
     // (fewer than one mark per hundred words), not "none at all".
     const first = bareEn.replace('<c> table</c>', '<c> table.</c>')
     const raw = `${first}\n${shift(bareEn, 60)}`
-    const cues = parseVTT(raw, 'en')
+    const cues = parseVTT(raw)
 
     expectCues(cues, [
       ...FIRST_SEVEN.slice(0, 6),
@@ -515,7 +515,7 @@ describe('automatic captions with no punctuation', () => {
   it('splits Vietnamese on pauses too', () => {
     // 39 words in the first 13s: below the 40-word ceiling, so before this it
     // was one cue.
-    const cues = parseVTT(read('auto-vi-bare.vtt'), 'vi')
+    const cues = parseVTT(read('auto-vi-bare.vtt'))
     expect(cues).toHaveLength(3)
     expectCues(cues, [
       [0.32, 'chỉ có lời hứa thôi Mà lỡ dở ra tôi còn buồn như vậy con langan còn buồn như vậy Huân'],
@@ -524,11 +524,14 @@ describe('automatic captions with no punctuation', () => {
     ])
   })
 
-  it('leaves other languages in whole pieces', () => {
-    const cues = parseVTT(bareEn, 'ja')
-    expect(cues).toHaveLength(169)
-    expect(cues[0].text).toBe('some')
-    expect(near(cues[0].start, 0.16)).toBe(true)
+  // XBRZRrlzwDU, 2026-12-03: Spanish was left one word to a cue, as every
+  // language but English and Vietnamese was, and translated word by word.
+  it('cuts a transcript in any language into clauses', () => {
+    const cues = parseVTT(read('auto-es.vtt'))
+    expect(cues[0].text).toBe('Antonio Escalante y también Héctor Sánchez.')
+    expect(near(cues[0].start, 0.1)).toBe(true)
+    const single = cues.filter((c) => c.text.split(/\s+/).length === 1).length
+    expect(single * 4).toBeLessThanOrEqual(cues.length)
   })
 
   it('measures a pause after a line with no word timing from the line\'s end', () => {
@@ -553,8 +556,8 @@ describe('automatic captions with no punctuation', () => {
         '',
       ].join('\n')
 
-    expect(parseVTT(raw('00:00:03.500'), 'en').map((c) => c.text)).toEqual(['zero a one two three four five six seven'])
-    expect(parseVTT(raw('00:00:04.000'), 'en').map((c) => c.text)).toEqual(['zero a one two three four five six', 'seven'])
+    expect(parseVTT(raw('00:00:03.500')).map((c) => c.text)).toEqual(['zero a one two three four five six seven'])
+    expect(parseVTT(raw('00:00:04.000')).map((c) => c.text)).toEqual(['zero a one two three four five six', 'seven'])
   })
 })
 

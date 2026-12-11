@@ -430,7 +430,7 @@ function beginPass(videoId: string, fromTime: number, improve: boolean) {
         log('pass gave up', { videoId, phase: _passPhase })
         return
       }
-      if (_sourceLang !== 'en') {
+      if (/^vi/.test(_sourceLang)) {
         // Already Vietnamese. Narration reads the cues as they are.
         _passPhase = 'not-needed'
         log('pass gave up', { videoId, phase: _passPhase })
@@ -651,7 +651,7 @@ const STATUS_TOO_FAST = 422
  * than saying nothing and carrying on.
  */
 export function vietnameseFor(text: string): string | undefined {
-  if (_sourceLang !== 'en') return text
+  if (/^vi/.test(_sourceLang)) return text
   return _tlCache.get(text)
 }
 
@@ -773,7 +773,7 @@ let _cuesLoading = false
  * case of pressing a video in the up-next rail.
  */
 let _cuesGeneration = 0
-let _sourceLang = 'vi' // 'vi' = cues are Vietnamese, 'en' = needs translation
+let _sourceLang = 'vi' // 'vi' = cues are Vietnamese, anything else = needs translation
 
 /** Index of the next cue to commit. Only ever moves forwards. */
 let _cursor = 0
@@ -936,7 +936,7 @@ export function loadViSubtitles(url: string, lang = 'vi') {
   void fetch(url)
     .then(async (resp) => {
       if (!resp.ok) throw new Error(`VTT ${resp.status}`)
-      return parseVTT(await resp.text(), lang)
+      return parseVTT(await resp.text())
     })
     .then((cues) => {
       if (generation !== _cuesGeneration) {

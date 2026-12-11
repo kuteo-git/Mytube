@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  translationSource,
   MACHINE_LANGUAGE,
   captionsSettled,
   desiredTrackMode,
@@ -107,12 +108,6 @@ describe('subtitleOptions', () => {
     expect(subtitleOptions([])).toEqual([])
   })
 
-  // The same is true of a video whose only captions are in a language this
-  // household does not read — the list was there, holding only "Off".
-  it('offers nothing when no track is English or Vietnamese', () => {
-    expect(subtitleOptions([track('de'), track('ja')])).toEqual([])
-  })
-
   it('lists the tracks the video carries', () => {
     expect(subtitleOptions([track('en'), track('vi')]).map((o) => o.value)).toEqual([
       'en',
@@ -144,5 +139,38 @@ describe('subtitleOptions', () => {
 
   it('marks an auto-generated track in its hint', () => {
     expect(subtitleOptions([track('en', true)])[0].hint).toBe('EN (auto-generated)')
+  })
+})
+
+// XBRZRrlzwDU, 2026-12-03: captioned only in Spanish. The original is fetched
+// and translated here, so it is a source like English.
+describe('translationSource', () => {
+  it('takes English when there is English', () => {
+    expect(
+      translationSource([
+        { language: 'es', url: '/es.vtt' },
+        { language: 'en', url: '/en.vtt' },
+      ])?.language,
+    ).toBe('en')
+  })
+
+  it('takes the original when there is no English', () => {
+    expect(translationSource([{ language: 'es', url: '/es.vtt' }])?.language).toBe('es')
+  })
+
+  it('never translates from Vietnamese or from its own translation', () => {
+    expect(
+      translationSource([
+        { language: 'vi', url: '/vi.vtt' },
+        { language: 'vi-x-mt', url: '/vi-mt.vtt' },
+      ]),
+    ).toBeUndefined()
+  })
+})
+
+describe('subtitleOptions for a video captioned in another language', () => {
+  it('offers the Vietnamese translation', () => {
+    const options = subtitleOptions([{ language: 'es', label: 'Spanish', generated: true }])
+    expect(options.map((o) => o.value)).toEqual(['vi-x-mt'])
   })
 })

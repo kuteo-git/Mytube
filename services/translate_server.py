@@ -58,7 +58,8 @@ DEFAULT_STYLE = """Style:
   literally. Riff on them to make them funnier, but never change what the line
   means."""
 
-BATCH_PROMPT = """Translate the following English subtitles into Vietnamese.
+BATCH_PROMPT = """Translate the following subtitles into Vietnamese, from whatever language
+they are in.
 
 {style}
 

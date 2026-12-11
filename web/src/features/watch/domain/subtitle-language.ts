@@ -74,6 +74,18 @@ export function desiredTrackMode(input: {
   return 'disabled'
 }
 
+/**
+ * The track a Vietnamese translation is made from: English where there is
+ * English, otherwise the original in whatever language it is. Never Vietnamese,
+ * which is read as it is, and never this app's own translation.
+ */
+export function translationSource<T extends { language: string }>(subtitles: T[]): T | undefined {
+  return (
+    subtitles.find((s) => /^en/.test(s.language)) ??
+    subtitles.find((s) => !/^vi/.test(s.language))
+  )
+}
+
 /** One row of the t('ui.subtitles') setting, past the t('ui.off') that always leads it. */
 export type SubtitleOption = { value: string; label: string; hint: string }
 
@@ -90,7 +102,7 @@ export function subtitleOptions(
   subtitles: { language: string; label: string; generated: boolean }[],
 ): SubtitleOption[] {
   const hasVi = hasHumanVietnamese(subtitles)
-  const hasEn = subtitles.some((s) => /^en/.test(s.language))
+  const canTranslate = translationSource(subtitles) !== undefined
   const options: SubtitleOption[] = subtitles
     .filter((t) => /^(en|eng|vi|vie|vi-x-mt)$/.test(t.language))
     .map((t) => ({
@@ -106,8 +118,8 @@ export function subtitleOptions(
   // Offered before it exists, when it is the viewer who can bring it into
   // existence: choosing it is what starts the translation, and the gateway only
   // attaches the track once a file has been written. Only where it could be
-  // produced — English to work from, and no Vietnamese written by a person.
-  if (!subtitles.some((t) => t.language === MACHINE_LANGUAGE) && hasEn && !hasVi) {
+  // produced — a track to translate from, and no Vietnamese written by a person.
+  if (!subtitles.some((t) => t.language === MACHINE_LANGUAGE) && canTranslate && !hasVi) {
     options.push({
       value: MACHINE_LANGUAGE,
       label: 'VI (auto)',

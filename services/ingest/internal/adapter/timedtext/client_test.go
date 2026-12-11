@@ -174,15 +174,20 @@ func TestNoCaptionsIsNotARefusal(t *testing.T) {
 
 // Languages nobody in this household reads are left alone. Fetching one anyway
 // spends the request that is scarce on a file nobody can use.
-func TestATrackInAnUnreadLanguageIsNotFetched(t *testing.T) {
+// A video captioned only in a language this household does not read is fetched
+// in that language, once, and written under it; the app translates it.
+func TestATrackInAnUnreadLanguageIsFetchedAsTheOriginal(t *testing.T) {
 	f := &fakeYouTube{body: vtt}
-	c, _ := newTestClient(t, f)
-	f.tracks = []map[string]any{track("ja", "asr", c.watchHost()+"/timedtext?lang=ja")}
+	c, root := newTestClient(t, f)
+	f.tracks = []map[string]any{track("es", "asr", c.watchHost()+"/timedtext?lang=es")}
 
 	tracks, refused := c.FetchSubtitles(context.Background(), "", "abc123", 1080)
 
-	if refused || len(tracks) != 0 || f.hits != 0 {
-		t.Errorf("tracks=%+v refused=%v hits=%d, want nothing fetched", tracks, refused, f.hits)
+	if refused || len(tracks) != 1 || tracks[0].Language != "es" || f.hits != 1 {
+		t.Fatalf("tracks=%+v refused=%v hits=%d, want the Spanish track, fetched once", tracks, refused, f.hits)
+	}
+	if _, err := os.Stat(filepath.Join(root, "abc123", "1080p.mp4.es.vtt")); err != nil {
+		t.Errorf("the original was not written: %v", err)
 	}
 }
 

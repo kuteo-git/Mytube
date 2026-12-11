@@ -531,10 +531,13 @@ func groupIntoClauses(pieces []piece, bare bool) []vttCue {
 
 // parseVTT reads a WebVTT file into the cues the narration speaks.
 //
-// sourceLang decides whether clause splitting applies: the rules are tuned for
-// the punctuation of English and Vietnamese, and a language they do not describe
-// is better left in whole cues than cut on rules that do not hold there.
-func parseVTT(raw, sourceLang string) []vttCue {
+// A transcription is cut into clauses whatever its language. The rules were
+// written for English and Vietnamese, and where they do not describe a language
+// (English clause openers, abbreviations) they simply never fire; what is left
+// is punctuation, pauses and a length ceiling. Before, any other language was
+// left in the transcription's pieces, which are single words, and was
+// translated word by word (XBRZRrlzwDU, Spanish, 2026-12-03).
+func parseVTT(raw string) []vttCue {
 	blocks := readBlocks(raw)
 
 	isAuto := false
@@ -585,16 +588,6 @@ func parseVTT(raw, sourceLang string) []vttCue {
 		for _, c := range manual {
 			if text := stripBrackets(c.Text); text != "" {
 				out = append(out, vttCue{Start: c.Start, End: c.End, Text: text})
-			}
-		}
-		return out
-	}
-
-	if sourceLang != "en" && sourceLang != "vi" {
-		out := make([]vttCue, 0, len(pieces))
-		for _, p := range pieces {
-			if text := stripBrackets(p.text); text != "" {
-				out = append(out, vttCue{Start: p.start, End: p.end, Text: text})
 			}
 		}
 		return out

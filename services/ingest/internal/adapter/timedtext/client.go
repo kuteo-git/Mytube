@@ -59,8 +59,8 @@ var apiKey = regexp.MustCompile(`"INNERTUBE_API_KEY":"([^"]+)"`)
 
 // Preference order. Vietnamese first because this household reads it and
 // YouTube's own translation beats the one this app would make; English second
-// because everything downstream — the translation pass, the read-aloud — is
-// built to start from it.
+// because the translation pass reads it best. Anything else is taken in its
+// original language (see pick).
 var wanted = []string{"vi", "en"}
 
 type Client struct {
@@ -214,10 +214,8 @@ func (c *Client) FetchSubtitles(ctx context.Context, videoURL, videoID string, h
 		return nil, false
 	}
 
-	best, ok := pick(tracks)
+	best, ok := pick(tracks, l.spoken)
 	if !ok {
-		c.logger.Info("no caption track in a language we read",
-			"video", videoID, "offered", languages(tracks))
 		return nil, false
 	}
 
@@ -257,11 +255,17 @@ func (c *Client) FetchSubtitles(ctx context.Context, videoURL, videoID string, h
 	}}, false
 }
 
-// pick takes the first language this household reads, in preference order.
+// pick takes the first language this household reads, in preference order,
+// and otherwise the original, which the app translates itself.
 //
 // One track, not all of them. Every extra language is another hit on the
 // endpoint that is refusing us, and the player shows one caption at a time.
-func pick(tracks []captionTrack) (captionTrack, bool) {
+//
+// The original rather than YouTube's translation of it: asked for English, a
+// video captioned only in Spanish (XBRZRrlzwDU, 2026-12-03) left yt-dlp asking
+// YouTube to machine-translate it, and that request was refused with HTTP 429
+// three times in three minutes while other videos' captions landed.
+func pick(tracks []captionTrack, spoken string) (captionTrack, bool) {
 	for _, want := range wanted {
 		for _, t := range tracks {
 			// "en-US" and "en" are one language; the primary subtag decides,
@@ -271,7 +275,30 @@ func pick(tracks []captionTrack) (captionTrack, bool) {
 			}
 		}
 	}
-	return captionTrack{}, false
+	if len(tracks) == 0 {
+		return captionTrack{}, false
+	}
+	best := tracks[0]
+	for _, t := range tracks[1:] {
+		if originalRank(t, spoken) > originalRank(best, spoken) {
+			best = t
+		}
+	}
+	return best, true
+}
+
+// originalRank orders the tracks of a video captioned in nothing this household
+// reads: the language spoken first, and a written track before YouTube's
+// transcription of the sound.
+func originalRank(t captionTrack, spoken string) int {
+	rank := 0
+	if spoken != "" && strings.EqualFold(primary(t.Lang), primary(spoken)) {
+		rank += 2
+	}
+	if t.Kind != "asr" {
+		rank++
+	}
+	return rank
 }
 
 func primary(lang string) string {

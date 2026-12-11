@@ -106,7 +106,7 @@ func TestPayloadRunningIntoTheNextTimingLine(t *testing.T) {
 		"",
 	}, "\n")
 
-	cues := parseVTT(raw, "en")
+	cues := parseVTT(raw)
 	if len(cues) != 2 || cues[0].Text != "first line" || cues[1].Text != "second line" {
 		t.Fatalf("got %+v, want two cues: first line, second line", cues)
 	}
@@ -126,7 +126,7 @@ func TestReadsOnlyTheNewLineOfARollingCue(t *testing.T) {
 		"",
 	}, "\n")
 
-	cues := parseVTT(raw, "en")
+	cues := parseVTT(raw)
 	var texts []string
 	for _, c := range cues {
 		texts = append(texts, c.Text)
@@ -153,7 +153,7 @@ func TestTrailingClauseKeepsItsOwnTiming(t *testing.T) {
 		"",
 	}, "\n")
 
-	cues := parseVTT(raw, "en")
+	cues := parseVTT(raw)
 	if len(cues) != 2 {
 		t.Fatalf("got %d cues, want 2: %+v", len(cues), cues)
 	}
@@ -182,7 +182,7 @@ func TestSnapshotCuesAreDropped(t *testing.T) {
 		"",
 	}, "\n")
 
-	cues := parseVTT(raw, "en")
+	cues := parseVTT(raw)
 	if len(cues) != 1 || cues[0].Text != "the real line" {
 		t.Fatalf("got %+v, want only the real line", cues)
 	}
@@ -208,19 +208,26 @@ func TestCleanCueTextDecodesEntitiesBeforeStripping(t *testing.T) {
 	}
 }
 
-// An unknown language is left in whole cues rather than cut on rules that do not
-// describe its punctuation.
-func TestUnknownLanguageIsNotSplit(t *testing.T) {
-	raw := strings.Join([]string{
-		"WEBVTT",
-		"",
-		"00:00:00.000 --> 00:00:04.000",
-		"one<00:00:01.000><c> two.</c><00:00:02.000><c> three</c>",
-		"",
-	}, "\n")
-
-	if cues := parseVTT(raw, "ja"); len(cues) != 3 {
-		t.Fatalf("got %d cues, want 3 unsplit pieces: %+v", len(cues), cues)
+// A transcription in any language is cut into clauses. XBRZRrlzwDU, 2026-12-03:
+// Spanish was left one word to a cue, as every language but English and
+// Vietnamese was, and so it was translated word by word ("một", "của",
+// "những"). The excerpt is the first 90 seconds of its track.
+func TestASpanishTranscriptIsCutIntoClauses(t *testing.T) {
+	cues := parseVTT(readTestdata(t, "narration-asr.es.vtt"))
+	if len(cues) == 0 {
+		t.Fatal("no cues")
+	}
+	if want := "Antonio Escalante y también Héctor Sánchez."; cues[0].Text != want || math.Abs(cues[0].Start-0.1) > 1e-6 {
+		t.Errorf("first cue = %+v, want %q at 0.1", cues[0], want)
+	}
+	single := 0
+	for _, c := range cues {
+		if len(strings.Fields(c.Text)) == 1 {
+			single++
+		}
+	}
+	if single*4 > len(cues) {
+		t.Errorf("%d of %d cues are a single word", single, len(cues))
 	}
 }
 
@@ -243,7 +250,7 @@ func TestParseVTTIgnoresATimestampWithNoSpeech(t *testing.T) {
 		"",
 	}, "\n")
 
-	cues := parseVTT(raw, "vi")
+	cues := parseVTT(raw)
 	if len(cues) == 0 {
 		t.Fatalf("no cues")
 	}
@@ -462,7 +469,7 @@ func assertCues(t *testing.T, got []vttCue, want []cueAt) {
 }
 
 func TestBareCaptionsEndAClauseAtAPauseInSpeech(t *testing.T) {
-	cues := parseVTT(readTestdata(t, "narration-bare-asr.en.vtt"), "en")
+	cues := parseVTT(readTestdata(t, "narration-bare-asr.en.vtt"))
 
 	assertCues(t, cues, []cueAt{
 		{0.16, "some of you know what i'm talking about can you turn a compliment into an argument that's what i want to know"},
@@ -490,7 +497,7 @@ func TestBareCaptionsEndAClauseAtAPauseInSpeech(t *testing.T) {
 func TestBareCaptionsPauseAcrossApplauseStartsAtTheNextWord(t *testing.T) {
 	// "[Applause]" runs from 6.29 to 8.07 and "i" is spoken at 8.08. The time the
 	// applause took is a pause, and the line after it begins with its own word.
-	cues := parseVTT(readTestdata(t, "narration-bare-asr.en.vtt"), "en")
+	cues := parseVTT(readTestdata(t, "narration-bare-asr.en.vtt"))
 	if len(cues) < 2 {
 		t.Fatalf("got %d cues", len(cues))
 	}
@@ -516,12 +523,12 @@ func TestPauseEndsAClauseOnlyWhereTheTrackHasNoPunctuation(t *testing.T) {
 		t.Fatal("fixture slice has no 'immediately' to punctuate")
 	}
 
-	assertCues(t, parseVTT(bare, "en"), []cueAt{
+	assertCues(t, parseVTT(bare), []cueAt{
 		{8.08, "i i live in los angeles california"},
 		{10.08, "and uh every new idea that comes out of there they adopted immediately"},
 	})
 
-	got := parseVTT(punctuated, "en")
+	got := parseVTT(punctuated)
 	want := []cueAt{{8.08, "i i live in los angeles california and uh every new idea that comes out of there they adopted immediately."}}
 	if !reflect.DeepEqual(startsAndTexts(got), want) {
 		t.Errorf("punctuated track = %+v, want one cue %+v", startsAndTexts(got), want)
@@ -546,7 +553,7 @@ func TestBareCaptionsWithNoPauseStillCutAtTheCeiling(t *testing.T) {
 	}
 	raw := "WEBVTT\n\n00:00:00.000 --> 00:00:11.500\n \n" + line.String() + "\n"
 
-	cues := parseVTT(raw, "en")
+	cues := parseVTT(raw)
 	if len(cues) != 2 {
 		t.Fatalf("got %d cues, want 2: %+v", len(cues), startsAndTexts(cues))
 	}
@@ -578,7 +585,7 @@ func TestPauseNeedsFiveWordsBeforeIt(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			raw := "WEBVTT\n\n00:00:10.080 --> 00:00:13.000\n \n" + c.line + "\n"
 			var got []string
-			for _, cue := range parseVTT(raw, "en") {
+			for _, cue := range parseVTT(raw) {
 				got = append(got, cue.Text)
 			}
 			if !reflect.DeepEqual(got, c.want) {
@@ -596,7 +603,7 @@ func TestOneStrayMarkDoesNotMakeATrackPunctuated(t *testing.T) {
 	first = strings.Replace(first, "<c> table</c>", "<c> table.</c>", 1)
 	raw := first + "\n" + shiftVTT(readTestdata(t, "narration-bare-asr.en.vtt"), 60)
 
-	cues := parseVTT(raw, "en")
+	cues := parseVTT(raw)
 	assertCues(t, cues[:7], []cueAt{
 		{0.16, "some of you know what i'm talking about can you turn a compliment into an argument that's what i want to know"},
 		{8.08, "i i live in los angeles california"},
@@ -626,7 +633,7 @@ func TestOneStrayMarkDoesNotMakeATrackPunctuated(t *testing.T) {
 func TestVietnameseBareCaptionsSplitOnPausesToo(t *testing.T) {
 	// _f5QLW5tphE: Vietnamese ASR with no punctuation, 39 words in the first
 	// 13s. Below the 40-word ceiling, so before this it was one cue.
-	cues := parseVTT(readTestdata(t, "narration-bare-asr.vi.vtt"), "vi")
+	cues := parseVTT(readTestdata(t, "narration-bare-asr.vi.vtt"))
 	assertCues(t, cues, []cueAt{
 		{0.32, "chỉ có lời hứa thôi Mà lỡ dở ra tôi còn buồn như vậy con langan còn buồn như vậy Huân"},
 		{7.6, "chi hoàn cảnh của cha con ông phủ Trần Còn khổ sở đến mức nào nữa"},
@@ -634,16 +641,6 @@ func TestVietnameseBareCaptionsSplitOnPausesToo(t *testing.T) {
 	})
 	if len(cues) != 3 {
 		t.Errorf("got %d cues, want 3", len(cues))
-	}
-}
-
-func TestOtherLanguagesAreStillNotSplit(t *testing.T) {
-	cues := parseVTT(readTestdata(t, "narration-bare-asr.en.vtt"), "ja")
-	if len(cues) != 169 {
-		t.Fatalf("got %d cues, want one per word (169)", len(cues))
-	}
-	if cues[0].Text != "some" || math.Abs(cues[0].Start-0.16) > 1e-6 {
-		t.Errorf("first cue = %+v, want the word 'some' at 0.16", cues[0])
 	}
 }
 

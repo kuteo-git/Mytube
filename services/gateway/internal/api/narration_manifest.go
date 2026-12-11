@@ -542,7 +542,7 @@ func (g *Gateway) narrationCues(videoID string) ([]vttCue, bool, error) {
 	// The language is read from the filename ("1080p.mp4.en.vtt"), because the
 	// clause rules are tuned for English and Vietnamese punctuation and a
 	// language they do not describe is better left in whole cues.
-	return parseVTT(string(raw), languageFromVTTName(name)), translate, nil
+	return parseVTT(string(raw)), translate, nil
 }
 
 // narrationSource picks the caption file to read aloud, and says whether it has
