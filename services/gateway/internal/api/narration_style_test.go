@@ -338,3 +338,28 @@ func waitIdle(t *testing.T, g *Gateway, videoID string) {
 	}
 	t.Fatal("the pass never finished")
 }
+
+// The reported fault: a crude line said "tao" and "mày", and a few lines
+// later the same speaker said "tôi". Each batch is translated on its own and
+// the prompt fixed only how the viewer is addressed, so a batch of plain
+// lines fell back to the polite pronoun. Measured on iWbaS2fa_Fs: 2–3 of 213
+// lines in every run; 0 once the pair was written into the prompt. Lầy mixed
+// "mình" and "tôi" the same way.
+func TestEveryVoiceFixesWhatTheSpeakerAndTheViewerAreCalled(t *testing.T) {
+	pairs := map[translationStyle][2]string{
+		styleStandard: {`"tôi"`, `"bạn"`},
+		stylePlayful:  {`"mình"`, `"bạn"`},
+		styleCrude:    {`"tao"`, `"mày"`},
+	}
+	for style, pair := range pairs {
+		p := style.prompt()
+		if !strings.Contains(p, "EVERY line") {
+			t.Errorf("%s: the pronouns are not said to hold for every line", style)
+		}
+		for _, w := range pair {
+			if !strings.Contains(p, w) {
+				t.Errorf("%s: the prompt does not fix %s", style, w)
+			}
+		}
+	}
+}

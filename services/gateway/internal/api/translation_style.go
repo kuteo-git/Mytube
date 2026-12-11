@@ -51,12 +51,19 @@ func parseTranslationStyle(raw string) (translationStyle, bool) {
 // prepended to every batch. Each replaces the sidecar's DEFAULT_STYLE only; the
 // terms, the format and the time budget after it are rules no voice overrides.
 //
+// Each voice fixes what the speaker and the viewer are called, for every
+// line. Batches are translated apart, and a voice that named only the viewer
+// had a batch of plain lines fall back to "tôi" between lines of "tao".
+//
 // The playful and crude voices follow the source's own heat. The household
 // asked for the joke and the swearing to come through, not to be added: a
 // clean line stays clean in every voice, only less stiff.
 const (
 	standardPrompt = `Style:
-- Address the viewer as "bạn". Never "anh", "chị" or "quý vị".
+- Pronouns are this voice's, in EVERY line: the speaker calls himself "tôi"
+  (plural "chúng tôi") and the viewer or the person spoken to "bạn" (plural
+  "các bạn"). Never "mình", "anh", "chị" or "quý vị" for them. Words quoted
+  from someone else (a statement, a sign, a document) keep their own voice.
 - Natural, neutral Vietnamese, the register of good film subtitles: clear,
   accurate, neither stiff nor jokey.
 - Translate idioms and figures of speech by their MEANING, never literally.
@@ -64,7 +71,11 @@ const (
 - Profanity is translated, not dropped, at the same strength as the original.`
 
 	playfulPrompt = `Style:
-- Address the viewer as "bạn". Never "anh", "chị" or "quý vị".
+- Pronouns are this voice's, in EVERY line, plain or playful: the speaker
+  calls himself "mình" (plural "bọn mình") and the viewer or the person spoken
+  to "bạn" (plural "mọi người" or "các bạn"). Never "tôi", "anh", "chị" or
+  "quý vị" for them. Words quoted from someone else (a statement, a sign, a
+  document) keep their own voice.
 - Casual, lively, teasing Vietnamese, the way friends talk; everyday slang and
   social-media phrasing are welcome. Never word by word.
 - Jokes, puns and wordplay are carried over as Vietnamese jokes that land, not
@@ -75,8 +86,11 @@ const (
 - Profanity is translated at the same strength as the original, no stronger.`
 
 	crudePrompt = `Style:
-- Address the viewer as "mày" or "bọn mày" where the speaker is talking to the
-  audience the way a stand-up comic does; otherwise "bạn".
+- Pronouns are this voice's, in EVERY line, clean or not: the speaker calls
+  himself "tao" (plural "bọn tao") and the viewer or the person spoken to
+  "mày" (plural "bọn mày"). Never "tôi", "mình", "bạn" or "các bạn" for them.
+  Words quoted from someone else (a statement, a sign, a document) keep their
+  own voice.
 - Raw, street Vietnamese, the way a comic talks on stage. Never word by word,
   never polite where the original is not.
 - Swearing, insults and sexual jokes are translated in full with real
