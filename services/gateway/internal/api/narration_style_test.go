@@ -21,7 +21,9 @@ import (
 )
 
 // noBroadcasts knows no video, so nothing is on air.
-type noBroadcasts struct{ catalogv1connect.CatalogServiceClient }
+type noBroadcasts struct {
+	catalogv1connect.CatalogServiceClient
+}
 
 func (noBroadcasts) GetVideo(context.Context, *connect.Request[catalogv1.GetVideoRequest]) (*connect.Response[catalogv1.GetVideoResponse], error) {
 	return nil, errors.New("not found")

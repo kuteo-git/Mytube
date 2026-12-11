@@ -160,7 +160,8 @@ func (g *Gateway) synthesiseWith(
 
 	payload, _ := json.Marshal(map[string]any{
 		"model": cfg.Model,
-		"input": text,
+		// The words, not the shorthand: "vl" read letter by letter was "veo".
+		"input": spokenForm(text),
 		"voice": voice,
 		// Where "storytelling" went. OpenAI's own field for describing how a
 		// line should be read, which is what the emotion was; VieNeu reads it
@@ -353,4 +354,3 @@ func buildAtempoChain(factor float64) string {
 	}
 	return strings.Join(parts, ",")
 }
-

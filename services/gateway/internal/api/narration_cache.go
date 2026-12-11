@@ -102,8 +102,12 @@ const narrationTTSDir = "narration-tts"
 // offer, and without it in the key, choosing a different one kept serving
 // whichever had been synthesised first — from disk, with nothing anywhere to
 // say the setting had been ignored.
+//
+// The words are the spoken form (spokenForm): a clip made from a line read
+// letter by letter is kept under the written line, so the line is said again
+// once it is said properly, and a line with nothing to expand keeps its clip.
 func ttsKey(text string, speed float64, voice string) string {
-	sum := sha1.Sum([]byte(fmt.Sprintf("%s@@%.2f@@%s", text, speed, voice)))
+	sum := sha1.Sum([]byte(fmt.Sprintf("%s@@%.2f@@%s", spokenForm(text), speed, voice)))
 	return hex.EncodeToString(sum[:])
 }
 
