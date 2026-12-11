@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.1.21 — 2026-12-11
+
+**The voices, settled.** Three faults found once 0.1.20 was in use.
+
+- **Web: the subtitles follow another voice chosen for the video.** The
+  translated `<track>` was refreshed only by the first pass of a sitting, so
+  choosing another voice for a video already translated kept the old lines
+  on screen while the new voice was read aloud. Every pass now starts its own
+  count (`narrationProgress().pass`), and the track's revision keeps rising.
+- **The voice says the words an abbreviation stands for.** "vl" was read as
+  "veo". Before speaking, whole words are expanded (`spokenForm`): vl → vãi
+  lìn, đm → đù má, cmn → con mẹ nó, ko → không, đc → được, and the rest of the
+  table in `spoken.go`. Only what is said changes; the subtitles keep the
+  written line. The TTS cache keys on the spoken form.
+- **Every voice keeps its pronouns for the whole video.** Bựa slipped from
+  tao/mày to tôi/bạn on two or three lines in every run, and Lầy mixed mình
+  and tôi. Each voice's prompt now fixes them first (Chuẩn tôi/bạn, Lầy
+  mình/bạn, Bựa tao/mày), except inside quoted words. Measured by replaying
+  the web's batches through the gateway: Bựa wrote tao 61 times, mày 62,
+  tôi/bạn 0. Lines already cached in a voice are kept as they were.
+- The Mytube app 0.2.10 has the matching fixes: the voice menu on iOS 26 is
+  the system's, goes when the page is pulled, and wears a translate glyph.
+
 ## 0.1.20 — 2026-12-11
 
 **A voice per video, chosen from the player.** "Improve translation"
