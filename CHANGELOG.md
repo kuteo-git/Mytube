@@ -1,5 +1,45 @@
 # Changelog
 
+## 0.1.20 — 2026-12-11
+
+**A voice per video, chosen from the player.** "Improve translation"
+retranslated every line with the configured model over the background
+sweep's draft, in one voice set for the whole library on the settings page.
+A video's translation is now read in one of four voices chosen for that
+video, for the whole household: **Nháp** (the draft, the sweep's local
+model, in the partition every translation already lived in), and the
+configured model as **Chuẩn**, **Lầy** or **Bựa**, each in its own partition
+(`style:<id>`). Choosing a voice again reads it back, one left half done
+carries on from where it stopped, and the draft is shown and said under any
+line the chosen voice has not reached. The playful and crude voices follow
+the source's heat and never add to it. Measured on aeCZebyhprs: the standard
+voice translated and spoke all 18 lines in 17 s, the menu read 3/18 three
+seconds in, and the draft was left as it was. On SNL lines the crude voice
+translated the swearing at the source's strength and the model refused
+nothing.
+
+- `GET /api/videos/{id}/translation` answers the voice in use and how far
+  each voice has got; `PUT` chooses one (the web). `POST …/narration?style=`
+  chooses and starts a pass (the phone); `improve=1` from a phone built
+  before voices is read as Chuẩn.
+- The sweep lays the chosen voice over the draft when it writes the
+  `.vi-mt.vtt` track, so it cannot put the draft back over a chosen voice.
+  A pass cancelled mid-batch no longer writes its track over its successor's.
+- The free-text translation voice is gone from the settings page and from
+  `/api/translate/config`; `/api/translate/batch` takes a voice's id. Lines
+  cached under a former free-text voice's partition are no longer read.
+- **Web**: the gear's "Improve translation" is a segmented Nháp · Chuẩn ·
+  Lầy · Bựa, a half-done voice with its share. The browser reads lines the
+  server's own pass wrote (raw-text keys) as well as its own, so a voice
+  translated on the phone is not paid for again.
+- **Videos captioned in neither English nor Vietnamese are translated.**
+  Ingest takes the original track (the spoken language first, a written track
+  before the transcription) instead of asking YouTube to machine-translate it,
+  which was refused with HTTP 429; `parseVTT` cuts every language into
+  clauses, where other languages were translated word by word; the web offers
+  VI (auto) when there is any track to translate from.
+- The Mytube app 0.2.9 has the same four voices behind the player's spark.
+
 ## 0.1.19 — 2026-12-10
 
 **Up next is YouTube's own panel.** The library's ranker could only suggest

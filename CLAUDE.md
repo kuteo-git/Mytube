@@ -1209,8 +1209,17 @@ ordinary playback.
   put every clause cut in the wrong place the moment a line contains a
   Vietnamese vowel. There is a test that fails on the byte version.
 - **It reuses the browser's own translation cache**, under the same partition key
-  (`omniroute:<model>`). So a video already narrated in the browser is already
-  translated for the app, and the reverse — and a restarted pass is cheap. It
+  (`omniroute:<model>` for the draft, `style:<id>` for a chosen voice). So a
+  video already narrated in the browser is already translated for the app, and
+  the reverse — and a restarted pass is cheap.
+- **A video is read in a voice chosen for it** (`translation_style.go`, 0.1.20):
+  the draft (the cold sweep's local model) or the configured model as chuan,
+  lay or bua, recorded per video in `translation-style.json`, never a setting.
+  Voices are kept side by side and the draft is read under any line the chosen
+  voice lacks. Every writer of the `.vi-mt.vtt` track lays the chosen voice over
+  the draft, the sweep included, or it would put the draft back. Cached lines
+  live under two keys (the server's raw text, the browser's SHA-1); every
+  reader takes both (`seedTranslations`). It
   reuses `synthesise`, `atempo`, `tempoFor` and the TTS cache too, which is why a
   clip fitted here is byte-for-byte the file the browser would have fetched, at
   the same path.
