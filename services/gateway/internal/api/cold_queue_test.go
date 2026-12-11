@@ -211,7 +211,7 @@ func TestColdSweepLeavesAVideoToTheViewerWhoOpensIt(t *testing.T) {
 	}
 	// The browser reads its cache by the SHA1 of each line. What cold did before
 	// handing over must be there under that key, or the viewer redoes it.
-	cached, err := readNarrationCache(g.mediaRoot, "long", narrationPartition(sweepHotModel, ""))
+	cached, err := readNarrationCache(g.mediaRoot, "long", narrationPartition(sweepHotModel))
 	if err != nil {
 		t.Fatal(err)
 	}

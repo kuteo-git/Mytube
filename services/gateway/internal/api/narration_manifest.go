@@ -140,11 +140,9 @@ type narrationPass struct {
 	// still the ones it has without copying them.
 	rev int
 
-	// improved is non-nil while a viewer's request for a better translation
-	// is being worked through: the lines the configured model has translated
-	// since. A cached line not in it, which the background sweep's local model
-	// may have written, is translated again. Cleared when a run finishes.
-	improved map[string]bool
+	// style is the voice the current run translates in (translation_style.go).
+	// A request for another voice restarts the run wherever the viewer is.
+	style translationStyle
 }
 
 type passCue struct {
@@ -184,21 +182,47 @@ func (g *Gateway) handleStartNarration(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	improve := r.URL.Query().Get("improve") == "1"
-	pass := g.startNarrationPass(r.Context(), videoID, narrationStartAt(r), improve)
+	style, ok := requestedStyle(r)
+	if !ok {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "unknown style"})
+		return
+	}
+	if style == "" {
+		style = readVideoStyle(g.mediaRoot, videoID)
+	} else if err := writeVideoStyle(g.mediaRoot, videoID, style); err != nil {
+		// The pass still runs in the voice asked for; only the next visit's
+		// memory of it is lost, and MEDIA_ROOT can be an unmounted disk.
+		g.logger.Warn("video style write", "video", videoID, "error", err)
+	}
+	pass := g.startNarrationPass(r.Context(), videoID, narrationStartAt(r), style)
 	writeJSON(w, http.StatusAccepted, pass)
+}
+
+// requestedStyle is the voice a start asks for: `style=`, or nothing, which
+// is the video's own choice. `improve=1` is what a phone built before styles
+// sends for its single "improve" control, which meant the configured model in
+// the neutral voice, so it is read as the standard voice.
+func requestedStyle(r *http.Request) (translationStyle, bool) {
+	q := r.URL.Query()
+	if raw := q.Get("style"); raw != "" {
+		return parseTranslationStyle(raw)
+	}
+	if q.Get("improve") == "1" {
+		return styleStandard, true
+	}
+	return "", true
 }
 
 // startNarrationPass begins a pass from `from`, or leaves the one already
 // running from about there, and answers it.
-func (g *Gateway) startNarrationPass(reqCtx context.Context, videoID string, from float64, improve bool) *narrationPass {
+func (g *Gateway) startNarrationPass(reqCtx context.Context, videoID string, from float64, style translationStyle) *narrationPass {
 	g.narration.mu.Lock()
 	pass := g.narration.passes[videoID]
 	if pass != nil && pass.Status == narrationRunning {
 		// Already running from here. Pressing the switch twice, or a poll
-		// racing a start, must not begin the work again. Asking for a better
-		// translation does: the run in progress is reading the cache.
-		if !improve && math.Abs(pass.startedAt-from) < narrationRetargetSeconds {
+		// racing a start, must not begin the work again. Asking for another
+		// voice does: the run in progress is translating in this one.
+		if pass.style == style && math.Abs(pass.startedAt-from) < narrationRetargetSeconds {
 			g.narration.mu.Unlock()
 			return pass
 		}
@@ -212,9 +236,7 @@ func (g *Gateway) startNarrationPass(reqCtx context.Context, videoID string, fro
 		g.narration.passes[videoID] = pass
 	}
 
-	if improve {
-		pass.improved = map[string]bool{}
-	}
+	pass.style = style
 	pass.Status = narrationRunning
 	pass.Error = ""
 	// Done counts this run, which walks every cue again from a new place.
@@ -238,7 +260,7 @@ func (g *Gateway) startNarrationPass(reqCtx context.Context, videoID string, fro
 	if live, sourceURL := g.broadcast(reqCtx, videoID); live {
 		go g.runLiveNarration(ctx, videoID, gen, sourceURL)
 	} else {
-		go g.runNarration(ctx, videoID, gen, from)
+		go g.runNarration(ctx, videoID, gen, from, style)
 	}
 	return pass
 }
@@ -321,7 +343,7 @@ func (g *Gateway) handleStopNarration(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (g *Gateway) runNarration(ctx context.Context, videoID string, gen int, fromSeconds float64) {
+func (g *Gateway) runNarration(ctx context.Context, videoID string, gen int, fromSeconds float64, style translationStyle) {
 	start := time.Now()
 
 	cues, translate, err := g.narrationCues(videoID)
@@ -355,6 +377,10 @@ func (g *Gateway) runNarration(ctx context.Context, videoID string, gen int, fro
 	// that can disagree about the one question.
 	translations := map[string]string{}
 	partition := ""
+	// stale is the lines shown from the draft while the chosen voice lacks
+	// them: in `translations` so they are said and shown, and asked for again
+	// so the voice gets its own. Nil for the draft, which has nothing beneath.
+	var stale map[string]bool
 	cfg := loadTranslateConfig(g.translateConfigPath())
 	if translate {
 		if strings.TrimSpace(cfg.Model) == "" {
@@ -364,10 +390,18 @@ func (g *Gateway) runNarration(ctx context.Context, videoID string, gen int, fro
 			g.failNarration(videoID, gen, "no translation model configured")
 			return
 		}
-		partition = narrationPartition(cfg.Model, cfg.Style)
+		partition = stylePartition(cfg.Model, style)
+		cfg.Style = style.prompt()
 
-		if cached, err := readNarrationCache(g.mediaRoot, videoID, partition); err == nil && cached != nil {
-			translations = cached
+		var owned map[string]bool
+		translations, owned = styleTranslations(g.mediaRoot, videoID, cfg.Model, style, cues)
+		if style != styleDraft {
+			stale = map[string]bool{}
+			for _, cue := range cues {
+				if !owned[cue.Text] {
+					stale[cue.Text] = true
+				}
+			}
 		}
 	} else {
 		// Already Vietnamese, so the line to speak is the line on disk. Asked
@@ -376,8 +410,6 @@ func (g *Gateway) runNarration(ctx context.Context, videoID string, gen int, fro
 			translations[cue.Text] = cue.Text
 		}
 	}
-
-	stale := g.staleWhileImproving(videoID, gen, cues, translate)
 
 	voice := loadTTSConfig(g.ttsConfigPath()).Voice
 
@@ -400,36 +432,9 @@ func (g *Gateway) runNarration(ctx context.Context, videoID string, gen int, fro
 		return
 	}
 
-	g.narration.mu.Lock()
-	if pass := g.current(videoID, gen); pass != nil {
-		pass.improved = nil
-	}
-	g.narration.mu.Unlock()
 	g.finishNarration(videoID, gen, narrationDone)
 	g.logger.Info("narration pass", "video", videoID, "cues", len(cues),
 		"seconds", int(time.Since(start).Seconds()))
-}
-
-// staleWhileImproving is the lines to translate again although the cache has
-// them: while a better translation is asked for, every line not improved yet.
-// Nil otherwise, and for a source that is already Vietnamese.
-func (g *Gateway) staleWhileImproving(videoID string, gen int, cues []vttCue, translate bool) map[string]bool {
-	if !translate {
-		return nil
-	}
-	g.narration.mu.Lock()
-	defer g.narration.mu.Unlock()
-	pass := g.current(videoID, gen)
-	if pass == nil || pass.improved == nil {
-		return nil
-	}
-	stale := map[string]bool{}
-	for _, cue := range cues {
-		if !pass.improved[cue.Text] {
-			stale[cue.Text] = true
-		}
-	}
-	return stale
 }
 
 // cueIndexAt is the first cue that has not finished by this moment.
@@ -484,7 +489,14 @@ func (g *Gateway) narrateRange(
 		// untranslated and the pass speaks what it has. The cold sweep is the
 		// caller that reads this error, to retry a transient outage.
 		if err := g.translateInto(ctx, cfg, cues[i:end], cues, i, translations, stale, videoID, partition); err == nil {
-			g.markImproved(videoID, gen, cues[i:end], stale)
+			markTranslated(cues[i:end], stale)
+		}
+		// Cancelled during the batch: a newer run owns the track now, perhaps
+		// in another voice, and this run's lines written over it would put the
+		// voice just left back on screen.
+		if ctx.Err() != nil {
+			g.finishNarration(videoID, gen, narrationIdle)
+			return false
 		}
 		// After every batch, as the web app does: the file is what makes the
 		// translation a subtitle anybody can pick, and a pass takes minutes.
@@ -876,23 +888,11 @@ func (g *Gateway) addNarrationClip(videoID string, gen int, clip narrationClip) 
 	pass.Clips[at] = clip
 }
 
-// markImproved records that a batch's stale lines now hold the configured
-// model's translation, so a restarted run does not ask for them again.
-func (g *Gateway) markImproved(videoID string, gen int, batch []vttCue, stale map[string]bool) {
-	if stale == nil {
-		return
-	}
-	g.narration.mu.Lock()
-	defer g.narration.mu.Unlock()
-	pass := g.current(videoID, gen)
+// markTranslated records that a batch's stale lines now hold the chosen
+// voice's translation, so a line said twice in the video is not asked for twice.
+func markTranslated(batch []vttCue, stale map[string]bool) {
 	for _, cue := range batch {
-		if !stale[cue.Text] {
-			continue
-		}
 		delete(stale, cue.Text)
-		if pass != nil && pass.improved != nil {
-			pass.improved[cue.Text] = true
-		}
 	}
 }
 

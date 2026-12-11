@@ -142,7 +142,7 @@ func (g *Gateway) prepareNarrated(ctx context.Context, videoID string, from floa
 		// Not running, or cancelled part way (the phone's close button). A
 		// pass over lines already on disk is a read, so this is cheap when
 		// the phone has narrated it before.
-		g.startNarrationPass(context.WithoutCancel(ctx), videoID, from, false)
+		g.startNarrationPass(context.WithoutCancel(ctx), videoID, from, readVideoStyle(g.mediaRoot, videoID))
 		// A moment for its first line, so the stream can be offered on this
 		// answer rather than one reload later. A second at most: the cast
 		// service asks inside its tick.

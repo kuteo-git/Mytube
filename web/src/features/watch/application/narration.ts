@@ -38,8 +38,11 @@ import {
   saveNarrationCache,
   saveNarrationCues,
   saveNarrationVtt,
+  fetchVideoTranslation,
+  putVideoStyle,
   whenPartitionReady,
 } from '@/features/watch/infrastructure/narration-cache'
+import type { TranslationStyle } from '@/features/watch/domain/translation-style'
 import { hasStalled } from './narration-watchdog'
 import {
   shouldPlay,
@@ -100,13 +103,36 @@ export function setNarrationGain(gain: number) {
 // ---- cache ------------------------------------------------------------------
 const _cache = new Map<string, AudioBuffer>()
 const _active = new Map<string, Promise<AudioBuffer>>()
-/** Cue text -> Vietnamese, for the engine currently selected. */
+/** Cue text -> Vietnamese, in the style this video is read in. */
 const _tlCache = new Map<string, string>()
+/**
+ * Cue text -> the draft's Vietnamese, under lines the chosen style has not
+ * reached yet: a voice half done reads the draft there rather than nothing.
+ * Empty while the video is read in the draft itself.
+ */
+const _draftCache = new Map<string, string>()
+/** The video both caches hold lines for. */
+let _cacheVideoId = ''
+/**
+ * The style `_tlCache` holds lines in. Another device can choose a voice for
+ * this video between two passes here, and lines kept from the old voice would
+ * otherwise be shown, and never asked for, as the new one's.
+ */
+let _cacheStyle: TranslationStyle | '' = ''
+/**
+ * Counts choices of style, so a choice whose PUT is still on its way when a
+ * newer one is made, or the video is left, starts nothing: the last question
+ * wins, not the last answer.
+ */
+let _styleChoice = 0
+
+/** What is shown and said for a line: the chosen style's, else the draft's. */
+function shownFor(text: string): string | undefined {
+  return _tlCache.get(text) ?? _draftCache.get(text)
+}
 
 let _passVideoId = ''
 let _passRunning = false
-/** The running pass was asked for by improveTranslation. */
-let _passImproving = false
 let _passGeneration = 0
 let _passTotal = 0
 let _passDone = 0
@@ -138,7 +164,7 @@ export function setNarrationVideo(videoId: string) {
 }
 
 export function translatedCue(text: string): string | undefined {
-  return _tlCache.get(text)
+  return shownFor(text)
 }
 
 /**
@@ -179,14 +205,11 @@ export function narrationProgress(): {
   etaSeconds: number | null
   /** Increments whenever the translated subtitle file has been written. */
   vttVersion: number
-  /** A pass retranslating lines already translated is running. */
-  improving: boolean
 } {
   return {
     done: _passDone,
     total: _passTotal,
     running: _passRunning,
-    improving: _passRunning && _passImproving,
     phase: _passPhase,
     vttVersion: _vttVersion,
     error: _passThrew || lastBatchError(),
@@ -344,40 +367,50 @@ export function startTranslationPass(videoId: string, fromTime: number) {
     log('pass already running', { videoId, phase: _passPhase })
     return
   }
-  beginPass(videoId, fromTime, false)
+  beginPass(videoId, fromTime)
 }
 
 /**
- * Translate this video again with the configured model, from where the viewer
- * is, and say the new lines.
+ * Read this video in another style, for everyone who opens it, from where the
+ * viewer is.
  *
- * The background sweep translates with a local model into the same cache this
- * pass reads, and a pass only asks for lines it lacks, so a line the local
- * model got wrong was otherwise never asked for again. Every line is asked for,
- * and what comes back overwrites the saved translation. Clips already placed
- * ahead of the playhead read the old lines, so they are dropped and the voice
- * waits for the new ones.
+ * The background sweep's draft is the local model's work; a voice is the
+ * configured model asked for a register (the gateway's translation_style.go).
+ * Each voice keeps its own lines, so a voice chosen before is read straight
+ * back and one left half done carries on, with the draft beneath whatever it
+ * lacks. Clips already placed ahead of the playhead read the old lines, so they
+ * are dropped and the voice waits for the new ones.
  */
-export function improveTranslation(videoId: string, fromTime: number) {
+export async function chooseTranslationStyle(
+  videoId: string,
+  style: TranslationStyle,
+  fromTime: number,
+) {
+  const choice = ++_styleChoice
   cancelTranslationPass()
+  // Recorded before the pass reads it, so a second viewer, the phone and the
+  // speakers all read the video in this voice too. Lost to a failed request,
+  // the choice still holds for this pass.
+  await putVideoStyle(videoId, style)
+  if (choice !== _styleChoice) return
   _tlCache.clear()
+  _draftCache.clear()
   rewindTo(fromTime)
-  beginPass(videoId, fromTime, true)
+  beginPass(videoId, fromTime, style)
   _pregen.restart()
   seekNarrationPregen(fromTime)
 }
 
-function beginPass(videoId: string, fromTime: number, improve: boolean) {
+function beginPass(videoId: string, fromTime: number, chosen?: TranslationStyle) {
   log('pass start', {
     videoId,
-    improve,
+    chosen,
     fromTime: Math.round(fromTime),
     previous: _passVideoId,
     previousPhase: _passPhase,
   })
   _passVideoId = videoId
   _passRunning = true
-  _passImproving = improve
   _passGeneration++
   _passTotal = 0
   _passDone = 0
@@ -409,8 +442,23 @@ function beginPass(videoId: string, fromTime: number, improve: boolean) {
       }
 
       _passPhase = 'reading-cache'
-      const byHash = await loadNarrationCache(videoId)
+      // The voice this video is read in: the one just chosen, or the one
+      // somebody chose before on any device, or the draft.
+      const style = chosen ?? (await fetchVideoTranslation(videoId))?.style ?? 'draft'
       if (generation !== _passGeneration) return
+      const [byHash, draftByHash] = await Promise.all([
+        loadNarrationCache(videoId, style),
+        style === 'draft' ? Promise.resolve(new Map<string, string>()) : loadNarrationCache(videoId, 'draft'),
+      ])
+      if (generation !== _passGeneration) return
+      // Lines kept for another video are not this one's, whichever voice
+      // either was read in.
+      if (_cacheVideoId !== videoId || _cacheStyle !== style) {
+        _tlCache.clear()
+        _draftCache.clear()
+        _cacheVideoId = videoId
+        _cacheStyle = style
+      }
 
       // Wait for the cue list, which loadViSubtitles is fetching in parallel.
       _passPhase = 'waiting-subtitles'
@@ -452,12 +500,15 @@ function beginPass(videoId: string, fromTime: number, improve: boolean) {
       // meant a seek backwards fell silent over cues whose translations were
       // sitting on disk the whole time.
       const hashOf = new Map(allTexts.map((t, i) => [t, hashes[i]]))
-      if (!improve) {
-        allTexts.forEach((text, i) => {
-          const hit = byHash.get(hashes[i])
-          if (hit) _tlCache.set(text, hit)
-        })
-      }
+      // Under either key: this page files a line under its SHA-1, but the
+      // gateway's own pass (the phone's, the speakers') files it under its raw
+      // text, and a voice chosen on the phone is read back here.
+      allTexts.forEach((text, i) => {
+        const hit = byHash.get(hashes[i]) ?? byHash.get(text)
+        if (hit) _tlCache.set(text, hit)
+        const draft = draftByHash.get(hashes[i]) ?? draftByHash.get(text)
+        if (draft) _draftCache.set(text, draft)
+      })
 
       // Work outward from the playhead and wrap, so the whole video is covered
       // and the viewer's next line is still first in the queue.
@@ -509,7 +560,7 @@ function beginPass(videoId: string, fromTime: number, improve: boolean) {
             await new Promise((r) => setTimeout(r, retryDelayMs(attempt)))
             if (generation !== _passGeneration) return
           }
-          out = await translateBatch(missing, context, signal, missingSlots)
+          out = await translateBatch(missing, context, signal, missingSlots, style)
           if (out.some(Boolean)) break
           if (!worthRetrying({ aborted: signal.aborted, error: lastBatchError() })) break
         }
@@ -549,7 +600,7 @@ function beginPass(videoId: string, fromTime: number, improve: boolean) {
           // next one's.
           if (generation === _passGeneration) _tlCache.set(text, vi)
         })
-        if (banked.size > 0) void saveNarrationCache(videoId, banked)
+        if (banked.size > 0) void saveNarrationCache(videoId, banked, style)
 
         if (generation !== _passGeneration) return
         _passDone = countDone()
@@ -558,7 +609,7 @@ function beginPass(videoId: string, fromTime: number, improve: boolean) {
         // translation a selectable subtitle track, so writing it once at the
         // finish meant a viewer had nothing to select for the several minutes
         // it took to get there.
-        void saveNarrationVtt(videoId, toVTT(cues, _tlCache)).then((ok) => {
+        void saveNarrationVtt(videoId, toVTT(cues, shownLines(allTexts))).then((ok) => {
           if (ok) _vttVersion++
         })
       }
@@ -566,7 +617,7 @@ function beginPass(videoId: string, fromTime: number, improve: boolean) {
       // A last write with everything in it, in case the final batch was all
       // cache hits and the loop wrote nothing.
       if (generation === _passGeneration) {
-        void saveNarrationVtt(videoId, toVTT(cues, _tlCache)).then((ok) => {
+        void saveNarrationVtt(videoId, toVTT(cues, shownLines(allTexts))).then((ok) => {
           if (ok) _vttVersion++
         })
       }
@@ -652,7 +703,17 @@ const STATUS_TOO_FAST = 422
  */
 export function vietnameseFor(text: string): string | undefined {
   if (/^vi/.test(_sourceLang)) return text
-  return _tlCache.get(text)
+  return shownFor(text)
+}
+
+/** Every line shown so far, the chosen style's over the draft's. */
+function shownLines(texts: string[]): Map<string, string> {
+  const out = new Map<string, string>()
+  for (const text of texts) {
+    const line = shownFor(text)
+    if (line) out.set(text, line)
+  }
+  return out
 }
 
 /**
@@ -1416,6 +1477,13 @@ export function resetNarration() {
   // to end one: an answer for the video just left must not land as the cues of
   // the video just opened.
   _cuesGeneration++
+  // The lines too: they are this video's, in the voice it was read in.
+  _tlCache.clear()
+  _draftCache.clear()
+  _cacheVideoId = ''
+  _cacheStyle = ''
+  // A choice still being recorded is the video just left's.
+  _styleChoice++
   stopNarrationPlayback()
 }
 

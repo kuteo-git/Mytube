@@ -64,7 +64,6 @@ export function useSaveTranslateConfig() {
       baseUrl: string
       model: string
       apiKey: string
-      style: string
     }) => settingsRepository.saveTranslateConfig(input),
     onSuccess: (saved: TranslateConfig) => {
       client.setQueryData(['translate-config'], saved)
@@ -218,7 +217,7 @@ export function useTestTranslate() {
   return useMutation<
     TranslateTestResult,
     Error,
-    { baseUrl: string; model: string; apiKey: string; style: string }
+    { baseUrl: string; model: string; apiKey: string }
   >({
     mutationFn: (input) => settingsRepository.testTranslate(input),
   })

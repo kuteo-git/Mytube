@@ -21,30 +21,19 @@ type translateConfig struct {
 	BaseURL string `json:"baseUrl"`
 	Model   string `json:"model"`
 	APIKey  string `json:"apiKey"`
-	// Style is the tone the model is told to translate in — the one part of the
-	// prompt that is a preference rather than a rule. Empty means the built-in
-	// neutral voice. It is sent to the browser (it is not a secret) so the player
-	// translates in the same voice, and it tags the cache partition so switching
-	// voice retranslates and switching back finds the earlier voice's work.
-	Style string `json:"style"`
+	// Style is the voice this one request is translated in: a video's
+	// translationStyle's prompt, set by whoever asks (translation_style.go).
+	// Never stored and never sent to the browser. It was once one free-text
+	// voice for the whole library; a voice is now chosen per video.
+	Style string `json:"-"`
 }
 
-// stylePartitionTag is the short, stable suffix a style adds to the cache
-// partition, or "" for the default voice. The browser computes the same from
-// the same style text (sha1Hex(style).slice(0,8)), so both read and write the
-// same partition.
-func stylePartitionTag(style string) string {
-	if strings.TrimSpace(style) == "" {
-		return ""
-	}
-	return ":" + cueHash(style)[:8]
-}
-
-// narrationPartition is the cache partition a model-and-style pair reads and
-// writes. One definition, used by the hot pass, the cold sweep and (ported) the
-// browser, so none of them can drift about where a translation is kept.
-func narrationPartition(model, style string) string {
-	return "omniroute:" + model + stylePartitionTag(style)
+// narrationPartition is the cache partition the configured model's draft is
+// kept in, the one every translation lived in before there were styles. One
+// definition, used by the hot pass, the cold sweep and the styles, so none of
+// them can drift about where a translation is kept. See stylePartition.
+func narrationPartition(model string) string {
+	return "omniroute:" + model
 }
 
 // loadTranslateConfig reads what was saved, falling back to the environment.
@@ -76,9 +65,6 @@ func loadTranslateConfig(path string) translateConfig {
 	if saved.APIKey != "" {
 		cfg.APIKey = saved.APIKey
 	}
-	// Style has no environment default; empty is the built-in voice. Taken as
-	// saved, including empty, so clearing the voice is a real choice.
-	cfg.Style = saved.Style
 	return cfg
 }
 
@@ -109,11 +95,6 @@ func mergeSubmittedConfig(current, submitted translateConfig) translateConfig {
 	if submitted.APIKey != "" {
 		current.APIKey = submitted.APIKey
 	}
-	// Style is taken as submitted, empty included: unlike the key, the browser
-	// has it and can resend it, so an empty one is "use the built-in voice", not
-	// "keep". The Test route, which submits no style, sets it from storage first
-	// so a test cannot clear it.
-	current.Style = submitted.Style
 	return current
 }
 
@@ -163,7 +144,6 @@ func (g *Gateway) handleGetTranslateConfig(w http.ResponseWriter, _ *http.Reques
 		"model":   cfg.Model,
 		"hasKey":  cfg.APIKey != "",
 		"keyHint": keyHint(cfg.APIKey),
-		"style":   cfg.Style,
 	})
 }
 
@@ -186,7 +166,6 @@ func (g *Gateway) handleSaveTranslateConfig(w http.ResponseWriter, r *http.Reque
 		"model":   merged.Model,
 		"hasKey":  merged.APIKey != "",
 		"keyHint": keyHint(merged.APIKey),
-		"style":   merged.Style,
 	})
 }
 
@@ -265,7 +244,6 @@ func (g *Gateway) handleTranslateTest(w http.ResponseWriter, r *http.Request) {
 		"baseUrl": cfg.BaseURL,
 		"model":   cfg.Model,
 		"apiKey":  cfg.APIKey,
-		"style":   cfg.Style,
 	})
 
 	start := time.Now()

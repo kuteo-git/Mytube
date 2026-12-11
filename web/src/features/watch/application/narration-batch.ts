@@ -1,3 +1,5 @@
+import type { TranslationStyle } from '@/features/watch/domain/translation-style'
+
 /**
  * Cues in the opening batch.
  *
@@ -72,6 +74,8 @@ export async function translateBatch(
    * actually be solved.
    */
   slots?: number[],
+  /** The voice, by id. The gateway holds its words (translation_style.go). */
+  style: TranslationStyle = 'draft',
 ): Promise<string[]> {
   const blank = cues.map(() => '')
   if (cues.length === 0) return []
@@ -79,7 +83,7 @@ export async function translateBatch(
     const resp = await fetch('/api/translate/batch', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ cues, context, slots }),
+      body: JSON.stringify({ cues, context, slots, style }),
       signal,
     })
     if (!resp.ok) {

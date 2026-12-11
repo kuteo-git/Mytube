@@ -104,7 +104,7 @@ func TestAVietnameseVideoNarratesWithNoTranslatorConfigured(t *testing.T) {
 	}
 	g.narration.passes["vionly"] = &narrationPass{Status: narrationRunning}
 
-	g.runNarration(context.Background(), "vionly", 0, 0)
+	g.runNarration(context.Background(), "vionly", 0, 0, styleDraft)
 
 	pass := g.narration.passes["vionly"]
 	if pass.Status == narrationFailed {
@@ -183,7 +183,7 @@ func TestAServerPassLeavesTheTranslationAsASubtitleTrack(t *testing.T) {
 	}
 	g.narration.passes["envideo"] = &narrationPass{Status: narrationRunning}
 
-	g.runNarration(context.Background(), "envideo", 0, 0)
+	g.runNarration(context.Background(), "envideo", 0, 0, styleDraft)
 
 	got, err := os.ReadFile(filepath.Join(dir, "1080p.mp4.vi-mt.vtt"))
 	if err != nil {

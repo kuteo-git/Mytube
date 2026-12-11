@@ -78,7 +78,12 @@ func (g *Gateway) handleTranslateBatch(w http.ResponseWriter, r *http.Request) {
 	body["baseUrl"] = cfg.BaseURL
 	body["model"] = cfg.Model
 	body["apiKey"] = cfg.APIKey
-	body["style"] = cfg.Style
+	// The browser names the video's voice by its id; the words of it are the
+	// gateway's (translation_style.go). An id it does not know is the draft's
+	// voice, which is the sidecar's own.
+	requested, _ := body["style"].(string)
+	style, _ := parseTranslationStyle(requested)
+	body["style"] = style.prompt()
 	merged, _ := json.Marshal(body)
 
 	start := time.Now()

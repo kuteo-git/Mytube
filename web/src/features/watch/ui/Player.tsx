@@ -11,7 +11,6 @@ import {
   Play,
   Settings,
   SkipForward,
-  Sparkles,
   SlidersVertical,
   Volume1,
   Volume2,
@@ -67,7 +66,6 @@ import {
   setNarrationGain,
   cancelTranslationPass,
   startTranslationPass,
-  improveTranslation,
   startNarrationPregen,
   cancelNarrationPregen,
   restartNarrationPregenForVoice,
@@ -99,6 +97,8 @@ import {
 import { narratingNow } from '@/features/watch/application/narration-language'
 import { useNarrationPress } from '@/features/watch/application/use-narration-press'
 import { useSpokenLanguage } from '@/features/watch/application/use-spoken-language'
+import { useVideoTranslation } from '@/features/watch/application/use-video-translation'
+import { TRANSLATION_STYLES, partialPercent } from '@/features/watch/domain/translation-style'
 import { centreCues } from '@/features/watch/application/cue-placement'
 import { useSwipeToMinimise } from '@/features/watch/application/use-swipe-to-minimise'
 import { levelsFor } from '@/features/watch/application/narration-levels'
@@ -1320,7 +1320,7 @@ export function Player({
   // against a subtitle file that had loaded minutes earlier.
   useEffect(() => {
     if (translateConfig)
-      setCachePartition(translateConfig.model ?? '', translateConfig.style ?? '')
+      setCachePartition(translateConfig.model ?? '')
   }, [translateConfig])
 
   // The translated track only exists once the file behind it has been written,
@@ -1519,6 +1519,42 @@ export function Player({
       />
     ) : undefined
 
+  // The translation menu's data is asked for only while it is offered.
+  const readsTranslation =
+    canTranslate && !isLive && (narrationSpeaks || captions === MACHINE_LANGUAGE)
+  const { translation, choose: chooseStyle } = useVideoTranslation(
+    videoId,
+    readsTranslation,
+    progress.running,
+  )
+  const styleLabels = {
+    draft: t('player.styleDraft'),
+    chuan: t('player.styleStandard'),
+    lay: t('player.stylePlayful'),
+    bua: t('player.styleCrude'),
+  } as const
+  const styleRow =
+    readsTranslation && translation?.translates ? (
+      <SegmentedSetting
+        label={t('player.translationStyle')}
+        value={translation.style}
+        tall={coarse}
+        onSelect={(style) => {
+          const el = front()
+          chooseStyle(style, el ? el.currentTime : 0)
+          setProgress(narrationProgress())
+        }}
+        options={TRANSLATION_STYLES.map((id) => {
+          const row = translation.styles.find((r) => r.id === id)
+          const pct = row ? partialPercent(row) : null
+          return {
+            value: id,
+            label: pct === null ? styleLabels[id] : `${styleLabels[id]} · ${pct}%`,
+          }
+        })}
+      />
+    ) : undefined
+
   /**
    * Whether the line on screen is also read aloud.
    *
@@ -1547,24 +1583,12 @@ export function Player({
         onToggle={ttsReady ? toggleSpeak : undefined}
         hint={ttsReady ? undefined : t('narration.notConfigured')}
       />
-      {/* Retranslate with the configured model from here, for a video the
-          background sweep translated with the local one. Offered while the
-          translation is in use: spoken, or shown as the machine's subtitles. */}
-      {canTranslate && !isLive && (narrationSpeaks || captions === MACHINE_LANGUAGE) && (
-        <ActionRow
-          label={progress.improving ? t('player.improvingTranslation') : t('player.improveTranslation')}
-          icon={<Sparkles size={18} />}
-          onPress={
-            progress.improving
-              ? undefined
-              : () => {
-                  const el = front()
-                  improveTranslation(videoId, el ? el.currentTime : 0)
-                  setProgress(narrationProgress())
-                }
-          }
-        />
-      )}
+      {/* The voice this video's translation is read in: the background
+          sweep's draft, or the configured model in one of three registers.
+          Chosen for this video alone, for everyone who opens it. Offered while
+          the translation is in use: spoken, or shown as the machine's
+          subtitles. */}
+      {styleRow}
     </>
   ) : undefined
 
@@ -3253,34 +3277,6 @@ function SegmentedSetting<T extends string | number>({
           )
         })}
       </div>
-    </li>
-  )
-}
-
-function ActionRow({
-  label,
-  icon,
-  onPress,
-}: {
-  label: string
-  icon: React.ReactNode
-  /** Absent while the action is under way. */
-  onPress?: () => void
-}) {
-  return (
-    <li>
-      <button
-        type="button"
-        disabled={!onPress}
-        onClick={onPress}
-        className={clsx(
-          'flex w-full items-center justify-between gap-4 px-4 py-3 text-left',
-          !onPress && 'opacity-50',
-        )}
-      >
-        <span>{label}</span>
-        <span className="shrink-0">{icon}</span>
-      </button>
     </li>
   )
 }

@@ -262,7 +262,7 @@ func (g *Gateway) linesUntil(ctx context.Context, videoID string, from, until fl
 		g.narration.mu.Unlock()
 
 		if pass == nil || status == narrationIdle || (!asked && waited > streamRetargetAfter) {
-			g.startNarrationPass(context.WithoutCancel(ctx), videoID, math.Max(until-0.1, 0), false)
+			g.startNarrationPass(context.WithoutCancel(ctx), videoID, math.Max(until-0.1, 0), readVideoStyle(g.mediaRoot, videoID))
 			asked = true
 		}
 		if !sleepCtx(ctx, 150*time.Millisecond) {

@@ -467,10 +467,13 @@ describe('a batch that fails', () => {
     cancelTranslationPass()
   }, 20_000)
 
-  it('stops rather than argue with a translator that is down', async () => {
-    // Three failed batches in a row is not bad luck, and a video's worth of
-    // retries against something that is down is the mistake CLAUDE.md §8
-    // records: pushing at a block makes it last longer.
+  it('waits rather than argue with a translator that is down', async () => {
+    // A video's worth of retries against something that is down is the
+    // mistake CLAUDE.md §8 records: pushing at a block makes it last longer.
+    // The pass pauses and asks for the same batch again, for as long as it is
+    // the current one. This test once said the pass stopped, and was green
+    // only because an earlier test's lines were still in the module's cache,
+    // so this pass never asked the translator anything.
     let batchCalls = 0
     vi.stubGlobal('fetch', async (url: string) => {
       if (url === '/subs.vtt') return { ok: true, text: async () => VTT }
@@ -489,8 +492,10 @@ describe('a batch that fails', () => {
 
     // Three attempts per batch, three batches, and then it gives up — not one
     // attempt for every cue in the video.
+    expect(batchCalls).toBeGreaterThan(0)
     expect(batchCalls).toBeLessThanOrEqual(9)
-    expect(narrationProgress().running).toBe(false)
+    expect(narrationProgress().running).toBe(true)
+    expect(narrationProgress().done).toBe(0)
     cancelTranslationPass()
   }, 30_000)
 })

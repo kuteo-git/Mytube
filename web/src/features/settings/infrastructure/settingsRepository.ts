@@ -41,8 +41,6 @@ export interface TranslateConfig {
   model: string
   hasKey: boolean
   keyHint: string
-  /** The translation voice; empty is the built-in neutral one. */
-  style: string
 }
 
 /**
@@ -226,8 +224,6 @@ export const settingsRepository = {
     model: string
     /** Empty means "keep the stored one" — the page cannot see it to resend. */
     apiKey: string
-    /** The voice; empty is the built-in one. Always sent, so it can be cleared. */
-    style: string
   }): Promise<TranslateConfig> {
     const r = await apiFetch('/api/translate/config', {
       method: 'POST',
@@ -249,7 +245,6 @@ export const settingsRepository = {
     baseUrl: string
     model: string
     apiKey: string
-    style: string
   }): Promise<TranslateTestResult> {
     const r = await apiFetch('/api/translate/test', {
       method: 'POST',

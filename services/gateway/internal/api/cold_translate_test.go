@@ -185,7 +185,7 @@ func TestColdSeedTranslationsBridgesHashKeys(t *testing.T) {
 		"General Kenobi.":       "Tướng quân Kenobi.", // the server pass wrote this
 		// The third cue is a gap the sweep still has to fill.
 	}
-	got := coldSeedTranslations(cached, cues)
+	got := seedTranslations(cached, cues)
 	if got["Hello there."] != "Chào đằng ấy." {
 		t.Fatalf("hash-keyed (browser) entry not recognised: %q", got["Hello there."])
 	}

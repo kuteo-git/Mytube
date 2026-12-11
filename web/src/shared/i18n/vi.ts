@@ -330,8 +330,11 @@ export const vi: Dictionary = {
     closePlayer: 'Đóng trình phát',
     readAloud: 'Đọc to',
     vietnameseNarration: 'Lồng tiếng Việt',
-    improveTranslation: 'Cải thiện bản dịch',
-    improvingTranslation: 'Đang dịch lại…',
+    translationStyle: 'Bản dịch',
+    styleDraft: 'Nháp',
+    styleStandard: 'Chuẩn',
+    stylePlayful: 'Lầy',
+    styleCrude: 'Bựa',
     unavailable: {
       membersOnly:
         'Video này chỉ dành cho thành viên trên YouTube. Muốn xem thì tham gia kênh bên đó — không tải về thư viện được.',
@@ -478,13 +481,6 @@ export const vi: Dictionary = {
     couldNotLoadModels: 'Không tải được danh sách model.',
     testFailed: 'Gọi thử không tới nơi.',
     savedNextBatch: 'Đã lưu. Lượt dịch tới sẽ dùng cái này.',
-    style: 'Giọng dịch',
-    styleHint:
-      'Giọng văn khi dịch. Luật format và thời lượng luôn giữ nguyên. Đổi giọng là dịch lại; đổi về lại thấy giọng cũ.',
-    stylePlaceholder: 'Mô tả giọng, hoặc chọn preset ở trên…',
-    styleStandard: 'Chuẩn',
-    styleFunny: 'Bựa',
-    styleCrude: 'Mặn/Tục',
   },
 
   coldTranslate: {

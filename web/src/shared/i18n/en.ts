@@ -308,8 +308,11 @@ export const en = {
     closePlayer: 'Close player',
     readAloud: 'Read aloud',
     vietnameseNarration: 'Vietnamese narration',
-    improveTranslation: 'Improve translation',
-    improvingTranslation: 'Translating again…',
+    translationStyle: 'Translation',
+    styleDraft: 'Draft',
+    styleStandard: 'Standard',
+    stylePlayful: 'Playful',
+    styleCrude: 'Crude',
     unavailable: {
       membersOnly:
         'This video is members-only on YouTube. Join the channel there to watch it — it cannot be fetched into the library.',
@@ -449,13 +452,6 @@ export const en = {
     couldNotLoadModels: 'Could not load the model list.',
     testFailed: 'The test call did not get through.',
     savedNextBatch: 'Saved. The next batch uses it.',
-    style: 'Translation voice',
-    styleHint:
-      'The tone the model translates in. Format and timing rules are kept whatever the voice. Changing it retranslates; switching back finds the earlier voice.',
-    stylePlaceholder: 'Describe the voice, or pick a preset above…',
-    styleStandard: 'Standard',
-    styleFunny: 'Playful',
-    styleCrude: 'Crude',
   },
 
   coldTranslate: {

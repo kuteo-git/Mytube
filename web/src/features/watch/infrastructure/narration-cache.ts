@@ -14,6 +14,13 @@ import { apiFetch } from '@/shared/api/http'
  */
 
 import { sha1Hex } from './sha1'
+import {
+  type StyleProgress,
+  type TranslationStyle,
+  type VideoTranslation,
+  isTranslationStyle,
+  stylePartition,
+} from '@/features/watch/domain/translation-style'
 
 /**
  * Hex SHA-1 of a cue's text.
@@ -44,7 +51,7 @@ export async function hashCue(text: string): Promise<string> {
  * reversible experiment: switch away and back, and the earlier work is still
  * there.
  */
-let _partition = ''
+let _model = ''
 /**
  * Whether the answer has arrived at all, told apart from what it said.
  *
@@ -57,13 +64,11 @@ let _partitionKnown = false
 let _hasModel = false
 let _partitionWaiters: Array<(hasModel: boolean) => void> = []
 
-export function setCachePartition(model: string, style = '') {
-  // Must match the server's narrationPartition (translate_config.go): the style
-  // tags the partition with the first 8 hex of its SHA1, so a change of voice
-  // reads and writes a fresh partition and the old voice's work is still there
-  // on switching back. Empty style is the built-in voice and adds no tag.
-  const tag = style.trim() ? `:${sha1Hex(style).slice(0, 8)}` : ''
-  _partition = model ? `omniroute:${model}${tag}` : 'omniroute'
+export function setCachePartition(model: string) {
+  // Each style's partition is named from this (stylePartition), so a video
+  // read in a voice reads and writes that voice's lines, and the draft's are
+  // still there beneath it.
+  _model = model
   _partitionKnown = true
   _hasModel = Boolean(model)
   const waiters = _partitionWaiters
@@ -92,10 +97,11 @@ export function whenPartitionReady(): Promise<boolean> {
 
 export async function loadNarrationCache(
   videoId: string,
+  style: TranslationStyle,
 ): Promise<Map<string, string>> {
   try {
     const resp = await apiFetch(
-      `/api/videos/${videoId}/narration-cache?engine=${_partition}`,
+      `/api/videos/${videoId}/narration-cache?engine=${stylePartition(_model, style)}`,
     )
     if (!resp.ok) return new Map()
     const body = (await resp.json()) as { entries?: Record<string, string> }
@@ -109,16 +115,79 @@ export async function loadNarrationCache(
 export async function saveNarrationCache(
   videoId: string,
   entries: Map<string, string>,
+  style: TranslationStyle,
 ): Promise<void> {
   if (entries.size === 0) return
   try {
     await apiFetch(`/api/videos/${videoId}/narration-cache`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ engine: _partition, entries: Object.fromEntries(entries) }),
+      body: JSON.stringify({
+        engine: stylePartition(_model, style),
+        entries: Object.fromEntries(entries),
+      }),
     })
   } catch {
     // Same reason as above.
+  }
+}
+
+/**
+ * The style this video is read in, and how far each style has got.
+ *
+ * Null when the gateway could not be asked, which the caller reads as the
+ * draft: a video nobody chose a voice for is read in it anyway.
+ */
+export async function fetchVideoTranslation(videoId: string): Promise<VideoTranslation | null> {
+  try {
+    const resp = await apiFetch(`/api/videos/${videoId}/translation`)
+    if (!resp.ok) return null
+    return toVideoTranslation(await resp.json())
+  } catch {
+    return null
+  }
+}
+
+/** Choose the style this video is read in, for everyone who opens it. */
+export async function putVideoStyle(
+  videoId: string,
+  style: TranslationStyle,
+): Promise<VideoTranslation | null> {
+  try {
+    const resp = await apiFetch(`/api/videos/${videoId}/translation`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ style }),
+    })
+    if (!resp.ok) return null
+    return toVideoTranslation(await resp.json())
+  } catch {
+    return null
+  }
+}
+
+/**
+ * The gateway's answer, read at the edge. A style this page does not know is
+ * the draft, and a row it does not know is left out, so a newer gateway never
+ * puts a voice in the menu that no label exists for.
+ */
+export function toVideoTranslation(raw: unknown): VideoTranslation {
+  const body = (raw ?? {}) as { style?: unknown; translates?: unknown; styles?: unknown }
+  const rows = Array.isArray(body.styles) ? body.styles : []
+  const styles: StyleProgress[] = rows
+    .map((r) => (r ?? {}) as { id?: unknown; translated?: unknown; total?: unknown })
+    .filter((r): r is { id: TranslationStyle; translated?: unknown; total?: unknown } =>
+      isTranslationStyle(r.id),
+    )
+    .map((r) => ({
+      id: r.id,
+      translated: typeof r.translated === 'number' ? r.translated : 0,
+      total: typeof r.total === 'number' ? r.total : 0,
+    }))
+  return {
+    style: isTranslationStyle(body.style) ? body.style : 'draft',
+    translates: body.translates === true,
+    styles,
   }
 }
 

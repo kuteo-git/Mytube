@@ -388,32 +388,6 @@ export function NarrationSettings({ headless = false }: { headless?: boolean } =
   )
 }
 
-// The voice presets. The text is the prompt guidance sent to the model (the
-// output is Vietnamese, so the guidance is written in Vietnamese). "Chuẩn" is
-// the empty built-in voice; the others are the household's own. The format and
-// budget rules are not here — the server keeps those fixed whatever the voice.
-const STYLE_PRESETS: { id: string; label: TranslationKey; text: string }[] = [
-  { id: 'standard', label: 'translationSettings.styleStandard', text: '' },
-  {
-    id: 'funny',
-    label: 'translationSettings.styleFunny',
-    text: `Style:
-- Dịch kiểu bựa, hài hước, cà khịa. Giữ ĐÚNG nghĩa gốc, không bịa thêm.
-- Tiếng Việt đời thường, dùng tiếng lóng và meme mạng xã hội thoải mái.
-- Xưng hô bỗ bã tuỳ ngữ cảnh (mày/tao/ông/bà/bọn mày), không cần lịch sự.
-- Thành ngữ và tiếng lóng dịch theo NGHĨA, phóng tác cho lầy nhưng không sai ý.`,
-  },
-  {
-    id: 'crude',
-    label: 'translationSettings.styleCrude',
-    text: `Style:
-- Dịch kiểu bựa, mặn, tục tỉu, chửi thề thoải mái. Giữ ĐÚNG nghĩa gốc, không bịa.
-- Tiếng Việt chợ búa, văng tục khi hợp ngữ cảnh, đời thường.
-- Xưng hô bỗ bã (mày/tao/thằng/con...), không cần lịch sự.
-- Thành ngữ và chửi dịch theo NGHĨA cho đã, nhưng không đổi ý câu gốc.`,
-  },
-]
-
 export function TranslationSettings({ headless = false }: { headless?: boolean } = {}) {
   const { t } = useTranslation()
   const { data: config } = useTranslateConfig()
@@ -424,7 +398,6 @@ export function TranslationSettings({ headless = false }: { headless?: boolean }
   const [baseUrl, setBaseUrl] = useState('')
   const [model, setModel] = useState('')
   const [apiKey, setApiKey] = useState('')
-  const [style, setStyle] = useState('')
   const [showKey, setShowKey] = useState(false)
 
   // Seeded once the server answers. The key is not among the fields it sends —
@@ -434,10 +407,9 @@ export function TranslationSettings({ headless = false }: { headless?: boolean }
     if (!config) return
     setBaseUrl(config.baseUrl)
     setModel(config.model)
-    setStyle(config.style ?? '')
   }, [config])
 
-  const form = { baseUrl, model, apiKey, style }
+  const form = { baseUrl, model, apiKey }
   const result = test.data
 
   return (
@@ -494,34 +466,6 @@ export function TranslationSettings({ headless = false }: { headless?: boolean }
           onChange={setModel}
           onRefresh={() => models.mutate({ baseUrl, apiKey })}
         />
-      </SettingRow>
-
-      <SettingRow label={t('translationSettings.style')} hint={t('translationSettings.styleHint')}>
-        <div className="flex min-w-0 flex-1 flex-col gap-2">
-          <div className="flex flex-wrap gap-2">
-            {STYLE_PRESETS.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => setStyle(p.text)}
-                className={`rounded-full px-3 py-1 text-xs transition-colors duration-150 ease-out ${
-                  style.trim() === p.text.trim()
-                    ? 'bg-invert-bg text-invert-text'
-                    : 'bg-surface-hover text-text-2 hover:text-text'
-                }`}
-              >
-                {t(p.label)}
-              </button>
-            ))}
-          </div>
-          <textarea
-            className="min-h-[7rem] rounded-lg bg-surface-input px-3 py-2 text-sm leading-relaxed outline-none ring-1 ring-line focus:ring-2 focus:ring-ring"
-            value={style}
-            placeholder={t('translationSettings.stylePlaceholder')}
-            aria-label={t('translationSettings.style')}
-            onChange={(e) => setStyle(e.target.value)}
-          />
-        </div>
       </SettingRow>
 
       <ActionBar>

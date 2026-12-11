@@ -36,7 +36,7 @@ func (f *qaFlaky) RoundTrip(req *http.Request) (*http.Response, error) {
 	return f.inner.RoundTrip(req)
 }
 
-func qaPartition() string { return narrationPartition(sweepHotModel, "") }
+func qaPartition() string { return narrationPartition(sweepHotModel) }
 
 func qaCache(t *testing.T, g *Gateway, id string) map[string]string {
 	t.Helper()

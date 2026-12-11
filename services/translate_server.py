@@ -44,10 +44,10 @@ OMNIROUTE_TIMEOUT = float(os.environ.get("OMNIROUTE_TIMEOUT", "300"))
 # speech. Lines with room to spare are translated normally, which is why the
 # budget is stated per line rather than as one blanket instruction to be terse.
 # The voice the model translates in — the one part of the prompt that is a
-# preference, not a rule. Overridable per batch from the settings so the
-# household can pick a tone (neutral, playful, crude) without touching code; the
-# format and budget rules below are never overridden, or the answer stops
-# parsing.
+# preference, not a rule. Overridden per batch by the gateway with the voice a
+# video was chosen to be read in (translation_style.go: standard, playful,
+# crude); this default is the draft's, the background sweep's. The format and
+# budget rules below are never overridden, or the answer stops parsing.
 DEFAULT_STYLE = """Style:
 - Address the viewer as "bạn". Never "anh", "chị" or "quý vị".
 - Translate in a goofy, funny, teasing voice. Keep the EXACT original meaning:

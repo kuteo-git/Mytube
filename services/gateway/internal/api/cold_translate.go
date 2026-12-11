@@ -173,11 +173,11 @@ func saveColdConfig(path string, cfg coldTranslateConfig) error {
 func (g *Gateway) coldBatchConfig() (cfg translateConfig, partition string) {
 	hot := loadTranslateConfig(g.translateConfigPath())
 	cold := loadColdConfig(g.coldConfigPath())
-	// Cold's own model, the hot router and key, and the shared voice — so the
-	// pre-translation reads in the same style, and the partition it fills is the
-	// one the player looks in for that model-and-style.
-	cfg = translateConfig{BaseURL: hot.BaseURL, Model: cold.Model, APIKey: hot.APIKey, Style: hot.Style}
-	return cfg, narrationPartition(hot.Model, hot.Style)
+	// Cold's own model, the hot router and key, in the sidecar's own voice —
+	// and the draft's partition, the one a video nobody has chosen a style for
+	// is read from (translation_style.go).
+	cfg = translateConfig{BaseURL: hot.BaseURL, Model: cold.Model, APIKey: hot.APIKey}
+	return cfg, narrationPartition(hot.Model)
 }
 
 // cueHash is the key the web player stores a cue's translation under: the SHA1
@@ -1033,7 +1033,7 @@ func (g *Gateway) runColdTranslate(ctx context.Context, videoID string, tried ma
 	// browser's SHA1 keys for its own lines once and no more.
 	hashed := map[string]bool{}
 	if cached, err := readNarrationCache(g.mediaRoot, videoID, partition); err == nil && cached != nil {
-		translations = coldSeedTranslations(cached, cues)
+		translations = seedTranslations(cached, cues)
 		for k := range cached {
 			hashed[k] = true
 		}
@@ -1083,7 +1083,17 @@ func (g *Gateway) runColdTranslate(ctx context.Context, videoID string, tried ma
 	done := coldTranslatedCount(cues, translations)
 	state, writeTrack := coldOutcome(reached, done)
 	if writeTrack {
-		if body := machineVTT(cues, translations); len(body) > 0 {
+		// The track is what the video is read in, which is the draft only if
+		// nobody chose a voice for it: a chosen voice's lines are laid over the
+		// draft just written, or the sweep would put the draft back over them.
+		shown, _ := styleTranslations(g.mediaRoot, videoID, loadTranslateConfig(g.translateConfigPath()).Model,
+			readVideoStyle(g.mediaRoot, videoID), cues)
+		for text, line := range translations {
+			if _, have := shown[text]; !have {
+				shown[text] = line
+			}
+		}
+		if body := machineVTT(cues, shown); len(body) > 0 {
 			if _, err := writeMachineVTT(g.mediaRoot, videoID, body); err != nil {
 				g.logger.Warn("cold vtt write", "video", videoID, "error", err)
 			}
@@ -1143,8 +1153,9 @@ func coldOutcome(reachedService bool, done int) (state string, writeTrack bool) 
 	return "done", true
 }
 
-// coldSeedTranslations turns a stored cache into this video's working set, keyed
-// by raw cue text, from entries written under either key scheme.
+// seedTranslations turns a stored cache into this video's working set, keyed
+// by raw cue text, from entries written under either key scheme. The sweep,
+// the narration pass and the styles' progress all read a partition this way.
 //
 // The partition holds translations under two historical keys: the server's own
 // narration pass stores a cue under its raw text (translateLines), and the web
@@ -1155,7 +1166,7 @@ func coldOutcome(reachedService bool, done int) (state string, writeTrack bool) 
 // from scratch, which is the costly half of a sweep landing on a just-watched
 // video. Narrowed to this video's cues so a longer caption file's stray lines,
 // which the track and the count never look at, are not carried along.
-func coldSeedTranslations(cached map[string]string, cues []vttCue) map[string]string {
+func seedTranslations(cached map[string]string, cues []vttCue) map[string]string {
 	out := make(map[string]string, len(cues))
 	if len(cached) == 0 {
 		return out

@@ -217,6 +217,10 @@ func (g *Gateway) Routes() http.Handler {
 	mux.HandleFunc("POST /api/videos/{id}/narration", g.handleStartNarration)
 	mux.HandleFunc("GET /api/videos/{id}/narration", g.handleGetNarration)
 	mux.HandleFunc("DELETE /api/videos/{id}/narration", g.handleStopNarration)
+	// The voice a video's translation is read in, chosen per video, and how far
+	// each voice has got (translation_style.go).
+	mux.HandleFunc("GET /api/videos/{id}/translation", g.handleGetTranslation)
+	mux.HandleFunc("PUT /api/videos/{id}/translation", g.handlePutTranslation)
 	mux.HandleFunc("GET /api/videos/{id}/narration-cache", g.handleGetNarrationCache)
 	mux.HandleFunc("POST /api/videos/{id}/narration-cache", g.handlePutNarrationCache)
 	mux.HandleFunc("POST /api/videos/{id}/narration-cues", g.handlePutNarrationCues)
