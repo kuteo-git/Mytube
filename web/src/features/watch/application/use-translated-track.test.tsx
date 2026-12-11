@@ -7,12 +7,14 @@ function Harness({
   vttVersion,
   complete,
   videoId = 'abc',
+  pass = 1,
 }: {
   vttVersion: number
   complete: boolean
   videoId?: string
+  pass?: number
 }) {
-  const revision = useTranslatedTrack(videoId, vttVersion, complete)
+  const revision = useTranslatedTrack(videoId, pass, vttVersion, complete)
   return <span data-testid="rev">{revision}</span>
 }
 
@@ -108,6 +110,33 @@ describe('when the track is fetched again', () => {
 
     set({ vttVersion: 0, complete: false, videoId: 'other' })
     expect(rev()).toBe(0)
+  })
+})
+
+describe('another voice chosen for a video already translated', () => {
+  // The reported fault: Lầy chosen over a finished Chuẩn, the new pass wrote
+  // the file in the new voice, and the subtitles on screen stayed Chuẩn. The
+  // two fetches this hook allows had both been spent on the first pass.
+  it('fetches the track the new pass writes', () => {
+    const { rev, set } = renderHook({ vttVersion: 0, complete: false })
+    set({ vttVersion: 1, complete: false })
+    set({ vttVersion: 8, complete: true })
+    expect(rev()).toBe(2)
+
+    // The new pass begins with the last one's "done" still showing.
+    set({ vttVersion: 8, complete: true, pass: 2 })
+    expect(rev()).toBe(2)
+    set({ vttVersion: 9, complete: true, pass: 2 })
+    expect(rev()).toBeGreaterThan(2)
+  })
+
+  it('keeps counting up, so the address is never one already fetched', () => {
+    const { rev, set } = renderHook({ vttVersion: 0, complete: false })
+    set({ vttVersion: 1, complete: true })
+    const before = rev()
+    set({ vttVersion: 1, complete: false, pass: 2 })
+    set({ vttVersion: 2, complete: false, pass: 2 })
+    expect(rev()).toBe(before + 1)
   })
 })
 

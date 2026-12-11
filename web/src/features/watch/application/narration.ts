@@ -205,6 +205,8 @@ export function narrationProgress(): {
   etaSeconds: number | null
   /** Increments whenever the translated subtitle file has been written. */
   vttVersion: number
+  /** Which pass this is: moves when one is started or cancelled. */
+  pass: number
 } {
   return {
     done: _passDone,
@@ -212,6 +214,7 @@ export function narrationProgress(): {
     running: _passRunning,
     phase: _passPhase,
     vttVersion: _vttVersion,
+    pass: _passGeneration,
     error: _passThrew || lastBatchError(),
     etaSeconds:
       _passPhase === 'translating'

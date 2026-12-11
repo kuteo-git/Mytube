@@ -19,6 +19,7 @@ import { useQueryClient } from '@tanstack/react-query'
  */
 export function useTranslatedTrack(
   videoId: string,
+  pass: number,
   vttVersion: number,
   complete: boolean,
 ): number {
@@ -41,13 +42,21 @@ export function useTranslatedTrack(
   const [revision, setRevision] = useState(0)
 
   useEffect(() => {
+    setRevision(0)
+  }, [videoId])
+
+  // Twice per pass, not per video. Another voice chosen for a video already
+  // translated is a new pass rewriting the whole file, and with both fetches
+  // spent on the first pass the subtitles stayed in the old voice. The
+  // revision is not reset here: it has to keep counting up, or the address
+  // would be one the browser already holds.
+  useEffect(() => {
     announced.current = { first: false, complete: false }
     baseline.current = vttVersion
-    setRevision(0)
     // `vttVersion` is deliberately not a dependency: this effect is about the
-    // video changing, and re-running it on every write would keep moving the
-    // baseline out of reach of the comparison below.
-  }, [videoId])
+    // video or the pass changing, and re-running it on every write would keep
+    // moving the baseline out of reach of the comparison below.
+  }, [videoId, pass])
 
   useEffect(() => {
     const seen = announced.current

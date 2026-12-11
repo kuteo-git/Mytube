@@ -1327,6 +1327,7 @@ export function Player({
   // and the subtitle list was fetched long before that.
   const trackRevision = useTranslatedTrack(
     videoId,
+    progress.pass,
     progress.vttVersion,
     progress.phase === 'done',
   )
