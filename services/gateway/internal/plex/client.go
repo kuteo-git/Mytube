@@ -31,6 +31,8 @@ type Client struct {
 	// Identifies this gateway to Plex's transcoder, which keeps sessions per
 	// client.
 	clientID string
+	// Plex's metadata service, which answers in any language.
+	provider string
 }
 
 // New returns a client, or nil when either value is empty: an unconfigured
@@ -45,7 +47,39 @@ func New(baseURL, token string) *Client {
 		http:     &http.Client{Timeout: 15 * time.Second},
 		stream:   &http.Client{},
 		clientID: "mytube-gateway",
+		provider: "https://metadata.provider.plex.tv",
 	}
+}
+
+// Localized is an item as Plex's metadata service writes it in lang: its
+// title, summary, tagline and genres. A library holds them in its own
+// language only, and the household's is Vietnamese. Only a title Plex's own
+// agent matched has a "plex://" GUID to ask by; any other is ErrNotFound.
+func (c *Client) Localized(ctx context.Context, guid, lang string) (Item, error) {
+	rest, ok := strings.CutPrefix(guid, "plex://")
+	_, id, found := strings.Cut(rest, "/")
+	if !ok || !found || id == "" {
+		return Item{}, ErrNotFound
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.provider+"/library/metadata/"+url.PathEscape(id), nil)
+	if err != nil {
+		return Item{}, err
+	}
+	req.Header.Set("X-Plex-Language", lang)
+	resp, err := c.do(c.http, req)
+	if err != nil {
+		return Item{}, err
+	}
+	defer resp.Body.Close()
+	var body container
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		return Item{}, err
+	}
+	items := parseItems(body)
+	if len(items) == 0 {
+		return Item{}, ErrNotFound
+	}
+	return items[0], nil
 }
 
 // Sections lists the movie and show libraries.
@@ -211,6 +245,11 @@ func (c *Client) send(ctx context.Context, hc *http.Client, method, path string,
 	if err != nil {
 		return nil, err
 	}
+	return c.do(hc, req)
+}
+
+func (c *Client) do(hc *http.Client, req *http.Request) (*http.Response, error) {
+	method, path := req.Method, req.URL.Path
 	req.Header.Set("X-Plex-Token", c.token)
 	req.Header.Set("Accept", "application/json")
 	resp, err := hc.Do(req)

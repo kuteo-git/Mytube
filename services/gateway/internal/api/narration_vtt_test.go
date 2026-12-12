@@ -712,3 +712,17 @@ func TestPauseBeforeIsMeasuredStartToStartAfterASingleWord(t *testing.T) {
 		t.Errorf("pauseBefore = %v, want 3.84", got)
 	}
 }
+
+// A WebVTT timestamp may leave out its hours. ffmpeg writes every cue of a
+// film's first hour that way, and the narration read none of them.
+func TestParseVTTReadsATimestampWithoutHours(t *testing.T) {
+	raw := "WEBVTT\n\n01:15.001 --> 01:17.000\nVào những năm cuối đời nhà Tùy,\n\n" +
+		"01:00:04.209 --> 01:00:05.959\nNăm Khai Hoàng thứ ba,\n"
+	cues := parseVTT(raw)
+	if len(cues) != 2 {
+		t.Fatalf("cues = %d, want 2: %+v", len(cues), cues)
+	}
+	if cues[0].Start != 75.001 {
+		t.Errorf("first start = %v, want 75.001", cues[0].Start)
+	}
+}

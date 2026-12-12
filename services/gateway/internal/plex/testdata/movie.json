@@ -270,6 +270,18 @@
       "role": "John 'Tig' Tiegen",
       "thumb": "https://metadata-static.plex.tv/3/people/33004599a36893e6fe1a995304ad63ef.jpg"
      }
+    ],
+    "guid": "plex://movie/5d776b59ad5437001f79c6f8",
+    "Guid": [
+     {
+      "id": "imdb://tt4172430"
+     },
+     {
+      "id": "tmdb://300671"
+     },
+     {
+      "id": "tvdb://11393"
+     }
     ]
    }
   ]

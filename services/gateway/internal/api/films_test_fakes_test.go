@@ -27,7 +27,9 @@ type fakeLibrary struct {
 	episodes map[string][]plex.Item
 	images   []string
 	// Pictures Plex lists and answers 404 for.
-	missing  map[string]bool
+	missing map[string]bool
+	// Plex's metadata service, in English, by GUID.
+	english  map[string]plex.Item
 	selected [][2]int
 	started  []plex.Transcode
 	stopped  []string
@@ -37,7 +39,7 @@ func newFakeLibrary(root string) *fakeLibrary {
 	added := time.Date(2026, 6, 1, 0, 0, 0, 0, time.UTC)
 	movie := func(key, title string, daysAgo int, genres ...string) plex.Item {
 		return plex.Item{
-			Key: key, Kind: plex.KindMovie, Title: title, Year: 2025, Released: "2025-04-25",
+			Key: key, GUID: "plex://movie/m" + key, Kind: plex.KindMovie, Title: title, Year: 2025, Released: "2025-04-25",
 			Duration: 2 * time.Hour, Thumb: "/library/metadata/" + key + "/thumb/1", Art: "/library/metadata/" + key + "/art/1",
 			AddedAt: added.AddDate(0, 0, -daysAgo), Genres: genres,
 			Media: []plex.Media{{ID: 1, Height: 1080, Parts: []plex.Part{{ID: 100, File: root + "/movie/" + title + ".mkv", Size: 1 << 30}}}},
@@ -52,6 +54,7 @@ func newFakeLibrary(root string) *fakeLibrary {
 		full:     map[string]plex.Item{},
 		seasons:  map[string][]plex.Item{},
 		episodes: map[string][]plex.Item{},
+		english:  map[string]plex.Item{},
 	}
 	older := movie("868", "13 Giờ", 30, "Phim Hành Động", "Phim Chiến Tranh")
 	newer := movie("923", "Mật Danh: Kế Toán 2", 1, "Phim Hành Động")
@@ -250,4 +253,14 @@ func (f *fakeLibrary) StopTranscode(_ context.Context, session string) {
 	f.mu.Lock()
 	f.stopped = append(f.stopped, session)
 	f.mu.Unlock()
+}
+
+func (f *fakeLibrary) Localized(_ context.Context, guid, lang string) (plex.Item, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	it, ok := f.english[guid]
+	if !ok || lang != "en" {
+		return plex.Item{}, plex.ErrNotFound
+	}
+	return it, nil
 }

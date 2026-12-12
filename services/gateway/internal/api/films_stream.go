@@ -18,8 +18,10 @@ import (
 // How a film plays.
 //
 // The file itself, as it is on the disk: the app plays through VLC, which
-// opens every file in this library (MKV, HEVC, AC3, TrueHD, DTS) and picks the
-// audio track itself. That costs this machine nothing.
+// opens every file in this library (MKV, HEVC, AC3, DTS) and picks the audio
+// track itself. That costs this machine nothing. The phone's VLC has no
+// TrueHD decoder (MobileVLCKit 3.7.5: "Codec `trhd' is not supported"), so
+// each track says its codec and the app converts the ones it cannot play.
 //
 // Or converted by Plex's transcoder, when somebody picks a lower quality for a
 // weak signal: HLS at 1080p, 720p or 480p, proxied through here so the token
@@ -43,6 +45,9 @@ type filmAudioDTO struct {
 	Position int    `json:"position"`
 	Language string `json:"language"`
 	Label    string `json:"label"`
+	// Plex's name for the codec ("truehd", "eac3", "opus"): the app decides
+	// which ones its player cannot decode.
+	Codec string `json:"codec"`
 }
 
 // filmAudioTracks are a file's audio tracks in the order the file holds them,
@@ -128,7 +133,7 @@ func (g *Gateway) streamFilm(w http.ResponseWriter, r *http.Request, id, key str
 	film := &filmStreamDTO{Transcode: "/api/films/" + url.PathEscape(id) + "/hls/start.m3u8", Audio: []filmAudioDTO{}}
 	tracks := filmAudioTracks(part.Streams)
 	for i, s := range tracks {
-		film.Audio = append(film.Audio, filmAudioDTO{ID: s.ID, Position: i, Language: s.Language, Label: filmAudioLabel(s)})
+		film.Audio = append(film.Audio, filmAudioDTO{ID: s.ID, Position: i, Language: s.Language, Label: filmAudioLabel(s), Codec: s.Codec})
 	}
 	if s, ok := filmDefaultAudio(tracks); ok {
 		film.AudioID = s.ID

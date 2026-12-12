@@ -32,6 +32,7 @@ type filmLibrary interface {
 	Seasons(ctx context.Context, showKey string) ([]plex.Item, error)
 	Episodes(ctx context.Context, showKey string) ([]plex.Item, error)
 	Image(ctx context.Context, path string, width, height int) (*http.Response, error)
+	Localized(ctx context.Context, guid, lang string) (plex.Item, error)
 	SelectAudio(ctx context.Context, partID, streamID int) error
 	StartTranscode(ctx context.Context, t plex.Transcode) ([]byte, error)
 	TranscodeFile(ctx context.Context, rest string) (*http.Response, error)
@@ -185,6 +186,9 @@ type filmStore struct {
 	// and Plex would otherwise convert it on at six cores until it ended.
 	transcodeMu sync.Mutex
 	transcodes  map[string]string
+
+	// The library's titles in English. See films_english.go.
+	english filmEnglish
 }
 
 // swapTranscode records a member's new transcode and returns the one it
@@ -243,10 +247,14 @@ func (g *Gateway) syncFilms(ctx context.Context) (*filmIndex, error) {
 		g.films.mu.Lock()
 		g.films.ix = ix
 		g.films.mu.Unlock()
-		g.films.sweeps.Add(1)
+		g.films.sweeps.Add(2)
 		go func() {
 			defer g.films.sweeps.Done()
 			g.sweepFilmMedia(ix)
+		}()
+		go func() {
+			defer g.films.sweeps.Done()
+			g.translateFilms(ix)
 		}()
 		return ix, nil
 	})

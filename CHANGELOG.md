@@ -2,6 +2,30 @@
 
 ## Unreleased
 
+## 0.1.23 — 2026-12-13
+
+**Films, second round** (app 0.3.1).
+
+- **Narration read nothing for the first hour of a film.** Plex writes a
+  WebVTT cue under an hour as `MM:SS.mmm`, with no hours, and the parser
+  dropped every such cue: a two-hour film's pass began at 1:00:00. A
+  timestamp of two parts is now read as minutes and seconds, and a comma
+  decimal is taken too.
+- **A track says its codec** (`codec` on each audio track of a film's
+  stream), so the app can tell which tracks its VLC decodes. MobileVLCKit
+  has no TrueHD decoder: a TrueHD track on the file itself plays silent, and
+  the app sends it through Plex's transcoder, which hands back AAC.
+- **A member reading the app in English reads the library in English.**
+  Plex keeps one language per library; the gateway asks Plex's metadata
+  provider for each item's English title, tagline, summary and genres by
+  its `plex://` guid, once, in the background after a sync, and keeps them in
+  `films-en.json`. `Accept-Language: en` on any `/api/films` call answers in
+  English where it is known; search matches either language.
+- **A full item's list of outside ids no longer fails its page.** Plex sends
+  `guid` (a string) and `Guid` (an array) on one item, and Go's JSON decoder
+  matches field names without case: the array landed on the string and every
+  film page answered 502 until `Guid` was declared on its own.
+
 ## 0.1.22 — 2026-12-12
 
 **Films.** The household's Plex behind the gateway, for the phone app's new
