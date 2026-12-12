@@ -33,7 +33,10 @@ type Section struct {
 // Item is a movie, a show, a season or an episode. A field a kind does not
 // carry is its zero value: a movie has no Season, a show no Media.
 type Item struct {
-	Key           string
+	Key string
+	// GUID is Plex's own name for the title ("plex://movie/5d77..."), the
+	// same in every library: what its metadata service is asked by.
+	GUID          string
 	Kind          Kind
 	Title         string
 	OriginalTitle string
@@ -184,6 +187,7 @@ type wireRating struct {
 
 type wireItem struct {
 	RatingKey             string       `json:"ratingKey"`
+	GUID                  string       `json:"guid"`
 	Type                  string       `json:"type"`
 	Title                 string       `json:"title"`
 	OriginalTitle         string       `json:"originalTitle"`
@@ -281,6 +285,7 @@ func parseItems(c container) []Item {
 func parseItem(w wireItem) Item {
 	it := Item{
 		Key:           w.RatingKey,
+		GUID:          w.GUID,
 		Kind:          Kind(w.Type),
 		Title:         w.Title,
 		OriginalTitle: w.OriginalTitle,

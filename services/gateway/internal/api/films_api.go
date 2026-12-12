@@ -433,7 +433,7 @@ func (g *Gateway) writeFilmErr(w http.ResponseWriter, r *http.Request, err error
 }
 
 func (g *Gateway) handleFilmHome(w http.ResponseWriter, r *http.Request) {
-	ix, err := g.filmIndexNow(r.Context())
+	ix, err := g.filmIndexFor(r)
 	if err != nil {
 		g.writeFilmErr(w, r, err)
 		return
@@ -457,6 +457,7 @@ func (g *Gateway) handleFilmSync(w http.ResponseWriter, r *http.Request) {
 		g.writeFilmErr(w, r, err)
 		return
 	}
+	ix = g.inLanguageOf(r, ix)
 	shelves, ok := g.filmShelvesFor(w, r, ix)
 	if !ok {
 		return
@@ -465,7 +466,7 @@ func (g *Gateway) handleFilmSync(w http.ResponseWriter, r *http.Request) {
 }
 
 func (g *Gateway) handleFilmShelf(w http.ResponseWriter, r *http.Request) {
-	ix, err := g.filmIndexNow(r.Context())
+	ix, err := g.filmIndexFor(r)
 	if err != nil {
 		g.writeFilmErr(w, r, err)
 		return
@@ -521,7 +522,7 @@ func filmMatches(it plex.Item, query string) bool {
 }
 
 func (g *Gateway) handleFilmSearch(w http.ResponseWriter, r *http.Request) {
-	ix, err := g.filmIndexNow(r.Context())
+	ix, err := g.filmIndexFor(r)
 	if err != nil {
 		g.writeFilmErr(w, r, err)
 		return
@@ -534,13 +535,20 @@ func (g *Gateway) handleFilmSearch(w http.ResponseWriter, r *http.Request) {
 			g.writeErr(w, r, err)
 			return
 		}
+		// In the library's own words too: a member in English may still
+		// type the title the household knows a film by.
+		own := g.films.index()
+		matches := func(it plex.Item) bool {
+			mine, ok := own.item(it.Key)
+			return filmMatches(it, query) || (ok && filmMatches(mine, query))
+		}
 		for _, m := range ix.movies {
-			if filmMatches(m, query) {
+			if matches(m) {
 				items = append(items, g.movieCard(ix, m, states))
 			}
 		}
 		for _, show := range ix.shows {
-			if filmMatches(show, query) {
+			if matches(show) {
 				items = append(items, g.showCard(ix, show, states))
 			}
 		}
@@ -551,7 +559,7 @@ func (g *Gateway) handleFilmSearch(w http.ResponseWriter, r *http.Request) {
 // --- a film's page ---------------------------------------------------------------
 
 func (g *Gateway) handleFilmDetail(w http.ResponseWriter, r *http.Request) {
-	ix, err := g.filmIndexNow(r.Context())
+	ix, err := g.filmIndexFor(r)
 	if err != nil {
 		g.writeFilmErr(w, r, err)
 		return
@@ -576,7 +584,7 @@ func (g *Gateway) handleFilmDetail(w http.ResponseWriter, r *http.Request) {
 		g.writeErr(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, filmDetail(ix, full, states))
+	writeJSON(w, http.StatusOK, filmDetail(ix, g.localizedFor(r, full), states))
 }
 
 // filmDetail is a movie's or show's page: the full item from Plex, the member's
@@ -702,7 +710,7 @@ func (g *Gateway) handleFilmWatched(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid body"})
 		return
 	}
-	ix, err := g.filmIndexNow(r.Context())
+	ix, err := g.filmIndexFor(r)
 	if err != nil {
 		g.writeFilmErr(w, r, err)
 		return

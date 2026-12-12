@@ -2,6 +2,7 @@ package plex
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -178,5 +179,33 @@ func TestATranscodeFileStaysInsideTheSession(t *testing.T) {
 		if _, err := c.TranscodeFile(context.Background(), rest); err != ErrNotFound {
 			t.Fatalf("%q was fetched: %v", rest, err)
 		}
+	}
+}
+
+func TestATitleIsAskedForInAnotherLanguageByItsGUID(t *testing.T) {
+	c, _ := fakePlex(t)
+	var got *http.Request
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = r
+		w.Write([]byte(`{"MediaContainer":{"Metadata":[{"guid":"plex://movie/66769afa344c86f27f2d808d","type":"movie",` +
+			`"title":"Blades of the Guardians","originalTitle":"镖人：风起大漠","summary":"Dao Ma, a bounty hunter.",` +
+			`"Genre":[{"tag":"Action"},{"tag":"Martial Arts"}]}]}}`))
+	}))
+	t.Cleanup(srv.Close)
+	c.provider = srv.URL
+
+	it, err := c.Localized(context.Background(), "plex://movie/66769afa344c86f27f2d808d", "en")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if it.Title != "Blades of the Guardians" || it.Summary != "Dao Ma, a bounty hunter." || len(it.Genres) != 2 {
+		t.Fatalf("item = %+v", it)
+	}
+	if got.URL.Path != "/library/metadata/66769afa344c86f27f2d808d" || got.Header.Get("X-Plex-Language") != "en" ||
+		got.Header.Get("X-Plex-Token") != "secret" || got.URL.RawQuery != "" {
+		t.Fatalf("asked %s %v", got.URL, got.Header)
+	}
+	if _, err := c.Localized(context.Background(), "local://868", "en"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("a title Plex's agent did not match was asked for: %v", err)
 	}
 }

@@ -242,7 +242,7 @@ func TestMarkingASeasonWatchedMarksItsEpisodes(t *testing.T) {
 func TestAFilmStreamsItsFileAndOpensInVietnamese(t *testing.T) {
 	g, lib, _, _ := newFilmGateway(t)
 	lib.withStreams("868",
-		plex.Stream{ID: 10, Type: plex.StreamAudio, Index: 1, Language: "en", Display: "English (EAC3 5.1)", Default: true},
+		plex.Stream{ID: 10, Type: plex.StreamAudio, Index: 1, Language: "en", Display: "English (EAC3 5.1)", Default: true, Codec: "truehd"},
 		plex.Stream{ID: 11, Type: plex.StreamAudio, Index: 2, Language: "vi", Title: "Thuyết minh (TTS)", Display: "Tiếng Việt (OPUS Stereo)"},
 	)
 	out := decodeFilm[struct {
@@ -254,6 +254,9 @@ func TestAFilmStreamsItsFileAndOpensInVietnamese(t *testing.T) {
 	}
 	if out.Film == nil || out.Film.AudioID != 11 || len(out.Film.Audio) != 2 {
 		t.Fatalf("film = %+v", out.Film)
+	}
+	if en := out.Film.Audio[0]; en.Codec != "truehd" {
+		t.Fatalf("a track does not say its codec, which the phone needs: %+v", en)
 	}
 	if vi := out.Film.Audio[1]; vi.Position != 1 || vi.Label != "Thuyết minh (TTS)" {
 		t.Fatalf("vietnamese track = %+v", vi)
@@ -375,5 +378,44 @@ func TestAMemberWatchesOneTranscodeAtATime(t *testing.T) {
 	start("u_a")
 	if len(lib.stopped) != 1 || lib.stopped[0] != lib.started[0].Session {
 		t.Fatalf("stopped %v, want the first member's first session", lib.stopped)
+	}
+}
+
+func TestAMemberInEnglishReadsTheLibraryInEnglish(t *testing.T) {
+	g, lib, _, _ := newFilmGateway(t)
+	lib.english["plex://movie/m868"] = plex.Item{Title: "13 Hours", OriginalTitle: "13 Hours: The Secret Soldiers of Benghazi",
+		Summary: "Six soldiers hold a compound.", Genres: []string{"Action", "War"}}
+	if _, err := g.syncFilms(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	g.films.sweeps.Wait()
+
+	inEnglish := func(path string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest("GET", path, nil)
+		req.Header.Set("X-User-Id", "u_test")
+		req.Header.Set("Accept-Language", "en")
+		rec := httptest.NewRecorder()
+		g.Routes().ServeHTTP(rec, req)
+		return rec
+	}
+	d := decodeFilm[filmDetailDTO](t, inEnglish("/api/films/plex-868"))
+	if d.Title != "13 Hours" || d.Summary != "Six soldiers hold a compound." || len(d.Genres) != 2 || d.Genres[0] != "Action" {
+		t.Fatalf("detail in english = %+v", d)
+	}
+	found := decodeFilm[map[string][]filmCardDTO](t, inEnglish("/api/films/search?q=13%20gio"))["items"]
+	if len(found) != 1 || found[0].Title != "13 Hours" {
+		t.Fatalf("the household's own title found nothing in english: %+v", found)
+	}
+	if own := decodeFilm[filmDetailDTO](t, filmRequest(t, g, "GET", "/api/films/plex-868", "")); own.Title != "13 Giờ" {
+		t.Fatalf("the library's own language = %q", own.Title)
+	}
+	if _, err := os.Stat(filepath.Join(g.mediaRoot, filmEnglishFile)); err != nil {
+		t.Fatalf("the english titles were not kept: %v", err)
+	}
+	asked := len(lib.english)
+	delete(lib.english, "plex://movie/m868")
+	g.films.english = filmEnglish{}
+	if d := decodeFilm[filmDetailDTO](t, inEnglish("/api/films/plex-868")); d.Title != "13 Hours" || asked != 1 {
+		t.Fatalf("a restart forgot the english titles: %+v", d)
 	}
 }
