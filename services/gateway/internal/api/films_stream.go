@@ -1,0 +1,263 @@
+package api
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"errors"
+	"io"
+	"net/http"
+	"net/url"
+	"os"
+	"sort"
+	"strconv"
+
+	"github.com/lucnguyen/local-youtube/services/gateway/internal/plex"
+)
+
+// How a film plays.
+//
+// The file itself, as it is on the disk: the app plays through VLC, which
+// opens every file in this library (MKV, HEVC, AC3, TrueHD, DTS) and picks the
+// audio track itself. That costs this machine nothing.
+//
+// Or converted by Plex's transcoder, when somebody picks a lower quality for a
+// weak signal: HLS at 1080p, 720p or 480p, proxied through here so the token
+// stays on this side. Measured without Plex Pass (software): a 4K HEVC film to
+// 720p delivers its first segment in 0.75 s and runs about six times faster
+// than it plays.
+
+// filmStreamDTO is what a film's stream answer adds beside its `local` file.
+type filmStreamDTO struct {
+	// The converted stream; the app adds ?height= and &audio=.
+	Transcode string         `json:"transcode"`
+	Audio     []filmAudioDTO `json:"audio"`
+	// The track the film opens with: Vietnamese when there is one.
+	AudioID int `json:"audioId"`
+}
+
+type filmAudioDTO struct {
+	ID int `json:"id"`
+	// The track's place among the file's audio tracks, counted from 0: what
+	// VLC's audio-track option takes.
+	Position int    `json:"position"`
+	Language string `json:"language"`
+	Label    string `json:"label"`
+}
+
+// filmAudioTracks are a file's audio tracks in the order the file holds them,
+// which is the order VLC numbers them in.
+func filmAudioTracks(streams []plex.Stream) []plex.Stream {
+	var out []plex.Stream
+	for _, s := range streams {
+		if s.Type == plex.StreamAudio {
+			out = append(out, s)
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].Index < out[j].Index })
+	return out
+}
+
+// filmDefaultAudio is the track a film opens with. Vietnamese first: a film
+// that carries a Vietnamese track (a dub, or the household's own narration
+// mixed in) is watched in it, and the player leaves narration off over it.
+// Otherwise the file's own default, otherwise its first.
+func filmDefaultAudio(tracks []plex.Stream) (plex.Stream, bool) {
+	if len(tracks) == 0 {
+		return plex.Stream{}, false
+	}
+	for _, s := range tracks {
+		if s.Language == "vi" {
+			return s, true
+		}
+	}
+	for _, s := range tracks {
+		if s.Default {
+			return s, true
+		}
+	}
+	return tracks[0], true
+}
+
+// filmAudioLabel is the menu's word for a track: the title somebody gave it
+// ("Thuyết minh (TTS)") before Plex's description of it.
+func filmAudioLabel(s plex.Stream) string {
+	if s.Title != "" {
+		return s.Title
+	}
+	return s.Display
+}
+
+// filmPart is the file a film plays from, refused when it is not inside the
+// library's folders.
+func (g *Gateway) filmPart(ctx context.Context, key string) (plex.Part, error) {
+	ix, err := g.filmIndexNow(ctx)
+	if err != nil {
+		return plex.Part{}, err
+	}
+	it, err := g.films.lib.Item(ctx, key)
+	if err != nil {
+		return plex.Part{}, err
+	}
+	part, ok := it.FirstPart()
+	if !ok || !insideRoots(part.File, ix.roots()) {
+		return plex.Part{}, plex.ErrNotFound
+	}
+	return part, nil
+}
+
+// streamFilm answers /api/videos/{id}/stream for a film. Its subtitles are
+// asked for here too, in the background: a film opened before the sweep has
+// reached it gets them now rather than in an hour.
+func (g *Gateway) streamFilm(w http.ResponseWriter, r *http.Request, id, key string) {
+	part, err := g.filmPart(r.Context(), key)
+	if errors.Is(err, plex.ErrNotFound) {
+		writeJSON(w, http.StatusOK, streamDTO{Unavailable: &unavailableDTO{Reason: "removed"}, CacheDisabled: true})
+		return
+	}
+	if err != nil {
+		g.writeFilmErr(w, r, err)
+		return
+	}
+	go func() {
+		if _, err := g.ensureFilmSubtitles(context.Background(), key); err != nil {
+			g.logger.Warn("film subtitles", "film", id, "error", err)
+		}
+	}()
+
+	film := &filmStreamDTO{Transcode: "/api/films/" + url.PathEscape(id) + "/hls/start.m3u8", Audio: []filmAudioDTO{}}
+	tracks := filmAudioTracks(part.Streams)
+	for i, s := range tracks {
+		film.Audio = append(film.Audio, filmAudioDTO{ID: s.ID, Position: i, Language: s.Language, Label: filmAudioLabel(s)})
+	}
+	if s, ok := filmDefaultAudio(tracks); ok {
+		film.AudioID = s.ID
+	}
+	g.logger.Info("stream offered", "video", id, "tier", "film")
+	writeJSON(w, http.StatusOK, filmStream{
+		streamDTO: streamDTO{
+			Local: &sourceDTO{URL: "/api/films/" + url.PathEscape(id) + "/file", MimeType: "video/x-matroska", Seekable: true},
+			// Nothing is on its way: the answer will not change, so the player
+			// stops asking.
+			CacheDisabled: true,
+		},
+		Film: film,
+	})
+}
+
+type filmStream struct {
+	streamDTO
+	Film *filmStreamDTO `json:"film"`
+}
+
+// handleFilmFile serves the film's file with ranges, which is how VLC seeks.
+func (g *Gateway) handleFilmFile(w http.ResponseWriter, r *http.Request) {
+	key, ok := plexKeyOf(r.PathValue("id"))
+	if !ok {
+		g.writeFilmErr(w, r, plex.ErrNotFound)
+		return
+	}
+	part, err := g.filmPart(r.Context(), key)
+	if err != nil {
+		g.writeFilmErr(w, r, err)
+		return
+	}
+	f, err := os.Open(part.File)
+	if err != nil {
+		g.writeFilmErr(w, r, plex.ErrNotFound)
+		return
+	}
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil {
+		g.writeErr(w, r, err)
+		return
+	}
+	w.Header().Set("Content-Type", "video/x-matroska")
+	http.ServeContent(w, r, "", info.ModTime(), f)
+}
+
+// filmQualities are the converted streams offered: the frame each fits in and
+// the bitrate Plex is held to, in kilobits a second.
+var filmQualities = map[int]struct{ width, height, kbps int }{
+	1080: {1920, 1080, 8000},
+	720:  {1280, 720, 4000},
+	480:  {854, 480, 1500},
+}
+
+// handleFilmTranscodeStart opens a converted stream: ?height=720&audio=<id>.
+// Its playlist names its parts relatively (session/<id>/base/index.m3u8), so
+// they resolve under this route's own folder and come back through
+// handleFilmTranscodeFile.
+func (g *Gateway) handleFilmTranscodeStart(w http.ResponseWriter, r *http.Request) {
+	key, ok := plexKeyOf(r.PathValue("id"))
+	if !ok {
+		g.writeFilmErr(w, r, plex.ErrNotFound)
+		return
+	}
+	height, _ := strconv.Atoi(r.URL.Query().Get("height"))
+	quality, ok := filmQualities[height]
+	if !ok {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "height must be 1080, 720 or 480"})
+		return
+	}
+	part, err := g.filmPart(r.Context(), key)
+	if err != nil {
+		g.writeFilmErr(w, r, err)
+		return
+	}
+	if audio, err := strconv.Atoi(r.URL.Query().Get("audio")); err == nil && audio > 0 {
+		if !partHasAudio(part, audio) {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "no such audio track"})
+			return
+		}
+		if err := g.films.lib.SelectAudio(r.Context(), part.ID, audio); err != nil {
+			g.writeFilmErr(w, r, err)
+			return
+		}
+	}
+	playlist, err := g.films.lib.StartTranscode(r.Context(), plex.Transcode{
+		ItemKey: key, Session: newTranscodeSession(),
+		Width: quality.width, Height: quality.height, MaxBitrate: quality.kbps,
+	})
+	if err != nil {
+		g.writeFilmErr(w, r, err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/vnd.apple.mpegurl")
+	w.Header().Set("Cache-Control", "no-store")
+	_, _ = w.Write(playlist)
+}
+
+func partHasAudio(part plex.Part, id int) bool {
+	for _, s := range part.Streams {
+		if s.Type == plex.StreamAudio && s.ID == id {
+			return true
+		}
+	}
+	return false
+}
+
+func newTranscodeSession() string {
+	b := make([]byte, 8)
+	_, _ = rand.Read(b)
+	return "mytube-" + hex.EncodeToString(b)
+}
+
+func (g *Gateway) handleFilmTranscodeFile(w http.ResponseWriter, r *http.Request) {
+	if g.films == nil {
+		g.writeFilmErr(w, r, plex.ErrNotConfigured)
+		return
+	}
+	resp, err := g.films.lib.TranscodeFile(r.Context(), "session/"+r.PathValue("rest"))
+	if err != nil {
+		g.writeFilmErr(w, r, err)
+		return
+	}
+	defer resp.Body.Close()
+	if ct := resp.Header.Get("Content-Type"); ct != "" {
+		w.Header().Set("Content-Type", ct)
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	_, _ = io.Copy(w, resp.Body)
+}

@@ -28,6 +28,7 @@ import (
 	"github.com/lucnguyen/local-youtube/gen/go/ingest/v1/ingestv1connect"
 	"github.com/lucnguyen/local-youtube/gen/go/recsys/v1/recsysv1connect"
 	"github.com/lucnguyen/local-youtube/services/gateway/internal/api"
+	"github.com/lucnguyen/local-youtube/services/gateway/internal/plex"
 )
 
 func env(key, fallback string) string {
@@ -92,6 +93,9 @@ func main() {
 		mediaRoot,
 		configDir,
 	)
+	// The household's Plex, read for the Films tab. Its token stays here: the
+	// app reaches films only through this gateway.
+	gateway.UseFilms(plex.New(env("PLEX_URL", ""), env("PLEX_TOKEN", "")))
 
 	mux := http.NewServeMux()
 
@@ -145,6 +149,7 @@ func main() {
 	// Translate new videos' subtitles into Vietnamese ahead of anyone opening
 	// them. Stops with the server's context.
 	go gateway.RunColdTranslateSweep(ctx)
+	go gateway.RunFilmSync(ctx)
 
 	<-ctx.Done()
 	logger.Info("shutting down")

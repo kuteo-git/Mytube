@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	catalogv1 "github.com/lucnguyen/local-youtube/gen/go/catalog/v1"
 	"github.com/lucnguyen/local-youtube/gen/go/catalog/v1/catalogv1connect"
@@ -227,4 +228,13 @@ func (c *filmCatalog) ForgetWatchProgress(_ context.Context, r *connect.Request[
 		c.forgotten = append(c.forgotten, id)
 	}
 	return connect.NewResponse(&catalogv1.ForgetWatchProgressResponse{}), nil
+}
+
+// watch records a member's progress through a film at a moment.
+func (c *filmCatalog) watch(id string, fraction float32, position int32, at time.Time) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.progress[id] = &catalogv1.VideoUserState{
+		WatchProgress: fraction, WatchPositionSeconds: position, LastWatchedAt: timestamppb.New(at),
+	}
 }

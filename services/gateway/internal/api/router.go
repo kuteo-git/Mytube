@@ -166,6 +166,7 @@ func NewGateway(
 
 func (g *Gateway) Routes() http.Handler {
 	mux := http.NewServeMux()
+	g.filmRoutes(mux)
 
 	mux.HandleFunc("GET /api/feed", g.handleFeed)
 	mux.HandleFunc("GET /api/feed/explain", g.handleExplainFeed)
@@ -596,6 +597,7 @@ func (g *Gateway) handleGetVideo(w http.ResponseWriter, r *http.Request) {
 	}
 	dto := toVideoDTO(resp.Msg.GetVideo())
 	g.attachMachineTranslation(&dto)
+	g.placeEpisode(&dto)
 	writeJSON(w, http.StatusOK, dto)
 }
 

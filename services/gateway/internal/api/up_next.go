@@ -107,6 +107,10 @@ func (c *relatedCache) row(id string) (*ingestv1.ExternalVideo, bool) {
 }
 
 func (g *Gateway) handleUpNext(w http.ResponseWriter, r *http.Request) {
+	if key, ok := plexKeyOf(r.PathValue("id")); ok && g.films != nil {
+		g.upNextFilm(w, r, key)
+		return
+	}
 	token := r.URL.Query().Get("pageToken")
 	fromYouTube := r.URL.Query().Get("channel") == "" &&
 		(token == "" || strings.HasPrefix(token, relatedTokenPrefix))

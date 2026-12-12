@@ -67,6 +67,12 @@ type videoDTO struct {
 	// Whether the catalogue holds this. False only for a suggestion read off
 	// YouTube (up_next.go), which a client writes in before opening it.
 	InLibrary bool `json:"inLibrary"`
+	// movie or episode for a film from the household's Plex; absent for
+	// everything from YouTube.
+	Kind string `json:"kind,omitempty"`
+	// An episode's place in its show.
+	Season  int `json:"season,omitempty"`
+	Episode int `json:"episode,omitempty"`
 }
 
 type subtitleDTO struct {
@@ -178,6 +184,7 @@ func toVideoDTO(v *catalogv1.Video) videoDTO {
 		IsLiveNow:       v.GetIsLiveNow(),
 		LiveStatus:      v.GetLiveStatus(),
 		InLibrary:       true,
+		Kind:            filmKindName[v.GetKind()],
 	}
 
 	dto.Subtitles = []subtitleDTO{}

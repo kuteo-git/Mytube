@@ -31,6 +31,10 @@ import (
 const spokenAskTimeout = 1500 * time.Millisecond
 
 func (g *Gateway) handleSpokenLanguage(w http.ResponseWriter, r *http.Request) {
+	if key, ok := plexKeyOf(r.PathValue("id")); ok && g.films != nil {
+		g.filmSpokenLanguage(w, r, key)
+		return
+	}
 	resp, err := g.catalog.GetVideo(r.Context(), connect.NewRequest(&catalogv1.GetVideoRequest{VideoId: r.PathValue("id")}))
 	if err != nil {
 		g.writeErr(w, r, err)

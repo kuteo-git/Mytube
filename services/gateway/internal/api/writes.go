@@ -22,6 +22,11 @@ func contextWithTimeout(d time.Duration) (context.Context, context.CancelFunc) {
 }
 
 func (g *Gateway) recordSignal(userID string, signalType recsysv1.SignalType, videoID, query string, fraction float32) {
+	if _, film := plexKeyOf(videoID); film {
+		// Films are watched from their own tab and never ranked into a feed,
+		// so they teach the ranker nothing.
+		return
+	}
 	ctx, cancel := contextWithTimeout(5 * time.Second)
 	defer cancel()
 

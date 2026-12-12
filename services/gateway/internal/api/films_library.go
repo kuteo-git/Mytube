@@ -233,8 +233,18 @@ func (g *Gateway) syncFilms(ctx context.Context) (*filmIndex, error) {
 	return v.(*filmIndex), nil
 }
 
-// runFilmSync reads the library on start and every filmSyncEvery after.
-func (g *Gateway) runFilmSync(ctx context.Context) {
+// UseFilms gives the gateway a Plex library. Nil (no PLEX_URL or no token)
+// leaves the Films tab answering "no film library".
+func (g *Gateway) UseFilms(lib *plex.Client) {
+	if lib == nil {
+		return
+	}
+	g.films = &filmStore{lib: lib}
+}
+
+// RunFilmSync reads the library now and every filmSyncEvery after, until ctx
+// ends.
+func (g *Gateway) RunFilmSync(ctx context.Context) {
 	if g.films == nil {
 		return
 	}
