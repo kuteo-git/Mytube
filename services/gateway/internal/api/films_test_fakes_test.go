@@ -26,6 +26,8 @@ type fakeLibrary struct {
 	seasons  map[string][]plex.Item
 	episodes map[string][]plex.Item
 	images   []string
+	// Pictures Plex lists and answers 404 for.
+	missing  map[string]bool
 	selected [][2]int
 	started  []plex.Transcode
 }
@@ -112,7 +114,11 @@ func (f *fakeLibrary) Episodes(_ context.Context, key string) ([]plex.Item, erro
 func (f *fakeLibrary) Image(_ context.Context, path string, w, h int) (*http.Response, error) {
 	f.mu.Lock()
 	f.images = append(f.images, path)
+	gone := f.missing[path]
 	f.mu.Unlock()
+	if gone {
+		return nil, plex.ErrNotFound
+	}
 	return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader("jpeg:" + path))}, nil
 }
 func (f *fakeLibrary) SelectAudio(_ context.Context, part, stream int) error {

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -52,22 +53,28 @@ var artSize = map[artKind][2]int{
 // every thumbnail path in the catalog is written.
 func filmArtPath(key string, a artKind) string { return filmID(key) + "/" + string(a) }
 
-// filmArtwork is which Plex picture becomes which file for one item.
-func filmArtwork(it plex.Item) map[artKind]string {
-	out := map[artKind]string{}
+// filmArtwork is which Plex pictures may become which file for one item, in
+// the order they are tried. Plex lists pictures it cannot serve (Hail Mary's
+// backdrop and an episode's still answered 404, measured), so a backdrop falls
+// back to the poster and a still to its show's backdrop.
+func filmArtwork(it plex.Item) map[artKind][]string {
+	out := map[artKind][]string{}
 	switch it.Kind {
 	case plex.KindMovie, plex.KindShow:
-		out[artPoster] = it.Thumb
-		out[artBackdrop] = it.Art
+		out[artPoster] = []string{it.Thumb}
+		out[artBackdrop] = []string{it.Art, it.Thumb}
 	case plex.KindSeason:
-		out[artPoster] = it.Thumb
+		out[artPoster] = []string{it.Thumb}
 	case plex.KindEpisode:
-		out[artStill] = it.Thumb
+		out[artStill] = []string{it.Thumb, it.ShowArt}
 	}
-	for k, v := range out {
-		if v == "" {
+	for k, candidates := range out {
+		candidates = slices.DeleteFunc(candidates, func(c string) bool { return c == "" })
+		if len(candidates) == 0 {
 			delete(out, k)
+			continue
 		}
+		out[k] = candidates
 	}
 	return out
 }
@@ -296,20 +303,17 @@ func (g *Gateway) ensureFilmArt(ctx context.Context, it plex.Item) error {
 	id := filmID(it.Key)
 	want := filmArtwork(it)
 	marker := g.readFilmMarker(id)
-	for kind, src := range want {
+	for kind, candidates := range want {
 		dst := filepath.Join(g.mediaRoot, filmArtPath(it.Key, kind))
-		if marker.Art[kind] == src {
+		// The marker holds every candidate, so a picture Plex cannot serve is
+		// not asked for again until Plex's paths change.
+		seen := strings.Join(candidates, "|")
+		if marker.Art[kind] == seen {
 			if _, err := os.Stat(dst); err == nil {
 				continue
 			}
 		}
-		size := artSize[kind]
-		resp, err := g.films.lib.Image(ctx, src, size[0], size[1])
-		if err != nil {
-			return err
-		}
-		body, err := io.ReadAll(resp.Body)
-		_ = resp.Body.Close()
+		body, err := g.fetchFilmArt(ctx, candidates, artSize[kind])
 		if err != nil {
 			return err
 		}
@@ -320,12 +324,31 @@ func (g *Gateway) ensureFilmArt(ctx context.Context, it plex.Item) error {
 			if m.Art == nil {
 				m.Art = map[artKind]string{}
 			}
-			m.Art[kind] = src
+			m.Art[kind] = seen
 		}); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// fetchFilmArt is the first of the candidates Plex serves.
+func (g *Gateway) fetchFilmArt(ctx context.Context, candidates []string, size [2]int) ([]byte, error) {
+	err := plex.ErrNotFound
+	for _, src := range candidates {
+		var resp *http.Response
+		resp, err = g.films.lib.Image(ctx, src, size[0], size[1])
+		if errors.Is(err, plex.ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		body, err := io.ReadAll(resp.Body)
+		_ = resp.Body.Close()
+		return body, err
+	}
+	return nil, err
 }
 
 // ensureFilmSubtitles reads a film's subtitles onto the disk if they are not

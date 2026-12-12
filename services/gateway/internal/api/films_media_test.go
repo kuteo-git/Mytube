@@ -280,3 +280,37 @@ func TestArtworkIsFetchedOncePerPicture(t *testing.T) {
 		t.Fatalf("fetched %d pictures again", len(lib.images)-first)
 	}
 }
+
+func TestAPicturePlexCannotServeFallsBackAndIsNotAskedForAgain(t *testing.T) {
+	g, lib, _, _ := newFilmGateway(t)
+	lib.missing = map[string]bool{"/library/metadata/868/art/1": true, "/library/metadata/294/thumb/1": true}
+	ctx := context.Background()
+	ix, err := g.syncFilms(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	g.films.sweeps.Wait()
+	lib.images = nil
+	movie, _ := ix.item("868")
+	ep, _ := ix.item("294")
+	ep.ShowArt = "/library/metadata/284/art/1"
+	for _, it := range []plex.Item{movie, ep} {
+		if err := g.ensureFilmArt(ctx, it); err != nil {
+			t.Fatal(err)
+		}
+	}
+	backdrop, _ := os.ReadFile(filepath.Join(g.mediaRoot, "plex-868", "backdrop.jpg"))
+	still, _ := os.ReadFile(filepath.Join(g.mediaRoot, "plex-294", "still.jpg"))
+	if string(backdrop) != "jpeg:/library/metadata/868/thumb/1" || string(still) != "jpeg:/library/metadata/284/art/1" {
+		t.Fatalf("backdrop %q, still %q", backdrop, still)
+	}
+	asked := len(lib.images)
+	for _, it := range []plex.Item{movie, ep} {
+		if err := g.ensureFilmArt(ctx, it); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(lib.images) != asked {
+		t.Fatalf("asked again: %v", lib.images[asked:])
+	}
+}
