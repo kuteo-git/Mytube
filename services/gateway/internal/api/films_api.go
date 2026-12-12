@@ -31,6 +31,7 @@ func (g *Gateway) filmRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/films/shelf", g.handleFilmShelf)
 	mux.HandleFunc("GET /api/films/{id}", g.handleFilmDetail)
 	mux.HandleFunc("POST /api/films/{id}/watched", g.handleFilmWatched)
+	mux.HandleFunc("DELETE /api/films/{id}", g.handleFilmDelete)
 	mux.HandleFunc("GET /api/films/{id}/file", g.handleFilmFile)
 	mux.HandleFunc("GET /api/films/{id}/hls/start.m3u8", g.handleFilmTranscodeStart)
 	mux.HandleFunc("GET /api/films/{id}/hls/session/{rest...}", g.handleFilmTranscodeFile)
@@ -155,6 +156,9 @@ type filmDetailDTO struct {
 	Play            filmPlayDTO     `json:"play"`
 	Seasons         []filmSeasonDTO `json:"seasons"`
 	Media           filmMediaDTO    `json:"media"`
+	// An episode's show; empty for a movie or a show.
+	ShowID    string `json:"showId"`
+	ShowTitle string `json:"showTitle"`
 }
 
 // --- per-member state ---------------------------------------------------------
@@ -570,7 +574,7 @@ func (g *Gateway) handleFilmDetail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	listed, ok := ix.item(key)
-	if !ok || (listed.Kind != plex.KindMovie && listed.Kind != plex.KindShow) {
+	if !ok || (listed.Kind != plex.KindMovie && listed.Kind != plex.KindShow && listed.Kind != plex.KindEpisode) {
 		g.writeFilmErr(w, r, plex.ErrNotFound)
 		return
 	}
@@ -579,15 +583,49 @@ func (g *Gateway) handleFilmDetail(w http.ResponseWriter, r *http.Request) {
 		g.writeFilmErr(w, r, err)
 		return
 	}
+	full = g.localizedFor(r, full)
+	if full.Kind == plex.KindEpisode {
+		full = g.withShowFacts(r, ix, full)
+	}
 	states, err := g.filmStates(r.Context(), g.userID(r), ix.playable())
 	if err != nil {
 		g.writeErr(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, filmDetail(ix, g.localizedFor(r, full), states))
+	writeJSON(w, http.StatusOK, filmDetail(ix, full, states))
 }
 
-// filmDetail is a movie's or show's page: the full item from Plex, the member's
+// withShowFacts fills what an episode's own entry lacks from its show's: Plex
+// gives an episode its guests and its own score, often neither, and never
+// genres. The show's name is in the member's language.
+func (g *Gateway) withShowFacts(r *http.Request, ix *filmIndex, ep plex.Item) plex.Item {
+	if show, ok := ix.item(ep.ShowKey); ok {
+		ep.ShowTitle = g.localizedFor(r, show).Title
+	}
+	if len(ep.Cast) > 0 && len(ep.Ratings) > 0 && len(ep.Genres) > 0 {
+		return ep
+	}
+	show, err := g.films.lib.Item(r.Context(), ep.ShowKey)
+	if err != nil {
+		return ep
+	}
+	show = g.localizedFor(r, show)
+	if len(ep.Cast) == 0 {
+		ep.Cast = show.Cast
+	}
+	if len(ep.Ratings) == 0 {
+		ep.Ratings = show.Ratings
+	}
+	if len(ep.Genres) == 0 {
+		ep.Genres = show.Genres
+	}
+	if ep.ContentRating == "" {
+		ep.ContentRating = show.ContentRating
+	}
+	return ep
+}
+
+// filmDetail is a movie's, a show's or an episode's page: the full item from Plex, the member's
 // progress, and for a show its seasons from the index.
 func filmDetail(ix *filmIndex, it plex.Item, states map[string]filmState) filmDetailDTO {
 	d := filmDetailDTO{
@@ -609,7 +647,7 @@ func filmDetail(ix *filmIndex, it plex.Item, states map[string]filmState) filmDe
 	}
 
 	switch it.Kind {
-	case plex.KindMovie:
+	case plex.KindMovie, plex.KindEpisode:
 		st := states[filmID(it.Key)]
 		d.Watched = st.finished()
 		d.Play = filmPlayDTO{VideoID: filmID(it.Key), DurationSeconds: d.DurationSeconds}
@@ -630,26 +668,15 @@ func filmDetail(ix *filmIndex, it plex.Item, states map[string]filmState) filmDe
 				}
 			}
 		}
+		if it.Kind == plex.KindEpisode {
+			d.Play.Season, d.Play.Episode = it.Season, it.Index
+			d.ShowID, d.ShowTitle = filmID(it.ShowKey), it.ShowTitle
+			d.Seasons, _ = showSeasons(ix, it.ShowKey, states)
+		}
 
 	case plex.KindShow:
 		eps := ix.episodes[it.Key]
-		d.Watched = len(eps) > 0
-		bySeason := map[string][]filmEpisodeDTO{}
-		for _, e := range eps {
-			st := states[filmID(e.Key)]
-			d.Watched = d.Watched && st.finished()
-			bySeason[e.SeasonKey] = append(bySeason[e.SeasonKey], filmEpisodeDTO{
-				ID: filmID(e.Key), Season: e.Season, Number: e.Index, Title: e.Title, Summary: e.Summary,
-				StillPath: filmArtPath(e.Key, artStill), DurationSeconds: int(e.Duration / time.Second),
-				Progress: progressOf(st), Watched: st.finished(),
-			})
-		}
-		for _, s := range ix.seasons[it.Key] {
-			d.Seasons = append(d.Seasons, filmSeasonDTO{
-				ID: filmID(s.Key), Number: s.Index, Title: s.Title,
-				PosterPath: filmArtPath(s.Key, artPoster), Episodes: orEmptyEpisodes(bySeason[s.Key]),
-			})
-		}
+		d.Seasons, d.Watched = showSeasons(ix, it.Key, states)
 		next, st, ok := nextUp(eps, states)
 		if !ok && len(eps) > 0 {
 			next, st, ok = eps[0], filmState{}, true
@@ -665,6 +692,31 @@ func filmDetail(ix *filmIndex, it plex.Item, states map[string]filmState) filmDe
 		}
 	}
 	return d
+}
+
+// showSeasons is a show's seasons with their episodes and the member's progress
+// through each, and whether every episode is watched.
+func showSeasons(ix *filmIndex, showKey string, states map[string]filmState) ([]filmSeasonDTO, bool) {
+	eps := ix.episodes[showKey]
+	watched := len(eps) > 0
+	bySeason := map[string][]filmEpisodeDTO{}
+	for _, e := range eps {
+		st := states[filmID(e.Key)]
+		watched = watched && st.finished()
+		bySeason[e.SeasonKey] = append(bySeason[e.SeasonKey], filmEpisodeDTO{
+			ID: filmID(e.Key), Season: e.Season, Number: e.Index, Title: e.Title, Summary: e.Summary,
+			StillPath: filmArtPath(e.Key, artStill), DurationSeconds: int(e.Duration / time.Second),
+			Progress: progressOf(st), Watched: st.finished(),
+		})
+	}
+	seasons := []filmSeasonDTO{}
+	for _, s := range ix.seasons[showKey] {
+		seasons = append(seasons, filmSeasonDTO{
+			ID: filmID(s.Key), Number: s.Index, Title: s.Title,
+			PosterPath: filmArtPath(s.Key, artPoster), Episodes: orEmptyEpisodes(bySeason[s.Key]),
+		})
+	}
+	return seasons, watched
 }
 
 func orEmptyEpisodes(e []filmEpisodeDTO) []filmEpisodeDTO {
@@ -746,6 +798,39 @@ func (g *Gateway) handleFilmWatched(w http.ResponseWriter, r *http.Request) {
 			g.writeErr(w, r, err)
 			return
 		}
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// --- delete --------------------------------------------------------------------
+
+// handleFilmDelete removes a movie or an episode from the library and its file
+// from the disk, through Plex, then reads the library again so the answer to
+// the next question no longer holds it. A show or a season is not deleted
+// whole from here: one press should not take a whole series off the disk.
+func (g *Gateway) handleFilmDelete(w http.ResponseWriter, r *http.Request) {
+	ix, err := g.filmIndexNow(r.Context())
+	if err != nil {
+		g.writeFilmErr(w, r, err)
+		return
+	}
+	key, ok := plexKeyOf(r.PathValue("id"))
+	if !ok {
+		g.writeFilmErr(w, r, plex.ErrNotFound)
+		return
+	}
+	it, ok := ix.item(key)
+	if !ok || (it.Kind != plex.KindMovie && it.Kind != plex.KindEpisode) {
+		g.writeFilmErr(w, r, plex.ErrNotFound)
+		return
+	}
+	if err := g.films.lib.Delete(r.Context(), key); err != nil {
+		g.writeFilmErr(w, r, err)
+		return
+	}
+	g.logger.Info("film deleted", "key", key, "title", it.Title, "user", g.userID(r))
+	if _, err := g.syncFilms(r.Context()); err != nil {
+		g.logger.Warn("film sync after delete", "error", err)
 	}
 	w.WriteHeader(http.StatusNoContent)
 }

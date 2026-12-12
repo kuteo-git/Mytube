@@ -597,7 +597,7 @@ func (g *Gateway) handleGetVideo(w http.ResponseWriter, r *http.Request) {
 	}
 	dto := toVideoDTO(resp.Msg.GetVideo())
 	g.attachMachineTranslation(&dto)
-	g.placeEpisode(&dto)
+	g.filmRow(r, &dto)
 	writeJSON(w, http.StatusOK, dto)
 }
 
@@ -720,6 +720,7 @@ func (g *Gateway) handleHistory(w http.ResponseWriter, r *http.Request) {
 	for _, v := range resp.Msg.GetVideos() {
 		out = append(out, toVideoDTO(v))
 	}
+	g.filmRows(r, out)
 	writeJSON(w, http.StatusOK, feedResponse{Videos: out, NextPageToken: resp.Msg.GetNextPageToken()})
 }
 
@@ -761,6 +762,7 @@ func (g *Gateway) handleWatchLater(w http.ResponseWriter, r *http.Request) {
 	for _, v := range resp.Msg.GetVideos() {
 		out = append(out, toVideoDTO(v))
 	}
+	g.filmRows(r, out)
 	writeJSON(w, http.StatusOK, feedResponse{Videos: out, NextPageToken: resp.Msg.GetNextPageToken()})
 }
 
@@ -779,6 +781,7 @@ func (g *Gateway) handlePinned(w http.ResponseWriter, r *http.Request) {
 	for _, v := range resp.Msg.GetVideos() {
 		out = append(out, toVideoDTO(v))
 	}
+	g.filmRows(r, out)
 	writeJSON(w, http.StatusOK, feedResponse{Videos: out, NextPageToken: resp.Msg.GetNextPageToken()})
 }
 
@@ -1537,6 +1540,7 @@ func (g *Gateway) handleGetPlaylist(w http.ResponseWriter, r *http.Request) {
 	for _, v := range resp.Msg.GetVideos() {
 		videos = append(videos, toVideoDTO(v))
 	}
+	g.filmRows(r, videos)
 	writeJSON(w, http.StatusOK, playlistPageResponse{
 		Playlist:      toPlaylistDTO(resp.Msg.GetPlaylist()),
 		Videos:        videos,

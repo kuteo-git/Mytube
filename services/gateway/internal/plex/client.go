@@ -156,6 +156,17 @@ func (c *Client) SelectAudio(ctx context.Context, partID, streamID int) error {
 	return nil
 }
 
+// Delete removes an item from the library and its files from the disk. Plex
+// refuses it (403) unless its "Allow media deletion" setting is on.
+func (c *Client) Delete(ctx context.Context, key string) error {
+	resp, err := c.send(ctx, c.http, http.MethodDelete, "/library/metadata/"+key, nil)
+	if err != nil {
+		return err
+	}
+	_ = resp.Body.Close()
+	return nil
+}
+
 // Transcode is what a converted stream is asked for with.
 type Transcode struct {
 	ItemKey string

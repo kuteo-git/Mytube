@@ -97,7 +97,7 @@ func (g *Gateway) upNextFilm(w http.ResponseWriter, r *http.Request, key string)
 		for _, id := range ids {
 			if v, ok := byID[id]; ok {
 				dto := toVideoDTO(v)
-				g.placeEpisode(&dto)
+				g.filmRow(r, &dto)
 				videos = append(videos, dto)
 			}
 		}
@@ -105,19 +105,46 @@ func (g *Gateway) upNextFilm(w http.ResponseWriter, r *http.Request, key string)
 	writeJSON(w, http.StatusOK, feedResponse{Videos: videos})
 }
 
-// placeEpisode writes an episode's season and number onto its row, from the
-// index: the catalog keeps neither.
-func (g *Gateway) placeEpisode(dto *videoDTO) {
+// filmRow finishes a film's catalog row for the request: an episode's season
+// and number, from the index (the catalog keeps neither), and its words in
+// the member's language. The catalog keeps the library's own, so an app in
+// English read Vietnamese titles in up next, History and on the lock screen.
+func (g *Gateway) filmRow(r *http.Request, dto *videoDTO) {
 	key, ok := plexKeyOf(dto.ID)
 	if !ok || g.films == nil {
 		return
 	}
 	ix := g.films.index()
-	if ix == nil {
+	it, ok := ix.item(key)
+	if !ok {
 		return
 	}
-	if it, ok := ix.item(key); ok && it.Kind == plex.KindEpisode {
+	if it.Kind == plex.KindEpisode {
 		dto.Season, dto.Episode = it.Season, it.Index
+	}
+	if !wantsEnglish(r) {
+		return
+	}
+	texts := g.filmTexts()
+	if t, ok := texts[it.GUID]; ok && it.GUID != "" {
+		if t.Title != "" {
+			dto.Title = t.Title
+		}
+		if t.Summary != "" {
+			dto.Description = t.Summary
+		}
+	}
+	if it.Kind == plex.KindEpisode {
+		if show, ok := ix.item(it.ShowKey); ok {
+			dto.Channel.Name = localize(show, texts).Title
+		}
+	}
+}
+
+// filmRows is filmRow for every row of a list.
+func (g *Gateway) filmRows(r *http.Request, rows []videoDTO) {
+	for i := range rows {
+		g.filmRow(r, &rows[i])
 	}
 }
 
