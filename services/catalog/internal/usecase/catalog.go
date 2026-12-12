@@ -330,6 +330,17 @@ func (c *Catalog) RecordWatchProgress(ctx context.Context, userID, videoID strin
 	return c.repo.RecordWatchProgress(ctx, userID, videoID, positionSeconds, watchedFraction)
 }
 
+// ForgetWatchProgress marks videos unwatched for one member.
+func (c *Catalog) ForgetWatchProgress(ctx context.Context, userID string, videoIDs []string) error {
+	if userID == "" {
+		return fmt.Errorf("%w: user_id is required", domain.ErrInvalid)
+	}
+	if len(videoIDs) == 0 {
+		return nil
+	}
+	return c.repo.ForgetWatchProgress(ctx, userID, videoIDs)
+}
+
 func (c *Catalog) SetReaction(ctx context.Context, userID, videoID string, reaction domain.Reaction) (int64, error) {
 	if userID == "" || videoID == "" {
 		return 0, fmt.Errorf("%w: user_id and video_id are required", domain.ErrInvalid)

@@ -98,6 +98,9 @@ const (
 	// CatalogServiceRecordWatchProgressProcedure is the fully-qualified name of the CatalogService's
 	// RecordWatchProgress RPC.
 	CatalogServiceRecordWatchProgressProcedure = "/catalog.v1.CatalogService/RecordWatchProgress"
+	// CatalogServiceForgetWatchProgressProcedure is the fully-qualified name of the CatalogService's
+	// ForgetWatchProgress RPC.
+	CatalogServiceForgetWatchProgressProcedure = "/catalog.v1.CatalogService/ForgetWatchProgress"
 	// CatalogServiceSetReactionProcedure is the fully-qualified name of the CatalogService's
 	// SetReaction RPC.
 	CatalogServiceSetReactionProcedure = "/catalog.v1.CatalogService/SetReaction"
@@ -246,6 +249,9 @@ type CatalogServiceClient interface {
 	// almost every video read needs it; splitting it out would turn one call
 	// into an N+1 fan-out on the home grid.
 	RecordWatchProgress(context.Context, *connect.Request[v1.RecordWatchProgressRequest]) (*connect.Response[v1.RecordWatchProgressResponse], error)
+	// Marks videos unwatched for one member: their position and their
+	// high-water mark both go, which RecordWatchProgress never lowers.
+	ForgetWatchProgress(context.Context, *connect.Request[v1.ForgetWatchProgressRequest]) (*connect.Response[v1.ForgetWatchProgressResponse], error)
 	SetReaction(context.Context, *connect.Request[v1.SetReactionRequest]) (*connect.Response[v1.SetReactionResponse], error)
 	SetSubscription(context.Context, *connect.Request[v1.SetSubscriptionRequest]) (*connect.Response[v1.SetSubscriptionResponse], error)
 	ListSubscriptions(context.Context, *connect.Request[v1.ListSubscriptionsRequest]) (*connect.Response[v1.ListSubscriptionsResponse], error)
@@ -450,6 +456,12 @@ func NewCatalogServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(catalogServiceMethods.ByName("RecordWatchProgress")),
 			connect.WithClientOptions(opts...),
 		),
+		forgetWatchProgress: connect.NewClient[v1.ForgetWatchProgressRequest, v1.ForgetWatchProgressResponse](
+			httpClient,
+			baseURL+CatalogServiceForgetWatchProgressProcedure,
+			connect.WithSchema(catalogServiceMethods.ByName("ForgetWatchProgress")),
+			connect.WithClientOptions(opts...),
+		),
 		setReaction: connect.NewClient[v1.SetReactionRequest, v1.SetReactionResponse](
 			httpClient,
 			baseURL+CatalogServiceSetReactionProcedure,
@@ -604,6 +616,7 @@ type catalogServiceClient struct {
 	createComment              *connect.Client[v1.CreateCommentRequest, v1.CreateCommentResponse]
 	importComments             *connect.Client[v1.ImportCommentsRequest, v1.ImportCommentsResponse]
 	recordWatchProgress        *connect.Client[v1.RecordWatchProgressRequest, v1.RecordWatchProgressResponse]
+	forgetWatchProgress        *connect.Client[v1.ForgetWatchProgressRequest, v1.ForgetWatchProgressResponse]
 	setReaction                *connect.Client[v1.SetReactionRequest, v1.SetReactionResponse]
 	setSubscription            *connect.Client[v1.SetSubscriptionRequest, v1.SetSubscriptionResponse]
 	listSubscriptions          *connect.Client[v1.ListSubscriptionsRequest, v1.ListSubscriptionsResponse]
@@ -740,6 +753,11 @@ func (c *catalogServiceClient) ImportComments(ctx context.Context, req *connect.
 // RecordWatchProgress calls catalog.v1.CatalogService.RecordWatchProgress.
 func (c *catalogServiceClient) RecordWatchProgress(ctx context.Context, req *connect.Request[v1.RecordWatchProgressRequest]) (*connect.Response[v1.RecordWatchProgressResponse], error) {
 	return c.recordWatchProgress.CallUnary(ctx, req)
+}
+
+// ForgetWatchProgress calls catalog.v1.CatalogService.ForgetWatchProgress.
+func (c *catalogServiceClient) ForgetWatchProgress(ctx context.Context, req *connect.Request[v1.ForgetWatchProgressRequest]) (*connect.Response[v1.ForgetWatchProgressResponse], error) {
+	return c.forgetWatchProgress.CallUnary(ctx, req)
 }
 
 // SetReaction calls catalog.v1.CatalogService.SetReaction.
@@ -930,6 +948,9 @@ type CatalogServiceHandler interface {
 	// almost every video read needs it; splitting it out would turn one call
 	// into an N+1 fan-out on the home grid.
 	RecordWatchProgress(context.Context, *connect.Request[v1.RecordWatchProgressRequest]) (*connect.Response[v1.RecordWatchProgressResponse], error)
+	// Marks videos unwatched for one member: their position and their
+	// high-water mark both go, which RecordWatchProgress never lowers.
+	ForgetWatchProgress(context.Context, *connect.Request[v1.ForgetWatchProgressRequest]) (*connect.Response[v1.ForgetWatchProgressResponse], error)
 	SetReaction(context.Context, *connect.Request[v1.SetReactionRequest]) (*connect.Response[v1.SetReactionResponse], error)
 	SetSubscription(context.Context, *connect.Request[v1.SetSubscriptionRequest]) (*connect.Response[v1.SetSubscriptionResponse], error)
 	ListSubscriptions(context.Context, *connect.Request[v1.ListSubscriptionsRequest]) (*connect.Response[v1.ListSubscriptionsResponse], error)
@@ -1130,6 +1151,12 @@ func NewCatalogServiceHandler(svc CatalogServiceHandler, opts ...connect.Handler
 		connect.WithSchema(catalogServiceMethods.ByName("RecordWatchProgress")),
 		connect.WithHandlerOptions(opts...),
 	)
+	catalogServiceForgetWatchProgressHandler := connect.NewUnaryHandler(
+		CatalogServiceForgetWatchProgressProcedure,
+		svc.ForgetWatchProgress,
+		connect.WithSchema(catalogServiceMethods.ByName("ForgetWatchProgress")),
+		connect.WithHandlerOptions(opts...),
+	)
 	catalogServiceSetReactionHandler := connect.NewUnaryHandler(
 		CatalogServiceSetReactionProcedure,
 		svc.SetReaction,
@@ -1304,6 +1331,8 @@ func NewCatalogServiceHandler(svc CatalogServiceHandler, opts ...connect.Handler
 			catalogServiceImportCommentsHandler.ServeHTTP(w, r)
 		case CatalogServiceRecordWatchProgressProcedure:
 			catalogServiceRecordWatchProgressHandler.ServeHTTP(w, r)
+		case CatalogServiceForgetWatchProgressProcedure:
+			catalogServiceForgetWatchProgressHandler.ServeHTTP(w, r)
 		case CatalogServiceSetReactionProcedure:
 			catalogServiceSetReactionHandler.ServeHTTP(w, r)
 		case CatalogServiceSetSubscriptionProcedure:
@@ -1445,6 +1474,10 @@ func (UnimplementedCatalogServiceHandler) ImportComments(context.Context, *conne
 
 func (UnimplementedCatalogServiceHandler) RecordWatchProgress(context.Context, *connect.Request[v1.RecordWatchProgressRequest]) (*connect.Response[v1.RecordWatchProgressResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("catalog.v1.CatalogService.RecordWatchProgress is not implemented"))
+}
+
+func (UnimplementedCatalogServiceHandler) ForgetWatchProgress(context.Context, *connect.Request[v1.ForgetWatchProgressRequest]) (*connect.Response[v1.ForgetWatchProgressResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("catalog.v1.CatalogService.ForgetWatchProgress is not implemented"))
 }
 
 func (UnimplementedCatalogServiceHandler) SetReaction(context.Context, *connect.Request[v1.SetReactionRequest]) (*connect.Response[v1.SetReactionResponse], error) {

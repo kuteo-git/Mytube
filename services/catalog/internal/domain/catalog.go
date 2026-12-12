@@ -315,6 +315,7 @@ type Repository interface {
 	ImportComments(ctx context.Context, videoID string, comments []ImportComment) (int32, error)
 
 	RecordWatchProgress(ctx context.Context, userID, videoID string, positionSeconds int32, watchedFraction float32) error
+	ForgetWatchProgress(ctx context.Context, userID string, videoIDs []string) error
 	SetReaction(ctx context.Context, userID, videoID string, reaction Reaction) (int64, error)
 
 	// ListPlaylists answers "which lists does this member have". A non-empty

@@ -99,6 +99,9 @@ service CatalogService {
   // almost every video read needs it; splitting it out would turn one call
   // into an N+1 fan-out on the home grid.
   rpc RecordWatchProgress(RecordWatchProgressRequest) returns (RecordWatchProgressResponse);
+  // Marks videos unwatched for one member: their position and their
+  // high-water mark both go, which RecordWatchProgress never lowers.
+  rpc ForgetWatchProgress(ForgetWatchProgressRequest) returns (ForgetWatchProgressResponse);
   rpc SetReaction(SetReactionRequest) returns (SetReactionResponse);
   rpc SetSubscription(SetSubscriptionRequest) returns (SetSubscriptionResponse);
   rpc ListSubscriptions(ListSubscriptionsRequest) returns (ListSubscriptionsResponse);
@@ -668,6 +671,13 @@ message RecordWatchProgressRequest {
 }
 
 message RecordWatchProgressResponse {}
+
+message ForgetWatchProgressRequest {
+  string user_id = 1;
+  repeated string video_ids = 2;
+}
+
+message ForgetWatchProgressResponse {}
 
 message SetReactionRequest {
   string user_id = 1;

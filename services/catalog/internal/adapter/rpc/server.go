@@ -559,6 +559,13 @@ func (s *Server) CreateComment(ctx context.Context, req *connect.Request[catalog
 // Interaction
 // ---------------------------------------------------------------------------
 
+func (s *Server) ForgetWatchProgress(ctx context.Context, req *connect.Request[catalogv1.ForgetWatchProgressRequest]) (*connect.Response[catalogv1.ForgetWatchProgressResponse], error) {
+	if err := s.catalog.ForgetWatchProgress(ctx, req.Msg.GetUserId(), req.Msg.GetVideoIds()); err != nil {
+		return nil, toConnectErr(err)
+	}
+	return connect.NewResponse(&catalogv1.ForgetWatchProgressResponse{}), nil
+}
+
 func (s *Server) RecordWatchProgress(ctx context.Context, req *connect.Request[catalogv1.RecordWatchProgressRequest]) (*connect.Response[catalogv1.RecordWatchProgressResponse], error) {
 	err := s.catalog.RecordWatchProgress(ctx, req.Msg.GetUserId(), req.Msg.GetVideoId(),
 		req.Msg.GetPositionSeconds(), req.Msg.GetWatchedFraction())

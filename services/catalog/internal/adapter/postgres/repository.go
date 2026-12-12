@@ -1934,3 +1934,9 @@ func kindOrYouTube(k domain.VideoKind) domain.VideoKind {
 	}
 	return k
 }
+
+func (r *Repository) ForgetWatchProgress(ctx context.Context, userID string, videoIDs []string) error {
+	_, err := r.pool.Exec(ctx,
+		`DELETE FROM watch_progress WHERE user_id = $1 AND video_id = ANY($2)`, userID, videoIDs)
+	return err
+}
