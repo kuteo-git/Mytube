@@ -93,6 +93,9 @@ func TestContinueWatchingHoldsWhatIsHalfWatchedAndTheNextEpisode(t *testing.T) {
 	if ep.Kind != "episode" || ep.ShowID != "plex-284" || ep.Season != 2 || ep.Episode != 2 || ep.Progress != 0 {
 		t.Fatalf("episode card = %+v", ep)
 	}
+	if ep.ThumbnailPath != "plex-295/still.jpg" || cont.Items[1].ThumbnailPath != "plex-868/backdrop.jpg" || cont.Items[1].DurationSeconds != 7200 {
+		t.Fatalf("cards carry no row to queue: %+v", cont.Items)
+	}
 	if cont.Items[1].Progress != 0.5 {
 		t.Fatalf("movie progress = %v", cont.Items[1].Progress)
 	}

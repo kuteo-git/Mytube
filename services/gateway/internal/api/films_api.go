@@ -55,6 +55,10 @@ type filmCardDTO struct {
 	PosterPath string  `json:"posterPath"`
 	Progress   float32 `json:"progress"`
 	AddedAt    string  `json:"addedAt"`
+	// A movie's or episode's own row in the catalog: its wide picture and
+	// length, so the app can queue the rest of a shelf as videos.
+	ThumbnailPath   string `json:"thumbnailPath"`
+	DurationSeconds int    `json:"durationSeconds"`
 	// A show's.
 	SeasonCount    int `json:"seasonCount"`
 	EpisodeCount   int `json:"episodeCount"`
@@ -242,7 +246,8 @@ func (g *Gateway) movieCard(ix *filmIndex, it plex.Item, states map[string]filmS
 	return filmCardDTO{
 		ID: filmID(it.Key), Kind: string(plex.KindMovie), Title: it.Title, Year: it.Year,
 		PosterPath: filmArtPath(it.Key, artPoster), Progress: progressOf(states[filmID(it.Key)]),
-		AddedAt: isoTime(it.AddedAt),
+		AddedAt:       isoTime(it.AddedAt),
+		ThumbnailPath: filmArtPath(it.Key, artBackdrop), DurationSeconds: int(it.Duration / time.Second),
 	}
 }
 
@@ -266,6 +271,7 @@ func episodeCard(show, ep plex.Item, st filmState) filmCardDTO {
 		ID: filmID(ep.Key), Kind: string(plex.KindEpisode), Title: show.Title, Year: show.Year,
 		PosterPath: filmArtPath(show.Key, artPoster), Progress: progressOf(st), AddedAt: isoTime(ep.AddedAt),
 		ShowID: filmID(show.Key), Season: ep.Season, Episode: ep.Index, EpisodeTitle: ep.Title,
+		ThumbnailPath: filmArtPath(ep.Key, artStill), DurationSeconds: int(ep.Duration / time.Second),
 	}
 }
 
