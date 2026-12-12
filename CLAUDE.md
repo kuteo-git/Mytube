@@ -608,6 +608,31 @@ Applying `services/ingest/migrations/0004_unavailable_sources.sql` and `services
 
 Also fetch the 720p rendition YouTube already publishes and remux `-c copy` into HLS → real ABR at ≈ 0 CPU. "No transcoding" ≠ "no ABR"; the expensive thing is re-encoding.
 
+### Films come from the household's Plex (2026-12-12)
+
+The phone app's Films tab (app v0.3.0) reads the household's Plex Media
+Server through the gateway; nothing else talks to Plex.
+
+- **The gateway holds the token** (`PLEX_URL`, `PLEX_TOKEN`; `scripts/dev.sh`
+  reads the token from Plex's own preferences and never writes it to a file).
+  It is sent in a header, never in a query string. No Plex, no films: the API
+  answers 404 and the app says so.
+- **A film is a catalogue video** of kind `movie` or `episode` (migration
+  0021), id `plex-<rating key>`. That is what gives films History, Saved,
+  playlists, per-profile progress and narration with no new code. They never
+  reach the feeds or the recommendations (`recordSignal` returns early).
+- **Synced every 15 minutes**, at once on `POST /api/films/sync`, retried in
+  30 s when the catalogue is not up at boot.
+- **Subtitles are Plex's, on disk once**: a sidecar file read where it lies
+  (inside the media roots only), an embedded text track pulled out by ffmpeg
+  (Plex answers 501 for those). Vietnamese, then English, then the first.
+- **Played as the file** (`/api/films/{id}/file`, ranges) **or through Plex's
+  transcoder** (`/hls/start.m3u8?height=1080|720|480&audio=`). Plex ignores
+  `audioStreamID` on a transcode, so the track is set on the part first; the
+  decision call precedes the start; a profile's new transcode stops its last.
+- **Artwork falls back**: Plex lists art it cannot serve (404), so a backdrop
+  tries the art, then the thumb.
+
 ## 4b. Code conventions
 
 - **All source code, identifiers, comments and commit messages MUST be in English.** Chat happens in Vietnamese; the artifacts do not. That rule is unchanged and the reasoning behind it is untouched.

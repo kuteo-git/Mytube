@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+## 0.1.22 — 2026-12-12
+
+**Films.** The household's Plex behind the gateway, for the phone app's new
+Films tab (app 0.3.0). See the charter, "Films come from the household's Plex".
+
+- **`/api/films`**: shelves (Continue watching, one per library, the four
+  largest genres with three titles or more), a shelf whole, a search of films
+  only (accents or not), a movie's or show's page with scores, cast, seasons
+  and tracks, and mark watched for a film, a season or an episode.
+- **A film is a catalogue video** (`kind` movie or episode, migration 0021),
+  so History, Saved, playlists, progress and narration work on it; films stay
+  out of the feeds and the recommendations.
+- **Its stream** is the file itself, with Vietnamese audio first when there is
+  one, or Plex's transcoder at 1080p, 720p or 480p with a chosen track.
+- **Its subtitles** are Plex's, sidecar or embedded, written once as VTT.
+- **Its up next** is the rest of its show, or movies that share its genres.
 - **The narration being watched goes to the voice first.** The TTS engine
   speaks one line at a time, and the gateway sent it every pass's lines at
   once: five passes for videos nobody was watching (started by a phone that
