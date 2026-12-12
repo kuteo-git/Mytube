@@ -181,6 +181,15 @@ enum MediaState {
   MEDIA_STATE_UNAVAILABLE = 6;
 }
 
+// What a row is. A film comes from the household's Plex library rather than
+// from YouTube, and never reaches ranking, search or the eviction sweep.
+enum VideoKind {
+  VIDEO_KIND_UNSPECIFIED = 0;
+  VIDEO_KIND_YOUTUBE = 1;
+  VIDEO_KIND_MOVIE = 2;
+  VIDEO_KIND_EPISODE = 3;
+}
+
 enum Reaction {
   REACTION_UNSPECIFIED = 0;
   REACTION_NONE = 1;
@@ -275,6 +284,8 @@ message Video {
   // uploader's word or a guess from the title, and wrong for thousands of
   // Vietnamese videos labelled "en" (measured 13,736 of 68,064).
   string spoken_language = 25;
+  // YOUTUBE unless the row is a film. UNSPECIFIED on an upsert means YOUTUBE.
+  VideoKind kind = 26;
 }
 
 message SubtitleTrack {

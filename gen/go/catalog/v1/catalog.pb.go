@@ -94,6 +94,60 @@ func (MediaState) EnumDescriptor() ([]byte, []int) {
 	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{0}
 }
 
+// What a row is. A film comes from the household's Plex library rather than
+// from YouTube, and never reaches ranking, search or the eviction sweep.
+type VideoKind int32
+
+const (
+	VideoKind_VIDEO_KIND_UNSPECIFIED VideoKind = 0
+	VideoKind_VIDEO_KIND_YOUTUBE     VideoKind = 1
+	VideoKind_VIDEO_KIND_MOVIE       VideoKind = 2
+	VideoKind_VIDEO_KIND_EPISODE     VideoKind = 3
+)
+
+// Enum value maps for VideoKind.
+var (
+	VideoKind_name = map[int32]string{
+		0: "VIDEO_KIND_UNSPECIFIED",
+		1: "VIDEO_KIND_YOUTUBE",
+		2: "VIDEO_KIND_MOVIE",
+		3: "VIDEO_KIND_EPISODE",
+	}
+	VideoKind_value = map[string]int32{
+		"VIDEO_KIND_UNSPECIFIED": 0,
+		"VIDEO_KIND_YOUTUBE":     1,
+		"VIDEO_KIND_MOVIE":       2,
+		"VIDEO_KIND_EPISODE":     3,
+	}
+)
+
+func (x VideoKind) Enum() *VideoKind {
+	p := new(VideoKind)
+	*p = x
+	return p
+}
+
+func (x VideoKind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (VideoKind) Descriptor() protoreflect.EnumDescriptor {
+	return file_catalog_v1_catalog_proto_enumTypes[1].Descriptor()
+}
+
+func (VideoKind) Type() protoreflect.EnumType {
+	return &file_catalog_v1_catalog_proto_enumTypes[1]
+}
+
+func (x VideoKind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use VideoKind.Descriptor instead.
+func (VideoKind) EnumDescriptor() ([]byte, []int) {
+	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{1}
+}
+
 type Reaction int32
 
 const (
@@ -130,11 +184,11 @@ func (x Reaction) String() string {
 }
 
 func (Reaction) Descriptor() protoreflect.EnumDescriptor {
-	return file_catalog_v1_catalog_proto_enumTypes[1].Descriptor()
+	return file_catalog_v1_catalog_proto_enumTypes[2].Descriptor()
 }
 
 func (Reaction) Type() protoreflect.EnumType {
-	return &file_catalog_v1_catalog_proto_enumTypes[1]
+	return &file_catalog_v1_catalog_proto_enumTypes[2]
 }
 
 func (x Reaction) Number() protoreflect.EnumNumber {
@@ -143,7 +197,7 @@ func (x Reaction) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use Reaction.Descriptor instead.
 func (Reaction) EnumDescriptor() ([]byte, []int) {
-	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{1}
+	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{2}
 }
 
 type SuggestionKind int32
@@ -182,11 +236,11 @@ func (x SuggestionKind) String() string {
 }
 
 func (SuggestionKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_catalog_v1_catalog_proto_enumTypes[2].Descriptor()
+	return file_catalog_v1_catalog_proto_enumTypes[3].Descriptor()
 }
 
 func (SuggestionKind) Type() protoreflect.EnumType {
-	return &file_catalog_v1_catalog_proto_enumTypes[2]
+	return &file_catalog_v1_catalog_proto_enumTypes[3]
 }
 
 func (x SuggestionKind) Number() protoreflect.EnumNumber {
@@ -195,7 +249,7 @@ func (x SuggestionKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use SuggestionKind.Descriptor instead.
 func (SuggestionKind) EnumDescriptor() ([]byte, []int) {
-	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{2}
+	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{3}
 }
 
 type CommentSort int32
@@ -231,11 +285,11 @@ func (x CommentSort) String() string {
 }
 
 func (CommentSort) Descriptor() protoreflect.EnumDescriptor {
-	return file_catalog_v1_catalog_proto_enumTypes[3].Descriptor()
+	return file_catalog_v1_catalog_proto_enumTypes[4].Descriptor()
 }
 
 func (CommentSort) Type() protoreflect.EnumType {
-	return &file_catalog_v1_catalog_proto_enumTypes[3]
+	return &file_catalog_v1_catalog_proto_enumTypes[4]
 }
 
 func (x CommentSort) Number() protoreflect.EnumNumber {
@@ -244,7 +298,7 @@ func (x CommentSort) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use CommentSort.Descriptor instead.
 func (CommentSort) EnumDescriptor() ([]byte, []int) {
-	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{3}
+	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{4}
 }
 
 type Channel struct {
@@ -424,8 +478,10 @@ type Video struct {
 	// uploader's word or a guess from the title, and wrong for thousands of
 	// Vietnamese videos labelled "en" (measured 13,736 of 68,064).
 	SpokenLanguage string `protobuf:"bytes,25,opt,name=spoken_language,json=spokenLanguage,proto3" json:"spoken_language,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// YOUTUBE unless the row is a film. UNSPECIFIED on an upsert means YOUTUBE.
+	Kind          VideoKind `protobuf:"varint,26,opt,name=kind,proto3,enum=catalog.v1.VideoKind" json:"kind,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Video) Reset() {
@@ -631,6 +687,13 @@ func (x *Video) GetSpokenLanguage() string {
 		return x.SpokenLanguage
 	}
 	return ""
+}
+
+func (x *Video) GetKind() VideoKind {
+	if x != nil {
+		return x.Kind
+	}
+	return VideoKind_VIDEO_KIND_UNSPECIFIED
 }
 
 type SubtitleTrack struct {
@@ -6084,7 +6147,7 @@ const file_catalog_v1_catalog_proto_rawDesc = "" +
 	"subscribed\x18\a \x01(\bR\n" +
 	"subscribed\x12\x1f\n" +
 	"\vbanner_path\x18\b \x01(\tR\n" +
-	"bannerPath\"\xc8\a\n" +
+	"bannerPath\"\xf3\a\n" +
 	"\x05Video\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12-\n" +
@@ -6119,7 +6182,8 @@ const file_catalog_v1_catalog_proto_rawDesc = "" +
 	"\vlive_status\x18\x17 \x01(\tR\n" +
 	"liveStatus\x12\x1e\n" +
 	"\vis_live_now\x18\x18 \x01(\bR\tisLiveNow\x12'\n" +
-	"\x0fspoken_language\x18\x19 \x01(\tR\x0espokenLanguageB\r\n" +
+	"\x0fspoken_language\x18\x19 \x01(\tR\x0espokenLanguage\x12)\n" +
+	"\x04kind\x18\x1a \x01(\x0e2\x15.catalog.v1.VideoKindR\x04kindB\r\n" +
 	"\v_user_stateB\v\n" +
 	"\t_is_short\"s\n" +
 	"\rSubtitleTrack\x12\x1a\n" +
@@ -6512,7 +6576,12 @@ const file_catalog_v1_catalog_proto_rawDesc = "" +
 	"\x11MEDIA_STATE_READY\x10\x03\x12\x17\n" +
 	"\x13MEDIA_STATE_EVICTED\x10\x04\x12\x16\n" +
 	"\x12MEDIA_STATE_FAILED\x10\x05\x12\x1b\n" +
-	"\x17MEDIA_STATE_UNAVAILABLE\x10\x06*`\n" +
+	"\x17MEDIA_STATE_UNAVAILABLE\x10\x06*m\n" +
+	"\tVideoKind\x12\x1a\n" +
+	"\x16VIDEO_KIND_UNSPECIFIED\x10\x00\x12\x16\n" +
+	"\x12VIDEO_KIND_YOUTUBE\x10\x01\x12\x14\n" +
+	"\x10VIDEO_KIND_MOVIE\x10\x02\x12\x16\n" +
+	"\x12VIDEO_KIND_EPISODE\x10\x03*`\n" +
 	"\bReaction\x12\x18\n" +
 	"\x14REACTION_UNSPECIFIED\x10\x00\x12\x11\n" +
 	"\rREACTION_NONE\x10\x01\x12\x11\n" +
@@ -6590,260 +6659,262 @@ func file_catalog_v1_catalog_proto_rawDescGZIP() []byte {
 	return file_catalog_v1_catalog_proto_rawDescData
 }
 
-var file_catalog_v1_catalog_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
+var file_catalog_v1_catalog_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
 var file_catalog_v1_catalog_proto_msgTypes = make([]protoimpl.MessageInfo, 101)
 var file_catalog_v1_catalog_proto_goTypes = []any{
 	(MediaState)(0),                            // 0: catalog.v1.MediaState
-	(Reaction)(0),                              // 1: catalog.v1.Reaction
-	(SuggestionKind)(0),                        // 2: catalog.v1.SuggestionKind
-	(CommentSort)(0),                           // 3: catalog.v1.CommentSort
-	(*Channel)(nil),                            // 4: catalog.v1.Channel
-	(*Video)(nil),                              // 5: catalog.v1.Video
-	(*SubtitleTrack)(nil),                      // 6: catalog.v1.SubtitleTrack
-	(*VideoUserState)(nil),                     // 7: catalog.v1.VideoUserState
-	(*CommentAuthor)(nil),                      // 8: catalog.v1.CommentAuthor
-	(*Comment)(nil),                            // 9: catalog.v1.Comment
-	(*GetVideoRequest)(nil),                    // 10: catalog.v1.GetVideoRequest
-	(*GetVideoResponse)(nil),                   // 11: catalog.v1.GetVideoResponse
-	(*BatchGetVideosRequest)(nil),              // 12: catalog.v1.BatchGetVideosRequest
-	(*BatchGetVideosResponse)(nil),             // 13: catalog.v1.BatchGetVideosResponse
-	(*SearchVideosRequest)(nil),                // 14: catalog.v1.SearchVideosRequest
-	(*SearchVideosResponse)(nil),               // 15: catalog.v1.SearchVideosResponse
-	(*SuggestRequest)(nil),                     // 16: catalog.v1.SuggestRequest
-	(*SuggestResponse)(nil),                    // 17: catalog.v1.SuggestResponse
-	(*Suggestion)(nil),                         // 18: catalog.v1.Suggestion
-	(*ListChannelVideosRequest)(nil),           // 19: catalog.v1.ListChannelVideosRequest
-	(*ListChannelVideosResponse)(nil),          // 20: catalog.v1.ListChannelVideosResponse
-	(*GetChannelRequest)(nil),                  // 21: catalog.v1.GetChannelRequest
-	(*GetChannelResponse)(nil),                 // 22: catalog.v1.GetChannelResponse
-	(*ListTopicsRequest)(nil),                  // 23: catalog.v1.ListTopicsRequest
-	(*ListTopicsResponse)(nil),                 // 24: catalog.v1.ListTopicsResponse
-	(*Topic)(nil),                              // 25: catalog.v1.Topic
-	(*ListVideoFeaturesRequest)(nil),           // 26: catalog.v1.ListVideoFeaturesRequest
-	(*ListVideoFeaturesResponse)(nil),          // 27: catalog.v1.ListVideoFeaturesResponse
-	(*VideoFeatures)(nil),                      // 28: catalog.v1.VideoFeatures
-	(*UpsertChannelRequest)(nil),               // 29: catalog.v1.UpsertChannelRequest
-	(*UpsertChannelResponse)(nil),              // 30: catalog.v1.UpsertChannelResponse
-	(*DeleteUserDataRequest)(nil),              // 31: catalog.v1.DeleteUserDataRequest
-	(*DeleteUserDataResponse)(nil),             // 32: catalog.v1.DeleteUserDataResponse
-	(*ListLiveRequest)(nil),                    // 33: catalog.v1.ListLiveRequest
-	(*ListLiveResponse)(nil),                   // 34: catalog.v1.ListLiveResponse
-	(*UpsertVideoRequest)(nil),                 // 35: catalog.v1.UpsertVideoRequest
-	(*UpsertVideoResponse)(nil),                // 36: catalog.v1.UpsertVideoResponse
-	(*SetShortRequest)(nil),                    // 37: catalog.v1.SetShortRequest
-	(*SetShortResponse)(nil),                   // 38: catalog.v1.SetShortResponse
-	(*SetSpokenLanguageRequest)(nil),           // 39: catalog.v1.SetSpokenLanguageRequest
-	(*SetSpokenLanguageResponse)(nil),          // 40: catalog.v1.SetSpokenLanguageResponse
-	(*ListChannelSpokenLanguagesRequest)(nil),  // 41: catalog.v1.ListChannelSpokenLanguagesRequest
-	(*ListChannelSpokenLanguagesResponse)(nil), // 42: catalog.v1.ListChannelSpokenLanguagesResponse
-	(*ListUncheckedShortsRequest)(nil),         // 43: catalog.v1.ListUncheckedShortsRequest
-	(*ListUncheckedShortsResponse)(nil),        // 44: catalog.v1.ListUncheckedShortsResponse
-	(*ListStaleLiveRequest)(nil),               // 45: catalog.v1.ListStaleLiveRequest
-	(*ListStaleLiveResponse)(nil),              // 46: catalog.v1.ListStaleLiveResponse
-	(*SetMediaStateRequest)(nil),               // 47: catalog.v1.SetMediaStateRequest
-	(*SetMediaStateResponse)(nil),              // 48: catalog.v1.SetMediaStateResponse
-	(*FindBySourceURLRequest)(nil),             // 49: catalog.v1.FindBySourceURLRequest
-	(*FindBySourceURLResponse)(nil),            // 50: catalog.v1.FindBySourceURLResponse
-	(*ListCommentsRequest)(nil),                // 51: catalog.v1.ListCommentsRequest
-	(*ListCommentsResponse)(nil),               // 52: catalog.v1.ListCommentsResponse
-	(*CreateCommentRequest)(nil),               // 53: catalog.v1.CreateCommentRequest
-	(*CreateCommentResponse)(nil),              // 54: catalog.v1.CreateCommentResponse
-	(*ImportComment)(nil),                      // 55: catalog.v1.ImportComment
-	(*ImportCommentsRequest)(nil),              // 56: catalog.v1.ImportCommentsRequest
-	(*ImportCommentsResponse)(nil),             // 57: catalog.v1.ImportCommentsResponse
-	(*RecordWatchProgressRequest)(nil),         // 58: catalog.v1.RecordWatchProgressRequest
-	(*RecordWatchProgressResponse)(nil),        // 59: catalog.v1.RecordWatchProgressResponse
-	(*SetReactionRequest)(nil),                 // 60: catalog.v1.SetReactionRequest
-	(*SetReactionResponse)(nil),                // 61: catalog.v1.SetReactionResponse
-	(*SetSubscriptionRequest)(nil),             // 62: catalog.v1.SetSubscriptionRequest
-	(*SetSubscriptionResponse)(nil),            // 63: catalog.v1.SetSubscriptionResponse
-	(*ListSubscriptionsRequest)(nil),           // 64: catalog.v1.ListSubscriptionsRequest
-	(*ListSubscriptionsResponse)(nil),          // 65: catalog.v1.ListSubscriptionsResponse
-	(*ListHistoryRequest)(nil),                 // 66: catalog.v1.ListHistoryRequest
-	(*ListHistoryResponse)(nil),                // 67: catalog.v1.ListHistoryResponse
-	(*GetStorageUsageRequest)(nil),             // 68: catalog.v1.GetStorageUsageRequest
-	(*GetStorageUsageResponse)(nil),            // 69: catalog.v1.GetStorageUsageResponse
-	(*SetPinnedRequest)(nil),                   // 70: catalog.v1.SetPinnedRequest
-	(*SetPinnedResponse)(nil),                  // 71: catalog.v1.SetPinnedResponse
-	(*Playlist)(nil),                           // 72: catalog.v1.Playlist
-	(*ListPlaylistsRequest)(nil),               // 73: catalog.v1.ListPlaylistsRequest
-	(*ListPlaylistsResponse)(nil),              // 74: catalog.v1.ListPlaylistsResponse
-	(*GetPlaylistRequest)(nil),                 // 75: catalog.v1.GetPlaylistRequest
-	(*GetPlaylistResponse)(nil),                // 76: catalog.v1.GetPlaylistResponse
-	(*CreatePlaylistRequest)(nil),              // 77: catalog.v1.CreatePlaylistRequest
-	(*CreatePlaylistResponse)(nil),             // 78: catalog.v1.CreatePlaylistResponse
-	(*AddPlaylistItemRequest)(nil),             // 79: catalog.v1.AddPlaylistItemRequest
-	(*AddPlaylistItemResponse)(nil),            // 80: catalog.v1.AddPlaylistItemResponse
-	(*RemovePlaylistItemRequest)(nil),          // 81: catalog.v1.RemovePlaylistItemRequest
-	(*RemovePlaylistItemResponse)(nil),         // 82: catalog.v1.RemovePlaylistItemResponse
-	(*UpdatePlaylistRequest)(nil),              // 83: catalog.v1.UpdatePlaylistRequest
-	(*UpdatePlaylistResponse)(nil),             // 84: catalog.v1.UpdatePlaylistResponse
-	(*DeletePlaylistRequest)(nil),              // 85: catalog.v1.DeletePlaylistRequest
-	(*DeletePlaylistResponse)(nil),             // 86: catalog.v1.DeletePlaylistResponse
-	(*MarkPlaylistUnavailableRequest)(nil),     // 87: catalog.v1.MarkPlaylistUnavailableRequest
-	(*MarkPlaylistUnavailableResponse)(nil),    // 88: catalog.v1.MarkPlaylistUnavailableResponse
-	(*ImportPlaylistItemsRequest)(nil),         // 89: catalog.v1.ImportPlaylistItemsRequest
-	(*ImportPlaylistItemsResponse)(nil),        // 90: catalog.v1.ImportPlaylistItemsResponse
-	(*PruneImportedPlaylistsRequest)(nil),      // 91: catalog.v1.PruneImportedPlaylistsRequest
-	(*PruneImportedPlaylistsResponse)(nil),     // 92: catalog.v1.PruneImportedPlaylistsResponse
-	(*ListUnreadPlaylistsRequest)(nil),         // 93: catalog.v1.ListUnreadPlaylistsRequest
-	(*ListUnreadPlaylistsResponse)(nil),        // 94: catalog.v1.ListUnreadPlaylistsResponse
-	(*ListStalePlaylistsRequest)(nil),          // 95: catalog.v1.ListStalePlaylistsRequest
-	(*ListStalePlaylistsResponse)(nil),         // 96: catalog.v1.ListStalePlaylistsResponse
-	(*StalePlaylist)(nil),                      // 97: catalog.v1.StalePlaylist
-	(*ImportWatchLaterRequest)(nil),            // 98: catalog.v1.ImportWatchLaterRequest
-	(*ImportWatchLaterResponse)(nil),           // 99: catalog.v1.ImportWatchLaterResponse
-	(*ListWatchLaterRequest)(nil),              // 100: catalog.v1.ListWatchLaterRequest
-	(*ListWatchLaterResponse)(nil),             // 101: catalog.v1.ListWatchLaterResponse
-	(*ListPinnedVideosRequest)(nil),            // 102: catalog.v1.ListPinnedVideosRequest
-	(*ListPinnedVideosResponse)(nil),           // 103: catalog.v1.ListPinnedVideosResponse
-	nil,                                        // 104: catalog.v1.ListChannelSpokenLanguagesResponse.LanguagesEntry
-	(*timestamppb.Timestamp)(nil),              // 105: google.protobuf.Timestamp
+	(VideoKind)(0),                             // 1: catalog.v1.VideoKind
+	(Reaction)(0),                              // 2: catalog.v1.Reaction
+	(SuggestionKind)(0),                        // 3: catalog.v1.SuggestionKind
+	(CommentSort)(0),                           // 4: catalog.v1.CommentSort
+	(*Channel)(nil),                            // 5: catalog.v1.Channel
+	(*Video)(nil),                              // 6: catalog.v1.Video
+	(*SubtitleTrack)(nil),                      // 7: catalog.v1.SubtitleTrack
+	(*VideoUserState)(nil),                     // 8: catalog.v1.VideoUserState
+	(*CommentAuthor)(nil),                      // 9: catalog.v1.CommentAuthor
+	(*Comment)(nil),                            // 10: catalog.v1.Comment
+	(*GetVideoRequest)(nil),                    // 11: catalog.v1.GetVideoRequest
+	(*GetVideoResponse)(nil),                   // 12: catalog.v1.GetVideoResponse
+	(*BatchGetVideosRequest)(nil),              // 13: catalog.v1.BatchGetVideosRequest
+	(*BatchGetVideosResponse)(nil),             // 14: catalog.v1.BatchGetVideosResponse
+	(*SearchVideosRequest)(nil),                // 15: catalog.v1.SearchVideosRequest
+	(*SearchVideosResponse)(nil),               // 16: catalog.v1.SearchVideosResponse
+	(*SuggestRequest)(nil),                     // 17: catalog.v1.SuggestRequest
+	(*SuggestResponse)(nil),                    // 18: catalog.v1.SuggestResponse
+	(*Suggestion)(nil),                         // 19: catalog.v1.Suggestion
+	(*ListChannelVideosRequest)(nil),           // 20: catalog.v1.ListChannelVideosRequest
+	(*ListChannelVideosResponse)(nil),          // 21: catalog.v1.ListChannelVideosResponse
+	(*GetChannelRequest)(nil),                  // 22: catalog.v1.GetChannelRequest
+	(*GetChannelResponse)(nil),                 // 23: catalog.v1.GetChannelResponse
+	(*ListTopicsRequest)(nil),                  // 24: catalog.v1.ListTopicsRequest
+	(*ListTopicsResponse)(nil),                 // 25: catalog.v1.ListTopicsResponse
+	(*Topic)(nil),                              // 26: catalog.v1.Topic
+	(*ListVideoFeaturesRequest)(nil),           // 27: catalog.v1.ListVideoFeaturesRequest
+	(*ListVideoFeaturesResponse)(nil),          // 28: catalog.v1.ListVideoFeaturesResponse
+	(*VideoFeatures)(nil),                      // 29: catalog.v1.VideoFeatures
+	(*UpsertChannelRequest)(nil),               // 30: catalog.v1.UpsertChannelRequest
+	(*UpsertChannelResponse)(nil),              // 31: catalog.v1.UpsertChannelResponse
+	(*DeleteUserDataRequest)(nil),              // 32: catalog.v1.DeleteUserDataRequest
+	(*DeleteUserDataResponse)(nil),             // 33: catalog.v1.DeleteUserDataResponse
+	(*ListLiveRequest)(nil),                    // 34: catalog.v1.ListLiveRequest
+	(*ListLiveResponse)(nil),                   // 35: catalog.v1.ListLiveResponse
+	(*UpsertVideoRequest)(nil),                 // 36: catalog.v1.UpsertVideoRequest
+	(*UpsertVideoResponse)(nil),                // 37: catalog.v1.UpsertVideoResponse
+	(*SetShortRequest)(nil),                    // 38: catalog.v1.SetShortRequest
+	(*SetShortResponse)(nil),                   // 39: catalog.v1.SetShortResponse
+	(*SetSpokenLanguageRequest)(nil),           // 40: catalog.v1.SetSpokenLanguageRequest
+	(*SetSpokenLanguageResponse)(nil),          // 41: catalog.v1.SetSpokenLanguageResponse
+	(*ListChannelSpokenLanguagesRequest)(nil),  // 42: catalog.v1.ListChannelSpokenLanguagesRequest
+	(*ListChannelSpokenLanguagesResponse)(nil), // 43: catalog.v1.ListChannelSpokenLanguagesResponse
+	(*ListUncheckedShortsRequest)(nil),         // 44: catalog.v1.ListUncheckedShortsRequest
+	(*ListUncheckedShortsResponse)(nil),        // 45: catalog.v1.ListUncheckedShortsResponse
+	(*ListStaleLiveRequest)(nil),               // 46: catalog.v1.ListStaleLiveRequest
+	(*ListStaleLiveResponse)(nil),              // 47: catalog.v1.ListStaleLiveResponse
+	(*SetMediaStateRequest)(nil),               // 48: catalog.v1.SetMediaStateRequest
+	(*SetMediaStateResponse)(nil),              // 49: catalog.v1.SetMediaStateResponse
+	(*FindBySourceURLRequest)(nil),             // 50: catalog.v1.FindBySourceURLRequest
+	(*FindBySourceURLResponse)(nil),            // 51: catalog.v1.FindBySourceURLResponse
+	(*ListCommentsRequest)(nil),                // 52: catalog.v1.ListCommentsRequest
+	(*ListCommentsResponse)(nil),               // 53: catalog.v1.ListCommentsResponse
+	(*CreateCommentRequest)(nil),               // 54: catalog.v1.CreateCommentRequest
+	(*CreateCommentResponse)(nil),              // 55: catalog.v1.CreateCommentResponse
+	(*ImportComment)(nil),                      // 56: catalog.v1.ImportComment
+	(*ImportCommentsRequest)(nil),              // 57: catalog.v1.ImportCommentsRequest
+	(*ImportCommentsResponse)(nil),             // 58: catalog.v1.ImportCommentsResponse
+	(*RecordWatchProgressRequest)(nil),         // 59: catalog.v1.RecordWatchProgressRequest
+	(*RecordWatchProgressResponse)(nil),        // 60: catalog.v1.RecordWatchProgressResponse
+	(*SetReactionRequest)(nil),                 // 61: catalog.v1.SetReactionRequest
+	(*SetReactionResponse)(nil),                // 62: catalog.v1.SetReactionResponse
+	(*SetSubscriptionRequest)(nil),             // 63: catalog.v1.SetSubscriptionRequest
+	(*SetSubscriptionResponse)(nil),            // 64: catalog.v1.SetSubscriptionResponse
+	(*ListSubscriptionsRequest)(nil),           // 65: catalog.v1.ListSubscriptionsRequest
+	(*ListSubscriptionsResponse)(nil),          // 66: catalog.v1.ListSubscriptionsResponse
+	(*ListHistoryRequest)(nil),                 // 67: catalog.v1.ListHistoryRequest
+	(*ListHistoryResponse)(nil),                // 68: catalog.v1.ListHistoryResponse
+	(*GetStorageUsageRequest)(nil),             // 69: catalog.v1.GetStorageUsageRequest
+	(*GetStorageUsageResponse)(nil),            // 70: catalog.v1.GetStorageUsageResponse
+	(*SetPinnedRequest)(nil),                   // 71: catalog.v1.SetPinnedRequest
+	(*SetPinnedResponse)(nil),                  // 72: catalog.v1.SetPinnedResponse
+	(*Playlist)(nil),                           // 73: catalog.v1.Playlist
+	(*ListPlaylistsRequest)(nil),               // 74: catalog.v1.ListPlaylistsRequest
+	(*ListPlaylistsResponse)(nil),              // 75: catalog.v1.ListPlaylistsResponse
+	(*GetPlaylistRequest)(nil),                 // 76: catalog.v1.GetPlaylistRequest
+	(*GetPlaylistResponse)(nil),                // 77: catalog.v1.GetPlaylistResponse
+	(*CreatePlaylistRequest)(nil),              // 78: catalog.v1.CreatePlaylistRequest
+	(*CreatePlaylistResponse)(nil),             // 79: catalog.v1.CreatePlaylistResponse
+	(*AddPlaylistItemRequest)(nil),             // 80: catalog.v1.AddPlaylistItemRequest
+	(*AddPlaylistItemResponse)(nil),            // 81: catalog.v1.AddPlaylistItemResponse
+	(*RemovePlaylistItemRequest)(nil),          // 82: catalog.v1.RemovePlaylistItemRequest
+	(*RemovePlaylistItemResponse)(nil),         // 83: catalog.v1.RemovePlaylistItemResponse
+	(*UpdatePlaylistRequest)(nil),              // 84: catalog.v1.UpdatePlaylistRequest
+	(*UpdatePlaylistResponse)(nil),             // 85: catalog.v1.UpdatePlaylistResponse
+	(*DeletePlaylistRequest)(nil),              // 86: catalog.v1.DeletePlaylistRequest
+	(*DeletePlaylistResponse)(nil),             // 87: catalog.v1.DeletePlaylistResponse
+	(*MarkPlaylistUnavailableRequest)(nil),     // 88: catalog.v1.MarkPlaylistUnavailableRequest
+	(*MarkPlaylistUnavailableResponse)(nil),    // 89: catalog.v1.MarkPlaylistUnavailableResponse
+	(*ImportPlaylistItemsRequest)(nil),         // 90: catalog.v1.ImportPlaylistItemsRequest
+	(*ImportPlaylistItemsResponse)(nil),        // 91: catalog.v1.ImportPlaylistItemsResponse
+	(*PruneImportedPlaylistsRequest)(nil),      // 92: catalog.v1.PruneImportedPlaylistsRequest
+	(*PruneImportedPlaylistsResponse)(nil),     // 93: catalog.v1.PruneImportedPlaylistsResponse
+	(*ListUnreadPlaylistsRequest)(nil),         // 94: catalog.v1.ListUnreadPlaylistsRequest
+	(*ListUnreadPlaylistsResponse)(nil),        // 95: catalog.v1.ListUnreadPlaylistsResponse
+	(*ListStalePlaylistsRequest)(nil),          // 96: catalog.v1.ListStalePlaylistsRequest
+	(*ListStalePlaylistsResponse)(nil),         // 97: catalog.v1.ListStalePlaylistsResponse
+	(*StalePlaylist)(nil),                      // 98: catalog.v1.StalePlaylist
+	(*ImportWatchLaterRequest)(nil),            // 99: catalog.v1.ImportWatchLaterRequest
+	(*ImportWatchLaterResponse)(nil),           // 100: catalog.v1.ImportWatchLaterResponse
+	(*ListWatchLaterRequest)(nil),              // 101: catalog.v1.ListWatchLaterRequest
+	(*ListWatchLaterResponse)(nil),             // 102: catalog.v1.ListWatchLaterResponse
+	(*ListPinnedVideosRequest)(nil),            // 103: catalog.v1.ListPinnedVideosRequest
+	(*ListPinnedVideosResponse)(nil),           // 104: catalog.v1.ListPinnedVideosResponse
+	nil,                                        // 105: catalog.v1.ListChannelSpokenLanguagesResponse.LanguagesEntry
+	(*timestamppb.Timestamp)(nil),              // 106: google.protobuf.Timestamp
 }
 var file_catalog_v1_catalog_proto_depIdxs = []int32{
-	4,   // 0: catalog.v1.Video.channel:type_name -> catalog.v1.Channel
-	105, // 1: catalog.v1.Video.published_at:type_name -> google.protobuf.Timestamp
-	105, // 2: catalog.v1.Video.added_at:type_name -> google.protobuf.Timestamp
+	5,   // 0: catalog.v1.Video.channel:type_name -> catalog.v1.Channel
+	106, // 1: catalog.v1.Video.published_at:type_name -> google.protobuf.Timestamp
+	106, // 2: catalog.v1.Video.added_at:type_name -> google.protobuf.Timestamp
 	0,   // 3: catalog.v1.Video.media_state:type_name -> catalog.v1.MediaState
-	7,   // 4: catalog.v1.Video.user_state:type_name -> catalog.v1.VideoUserState
-	6,   // 5: catalog.v1.Video.subtitles:type_name -> catalog.v1.SubtitleTrack
-	105, // 6: catalog.v1.VideoUserState.last_watched_at:type_name -> google.protobuf.Timestamp
-	1,   // 7: catalog.v1.VideoUserState.reaction:type_name -> catalog.v1.Reaction
-	8,   // 8: catalog.v1.Comment.author:type_name -> catalog.v1.CommentAuthor
-	105, // 9: catalog.v1.Comment.published_at:type_name -> google.protobuf.Timestamp
-	9,   // 10: catalog.v1.Comment.replies:type_name -> catalog.v1.Comment
-	5,   // 11: catalog.v1.GetVideoResponse.video:type_name -> catalog.v1.Video
-	5,   // 12: catalog.v1.BatchGetVideosResponse.videos:type_name -> catalog.v1.Video
-	5,   // 13: catalog.v1.SearchVideosResponse.videos:type_name -> catalog.v1.Video
-	18,  // 14: catalog.v1.SuggestResponse.suggestions:type_name -> catalog.v1.Suggestion
-	2,   // 15: catalog.v1.Suggestion.kind:type_name -> catalog.v1.SuggestionKind
-	5,   // 16: catalog.v1.ListChannelVideosResponse.videos:type_name -> catalog.v1.Video
-	4,   // 17: catalog.v1.GetChannelResponse.channel:type_name -> catalog.v1.Channel
-	25,  // 18: catalog.v1.ListTopicsResponse.topics:type_name -> catalog.v1.Topic
-	28,  // 19: catalog.v1.ListVideoFeaturesResponse.videos:type_name -> catalog.v1.VideoFeatures
-	105, // 20: catalog.v1.VideoFeatures.published_at:type_name -> google.protobuf.Timestamp
-	105, // 21: catalog.v1.VideoFeatures.added_at:type_name -> google.protobuf.Timestamp
-	0,   // 22: catalog.v1.VideoFeatures.media_state:type_name -> catalog.v1.MediaState
-	4,   // 23: catalog.v1.UpsertChannelRequest.channel:type_name -> catalog.v1.Channel
-	4,   // 24: catalog.v1.UpsertChannelResponse.channel:type_name -> catalog.v1.Channel
-	5,   // 25: catalog.v1.ListLiveResponse.videos:type_name -> catalog.v1.Video
-	5,   // 26: catalog.v1.UpsertVideoRequest.video:type_name -> catalog.v1.Video
-	5,   // 27: catalog.v1.UpsertVideoResponse.video:type_name -> catalog.v1.Video
-	104, // 28: catalog.v1.ListChannelSpokenLanguagesResponse.languages:type_name -> catalog.v1.ListChannelSpokenLanguagesResponse.LanguagesEntry
-	0,   // 29: catalog.v1.SetMediaStateRequest.media_state:type_name -> catalog.v1.MediaState
-	6,   // 30: catalog.v1.SetMediaStateRequest.subtitles:type_name -> catalog.v1.SubtitleTrack
-	5,   // 31: catalog.v1.FindBySourceURLResponse.video:type_name -> catalog.v1.Video
-	3,   // 32: catalog.v1.ListCommentsRequest.sort:type_name -> catalog.v1.CommentSort
-	9,   // 33: catalog.v1.ListCommentsResponse.comments:type_name -> catalog.v1.Comment
-	9,   // 34: catalog.v1.CreateCommentResponse.comment:type_name -> catalog.v1.Comment
-	55,  // 35: catalog.v1.ImportCommentsRequest.comments:type_name -> catalog.v1.ImportComment
-	1,   // 36: catalog.v1.SetReactionRequest.reaction:type_name -> catalog.v1.Reaction
-	4,   // 37: catalog.v1.ListSubscriptionsResponse.channels:type_name -> catalog.v1.Channel
-	5,   // 38: catalog.v1.ListHistoryResponse.videos:type_name -> catalog.v1.Video
-	5,   // 39: catalog.v1.GetStorageUsageResponse.eviction_candidates:type_name -> catalog.v1.Video
-	105, // 40: catalog.v1.Playlist.updated_at:type_name -> google.protobuf.Timestamp
-	72,  // 41: catalog.v1.ListPlaylistsResponse.playlists:type_name -> catalog.v1.Playlist
-	72,  // 42: catalog.v1.GetPlaylistResponse.playlist:type_name -> catalog.v1.Playlist
-	5,   // 43: catalog.v1.GetPlaylistResponse.videos:type_name -> catalog.v1.Video
-	72,  // 44: catalog.v1.CreatePlaylistResponse.playlist:type_name -> catalog.v1.Playlist
-	72,  // 45: catalog.v1.UpdatePlaylistResponse.playlist:type_name -> catalog.v1.Playlist
-	97,  // 46: catalog.v1.ListUnreadPlaylistsResponse.playlists:type_name -> catalog.v1.StalePlaylist
-	97,  // 47: catalog.v1.ListStalePlaylistsResponse.playlists:type_name -> catalog.v1.StalePlaylist
-	5,   // 48: catalog.v1.ListWatchLaterResponse.videos:type_name -> catalog.v1.Video
-	5,   // 49: catalog.v1.ListPinnedVideosResponse.videos:type_name -> catalog.v1.Video
-	10,  // 50: catalog.v1.CatalogService.GetVideo:input_type -> catalog.v1.GetVideoRequest
-	12,  // 51: catalog.v1.CatalogService.BatchGetVideos:input_type -> catalog.v1.BatchGetVideosRequest
-	14,  // 52: catalog.v1.CatalogService.SearchVideos:input_type -> catalog.v1.SearchVideosRequest
-	16,  // 53: catalog.v1.CatalogService.Suggest:input_type -> catalog.v1.SuggestRequest
-	19,  // 54: catalog.v1.CatalogService.ListChannelVideos:input_type -> catalog.v1.ListChannelVideosRequest
-	21,  // 55: catalog.v1.CatalogService.GetChannel:input_type -> catalog.v1.GetChannelRequest
-	23,  // 56: catalog.v1.CatalogService.ListTopics:input_type -> catalog.v1.ListTopicsRequest
-	26,  // 57: catalog.v1.CatalogService.ListVideoFeatures:input_type -> catalog.v1.ListVideoFeaturesRequest
-	29,  // 58: catalog.v1.CatalogService.UpsertChannel:input_type -> catalog.v1.UpsertChannelRequest
-	31,  // 59: catalog.v1.CatalogService.DeleteUserData:input_type -> catalog.v1.DeleteUserDataRequest
-	35,  // 60: catalog.v1.CatalogService.UpsertVideo:input_type -> catalog.v1.UpsertVideoRequest
-	47,  // 61: catalog.v1.CatalogService.SetMediaState:input_type -> catalog.v1.SetMediaStateRequest
-	37,  // 62: catalog.v1.CatalogService.SetShort:input_type -> catalog.v1.SetShortRequest
-	39,  // 63: catalog.v1.CatalogService.SetSpokenLanguage:input_type -> catalog.v1.SetSpokenLanguageRequest
-	41,  // 64: catalog.v1.CatalogService.ListChannelSpokenLanguages:input_type -> catalog.v1.ListChannelSpokenLanguagesRequest
-	43,  // 65: catalog.v1.CatalogService.ListUncheckedShorts:input_type -> catalog.v1.ListUncheckedShortsRequest
-	33,  // 66: catalog.v1.CatalogService.ListLive:input_type -> catalog.v1.ListLiveRequest
-	45,  // 67: catalog.v1.CatalogService.ListStaleLive:input_type -> catalog.v1.ListStaleLiveRequest
-	49,  // 68: catalog.v1.CatalogService.FindBySourceURL:input_type -> catalog.v1.FindBySourceURLRequest
-	51,  // 69: catalog.v1.CatalogService.ListComments:input_type -> catalog.v1.ListCommentsRequest
-	53,  // 70: catalog.v1.CatalogService.CreateComment:input_type -> catalog.v1.CreateCommentRequest
-	56,  // 71: catalog.v1.CatalogService.ImportComments:input_type -> catalog.v1.ImportCommentsRequest
-	58,  // 72: catalog.v1.CatalogService.RecordWatchProgress:input_type -> catalog.v1.RecordWatchProgressRequest
-	60,  // 73: catalog.v1.CatalogService.SetReaction:input_type -> catalog.v1.SetReactionRequest
-	62,  // 74: catalog.v1.CatalogService.SetSubscription:input_type -> catalog.v1.SetSubscriptionRequest
-	64,  // 75: catalog.v1.CatalogService.ListSubscriptions:input_type -> catalog.v1.ListSubscriptionsRequest
-	66,  // 76: catalog.v1.CatalogService.ListHistory:input_type -> catalog.v1.ListHistoryRequest
-	100, // 77: catalog.v1.CatalogService.ListWatchLater:input_type -> catalog.v1.ListWatchLaterRequest
-	98,  // 78: catalog.v1.CatalogService.ImportWatchLater:input_type -> catalog.v1.ImportWatchLaterRequest
-	73,  // 79: catalog.v1.CatalogService.ListPlaylists:input_type -> catalog.v1.ListPlaylistsRequest
-	75,  // 80: catalog.v1.CatalogService.GetPlaylist:input_type -> catalog.v1.GetPlaylistRequest
-	77,  // 81: catalog.v1.CatalogService.CreatePlaylist:input_type -> catalog.v1.CreatePlaylistRequest
-	79,  // 82: catalog.v1.CatalogService.AddPlaylistItem:input_type -> catalog.v1.AddPlaylistItemRequest
-	81,  // 83: catalog.v1.CatalogService.RemovePlaylistItem:input_type -> catalog.v1.RemovePlaylistItemRequest
-	83,  // 84: catalog.v1.CatalogService.UpdatePlaylist:input_type -> catalog.v1.UpdatePlaylistRequest
-	85,  // 85: catalog.v1.CatalogService.DeletePlaylist:input_type -> catalog.v1.DeletePlaylistRequest
-	89,  // 86: catalog.v1.CatalogService.ImportPlaylistItems:input_type -> catalog.v1.ImportPlaylistItemsRequest
-	95,  // 87: catalog.v1.CatalogService.ListStalePlaylists:input_type -> catalog.v1.ListStalePlaylistsRequest
-	93,  // 88: catalog.v1.CatalogService.ListUnreadPlaylists:input_type -> catalog.v1.ListUnreadPlaylistsRequest
-	87,  // 89: catalog.v1.CatalogService.MarkPlaylistUnavailable:input_type -> catalog.v1.MarkPlaylistUnavailableRequest
-	91,  // 90: catalog.v1.CatalogService.PruneImportedPlaylists:input_type -> catalog.v1.PruneImportedPlaylistsRequest
-	68,  // 91: catalog.v1.CatalogService.GetStorageUsage:input_type -> catalog.v1.GetStorageUsageRequest
-	70,  // 92: catalog.v1.CatalogService.SetPinned:input_type -> catalog.v1.SetPinnedRequest
-	102, // 93: catalog.v1.CatalogService.ListPinnedVideos:input_type -> catalog.v1.ListPinnedVideosRequest
-	11,  // 94: catalog.v1.CatalogService.GetVideo:output_type -> catalog.v1.GetVideoResponse
-	13,  // 95: catalog.v1.CatalogService.BatchGetVideos:output_type -> catalog.v1.BatchGetVideosResponse
-	15,  // 96: catalog.v1.CatalogService.SearchVideos:output_type -> catalog.v1.SearchVideosResponse
-	17,  // 97: catalog.v1.CatalogService.Suggest:output_type -> catalog.v1.SuggestResponse
-	20,  // 98: catalog.v1.CatalogService.ListChannelVideos:output_type -> catalog.v1.ListChannelVideosResponse
-	22,  // 99: catalog.v1.CatalogService.GetChannel:output_type -> catalog.v1.GetChannelResponse
-	24,  // 100: catalog.v1.CatalogService.ListTopics:output_type -> catalog.v1.ListTopicsResponse
-	27,  // 101: catalog.v1.CatalogService.ListVideoFeatures:output_type -> catalog.v1.ListVideoFeaturesResponse
-	30,  // 102: catalog.v1.CatalogService.UpsertChannel:output_type -> catalog.v1.UpsertChannelResponse
-	32,  // 103: catalog.v1.CatalogService.DeleteUserData:output_type -> catalog.v1.DeleteUserDataResponse
-	36,  // 104: catalog.v1.CatalogService.UpsertVideo:output_type -> catalog.v1.UpsertVideoResponse
-	48,  // 105: catalog.v1.CatalogService.SetMediaState:output_type -> catalog.v1.SetMediaStateResponse
-	38,  // 106: catalog.v1.CatalogService.SetShort:output_type -> catalog.v1.SetShortResponse
-	40,  // 107: catalog.v1.CatalogService.SetSpokenLanguage:output_type -> catalog.v1.SetSpokenLanguageResponse
-	42,  // 108: catalog.v1.CatalogService.ListChannelSpokenLanguages:output_type -> catalog.v1.ListChannelSpokenLanguagesResponse
-	44,  // 109: catalog.v1.CatalogService.ListUncheckedShorts:output_type -> catalog.v1.ListUncheckedShortsResponse
-	34,  // 110: catalog.v1.CatalogService.ListLive:output_type -> catalog.v1.ListLiveResponse
-	46,  // 111: catalog.v1.CatalogService.ListStaleLive:output_type -> catalog.v1.ListStaleLiveResponse
-	50,  // 112: catalog.v1.CatalogService.FindBySourceURL:output_type -> catalog.v1.FindBySourceURLResponse
-	52,  // 113: catalog.v1.CatalogService.ListComments:output_type -> catalog.v1.ListCommentsResponse
-	54,  // 114: catalog.v1.CatalogService.CreateComment:output_type -> catalog.v1.CreateCommentResponse
-	57,  // 115: catalog.v1.CatalogService.ImportComments:output_type -> catalog.v1.ImportCommentsResponse
-	59,  // 116: catalog.v1.CatalogService.RecordWatchProgress:output_type -> catalog.v1.RecordWatchProgressResponse
-	61,  // 117: catalog.v1.CatalogService.SetReaction:output_type -> catalog.v1.SetReactionResponse
-	63,  // 118: catalog.v1.CatalogService.SetSubscription:output_type -> catalog.v1.SetSubscriptionResponse
-	65,  // 119: catalog.v1.CatalogService.ListSubscriptions:output_type -> catalog.v1.ListSubscriptionsResponse
-	67,  // 120: catalog.v1.CatalogService.ListHistory:output_type -> catalog.v1.ListHistoryResponse
-	101, // 121: catalog.v1.CatalogService.ListWatchLater:output_type -> catalog.v1.ListWatchLaterResponse
-	99,  // 122: catalog.v1.CatalogService.ImportWatchLater:output_type -> catalog.v1.ImportWatchLaterResponse
-	74,  // 123: catalog.v1.CatalogService.ListPlaylists:output_type -> catalog.v1.ListPlaylistsResponse
-	76,  // 124: catalog.v1.CatalogService.GetPlaylist:output_type -> catalog.v1.GetPlaylistResponse
-	78,  // 125: catalog.v1.CatalogService.CreatePlaylist:output_type -> catalog.v1.CreatePlaylistResponse
-	80,  // 126: catalog.v1.CatalogService.AddPlaylistItem:output_type -> catalog.v1.AddPlaylistItemResponse
-	82,  // 127: catalog.v1.CatalogService.RemovePlaylistItem:output_type -> catalog.v1.RemovePlaylistItemResponse
-	84,  // 128: catalog.v1.CatalogService.UpdatePlaylist:output_type -> catalog.v1.UpdatePlaylistResponse
-	86,  // 129: catalog.v1.CatalogService.DeletePlaylist:output_type -> catalog.v1.DeletePlaylistResponse
-	90,  // 130: catalog.v1.CatalogService.ImportPlaylistItems:output_type -> catalog.v1.ImportPlaylistItemsResponse
-	96,  // 131: catalog.v1.CatalogService.ListStalePlaylists:output_type -> catalog.v1.ListStalePlaylistsResponse
-	94,  // 132: catalog.v1.CatalogService.ListUnreadPlaylists:output_type -> catalog.v1.ListUnreadPlaylistsResponse
-	88,  // 133: catalog.v1.CatalogService.MarkPlaylistUnavailable:output_type -> catalog.v1.MarkPlaylistUnavailableResponse
-	92,  // 134: catalog.v1.CatalogService.PruneImportedPlaylists:output_type -> catalog.v1.PruneImportedPlaylistsResponse
-	69,  // 135: catalog.v1.CatalogService.GetStorageUsage:output_type -> catalog.v1.GetStorageUsageResponse
-	71,  // 136: catalog.v1.CatalogService.SetPinned:output_type -> catalog.v1.SetPinnedResponse
-	103, // 137: catalog.v1.CatalogService.ListPinnedVideos:output_type -> catalog.v1.ListPinnedVideosResponse
-	94,  // [94:138] is the sub-list for method output_type
-	50,  // [50:94] is the sub-list for method input_type
-	50,  // [50:50] is the sub-list for extension type_name
-	50,  // [50:50] is the sub-list for extension extendee
-	0,   // [0:50] is the sub-list for field type_name
+	8,   // 4: catalog.v1.Video.user_state:type_name -> catalog.v1.VideoUserState
+	7,   // 5: catalog.v1.Video.subtitles:type_name -> catalog.v1.SubtitleTrack
+	1,   // 6: catalog.v1.Video.kind:type_name -> catalog.v1.VideoKind
+	106, // 7: catalog.v1.VideoUserState.last_watched_at:type_name -> google.protobuf.Timestamp
+	2,   // 8: catalog.v1.VideoUserState.reaction:type_name -> catalog.v1.Reaction
+	9,   // 9: catalog.v1.Comment.author:type_name -> catalog.v1.CommentAuthor
+	106, // 10: catalog.v1.Comment.published_at:type_name -> google.protobuf.Timestamp
+	10,  // 11: catalog.v1.Comment.replies:type_name -> catalog.v1.Comment
+	6,   // 12: catalog.v1.GetVideoResponse.video:type_name -> catalog.v1.Video
+	6,   // 13: catalog.v1.BatchGetVideosResponse.videos:type_name -> catalog.v1.Video
+	6,   // 14: catalog.v1.SearchVideosResponse.videos:type_name -> catalog.v1.Video
+	19,  // 15: catalog.v1.SuggestResponse.suggestions:type_name -> catalog.v1.Suggestion
+	3,   // 16: catalog.v1.Suggestion.kind:type_name -> catalog.v1.SuggestionKind
+	6,   // 17: catalog.v1.ListChannelVideosResponse.videos:type_name -> catalog.v1.Video
+	5,   // 18: catalog.v1.GetChannelResponse.channel:type_name -> catalog.v1.Channel
+	26,  // 19: catalog.v1.ListTopicsResponse.topics:type_name -> catalog.v1.Topic
+	29,  // 20: catalog.v1.ListVideoFeaturesResponse.videos:type_name -> catalog.v1.VideoFeatures
+	106, // 21: catalog.v1.VideoFeatures.published_at:type_name -> google.protobuf.Timestamp
+	106, // 22: catalog.v1.VideoFeatures.added_at:type_name -> google.protobuf.Timestamp
+	0,   // 23: catalog.v1.VideoFeatures.media_state:type_name -> catalog.v1.MediaState
+	5,   // 24: catalog.v1.UpsertChannelRequest.channel:type_name -> catalog.v1.Channel
+	5,   // 25: catalog.v1.UpsertChannelResponse.channel:type_name -> catalog.v1.Channel
+	6,   // 26: catalog.v1.ListLiveResponse.videos:type_name -> catalog.v1.Video
+	6,   // 27: catalog.v1.UpsertVideoRequest.video:type_name -> catalog.v1.Video
+	6,   // 28: catalog.v1.UpsertVideoResponse.video:type_name -> catalog.v1.Video
+	105, // 29: catalog.v1.ListChannelSpokenLanguagesResponse.languages:type_name -> catalog.v1.ListChannelSpokenLanguagesResponse.LanguagesEntry
+	0,   // 30: catalog.v1.SetMediaStateRequest.media_state:type_name -> catalog.v1.MediaState
+	7,   // 31: catalog.v1.SetMediaStateRequest.subtitles:type_name -> catalog.v1.SubtitleTrack
+	6,   // 32: catalog.v1.FindBySourceURLResponse.video:type_name -> catalog.v1.Video
+	4,   // 33: catalog.v1.ListCommentsRequest.sort:type_name -> catalog.v1.CommentSort
+	10,  // 34: catalog.v1.ListCommentsResponse.comments:type_name -> catalog.v1.Comment
+	10,  // 35: catalog.v1.CreateCommentResponse.comment:type_name -> catalog.v1.Comment
+	56,  // 36: catalog.v1.ImportCommentsRequest.comments:type_name -> catalog.v1.ImportComment
+	2,   // 37: catalog.v1.SetReactionRequest.reaction:type_name -> catalog.v1.Reaction
+	5,   // 38: catalog.v1.ListSubscriptionsResponse.channels:type_name -> catalog.v1.Channel
+	6,   // 39: catalog.v1.ListHistoryResponse.videos:type_name -> catalog.v1.Video
+	6,   // 40: catalog.v1.GetStorageUsageResponse.eviction_candidates:type_name -> catalog.v1.Video
+	106, // 41: catalog.v1.Playlist.updated_at:type_name -> google.protobuf.Timestamp
+	73,  // 42: catalog.v1.ListPlaylistsResponse.playlists:type_name -> catalog.v1.Playlist
+	73,  // 43: catalog.v1.GetPlaylistResponse.playlist:type_name -> catalog.v1.Playlist
+	6,   // 44: catalog.v1.GetPlaylistResponse.videos:type_name -> catalog.v1.Video
+	73,  // 45: catalog.v1.CreatePlaylistResponse.playlist:type_name -> catalog.v1.Playlist
+	73,  // 46: catalog.v1.UpdatePlaylistResponse.playlist:type_name -> catalog.v1.Playlist
+	98,  // 47: catalog.v1.ListUnreadPlaylistsResponse.playlists:type_name -> catalog.v1.StalePlaylist
+	98,  // 48: catalog.v1.ListStalePlaylistsResponse.playlists:type_name -> catalog.v1.StalePlaylist
+	6,   // 49: catalog.v1.ListWatchLaterResponse.videos:type_name -> catalog.v1.Video
+	6,   // 50: catalog.v1.ListPinnedVideosResponse.videos:type_name -> catalog.v1.Video
+	11,  // 51: catalog.v1.CatalogService.GetVideo:input_type -> catalog.v1.GetVideoRequest
+	13,  // 52: catalog.v1.CatalogService.BatchGetVideos:input_type -> catalog.v1.BatchGetVideosRequest
+	15,  // 53: catalog.v1.CatalogService.SearchVideos:input_type -> catalog.v1.SearchVideosRequest
+	17,  // 54: catalog.v1.CatalogService.Suggest:input_type -> catalog.v1.SuggestRequest
+	20,  // 55: catalog.v1.CatalogService.ListChannelVideos:input_type -> catalog.v1.ListChannelVideosRequest
+	22,  // 56: catalog.v1.CatalogService.GetChannel:input_type -> catalog.v1.GetChannelRequest
+	24,  // 57: catalog.v1.CatalogService.ListTopics:input_type -> catalog.v1.ListTopicsRequest
+	27,  // 58: catalog.v1.CatalogService.ListVideoFeatures:input_type -> catalog.v1.ListVideoFeaturesRequest
+	30,  // 59: catalog.v1.CatalogService.UpsertChannel:input_type -> catalog.v1.UpsertChannelRequest
+	32,  // 60: catalog.v1.CatalogService.DeleteUserData:input_type -> catalog.v1.DeleteUserDataRequest
+	36,  // 61: catalog.v1.CatalogService.UpsertVideo:input_type -> catalog.v1.UpsertVideoRequest
+	48,  // 62: catalog.v1.CatalogService.SetMediaState:input_type -> catalog.v1.SetMediaStateRequest
+	38,  // 63: catalog.v1.CatalogService.SetShort:input_type -> catalog.v1.SetShortRequest
+	40,  // 64: catalog.v1.CatalogService.SetSpokenLanguage:input_type -> catalog.v1.SetSpokenLanguageRequest
+	42,  // 65: catalog.v1.CatalogService.ListChannelSpokenLanguages:input_type -> catalog.v1.ListChannelSpokenLanguagesRequest
+	44,  // 66: catalog.v1.CatalogService.ListUncheckedShorts:input_type -> catalog.v1.ListUncheckedShortsRequest
+	34,  // 67: catalog.v1.CatalogService.ListLive:input_type -> catalog.v1.ListLiveRequest
+	46,  // 68: catalog.v1.CatalogService.ListStaleLive:input_type -> catalog.v1.ListStaleLiveRequest
+	50,  // 69: catalog.v1.CatalogService.FindBySourceURL:input_type -> catalog.v1.FindBySourceURLRequest
+	52,  // 70: catalog.v1.CatalogService.ListComments:input_type -> catalog.v1.ListCommentsRequest
+	54,  // 71: catalog.v1.CatalogService.CreateComment:input_type -> catalog.v1.CreateCommentRequest
+	57,  // 72: catalog.v1.CatalogService.ImportComments:input_type -> catalog.v1.ImportCommentsRequest
+	59,  // 73: catalog.v1.CatalogService.RecordWatchProgress:input_type -> catalog.v1.RecordWatchProgressRequest
+	61,  // 74: catalog.v1.CatalogService.SetReaction:input_type -> catalog.v1.SetReactionRequest
+	63,  // 75: catalog.v1.CatalogService.SetSubscription:input_type -> catalog.v1.SetSubscriptionRequest
+	65,  // 76: catalog.v1.CatalogService.ListSubscriptions:input_type -> catalog.v1.ListSubscriptionsRequest
+	67,  // 77: catalog.v1.CatalogService.ListHistory:input_type -> catalog.v1.ListHistoryRequest
+	101, // 78: catalog.v1.CatalogService.ListWatchLater:input_type -> catalog.v1.ListWatchLaterRequest
+	99,  // 79: catalog.v1.CatalogService.ImportWatchLater:input_type -> catalog.v1.ImportWatchLaterRequest
+	74,  // 80: catalog.v1.CatalogService.ListPlaylists:input_type -> catalog.v1.ListPlaylistsRequest
+	76,  // 81: catalog.v1.CatalogService.GetPlaylist:input_type -> catalog.v1.GetPlaylistRequest
+	78,  // 82: catalog.v1.CatalogService.CreatePlaylist:input_type -> catalog.v1.CreatePlaylistRequest
+	80,  // 83: catalog.v1.CatalogService.AddPlaylistItem:input_type -> catalog.v1.AddPlaylistItemRequest
+	82,  // 84: catalog.v1.CatalogService.RemovePlaylistItem:input_type -> catalog.v1.RemovePlaylistItemRequest
+	84,  // 85: catalog.v1.CatalogService.UpdatePlaylist:input_type -> catalog.v1.UpdatePlaylistRequest
+	86,  // 86: catalog.v1.CatalogService.DeletePlaylist:input_type -> catalog.v1.DeletePlaylistRequest
+	90,  // 87: catalog.v1.CatalogService.ImportPlaylistItems:input_type -> catalog.v1.ImportPlaylistItemsRequest
+	96,  // 88: catalog.v1.CatalogService.ListStalePlaylists:input_type -> catalog.v1.ListStalePlaylistsRequest
+	94,  // 89: catalog.v1.CatalogService.ListUnreadPlaylists:input_type -> catalog.v1.ListUnreadPlaylistsRequest
+	88,  // 90: catalog.v1.CatalogService.MarkPlaylistUnavailable:input_type -> catalog.v1.MarkPlaylistUnavailableRequest
+	92,  // 91: catalog.v1.CatalogService.PruneImportedPlaylists:input_type -> catalog.v1.PruneImportedPlaylistsRequest
+	69,  // 92: catalog.v1.CatalogService.GetStorageUsage:input_type -> catalog.v1.GetStorageUsageRequest
+	71,  // 93: catalog.v1.CatalogService.SetPinned:input_type -> catalog.v1.SetPinnedRequest
+	103, // 94: catalog.v1.CatalogService.ListPinnedVideos:input_type -> catalog.v1.ListPinnedVideosRequest
+	12,  // 95: catalog.v1.CatalogService.GetVideo:output_type -> catalog.v1.GetVideoResponse
+	14,  // 96: catalog.v1.CatalogService.BatchGetVideos:output_type -> catalog.v1.BatchGetVideosResponse
+	16,  // 97: catalog.v1.CatalogService.SearchVideos:output_type -> catalog.v1.SearchVideosResponse
+	18,  // 98: catalog.v1.CatalogService.Suggest:output_type -> catalog.v1.SuggestResponse
+	21,  // 99: catalog.v1.CatalogService.ListChannelVideos:output_type -> catalog.v1.ListChannelVideosResponse
+	23,  // 100: catalog.v1.CatalogService.GetChannel:output_type -> catalog.v1.GetChannelResponse
+	25,  // 101: catalog.v1.CatalogService.ListTopics:output_type -> catalog.v1.ListTopicsResponse
+	28,  // 102: catalog.v1.CatalogService.ListVideoFeatures:output_type -> catalog.v1.ListVideoFeaturesResponse
+	31,  // 103: catalog.v1.CatalogService.UpsertChannel:output_type -> catalog.v1.UpsertChannelResponse
+	33,  // 104: catalog.v1.CatalogService.DeleteUserData:output_type -> catalog.v1.DeleteUserDataResponse
+	37,  // 105: catalog.v1.CatalogService.UpsertVideo:output_type -> catalog.v1.UpsertVideoResponse
+	49,  // 106: catalog.v1.CatalogService.SetMediaState:output_type -> catalog.v1.SetMediaStateResponse
+	39,  // 107: catalog.v1.CatalogService.SetShort:output_type -> catalog.v1.SetShortResponse
+	41,  // 108: catalog.v1.CatalogService.SetSpokenLanguage:output_type -> catalog.v1.SetSpokenLanguageResponse
+	43,  // 109: catalog.v1.CatalogService.ListChannelSpokenLanguages:output_type -> catalog.v1.ListChannelSpokenLanguagesResponse
+	45,  // 110: catalog.v1.CatalogService.ListUncheckedShorts:output_type -> catalog.v1.ListUncheckedShortsResponse
+	35,  // 111: catalog.v1.CatalogService.ListLive:output_type -> catalog.v1.ListLiveResponse
+	47,  // 112: catalog.v1.CatalogService.ListStaleLive:output_type -> catalog.v1.ListStaleLiveResponse
+	51,  // 113: catalog.v1.CatalogService.FindBySourceURL:output_type -> catalog.v1.FindBySourceURLResponse
+	53,  // 114: catalog.v1.CatalogService.ListComments:output_type -> catalog.v1.ListCommentsResponse
+	55,  // 115: catalog.v1.CatalogService.CreateComment:output_type -> catalog.v1.CreateCommentResponse
+	58,  // 116: catalog.v1.CatalogService.ImportComments:output_type -> catalog.v1.ImportCommentsResponse
+	60,  // 117: catalog.v1.CatalogService.RecordWatchProgress:output_type -> catalog.v1.RecordWatchProgressResponse
+	62,  // 118: catalog.v1.CatalogService.SetReaction:output_type -> catalog.v1.SetReactionResponse
+	64,  // 119: catalog.v1.CatalogService.SetSubscription:output_type -> catalog.v1.SetSubscriptionResponse
+	66,  // 120: catalog.v1.CatalogService.ListSubscriptions:output_type -> catalog.v1.ListSubscriptionsResponse
+	68,  // 121: catalog.v1.CatalogService.ListHistory:output_type -> catalog.v1.ListHistoryResponse
+	102, // 122: catalog.v1.CatalogService.ListWatchLater:output_type -> catalog.v1.ListWatchLaterResponse
+	100, // 123: catalog.v1.CatalogService.ImportWatchLater:output_type -> catalog.v1.ImportWatchLaterResponse
+	75,  // 124: catalog.v1.CatalogService.ListPlaylists:output_type -> catalog.v1.ListPlaylistsResponse
+	77,  // 125: catalog.v1.CatalogService.GetPlaylist:output_type -> catalog.v1.GetPlaylistResponse
+	79,  // 126: catalog.v1.CatalogService.CreatePlaylist:output_type -> catalog.v1.CreatePlaylistResponse
+	81,  // 127: catalog.v1.CatalogService.AddPlaylistItem:output_type -> catalog.v1.AddPlaylistItemResponse
+	83,  // 128: catalog.v1.CatalogService.RemovePlaylistItem:output_type -> catalog.v1.RemovePlaylistItemResponse
+	85,  // 129: catalog.v1.CatalogService.UpdatePlaylist:output_type -> catalog.v1.UpdatePlaylistResponse
+	87,  // 130: catalog.v1.CatalogService.DeletePlaylist:output_type -> catalog.v1.DeletePlaylistResponse
+	91,  // 131: catalog.v1.CatalogService.ImportPlaylistItems:output_type -> catalog.v1.ImportPlaylistItemsResponse
+	97,  // 132: catalog.v1.CatalogService.ListStalePlaylists:output_type -> catalog.v1.ListStalePlaylistsResponse
+	95,  // 133: catalog.v1.CatalogService.ListUnreadPlaylists:output_type -> catalog.v1.ListUnreadPlaylistsResponse
+	89,  // 134: catalog.v1.CatalogService.MarkPlaylistUnavailable:output_type -> catalog.v1.MarkPlaylistUnavailableResponse
+	93,  // 135: catalog.v1.CatalogService.PruneImportedPlaylists:output_type -> catalog.v1.PruneImportedPlaylistsResponse
+	70,  // 136: catalog.v1.CatalogService.GetStorageUsage:output_type -> catalog.v1.GetStorageUsageResponse
+	72,  // 137: catalog.v1.CatalogService.SetPinned:output_type -> catalog.v1.SetPinnedResponse
+	104, // 138: catalog.v1.CatalogService.ListPinnedVideos:output_type -> catalog.v1.ListPinnedVideosResponse
+	95,  // [95:139] is the sub-list for method output_type
+	51,  // [51:95] is the sub-list for method input_type
+	51,  // [51:51] is the sub-list for extension type_name
+	51,  // [51:51] is the sub-list for extension extendee
+	0,   // [0:51] is the sub-list for field type_name
 }
 
 func init() { file_catalog_v1_catalog_proto_init() }
@@ -6862,7 +6933,7 @@ func file_catalog_v1_catalog_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_catalog_v1_catalog_proto_rawDesc), len(file_catalog_v1_catalog_proto_rawDesc)),
-			NumEnums:      4,
+			NumEnums:      5,
 			NumMessages:   101,
 			NumExtensions: 0,
 			NumServices:   1,

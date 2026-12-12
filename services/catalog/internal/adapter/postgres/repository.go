@@ -40,7 +40,7 @@ SELECT v.id, v.title, v.duration_seconds, v.view_count, v.published_at, v.added_
        (s.user_id IS NOT NULL) AS subscribed,
        wp.position_seconds, wp.watched_fraction, wp.last_watched_at,
        r.reaction, (wl.user_id IS NOT NULL) AS in_watch_later,
-       v.live_status, v.spoken_language,
+       v.live_status, v.spoken_language, v.kind,
        -- The one definition of "on air now". Thirty minutes is three passes of
        -- the ten-minute live scan, so a single failed pass does not put a
        -- broadcast out and a finished one does not stay lit for long.
@@ -89,6 +89,7 @@ func scanVideo(row pgx.Row) (domain.Video, error) {
 		// them: the live scan visits subscribed channels only.
 		liveStatus *string
 		isLiveNow  bool
+		kind       string
 	)
 
 	err := row.Scan(
@@ -99,13 +100,14 @@ func scanVideo(row pgx.Row) (domain.Video, error) {
 		&v.Channel.SubscriberCount, &v.Channel.Verified,
 		&subscribed,
 		&positionSeconds, &watchedFraction, &lastWatchedAt,
-		&reaction, &inWatchLater, &liveStatus, &v.SpokenLanguage, &isLiveNow, &v.LikeCount,
+		&reaction, &inWatchLater, &liveStatus, &v.SpokenLanguage, &kind, &isLiveNow, &v.LikeCount,
 	)
 	if err != nil {
 		return domain.Video{}, err
 	}
 
 	v.MediaState = domain.MediaState(state)
+	v.Kind = domain.VideoKind(kind)
 	v.Channel.Subscribed = subscribed
 	if liveStatus != nil {
 		v.LiveStatus = *liveStatus
@@ -212,6 +214,7 @@ func (r *Repository) SearchVideos(ctx context.Context, query, userID string, pag
 	// Both sides are folded so "tinh tế" finds "Tinh te" and the reverse.
 	return r.queryVideos(ctx, videoSelect+`
 		WHERE v.search_tsv @@ websearch_to_tsquery('simple', catalog.immutable_unaccent($2))
+		  AND v.kind = 'youtube'
 		   OR catalog.immutable_unaccent(lower(c.name)) LIKE catalog.immutable_unaccent(lower($5))
 		ORDER BY
 			ts_rank(v.search_tsv, websearch_to_tsquery('simple', catalog.immutable_unaccent($2))) DESC,
@@ -236,6 +239,7 @@ func (r *Repository) Suggest(ctx context.Context, query string, limit int32) ([]
 			SELECT topic AS text, 'TOPIC' AS kind, count(*)::int AS video_count, 0 AS rank
 			FROM videos, unnest(topics) AS topic
 			WHERE catalog.immutable_unaccent(lower(topic)) LIKE catalog.immutable_unaccent(lower($1))
+			  AND kind = 'youtube'
 			GROUP BY topic
 		)
 		UNION ALL
@@ -244,6 +248,7 @@ func (r *Repository) Suggest(ctx context.Context, query string, limit int32) ([]
 			FROM channels c
 			JOIN videos v ON v.channel_id = c.id
 			WHERE catalog.immutable_unaccent(lower(c.name)) LIKE catalog.immutable_unaccent(lower($1))
+			  AND v.kind = 'youtube'
 			GROUP BY c.name
 		)
 		UNION ALL
@@ -251,6 +256,7 @@ func (r *Repository) Suggest(ctx context.Context, query string, limit int32) ([]
 			SELECT title, 'TITLE', 1, 2
 			FROM videos
 			WHERE catalog.immutable_unaccent(lower(title)) LIKE catalog.immutable_unaccent(lower($1))
+			  AND kind = 'youtube'
 			-- Prefer what the library actually holds: a cached video is
 			-- watchable right now, a queued one has to be fetched first.
 			ORDER BY (media_state = 'READY') DESC, view_count DESC NULLS LAST
@@ -350,6 +356,7 @@ func (r *Repository) ListTopics(ctx context.Context, minVideoCount int32) ([]dom
 	rows, err := r.pool.Query(ctx, `
 		SELECT topic, count(*)::int AS video_count
 		FROM videos, unnest(topics) AS topic
+		WHERE kind = 'youtube'
 		GROUP BY topic
 		HAVING count(*) >= $1
 		ORDER BY video_count DESC, topic ASC`, minVideoCount)
@@ -465,9 +472,9 @@ func (r *Repository) UpsertVideo(ctx context.Context, v domain.Video) (domain.Vi
 		                    published_at, added_at, thumbnail_path, description,
 		                    hashtags, topics, media_state, media_path,
 		                    size_bytes, source_url, language, discovered_via,
-		                    live_status, live_checked_at)
+		                    live_status, live_checked_at, kind)
 		VALUES ($1, $2, $3, $4, $5, $6, now(), $7, $8, $9, $10, $11, $12, $13, $14, $15, $16,
-		        NULLIF($17, ''), CASE WHEN $17 <> '' THEN now() END)
+		        NULLIF($17, ''), CASE WHEN $17 <> '' THEN now() END, $18)
 		ON CONFLICT (id) DO UPDATE
 		SET title = EXCLUDED.title,
 		    channel_id = EXCLUDED.channel_id,
@@ -522,7 +529,7 @@ func (r *Repository) UpsertVideo(ctx context.Context, v domain.Video) (domain.Vi
 		nullableTime(v.PublishedAt),
 		v.ThumbnailPath, v.Description, v.Hashtags, v.Topics,
 		string(v.MediaState), v.MediaPath, v.SizeBytes, v.SourceURL, v.Language,
-		nullableText(v.DiscoveredVia), v.LiveStatus)
+		nullableText(v.DiscoveredVia), v.LiveStatus, string(kindOrYouTube(v.Kind)))
 	if err != nil {
 		return domain.Video{}, err
 	}
@@ -590,7 +597,7 @@ func (r *Repository) ListUncheckedShorts(ctx context.Context, limit int32) ([]st
 	rows, err := r.pool.Query(ctx, `
 		SELECT id
 		FROM videos
-		WHERE is_short IS NULL
+		WHERE is_short IS NULL AND kind = 'youtube'
 		ORDER BY
 		  CASE
 		    WHEN duration_seconds BETWEEN 1 AND 180 THEN 0
@@ -819,6 +826,7 @@ func (r *Repository) ListVideoFeatures(ctx context.Context, page domain.Page) ([
 		       COALESCE(live_status = 'is_live'
 		                AND live_checked_at > now() - interval '30 minutes', false) AS is_live
 		FROM videos
+		WHERE kind = 'youtube'
 		ORDER BY id
 		LIMIT $1 OFFSET $2`, page.Size, page.Offset)
 	if err != nil {
@@ -1118,7 +1126,7 @@ func (r *Repository) GetStorageUsage(ctx context.Context, budgetBytes int64) (do
 
 	// Least recently watched unpinned videos are the next to lose their bytes.
 	usage.EvictionCandidates, err = r.queryVideos(ctx, videoSelect+`
-		WHERE v.media_state = 'READY' AND NOT v.pinned
+		WHERE v.media_state = 'READY' AND NOT v.pinned AND v.kind = 'youtube'
 		ORDER BY v.last_accessed_at ASC
 		LIMIT 10`, "")
 	return usage, err
@@ -1189,7 +1197,7 @@ func (r *Repository) ListEvictionCandidates(ctx context.Context, _ int64) ([]dom
 	rows, err := r.pool.Query(ctx, `
 		SELECT id, media_path, size_bytes
 		FROM videos
-		WHERE media_state = 'READY' AND NOT pinned
+		WHERE media_state = 'READY' AND NOT pinned AND kind = 'youtube'
 		ORDER BY last_accessed_at ASC`)
 	if err != nil {
 		return nil, err
@@ -1916,4 +1924,13 @@ func (r *Repository) DeleteUserData(
 		return domain.UserDataCounts{}, err
 	}
 	return counts, nil
+}
+
+// kindOrYouTube reads an unset kind as YouTube: every caller that predates
+// films upserts without one, and every one of them means a YouTube video.
+func kindOrYouTube(k domain.VideoKind) domain.VideoKind {
+	if k == "" {
+		return domain.KindYouTube
+	}
+	return k
 }

@@ -27,6 +27,19 @@ const (
 	MediaUnavailable MediaState = "UNAVAILABLE"
 )
 
+// VideoKind says what a row is. Films come from the household's Plex library
+// and never reach ranking, search, the Shorts checker or the eviction sweep.
+type VideoKind string
+
+const (
+	KindYouTube VideoKind = "youtube"
+	KindMovie   VideoKind = "movie"
+	KindEpisode VideoKind = "episode"
+)
+
+// IsFilm reports whether the row belongs to the Plex library.
+func (k VideoKind) IsFilm() bool { return k == KindMovie || k == KindEpisode }
+
 type Reaction string
 
 const (
@@ -86,6 +99,8 @@ type Video struct {
 	// deciding whether to light a red dot wants IsLiveNow.
 	LiveStatus string
 	IsLiveNow  bool
+	// Kind is KindYouTube unless the row is a film.
+	Kind VideoKind
 }
 
 // SubtitleTrack is a caption file on disk, fetched with the media.

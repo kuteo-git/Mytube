@@ -122,6 +122,7 @@ func videoToProto(v domain.Video) *catalogv1.Video {
 		LiveStatus:      v.LiveStatus,
 		IsLiveNow:       v.IsLiveNow,
 		SpokenLanguage:  v.SpokenLanguage,
+		Kind:            kindToProto[v.Kind],
 	}
 
 	for _, t := range v.Subtitles {
@@ -412,6 +413,7 @@ func (s *Server) UpsertVideo(ctx context.Context, req *connect.Request[catalogv1
 		// the two stored columns, so accepting it from a caller would be a
 		// second source for a fact that has one.
 		LiveStatus: in.GetLiveStatus(),
+		Kind:       kindFromProto[in.GetKind()],
 	}
 	if ts := in.GetPublishedAt(); ts != nil {
 		v.PublishedAt = ts.AsTime()
@@ -839,4 +841,18 @@ func (s *Server) PruneImportedPlaylists(ctx context.Context, req *connect.Reques
 		return nil, toConnectErr(err)
 	}
 	return connect.NewResponse(&catalogv1.PruneImportedPlaylistsResponse{Removed: removed}), nil
+}
+
+var kindToProto = map[domain.VideoKind]catalogv1.VideoKind{
+	domain.KindYouTube: catalogv1.VideoKind_VIDEO_KIND_YOUTUBE,
+	domain.KindMovie:   catalogv1.VideoKind_VIDEO_KIND_MOVIE,
+	domain.KindEpisode: catalogv1.VideoKind_VIDEO_KIND_EPISODE,
+}
+
+// UNSPECIFIED is absent here on purpose: it reads as "", which the repository
+// stores as YouTube, the only kind a caller predating films can mean.
+var kindFromProto = map[catalogv1.VideoKind]domain.VideoKind{
+	catalogv1.VideoKind_VIDEO_KIND_YOUTUBE: domain.KindYouTube,
+	catalogv1.VideoKind_VIDEO_KIND_MOVIE:   domain.KindMovie,
+	catalogv1.VideoKind_VIDEO_KIND_EPISODE: domain.KindEpisode,
 }
