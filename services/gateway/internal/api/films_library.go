@@ -37,9 +37,12 @@ type filmLibrary interface {
 	TranscodeFile(ctx context.Context, rest string) (*http.Response, error)
 }
 
-// filmSyncEvery is how often the library is read again on its own. A pull on
-// the Films tab reads it at once.
-const filmSyncEvery = 15 * time.Minute
+// filmSyncEvery is how often the library is read again on its own; a pull on
+// the Films tab reads it at once. filmSyncRetry follows a sync that failed.
+const (
+	filmSyncEvery = 15 * time.Minute
+	filmSyncRetry = 30 * time.Second
+)
 
 // filmIDPrefix marks a catalog id as a Plex item: "plex-868" is rating key 868.
 const filmIDPrefix = "plex-"
@@ -249,13 +252,17 @@ func (g *Gateway) RunFilmSync(ctx context.Context) {
 		return
 	}
 	for {
+		wait := filmSyncEvery
 		if _, err := g.syncFilms(ctx); err != nil {
+			// At boot the catalog may not be listening yet: try again soon
+			// rather than leaving the tab empty for a quarter of an hour.
 			g.logger.Warn("film sync", "error", err)
+			wait = filmSyncRetry
 		}
 		select {
 		case <-ctx.Done():
 			return
-		case <-time.After(filmSyncEvery):
+		case <-time.After(wait):
 		}
 	}
 }
