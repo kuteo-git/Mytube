@@ -99,15 +99,20 @@ var (
 // symbolsToDrop are read aloud by a synthesiser and mean nothing spoken.
 const symbolsToDrop = "♪♫♬→←↑↓↔«»“”‘’„‚"
 
-// parseVTTTime turns "00:01:23.456" into 83.456, or NaN.
+// parseVTTTime turns "00:01:23.456" or "01:23.456" into 83.456, or NaN.
+// WebVTT lets a timestamp leave out its hours, and ffmpeg does for every cue
+// before the first hour: a film's narration once began at 1:00:04.
 func parseVTTTime(raw string) float64 {
 	parts := strings.Split(strings.TrimSpace(raw), ":")
+	if len(parts) == 2 {
+		parts = append([]string{"0"}, parts...)
+	}
 	if len(parts) != 3 {
 		return math.NaN()
 	}
 	h, err1 := strconv.Atoi(parts[0])
 	m, err2 := strconv.Atoi(parts[1])
-	s, err3 := strconv.ParseFloat(parts[2], 64)
+	s, err3 := strconv.ParseFloat(strings.Replace(parts[2], ",", ".", 1), 64)
 	if err1 != nil || err2 != nil || err3 != nil {
 		return math.NaN()
 	}
