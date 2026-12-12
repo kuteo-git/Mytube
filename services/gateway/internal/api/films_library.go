@@ -35,6 +35,7 @@ type filmLibrary interface {
 	SelectAudio(ctx context.Context, partID, streamID int) error
 	StartTranscode(ctx context.Context, t plex.Transcode) ([]byte, error)
 	TranscodeFile(ctx context.Context, rest string) (*http.Response, error)
+	StopTranscode(ctx context.Context, session string)
 }
 
 // filmSyncEvery is how often the library is read again on its own; a pull on
@@ -178,6 +179,25 @@ type filmStore struct {
 	sweeping sync.Mutex
 	// Sweeps started and not yet finished, so a test can wait for its disk.
 	sweeps sync.WaitGroup
+
+	// The transcode each member is watching. One each: a member who picks
+	// another quality, or another film, is no longer watching the last one,
+	// and Plex would otherwise convert it on at six cores until it ended.
+	transcodeMu sync.Mutex
+	transcodes  map[string]string
+}
+
+// swapTranscode records a member's new transcode and returns the one it
+// replaces, if any.
+func (s *filmStore) swapTranscode(userID, session string) string {
+	s.transcodeMu.Lock()
+	defer s.transcodeMu.Unlock()
+	if s.transcodes == nil {
+		s.transcodes = map[string]string{}
+	}
+	old := s.transcodes[userID]
+	s.transcodes[userID] = session
+	return old
 }
 
 func (s *filmStore) index() *filmIndex {

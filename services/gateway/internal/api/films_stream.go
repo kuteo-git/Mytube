@@ -216,8 +216,12 @@ func (g *Gateway) handleFilmTranscodeStart(w http.ResponseWriter, r *http.Reques
 			return
 		}
 	}
+	session := newTranscodeSession()
+	if old := g.films.swapTranscode(g.userID(r), session); old != "" {
+		g.films.lib.StopTranscode(context.WithoutCancel(r.Context()), old)
+	}
 	playlist, err := g.films.lib.StartTranscode(r.Context(), plex.Transcode{
-		ItemKey: key, Session: newTranscodeSession(),
+		ItemKey: key, Session: session,
 		Width: quality.width, Height: quality.height, MaxBitrate: quality.kbps,
 	})
 	if err != nil {

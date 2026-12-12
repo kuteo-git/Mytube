@@ -30,6 +30,7 @@ type fakeLibrary struct {
 	missing  map[string]bool
 	selected [][2]int
 	started  []plex.Transcode
+	stopped  []string
 }
 
 func newFakeLibrary(root string) *fakeLibrary {
@@ -243,4 +244,10 @@ func (c *filmCatalog) watch(id string, fraction float32, position int32, at time
 	c.progress[id] = &catalogv1.VideoUserState{
 		WatchProgress: fraction, WatchPositionSeconds: position, LastWatchedAt: timestamppb.New(at),
 	}
+}
+
+func (f *fakeLibrary) StopTranscode(_ context.Context, session string) {
+	f.mu.Lock()
+	f.stopped = append(f.stopped, session)
+	f.mu.Unlock()
 }

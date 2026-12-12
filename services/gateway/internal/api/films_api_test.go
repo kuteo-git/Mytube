@@ -351,3 +351,26 @@ func TestFilmsTeachTheRankerNothing(t *testing.T) {
 	// recsys is nil: a film's signal reaching it would panic.
 	g.recordSignal("u_test", 0, "plex-868", "", 1)
 }
+
+func TestAMemberWatchesOneTranscodeAtATime(t *testing.T) {
+	g, _, _, _ := newFilmGateway(t)
+	lib := g.films.lib.(*fakeLibrary)
+	start := func(user string) {
+		req := httptest.NewRequest("GET", "/api/films/plex-868/hls/start.m3u8?height=480", nil)
+		req.Header.Set("X-User-Id", user)
+		rec := httptest.NewRecorder()
+		g.Routes().ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status %d", rec.Code)
+		}
+	}
+	start("u_a")
+	start("u_b")
+	if len(lib.stopped) != 0 {
+		t.Fatalf("another member's transcode was stopped: %v", lib.stopped)
+	}
+	start("u_a")
+	if len(lib.stopped) != 1 || lib.stopped[0] != lib.started[0].Session {
+		t.Fatalf("stopped %v, want the first member's first session", lib.stopped)
+	}
+}
