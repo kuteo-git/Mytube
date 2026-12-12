@@ -92,6 +92,9 @@ func TestAMovieInFull(t *testing.T) {
 	if m.ContentRating != "C18" {
 		t.Fatalf("content rating %q, want the country prefix gone", m.ContentRating)
 	}
+	if m.GUID != "plex://movie/5d776b59ad5437001f79c6f8" {
+		t.Fatalf("guid %q, beside Plex's list of outside ids", m.GUID)
+	}
 	if m.Duration != 8669813*time.Millisecond {
 		t.Fatalf("duration %v", m.Duration)
 	}

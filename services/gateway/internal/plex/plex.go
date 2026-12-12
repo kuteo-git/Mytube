@@ -188,6 +188,12 @@ type wireRating struct {
 type wireItem struct {
 	RatingKey             string       `json:"ratingKey"`
 	GUID                  string       `json:"guid"`
+	// Declared only so the list of outside ids a full item also sends as
+	// "Guid" lands here: matched case-insensitively, it went into GUID and
+	// failed every film's page (the same trap as "rating" below).
+	OutsideIDs []struct {
+		ID string `json:"id"`
+	} `json:"Guid"`
 	Type                  string       `json:"type"`
 	Title                 string       `json:"title"`
 	OriginalTitle         string       `json:"originalTitle"`
