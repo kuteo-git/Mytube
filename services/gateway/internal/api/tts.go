@@ -80,7 +80,7 @@ func (g *Gateway) handleTTS(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	synthBytes, err := g.synthesise(r.Context(), req.Text, req.Voice)
+	synthBytes, err := g.synthesise(r.Context(), req.Text, req.Voice, true)
 	if err != nil {
 		g.replySynthError(w, req.Text, err)
 		return
@@ -137,7 +137,15 @@ var errNotConfigured = errors.New("tts not configured")
 // work here rather than leaving the machine synthesising for a page nobody is
 // on. With pre-generation walking a whole video that matters far more than it
 // did when clips were made a few seconds ahead of the playhead.
-func (g *Gateway) synthesise(ctx context.Context, text, voice string) ([]byte, error) {
+//
+// urgent is whether somebody is waiting for this line now; work for a video
+// nobody is watching waits behind it (tts_gate.go).
+func (g *Gateway) synthesise(ctx context.Context, text, voice string, urgent bool) ([]byte, error) {
+	release, err := g.tts.acquire(ctx, urgent)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
 	return g.synthesiseWith(ctx, loadTTSConfig(g.ttsConfigPath()), text, voice)
 }
 
@@ -238,7 +246,7 @@ func (g *Gateway) serveFitted(w http.ResponseWriter, r *http.Request, req ttsReq
 	natural, cached := readTTSCache(g.mediaRoot, req.VideoID, req.Text, naturalSpeed, req.Voice)
 	if !cached {
 		var err error
-		natural, err = g.synthesise(r.Context(), req.Text, req.Voice)
+		natural, err = g.synthesise(r.Context(), req.Text, req.Voice, true)
 		if err != nil {
 			g.replySynthError(w, req.Text, err)
 			return

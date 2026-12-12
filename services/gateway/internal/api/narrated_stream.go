@@ -246,6 +246,7 @@ func (g *Gateway) linesUntil(ctx context.Context, videoID string, from, until fl
 		var now linesSeen
 		ready := false
 		if pass != nil {
+			pass.watchedAt = time.Now()
 			status, now = pass.Status, linesSeen{pass, pass.rev}
 			ready = status == narrationDone || status == narrationFailed ||
 				(pass.Total > 0 && spokenIn(pass.cues, from, until))

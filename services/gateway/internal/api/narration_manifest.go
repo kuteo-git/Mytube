@@ -143,7 +143,16 @@ type narrationPass struct {
 	// style is the voice the current run translates in (translation_style.go).
 	// A request for another voice restarts the run wherever the viewer is.
 	style translationStyle
+
+	// watchedAt is when somebody last asked for this pass's lines: a player
+	// polling, or a speaker's narrated stream waiting. Its lines go to the TTS
+	// engine first while that is recent (tts_gate.go).
+	watchedAt time.Time
 }
+
+// narrationWatchedFor is how long a poll keeps a pass watched. The phone
+// polls every 3s and the web every 2s; three missed polls is somebody gone.
+const narrationWatchedFor = 10 * time.Second
 
 type passCue struct {
 	start  float64
@@ -167,6 +176,15 @@ func (r *narrationRegistry) active(videoID string) bool {
 	defer r.mu.Unlock()
 	p := r.passes[videoID]
 	return p != nil && p.Status == narrationRunning
+}
+
+// watched reports whether somebody has asked for this video's lines within
+// [narrationWatchedFor].
+func (r *narrationRegistry) watched(videoID string) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	p := r.passes[videoID]
+	return p != nil && time.Since(p.watchedAt) < narrationWatchedFor
 }
 
 // handleStartNarration begins a pass, or reports the one already running.
@@ -235,6 +253,8 @@ func (g *Gateway) startNarrationPass(reqCtx context.Context, videoID string, fro
 		pass = &narrationPass{}
 		g.narration.passes[videoID] = pass
 	}
+	// Started is asked for: the first lines are awaited before the first poll.
+	pass.watchedAt = time.Now()
 
 	pass.style = style
 	pass.Status = narrationRunning
@@ -311,6 +331,7 @@ func (g *Gateway) handleGetNarration(w http.ResponseWriter, r *http.Request) {
 	if pass == nil {
 		snapshot = narrationPass{Status: narrationIdle, Clips: []narrationClip{}}
 	} else {
+		pass.watchedAt = time.Now()
 		// Copied under the lock. Handing out the live slice would let the
 		// encoder read it while the pass appends to it.
 		snapshot = narrationPass{
@@ -764,7 +785,7 @@ func (g *Gateway) speakCue(
 	}
 
 	slot := slotFor(cues, i)
-	clipURL, ok := g.spokenClip(ctx, videoID, line, slot, voice)
+	clipURL, ok := g.spokenClip(ctx, videoID, line, slot, voice, g.narration.watched(videoID))
 	if !ok {
 		return
 	}
@@ -796,13 +817,14 @@ func (g *Gateway) spokenClip(
 	videoID, line string,
 	slot float64,
 	voice string,
+	urgent bool,
 ) (string, bool) {
 	speed := naturalSpeed
 
 	natural, cached := readTTSCache(g.mediaRoot, videoID, line, naturalSpeed, voice)
 	if !cached {
 		var err error
-		natural, err = g.synthesise(ctx, line, voice)
+		natural, err = g.synthesise(ctx, line, voice, urgent)
 		if err != nil {
 			g.logger.Warn("narration synthesise", "video", videoID, "error", err)
 			return "", false

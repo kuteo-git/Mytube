@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+- **The narration being watched goes to the voice first.** The TTS engine
+  speaks one line at a time, and the gateway sent it every pass's lines at
+  once: five passes for videos nobody was watching (started by a phone that
+  autoplayed on, and only the close button cancels) put four lines in front
+  of every line of the one being watched, about one line in 3.5 s against a
+  film that talks faster. Every synthesis now queues in the gateway
+  (`ttsGate`, `tts_gate.go`): a line somebody is waiting for (a polled pass,
+  a speaker's narrated stream, a broadcast, a `/api/tts` request) goes next,
+  and a pass nobody has polled for 10 s speaks only once nothing urgent has
+  asked for 2 s. Background passes still finish, in the engine's idle time.
+- The speech server runs vieneu 3.8.7, which decodes in windows itself (the
+  upstream fix for the memory growth this stack reported); its own patch is
+  gone.
+
 ## 0.1.21 — 2026-12-11
 
 **The voices, settled.** Three faults found once 0.1.20 was in use.

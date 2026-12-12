@@ -202,7 +202,7 @@ func (g *Gateway) speakSettled(
 			continue
 		}
 
-		clipURL, ok := g.spokenClip(ctx, videoID, line, slot, voice)
+		clipURL, ok := g.spokenClip(ctx, videoID, line, slot, voice, true)
 		g.advanceNarration(videoID, gen)
 		if !ok {
 			continue

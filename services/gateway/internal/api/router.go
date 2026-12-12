@@ -86,6 +86,9 @@ type Gateway struct {
 	// translations and the clips — is on disk, so a restarted pass is fast
 	// rather than repeated.
 	narration *narrationRegistry
+	// One synthesis at a time to the TTS engine, a watched line first; see
+	// tts_gate.go.
+	tts ttsGate
 	// The background sweep that translates new videos' subtitles into Vietnamese
 	// before anybody opens them; see cold_translate.go. In memory because the
 	// result is on disk and a restart re-scans.
