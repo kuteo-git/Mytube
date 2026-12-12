@@ -76,10 +76,13 @@ func filmArtwork(it plex.Item) map[artKind]string {
 // nothing: a picture is fetched again only when Plex's path for it changes
 // (the path carries a timestamp), and subtitles only when the file does.
 type filmMarker struct {
-	Art       map[artKind]string `json:"art,omitempty"`
-	Part      int                `json:"part,omitempty"`
-	Size      int64              `json:"size,omitempty"`
-	Subtitles []filmSubtitle     `json:"subtitles,omitempty"`
+	Art  map[artKind]string `json:"art,omitempty"`
+	Part int                `json:"part,omitempty"`
+	Size int64              `json:"size,omitempty"`
+	// The Plex streams the subtitles were read from. A file added beside the
+	// video changes these without changing the video.
+	Tracks    []int          `json:"tracks,omitempty"`
+	Subtitles []filmSubtitle `json:"subtitles,omitempty"`
 }
 
 type filmSubtitle struct {
@@ -118,32 +121,62 @@ func (g *Gateway) updateFilmMarker(id string, change func(*filmMarker)) error {
 // tracks (PGS, VobSub) cannot become text and are left out.
 var textSubtitleCodecs = []string{"srt", "subrip", "ass", "ssa", "webvtt", "vtt", "mov_text", "text"}
 
-// filmSubtitleTracks picks the tracks to read out of a file: one per language,
-// because the catalog keeps one track per language and narration reads one.
-// A forced track (signs and foreign lines only) loses to a full one; between
-// full ones the file's default wins, then the first.
+// filmSubtitleLanguages are the languages read out of a file. A film can carry
+// thirty-five (Hail Mary does); the household reads Vietnamese, and English is
+// what narration translates from when there is no Vietnamese.
+var filmSubtitleLanguages = []string{"vi", "en"}
+
+// filmSubtitleTracks picks the tracks to read out: one per language, because
+// the catalog keeps one track per language and narration reads one.
+//
+// Only Vietnamese and English, unless the file has neither: then its first
+// text track, so narration still has something to translate.
+//
+// Within a language a file beside the video beats one inside it (somebody put
+// it there on purpose), a full track beats a forced one (signs and foreign
+// lines only), and then the file's default, then the first.
 func filmSubtitleTracks(streams []plex.Stream) []plex.Stream {
-	best := map[string]plex.Stream{}
-	var order []string
+	var text []plex.Stream
 	for _, s := range streams {
-		if s.Type != plex.StreamSubtitle || s.External || s.Index < 0 || !slices.Contains(textSubtitleCodecs, s.Codec) {
+		if s.Type != plex.StreamSubtitle || !slices.Contains(textSubtitleCodecs, s.Codec) {
 			continue
 		}
-		lang := filmLanguage(s.Language)
-		cur, seen := best[lang]
-		switch {
-		case !seen:
-			order = append(order, lang)
-			best[lang] = s
-		case cur.Forced && !s.Forced, cur.Forced == s.Forced && s.Default && !cur.Default:
-			best[lang] = s
+		if s.External && s.File == "" || !s.External && s.Index < 0 {
+			continue
+		}
+		text = append(text, s)
+	}
+	var out []plex.Stream
+	for _, lang := range filmSubtitleLanguages {
+		var best plex.Stream
+		found := false
+		for _, s := range text {
+			if filmLanguage(s.Language) != lang {
+				continue
+			}
+			if !found || betterSubtitle(s, best) {
+				best, found = s, true
+			}
+		}
+		if found {
+			out = append(out, best)
 		}
 	}
-	out := make([]plex.Stream, 0, len(order))
-	for _, lang := range order {
-		out = append(out, best[lang])
+	if len(out) == 0 && len(text) > 0 {
+		out = append(out, text[0])
 	}
 	return out
+}
+
+func betterSubtitle(s, than plex.Stream) bool {
+	switch {
+	case s.External != than.External:
+		return s.External
+	case s.Forced != than.Forced:
+		return !s.Forced
+	default:
+		return s.Default && !than.Default
+	}
 }
 
 func filmLanguage(tag string) string {
@@ -168,10 +201,12 @@ func filmSubtitleLabel(s plex.Stream) string {
 	return label
 }
 
-// subtitleOut is one track to write: ffmpeg's 0:<index> into a file.
+// subtitleOut is one track to write into a file: ffmpeg's 0:<Index> of the
+// video, or a subtitle file beside it when Source is set.
 type subtitleOut struct {
-	Index int
-	Path  string
+	Index  int
+	Source string
+	Path   string
 }
 
 // ffmpegExtractSubtitles reads every listed track out of src in one pass.
@@ -180,11 +215,29 @@ type subtitleOut struct {
 func ffmpegExtractSubtitles(ctx context.Context, src string, outs []subtitleOut) error {
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Minute)
 	defer cancel()
-	args := []string{"-n", "10", "ffmpeg", "-v", "error", "-nostdin", "-y", "-i", src}
+	var inside []subtitleOut
 	for _, o := range outs {
+		if o.Source != "" {
+			if err := runFFmpeg(ctx, "-i", o.Source, "-c:s", "webvtt", "-f", "webvtt", o.Path); err != nil {
+				return err
+			}
+			continue
+		}
+		inside = append(inside, o)
+	}
+	if len(inside) == 0 {
+		return nil
+	}
+	args := []string{"-i", src}
+	for _, o := range inside {
 		args = append(args, "-map", "0:"+strconv.Itoa(o.Index), "-c:s", "webvtt", "-f", "webvtt", o.Path)
 	}
-	out, err := exec.CommandContext(ctx, "nice", args...).CombinedOutput()
+	return runFFmpeg(ctx, args...)
+}
+
+func runFFmpeg(ctx context.Context, args ...string) error {
+	full := append([]string{"-n", "10", "ffmpeg", "-v", "error", "-nostdin", "-y"}, args...)
+	out, err := exec.CommandContext(ctx, "nice", full...).CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("ffmpeg: %w: %s", err, tail(out, 512))
 	}
@@ -298,8 +351,13 @@ func (g *Gateway) makeFilmSubtitles(ctx context.Context, key string) ([]filmSubt
 	if !ok {
 		return nil, errors.New("no file")
 	}
+	tracks := filmSubtitleTracks(part.Streams)
+	var ids []int
+	for _, t := range tracks {
+		ids = append(ids, t.ID)
+	}
 	marker := g.readFilmMarker(id)
-	if marker.Part == part.ID && marker.Size == part.Size {
+	if marker.Part == part.ID && marker.Size == part.Size && slices.Equal(marker.Tracks, ids) {
 		return marker.Subtitles, nil
 	}
 	ix := g.films.index()
@@ -307,7 +365,6 @@ func (g *Gateway) makeFilmSubtitles(ctx context.Context, key string) ([]filmSubt
 		return nil, fmt.Errorf("file outside the library: %s", part.File)
 	}
 
-	tracks := filmSubtitleTracks(part.Streams)
 	dir := filepath.Join(g.mediaRoot, id)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return nil, err
@@ -316,7 +373,14 @@ func (g *Gateway) makeFilmSubtitles(ctx context.Context, key string) ([]filmSubt
 	var subs []filmSubtitle
 	for _, s := range tracks {
 		lang := filmLanguage(s.Language)
-		outs = append(outs, subtitleOut{Index: s.Index, Path: filepath.Join(dir, filmSubtitleName(lang)+".part")})
+		out := subtitleOut{Index: s.Index, Path: filepath.Join(dir, filmSubtitleName(lang)+".part")}
+		if s.External {
+			if !insideRoots(s.File, ix.roots()) {
+				continue
+			}
+			out.Source = s.File
+		}
+		outs = append(outs, out)
 		subs = append(subs, filmSubtitle{Language: lang, Label: filmSubtitleLabel(s)})
 	}
 	if len(outs) > 0 {
@@ -331,9 +395,14 @@ func (g *Gateway) makeFilmSubtitles(ctx context.Context, key string) ([]filmSubt
 		// .part files the next pass overwrites, never a half-written track
 		// narration would read.
 		for _, o := range outs {
-			if err := os.Rename(o.Path, strings.TrimSuffix(o.Path, ".part")); err != nil {
+			raw, err := os.ReadFile(o.Path)
+			if err != nil {
 				return nil, err
 			}
+			if err := writeFileAtomic(strings.TrimSuffix(o.Path, ".part"), dropInstantCues(raw)); err != nil {
+				return nil, err
+			}
+			_ = os.Remove(o.Path)
 		}
 		g.logger.Info("film subtitles", "film", id, "tracks", len(outs), "seconds", int(time.Since(start).Seconds()))
 	}
@@ -355,9 +424,35 @@ func (g *Gateway) makeFilmSubtitles(ctx context.Context, key string) ([]filmSubt
 	}
 
 	if err := g.updateFilmMarker(id, func(m *filmMarker) {
-		m.Part, m.Size, m.Subtitles = part.ID, part.Size, subs
+		m.Part, m.Size, m.Tracks, m.Subtitles = part.ID, part.Size, ids, subs
 	}); err != nil {
 		return nil, err
 	}
 	return subs, nil
+}
+
+// dropInstantCues removes cues that end where they start. ffmpeg writes them
+// for an ASS file's header events (31 of 568 at 00:00.007 in a Game of
+// Thrones episode, measured); nothing is shown for them, and narration would
+// read them all at once at the start.
+func dropInstantCues(vtt []byte) []byte {
+	blocks := strings.Split(strings.ReplaceAll(string(vtt), "\r\n", "\n"), "\n\n")
+	kept := blocks[:0]
+	for _, b := range blocks {
+		if start, end, ok := cueTimes(b); ok && start == end {
+			continue
+		}
+		kept = append(kept, b)
+	}
+	return []byte(strings.Join(kept, "\n\n"))
+}
+
+func cueTimes(block string) (string, string, bool) {
+	for _, line := range strings.Split(block, "\n") {
+		if start, rest, ok := strings.Cut(line, " --> "); ok {
+			end, _, _ := strings.Cut(rest, " ")
+			return strings.TrimSpace(start), strings.TrimSpace(end), true
+		}
+	}
+	return "", "", false
 }

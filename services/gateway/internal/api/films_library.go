@@ -173,6 +173,8 @@ type filmStore struct {
 	// One sweep at a time: a sync while the last sweep still runs does not
 	// start a second one reading the same disk.
 	sweeping sync.Mutex
+	// Sweeps started and not yet finished, so a test can wait for its disk.
+	sweeps sync.WaitGroup
 }
 
 func (s *filmStore) index() *filmIndex {
@@ -218,7 +220,11 @@ func (g *Gateway) syncFilms(ctx context.Context) (*filmIndex, error) {
 		g.films.mu.Lock()
 		g.films.ix = ix
 		g.films.mu.Unlock()
-		go g.sweepFilmMedia(ix)
+		g.films.sweeps.Add(1)
+		go func() {
+			defer g.films.sweeps.Done()
+			g.sweepFilmMedia(ix)
+		}()
 		return ix, nil
 	})
 	if err != nil {

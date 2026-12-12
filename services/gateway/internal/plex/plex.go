@@ -136,8 +136,10 @@ type Stream struct {
 	Default  bool
 	Selected bool
 	Forced   bool
-	// External is a subtitle file beside the video rather than inside it.
+	// External is a subtitle file beside the video rather than inside it, and
+	// File is where it is.
 	External bool
+	File     string
 }
 
 // FirstPart is the file a film plays from, and false when Plex lists none.
@@ -247,6 +249,7 @@ type wireStream struct {
 	Selected             bool   `json:"selected"`
 	Forced               bool   `json:"forced"`
 	Key                  string `json:"key"`
+	File                 string `json:"file"`
 }
 
 // --- parse -------------------------------------------------------------------
@@ -341,6 +344,7 @@ func parseStream(s wireStream) Stream {
 		Selected: s.Selected,
 		Forced:   s.Forced,
 		External: s.Key != "",
+		File:     s.File,
 	}
 	if out.Display == "" {
 		out.Display = s.DisplayTitle
