@@ -113,6 +113,12 @@ type Gateway struct {
 	charts *chartStore
 	// Pages of YouTube's watch-next panel, and the rows they held; see up_next.go.
 	related *relatedCache
+	// The household's Plex library; nil when no Plex server is configured.
+	// See films_library.go.
+	films *filmStore
+	// Reading a film's subtitles out of its file; see films_media.go. A field
+	// so tests can stand in for ffmpeg.
+	extractSubtitles func(ctx context.Context, src string, outs []subtitleOut) error
 }
 
 func NewGateway(
@@ -135,25 +141,26 @@ func NewGateway(
 	}
 
 	return &Gateway{
-		catalog:         catalog,
-		recsys:          recsys,
-		ingest:          ingest,
-		logger:          logger,
-		devUserID:       devUserID,
-		ingestBaseURL:   ingestBaseURL,
-		streamClient:    &http.Client{},
-		mediaRoot:       mediaRoot,
-		configDir:       configDir,
-		charts:          newChartStore(configDir),
-		related:         newRelatedCache(time.Now),
-		skipLocalTier:   skipLocal,
-		narration:       newNarrationRegistry(),
-		coldTranslate:   newColdRegistry(),
-		hot:             newHotActivity(),
-		streamDurations: newStreamDurations(),
-		liveResolves:    newLiveResolveCache(),
-		cast:            cast,
-		extractAudio:    ffmpegExtractAudio,
+		catalog:          catalog,
+		recsys:           recsys,
+		ingest:           ingest,
+		logger:           logger,
+		devUserID:        devUserID,
+		ingestBaseURL:    ingestBaseURL,
+		streamClient:     &http.Client{},
+		mediaRoot:        mediaRoot,
+		configDir:        configDir,
+		charts:           newChartStore(configDir),
+		related:          newRelatedCache(time.Now),
+		skipLocalTier:    skipLocal,
+		narration:        newNarrationRegistry(),
+		coldTranslate:    newColdRegistry(),
+		hot:              newHotActivity(),
+		streamDurations:  newStreamDurations(),
+		liveResolves:     newLiveResolveCache(),
+		cast:             cast,
+		extractAudio:     ffmpegExtractAudio,
+		extractSubtitles: ffmpegExtractSubtitles,
 	}
 }
 

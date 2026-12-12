@@ -1,0 +1,241 @@
+{
+ "MediaContainer": {
+  "size": 3,
+  "key": "284",
+  "librarySectionID": 2,
+  "librarySectionTitle": "Chương trình TV",
+  "title1": "Chương trình TV",
+  "title2": "Trò Chơi Vương Quyền",
+  "Metadata": [
+   {
+    "ratingKey": "294",
+    "key": "/library/metadata/294",
+    "parentRatingKey": "293",
+    "grandparentRatingKey": "284",
+    "studio": "Television 360",
+    "type": "episode",
+    "title": "Phương Bắc Bất Khuất",
+    "grandparentKey": "/library/metadata/284",
+    "parentKey": "/library/metadata/293",
+    "grandparentTitle": "Trò Chơi Vương Quyền",
+    "parentTitle": "Season 2",
+    "originalTitle": "Game of Thrones",
+    "contentRating": "TV-MA",
+    "summary": "Tyrion xuất hiện giúp bảo vệ ngôi báu của Joffrey trước những mối đe dọa cả cũ lẫn mới, trong khi Daenerys tìm kiếm đồng minh và nước ở Hoang mạc đỏ.",
+    "index": 1,
+    "parentIndex": 2,
+    "audienceRating": 8.2,
+    "viewCount": 1,
+    "skipCount": 1,
+    "lastViewedAt": 1767450777,
+    "year": 2012,
+    "thumb": "/library/metadata/294/thumb/1784256834",
+    "art": "/library/metadata/284/art/1767426236",
+    "parentThumb": "/library/metadata/293/thumb/1780841373",
+    "grandparentThumb": "/library/metadata/284/thumb/1767426236",
+    "grandparentArt": "/library/metadata/284/art/1767426236",
+    "duration": 3162213,
+    "originallyAvailableAt": "2012-04-01",
+    "addedAt": 1767426236,
+    "updatedAt": 1784256834,
+    "audienceRatingImage": "themoviedb://image.rating",
+    "Media": [
+     {
+      "id": 2462,
+      "duration": 3162213,
+      "bitrate": 5954,
+      "width": 1920,
+      "height": 1080,
+      "aspectRatio": 1.78,
+      "audioChannels": 6,
+      "audioCodec": "ac3",
+      "videoCodec": "hevc",
+      "videoResolution": "1080",
+      "container": "mkv",
+      "videoFrameRate": "24p",
+      "videoProfile": "main 10",
+      "Part": [
+       {
+        "id": 2462,
+        "key": "/library/parts/2462/1784256924/file.mkv",
+        "duration": 3162213,
+        "file": "/Volumes/Data/Plex/tvshow/game of thrones/s02/Game.of.Thrones.S02E01.2012.1080p.Blu-ray.x265.10bit.AC3￡cXcYFRDS.mkv",
+        "size": 2355939729,
+        "container": "mkv",
+        "videoProfile": "main 10"
+       }
+      ]
+     }
+    ],
+    "Director": [
+     {
+      "tag": "Alan Taylor"
+     }
+    ],
+    "Role": [
+     {
+      "tag": "Peter Dinklage"
+     },
+     {
+      "tag": "Kit Harington"
+     },
+     {
+      "tag": "Richard Madden"
+     }
+    ]
+   },
+   {
+    "ratingKey": "300",
+    "key": "/library/metadata/300",
+    "parentRatingKey": "293",
+    "grandparentRatingKey": "284",
+    "studio": "Television 360",
+    "type": "episode",
+    "title": "Miền Đất Bóng Đêm",
+    "titleSort": "Miền Đất Bong Đem",
+    "grandparentKey": "/library/metadata/284",
+    "parentKey": "/library/metadata/293",
+    "grandparentTitle": "Trò Chơi Vương Quyền",
+    "parentTitle": "Season 2",
+    "originalTitle": "Game of Thrones",
+    "contentRating": "TV-MA",
+    "summary": "Arya chia sẻ một bí mật với một người quen; một trinh sát của Dany quay về với tin tức không tốt; Tyrion chủ trì công đạo.",
+    "index": 2,
+    "parentIndex": 2,
+    "audienceRating": 8.0,
+    "viewCount": 1,
+    "lastViewedAt": 1767453918,
+    "year": 2012,
+    "thumb": "/library/metadata/300/thumb/1767426456",
+    "art": "/library/metadata/284/art/1767426456",
+    "parentThumb": "/library/metadata/293/thumb/1780841373",
+    "grandparentThumb": "/library/metadata/284/thumb/1767426456",
+    "grandparentArt": "/library/metadata/284/art/1767426456",
+    "duration": 3210313,
+    "originallyAvailableAt": "2012-04-08",
+    "addedAt": 1767426456,
+    "audienceRatingImage": "themoviedb://image.rating",
+    "Media": [
+     {
+      "id": 2463,
+      "duration": 3210313,
+      "bitrate": 5876,
+      "width": 1920,
+      "height": 1080,
+      "aspectRatio": 1.78,
+      "audioChannels": 6,
+      "audioCodec": "ac3",
+      "videoCodec": "hevc",
+      "videoResolution": "1080",
+      "container": "mkv",
+      "videoFrameRate": "24p",
+      "videoProfile": "main 10",
+      "Part": [
+       {
+        "id": 2463,
+        "key": "/library/parts/2463/1784257317/file.mkv",
+        "duration": 3210313,
+        "file": "/Volumes/Data/Plex/tvshow/game of thrones/s02/Game.of.Thrones.S02E02.2012.1080p.Blu-ray.x265.10bit.AC3￡cXcYFRDS.mkv",
+        "size": 2360583592,
+        "container": "mkv",
+        "videoProfile": "main 10"
+       }
+      ]
+     }
+    ],
+    "Director": [
+     {
+      "tag": "Alan Taylor"
+     }
+    ],
+    "Role": [
+     {
+      "tag": "Peter Dinklage"
+     },
+     {
+      "tag": "Kit Harington"
+     },
+     {
+      "tag": "Richard Madden"
+     }
+    ]
+   },
+   {
+    "ratingKey": "295",
+    "key": "/library/metadata/295",
+    "parentRatingKey": "293",
+    "grandparentRatingKey": "284",
+    "studio": "Television 360",
+    "type": "episode",
+    "title": "Cái Chết Là Vĩnh Cửu",
+    "titleSort": "Cai Chết La Vĩnh Cửu",
+    "grandparentKey": "/library/metadata/284",
+    "parentKey": "/library/metadata/293",
+    "grandparentTitle": "Trò Chơi Vương Quyền",
+    "parentTitle": "Season 2",
+    "originalTitle": "Game of Thrones",
+    "contentRating": "TV-MA",
+    "summary": "Tyrion phát hiện gián điệp; Catelyn gặp vua và hoàng hậu mới; Bran nằm mơ; Theon đuối nước.",
+    "index": 3,
+    "parentIndex": 2,
+    "audienceRating": 8.3,
+    "viewOffset": 681870,
+    "lastViewedAt": 1784261183,
+    "year": 2012,
+    "thumb": "/library/metadata/295/thumb/1767426248",
+    "art": "/library/metadata/284/art/1767426248",
+    "parentThumb": "/library/metadata/293/thumb/1780841373",
+    "grandparentThumb": "/library/metadata/284/thumb/1767426248",
+    "grandparentArt": "/library/metadata/284/art/1767426248",
+    "duration": 3165813,
+    "originallyAvailableAt": "2012-04-15",
+    "addedAt": 1767426248,
+    "audienceRatingImage": "themoviedb://image.rating",
+    "Media": [
+     {
+      "id": 2464,
+      "duration": 3165813,
+      "bitrate": 5819,
+      "width": 1920,
+      "height": 1080,
+      "aspectRatio": 1.78,
+      "audioChannels": 6,
+      "audioCodec": "ac3",
+      "videoCodec": "hevc",
+      "videoResolution": "1080",
+      "container": "mkv",
+      "videoFrameRate": "24p",
+      "videoProfile": "main 10",
+      "Part": [
+       {
+        "id": 2464,
+        "key": "/library/parts/2464/1784257676/file.mkv",
+        "duration": 3165813,
+        "file": "/Volumes/Data/Plex/tvshow/game of thrones/s02/Game.of.Thrones.S02E03.2012.1080p.Blu-ray.x265.10bit.AC3￡cXcYFRDS.mkv",
+        "size": 2305156508,
+        "container": "mkv",
+        "videoProfile": "main 10"
+       }
+      ]
+     }
+    ],
+    "Director": [
+     {
+      "tag": "Alik Sakharov"
+     }
+    ],
+    "Role": [
+     {
+      "tag": "Peter Dinklage"
+     },
+     {
+      "tag": "Kit Harington"
+     },
+     {
+      "tag": "Richard Madden"
+     }
+    ]
+   }
+  ]
+ }
+}

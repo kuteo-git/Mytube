@@ -1,0 +1,277 @@
+{
+ "MediaContainer": {
+  "size": 1,
+  "librarySectionID": 1,
+  "librarySectionTitle": "Phim ảnh",
+  "Metadata": [
+   {
+    "ratingKey": "868",
+    "key": "/library/metadata/868",
+    "studio": "Paramount Pictures",
+    "type": "movie",
+    "title": "13 Giờ: Lính Ngầm Benghazi",
+    "titleSort": "13 Giờ: Linh Ngầm Benghazi",
+    "librarySectionTitle": "Phim ảnh",
+    "librarySectionID": 1,
+    "librarySectionKey": "/library/sections/1",
+    "originalTitle": "13 Hours: The Secret Soldiers of Benghazi",
+    "contentRating": "vn/C18",
+    "contentRatingAge": 16,
+    "summary": "Bộ phim 13 Giờ: Lính Ngầm Benghazi của đạo diễn Michael Bay là một câu chuyện có thật và lôi cuốn về sáu cựu binh tinh nhuệ được giao trọng trách bảo vệ CIA đang cố gắng chống chọi khi quân khủng bố tấn công Lãnh sự Mỹ vào ngày 11 tháng 9 năm 2012. Khi tình hình xấu đi, họ đã có can đảm để làm những gì được cho là đúng đắn. Dựa trên cuốn sách viết về câu chuyện có thật \"13 Giờ: Sự thật Xảy ra bên trong Benghazi, cuốn sách bán chạy nhất của New York Times bởi tác giả Mitchell Zuckoff và thành viên của đội Annex Security.",
+    "rating": 5.1,
+    "audienceRating": 8.3,
+    "year": 2016,
+    "tagline": "Khi mọi thứ trở nên tồi tệ, sáu người đàn ông đã can đảm làm những gì đúng đắn.",
+    "thumb": "/library/metadata/868/thumb/1794862467",
+    "art": "/library/metadata/868/art/1794862467",
+    "duration": 8669813,
+    "originallyAvailableAt": "2016-01-13",
+    "addedAt": 1780816649,
+    "updatedAt": 1794862467,
+    "audienceRatingImage": "rottentomatoes://image.rating.upright",
+    "chapterSource": "media",
+    "hasPremiumExtras": "1",
+    "hasPremiumPrimaryExtra": "1",
+    "ratingImage": "rottentomatoes://image.rating.rotten",
+    "Media": [
+     {
+      "id": 1825,
+      "duration": 8669813,
+      "bitrate": 3167,
+      "width": 1280,
+      "height": 534,
+      "aspectRatio": 2.35,
+      "audioChannels": 6,
+      "audioCodec": "ac3",
+      "videoCodec": "h264",
+      "videoResolution": "720",
+      "container": "mkv",
+      "videoFrameRate": "24p",
+      "videoProfile": "high",
+      "Part": [
+       {
+        "id": 1825,
+        "key": "/library/parts/1825/1784212075/file.mkv",
+        "duration": 8669813,
+        "file": "/Volumes/Data/Plex/movie/13 giờ: Lính ngầm Benghazi | JadViE Studio - Released on NetHD.org.mkv",
+        "size": 3438547326,
+        "container": "mkv",
+        "videoProfile": "high",
+        "Stream": [
+         {
+          "id": 6553,
+          "streamType": 1,
+          "default": true,
+          "codec": "h264",
+          "index": 0,
+          "bitrate": 2400,
+          "language": "English",
+          "languageTag": "en",
+          "languageCode": "eng",
+          "bitDepth": 8,
+          "chromaLocation": "left",
+          "chromaSubsampling": "4:2:0",
+          "codedHeight": 544,
+          "codedWidth": 1280,
+          "colorRange": "tv",
+          "colorSpace": "bt709",
+          "frameRate": 23.976,
+          "hasScalingMatrix": false,
+          "height": 534,
+          "level": 41,
+          "profile": "high",
+          "refFrames": 12,
+          "scanType": "progressive",
+          "width": 1280,
+          "displayTitle": "720p",
+          "extendedDisplayTitle": "720p (H.264)"
+         },
+         {
+          "id": 6554,
+          "streamType": 1,
+          "codec": "mjpeg",
+          "index": 1,
+          "bitrate": 0,
+          "language": "English",
+          "languageTag": "en",
+          "languageCode": "eng",
+          "bitDepth": 8,
+          "chromaLocation": "center",
+          "chromaSubsampling": "4:2:0",
+          "codedHeight": 755,
+          "codedWidth": 482,
+          "colorRange": "pc",
+          "colorSpace": "bt470bg",
+          "height": 755,
+          "profile": "baseline",
+          "refFrames": 1,
+          "width": 482,
+          "displayTitle": "480p",
+          "extendedDisplayTitle": "480p (MJPEG)"
+         },
+         {
+          "id": 6555,
+          "streamType": 2,
+          "codec": "ac3",
+          "index": 2,
+          "channels": 6,
+          "bitrate": 640,
+          "language": "English",
+          "languageTag": "en",
+          "languageCode": "eng",
+          "audioChannelLayout": "5.1(side)",
+          "samplingRate": 48000,
+          "displayTitle": "English (AC3 5.1)",
+          "extendedDisplayTitle": "English (AC3 5.1)"
+         },
+         {
+          "id": 6741,
+          "streamType": 2,
+          "selected": true,
+          "codec": "opus",
+          "index": 6,
+          "channels": 2,
+          "bitrate": 127,
+          "language": "Tiếng Việt",
+          "languageTag": "vi",
+          "languageCode": "vie",
+          "audioChannelLayout": "stereo",
+          "samplingRate": 48000,
+          "title": "Thuyết minh (TTS)",
+          "displayTitle": "Tiếng Việt (OPUS Stereo)",
+          "extendedDisplayTitle": "Thuyết minh (TTS) (Tiếng Việt OPUS Stereo)"
+         },
+         {
+          "id": 6556,
+          "streamType": 3,
+          "codec": "srt",
+          "index": 3,
+          "bitrate": 0,
+          "language": "English",
+          "languageTag": "en",
+          "languageCode": "eng",
+          "displayTitle": "English",
+          "extendedDisplayTitle": "English (SRT)"
+         },
+         {
+          "id": 6557,
+          "streamType": 3,
+          "codec": "srt",
+          "index": 4,
+          "bitrate": 0,
+          "language": "English",
+          "languageTag": "en",
+          "languageCode": "eng",
+          "displayTitle": "English",
+          "extendedDisplayTitle": "English (SRT)"
+         },
+         {
+          "id": 6558,
+          "streamType": 3,
+          "codec": "srt",
+          "index": 5,
+          "bitrate": 0,
+          "language": "Tiếng Việt",
+          "languageTag": "vi",
+          "languageCode": "vie",
+          "displayTitle": "Tiếng Việt",
+          "extendedDisplayTitle": "Tiếng Việt (SRT)"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "Genre": [
+     {
+      "id": 4095,
+      "filter": "genre=4095",
+      "tag": "Phim Chiến Tranh"
+     },
+     {
+      "id": 5687,
+      "filter": "genre=5687",
+      "tag": "Phim Hành Động"
+     },
+     {
+      "id": 4,
+      "filter": "genre=4",
+      "tag": "Phim Chính Kịch"
+     },
+     {
+      "id": 4096,
+      "filter": "genre=4096",
+      "tag": "Phim Lịch Sử"
+     },
+     {
+      "id": 86,
+      "filter": "genre=86",
+      "tag": "Phim Gây Cấn"
+     },
+     {
+      "id": 4097,
+      "filter": "genre=4097",
+      "tag": "Reality"
+     }
+    ],
+    "Rating": [
+     {
+      "image": "imdb://image.rating",
+      "value": 7.3,
+      "type": "audience"
+     },
+     {
+      "image": "rottentomatoes://image.rating.rotten",
+      "value": 5.1,
+      "type": "critic"
+     },
+     {
+      "image": "rottentomatoes://image.rating.upright",
+      "value": 8.3,
+      "type": "audience"
+     },
+     {
+      "image": "themoviedb://image.rating",
+      "value": 7.3,
+      "type": "audience"
+     }
+    ],
+    "Director": [
+     {
+      "id": 4098,
+      "filter": "director=4098",
+      "tag": "Michael Bay",
+      "tagKey": "5d776825151a60001f24a3df",
+      "thumb": "https://metadata-static.plex.tv/0/people/0444d3ebf620f1e695090c01fe8befc1.jpg"
+     }
+    ],
+    "Role": [
+     {
+      "id": 4101,
+      "filter": "actor=4101",
+      "tag": "John Krasinski",
+      "tagKey": "5d7768262ec6b5001f6ba29a",
+      "role": "Jack Silva",
+      "thumb": "https://metadata-static.plex.tv/e/people/e61518c546b099cab69705300452f1e2.jpg"
+     },
+     {
+      "id": 4102,
+      "filter": "actor=4102",
+      "tag": "James Badge Dale",
+      "tagKey": "5d77682a85719b001f3a1625",
+      "role": "Tyrone 'Rone' Woods",
+      "thumb": "https://metadata-static.plex.tv/5/people/553007389c8ec6552e2af023d0e64f1a.jpg"
+     },
+     {
+      "id": 4103,
+      "filter": "actor=4103",
+      "tag": "Dominic Fumusa",
+      "tagKey": "5d776829151a60001f24b232",
+      "role": "John 'Tig' Tiegen",
+      "thumb": "https://metadata-static.plex.tv/3/people/33004599a36893e6fe1a995304ad63ef.jpg"
+     }
+    ]
+   }
+  ]
+ }
+}

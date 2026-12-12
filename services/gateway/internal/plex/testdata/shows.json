@@ -1,0 +1,58 @@
+{
+ "MediaContainer": {
+  "size": 1,
+  "librarySectionID": 2,
+  "librarySectionTitle": "Chương trình TV",
+  "title1": "Chương trình TV",
+  "title2": "All Shows",
+  "Metadata": [
+   {
+    "ratingKey": "1030",
+    "key": "/library/metadata/1030/children",
+    "studio": "Production I.G",
+    "type": "show",
+    "title": "Đại Chiến Người Khổng Lồ",
+    "originalTitle": "進撃の巨人",
+    "contentRating": "TV-MA",
+    "contentRatingAge": 15,
+    "summary": "Chứng kiến quê hương bị tàn phá, chàng thanh niên Eren Yeager quyết tâm chiến đấu với bọn Titan khổng lồ đang đe dọa hủy diệt loài người.",
+    "index": 1,
+    "audienceRating": 8.7,
+    "viewCount": 65,
+    "skipCount": 8,
+    "lastViewedAt": 1784288318,
+    "year": 2013,
+    "tagline": "The face of humanity's extinction. (season 1)",
+    "thumb": "/library/metadata/1030/thumb/1795207372",
+    "art": "/library/metadata/1030/art/1795207372",
+    "duration": 1440000,
+    "originallyAvailableAt": "2013-04-07",
+    "leafCount": 24,
+    "viewedLeafCount": 1,
+    "childCount": 1,
+    "addedAt": 1782055340,
+    "updatedAt": 1795207372,
+    "audienceRatingImage": "themoviedb://image.rating",
+    "Genre": [
+     {
+      "tag": "Phim Hành Động"
+     },
+     {
+      "tag": "Phim Phiêu Lưu"
+     }
+    ],
+    "Role": [
+     {
+      "tag": "Marina Inoue"
+     },
+     {
+      "tag": "Hiro Shimono"
+     },
+     {
+      "tag": "Yuki Kaji"
+     }
+    ]
+   }
+  ]
+ }
+}

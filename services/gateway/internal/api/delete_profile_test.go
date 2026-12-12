@@ -22,7 +22,7 @@ type deleteRecorder struct {
 	recsysv1connect.RecommendationServiceClient
 	ingestv1connect.IngestServiceClient
 
-	order    []string
+	order      []string
 	catalogErr error
 }
 

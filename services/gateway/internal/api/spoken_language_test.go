@@ -54,7 +54,7 @@ func (s *spokenIngest) SpokenLanguage(context.Context, *connect.Request[ingestv1
 // byte for byte from catalog.videos (_QibWgiYS_Y, 5AsycqoEzDQ; 304 such titles on 2026-11-01).
 func TestADecomposedVietnameseTitleIsVietnamese(t *testing.T) {
 	for _, title := range []string{
-		"Con Gái Của Mẹ",        // _QibWgiYS_Y
+		"Con Gái Của Mẹ",          // _QibWgiYS_Y
 		"THUỶ ĐÀI NẤM SAIGON XƯA", // 5AsycqoEzDQ
 	} {
 		if !vietnameseTitle(title) {

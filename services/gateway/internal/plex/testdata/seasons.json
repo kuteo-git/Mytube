@@ -1,0 +1,66 @@
+{
+ "MediaContainer": {
+  "size": 2,
+  "key": "284",
+  "librarySectionID": 2,
+  "librarySectionTitle": "Chương trình TV",
+  "title1": "Chương trình TV",
+  "title2": "Trò Chơi Vương Quyền",
+  "Directory": [
+   {
+    "leafCount": 63,
+    "thumb": "/library/metadata/284/thumb/1796414384",
+    "viewedLeafCount": 2,
+    "key": "/library/metadata/284/allLeaves",
+    "title": "All episodes"
+   }
+  ],
+  "Metadata": [
+   {
+    "ratingKey": "293",
+    "key": "/library/metadata/293/children",
+    "parentRatingKey": "284",
+    "parentStudio": "Television 360",
+    "type": "season",
+    "title": "Season 2",
+    "parentKey": "/library/metadata/284",
+    "parentTitle": "Trò Chơi Vương Quyền",
+    "summary": "The cold winds of winter are rising in Westeros...war is coming...and five kings continue their savage quest for control of the all-powerful Iron Throne. With winter fast approaching, the coveted Iron Throne is occupied by the cruel Joffrey, counseled by his conniving mother Cersei and uncle Tyrion. But the Lannister hold on the Throne is under assault on many fronts. Meanwhile, a new leader is rising among the wildings outside the Great Wall, adding new perils for Jon Snow and the order of the Night's Watch.",
+    "index": 2,
+    "parentIndex": 1,
+    "viewCount": 2,
+    "skipCount": 1,
+    "lastViewedAt": 1784261183,
+    "parentYear": 2011,
+    "thumb": "/library/metadata/293/thumb/1780841373",
+    "art": "/library/metadata/284/art/1796414384",
+    "parentThumb": "/library/metadata/284/thumb/1796414384",
+    "leafCount": 10,
+    "viewedLeafCount": 2,
+    "addedAt": 1767426236,
+    "updatedAt": 1780841373
+   },
+   {
+    "ratingKey": "303",
+    "key": "/library/metadata/303/children",
+    "parentRatingKey": "284",
+    "parentStudio": "Television 360",
+    "type": "season",
+    "title": "Season 3",
+    "parentKey": "/library/metadata/284",
+    "parentTitle": "Trò Chơi Vương Quyền",
+    "summary": "Duplicity and treachery...nobility and honor...conquest and triumph...and, of course, dragons. In Season 3, family and loyalty are the overarching themes as many critical storylines from the first two seasons come to a brutal head. Meanwhile, the Lannisters maintain their hold on King's Landing, though stirrings in the North threaten to alter the balance of power; Robb Stark, King of the North, faces a major calamity as he tries to build on his victories; a massive army of wildlings led by Mance Rayder march for the Wall; and Daenerys Targaryen--reunited with her dragons--attempts to raise an army in her quest for the Iron Throne.",
+    "index": 3,
+    "parentIndex": 1,
+    "parentYear": 2011,
+    "thumb": "/library/metadata/303/thumb/1780888241",
+    "art": "/library/metadata/284/art/1796414384",
+    "parentThumb": "/library/metadata/284/thumb/1796414384",
+    "leafCount": 10,
+    "viewedLeafCount": 0,
+    "addedAt": 1767426476,
+    "updatedAt": 1780888241
+   }
+  ]
+ }
+}

@@ -1,0 +1,171 @@
+{
+ "MediaContainer": {
+  "size": 2,
+  "librarySectionID": 1,
+  "librarySectionTitle": "Phim ảnh",
+  "title1": "Phim ảnh",
+  "title2": "All Phim ảnh",
+  "Metadata": [
+   {
+    "ratingKey": "868",
+    "key": "/library/metadata/868",
+    "studio": "Paramount Pictures",
+    "type": "movie",
+    "title": "13 Giờ: Lính Ngầm Benghazi",
+    "titleSort": "13 Giờ: Linh Ngầm Benghazi",
+    "originalTitle": "13 Hours: The Secret Soldiers of Benghazi",
+    "contentRating": "vn/C18",
+    "contentRatingAge": 16,
+    "summary": "Bộ phim 13 Giờ: Lính Ngầm Benghazi của đạo diễn Michael Bay là một câu chuyện có thật và lôi cuốn về sáu cựu binh tinh nhuệ được giao trọng trách bảo vệ CIA đang cố gắng chống chọi khi quân khủng bố tấn công Lãnh sự Mỹ vào ngày 11 tháng 9 năm 2012. Khi tình hình xấu đi, họ đã có can đảm để làm những gì được cho là đúng đắn. Dựa trên cuốn sách viết về câu chuyện có thật \"13 Giờ: Sự thật Xảy ra bên trong Benghazi, cuốn sách bán chạy nhất của New York Times bởi tác giả Mitchell Zuckoff và thành viên của đội Annex Security.",
+    "rating": 5.1,
+    "audienceRating": 8.3,
+    "year": 2016,
+    "tagline": "Khi mọi thứ trở nên tồi tệ, sáu người đàn ông đã can đảm làm những gì đúng đắn.",
+    "thumb": "/library/metadata/868/thumb/1794862467",
+    "art": "/library/metadata/868/art/1794862467",
+    "duration": 8669813,
+    "originallyAvailableAt": "2016-01-13",
+    "addedAt": 1780816649,
+    "updatedAt": 1794862467,
+    "audienceRatingImage": "rottentomatoes://image.rating.upright",
+    "chapterSource": "media",
+    "hasPremiumExtras": "1",
+    "hasPremiumPrimaryExtra": "1",
+    "ratingImage": "rottentomatoes://image.rating.rotten",
+    "Media": [
+     {
+      "id": 1825,
+      "duration": 8669813,
+      "bitrate": 3167,
+      "width": 1280,
+      "height": 534,
+      "aspectRatio": 2.35,
+      "audioChannels": 6,
+      "audioCodec": "ac3",
+      "videoCodec": "h264",
+      "videoResolution": "720",
+      "container": "mkv",
+      "videoFrameRate": "24p",
+      "videoProfile": "high",
+      "Part": [
+       {
+        "id": 1825,
+        "key": "/library/parts/1825/1784212075/file.mkv",
+        "duration": 8669813,
+        "file": "/Volumes/Data/Plex/movie/13 giờ: Lính ngầm Benghazi | JadViE Studio - Released on NetHD.org.mkv",
+        "size": 3438547326,
+        "container": "mkv",
+        "videoProfile": "high"
+       }
+      ]
+     }
+    ],
+    "Genre": [
+     {
+      "tag": "Phim Chiến Tranh"
+     },
+     {
+      "tag": "Phim Hành Động"
+     }
+    ],
+    "Director": [
+     {
+      "tag": "Michael Bay"
+     }
+    ],
+    "Role": [
+     {
+      "tag": "John Krasinski"
+     },
+     {
+      "tag": "James Badge Dale"
+     },
+     {
+      "tag": "Dominic Fumusa"
+     }
+    ]
+   },
+   {
+    "ratingKey": "921",
+    "key": "/library/metadata/921",
+    "studio": "DreamWorks Animation",
+    "type": "movie",
+    "title": "Bí Kíp Luyện Rồng",
+    "titleSort": "Bi Kip Luyện Rồng",
+    "originalTitle": "How to Train Your Dragon",
+    "contentRating": "vn/K",
+    "contentRatingAge": 9,
+    "summary": "Phiên bản Live Action (người đóng) của studio DreamWorks rất được mong chờ đã ra mắt. Câu chuyện về một chàng trai trẻ với ước mơ trở thành thợ săn rồng, nhưng định mệnh lại đưa đẩy anh đến tình bạn bất ngờ với một chú rồng.",
+    "rating": 7.8,
+    "audienceRating": 9.7,
+    "year": 2025,
+    "tagline": "The legend is real.",
+    "thumb": "/library/metadata/921/thumb/1794862469",
+    "art": "/library/metadata/921/art/1794862469",
+    "duration": 7519813,
+    "originallyAvailableAt": "2025-06-13",
+    "addedAt": 1780978263,
+    "updatedAt": 1794862469,
+    "audienceRatingImage": "rottentomatoes://image.rating.upright",
+    "chapterSource": "media",
+    "hasPremiumExtras": "1",
+    "hasPremiumPrimaryExtra": "1",
+    "ratingImage": "rottentomatoes://image.rating.ripe",
+    "Media": [
+     {
+      "id": 2059,
+      "duration": 7519813,
+      "bitrate": 25150,
+      "width": 3840,
+      "height": 1604,
+      "aspectRatio": 2.35,
+      "audioChannels": 6,
+      "audioCodec": "eac3",
+      "videoCodec": "hevc",
+      "videoResolution": "4k",
+      "container": "mkv",
+      "videoFrameRate": "24p",
+      "audioProfile": "dolby digital plus + dolby atmos",
+      "videoProfile": "main 10",
+      "Part": [
+       {
+        "id": 2059,
+        "key": "/library/parts/2059/1784209605/file.mkv",
+        "duration": 7519813,
+        "file": "/Volumes/Data/Plex/movie/(Sub Viet) How to.Train.Your.Dragon.2025.2160p.iT.WEB-DL.DDP5.1.Atmos.DV.HDR.H.265-BYNDR.mkv",
+        "size": 23646246421,
+        "audioProfile": "dolby digital plus + dolby atmos",
+        "container": "mkv",
+        "videoProfile": "main 10"
+       }
+      ]
+     }
+    ],
+    "Genre": [
+     {
+      "tag": "Phim Gia Đình"
+     },
+     {
+      "tag": "Phim Hành Động"
+     }
+    ],
+    "Director": [
+     {
+      "tag": "Dean DeBlois"
+     }
+    ],
+    "Role": [
+     {
+      "tag": "Mason Thames"
+     },
+     {
+      "tag": "Nico Parker"
+     },
+     {
+      "tag": "Gerard Butler"
+     }
+    ]
+   }
+  ]
+ }
+}

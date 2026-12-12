@@ -1,0 +1,60 @@
+{
+ "MediaContainer": {
+  "size": 2,
+  "title1": "Plex Library",
+  "Directory": [
+   {
+    "allowSync": true,
+    "filters": true,
+    "refreshing": false,
+    "key": "1",
+    "type": "movie",
+    "title": "Phim ảnh",
+    "agent": "tv.plex.agents.movie",
+    "scanner": "Plex Movie",
+    "language": "vi-VN",
+    "metadataAgentProviderGroupId": 1,
+    "uuid": "c057d78f-eb56-4046-95ee-9edf556d6807",
+    "updatedAt": 1770562921,
+    "createdAt": 1739296465,
+    "scannedAt": 1784380391,
+    "content": true,
+    "directory": true,
+    "contentChangedAt": 136595,
+    "hidden": 0,
+    "Location": [
+     {
+      "id": 6,
+      "path": "/Volumes/Data/Plex/movie"
+     }
+    ]
+   },
+   {
+    "allowSync": true,
+    "filters": true,
+    "refreshing": false,
+    "key": "2",
+    "type": "show",
+    "title": "Chương trình TV",
+    "agent": "tv.plex.agents.series",
+    "scanner": "Plex TV Series",
+    "language": "vi-VN",
+    "metadataAgentProviderGroupId": 2,
+    "uuid": "30623e70-46d0-4868-9682-9fdb590029f3",
+    "updatedAt": 1770562910,
+    "createdAt": 1739296479,
+    "scannedAt": 1784467495,
+    "content": true,
+    "directory": true,
+    "contentChangedAt": 136640,
+    "hidden": 0,
+    "Location": [
+     {
+      "id": 5,
+      "path": "/Volumes/Data/Plex/tvshow"
+     }
+    ]
+   }
+  ]
+ }
+}

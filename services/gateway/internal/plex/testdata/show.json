@@ -1,0 +1,122 @@
+{
+ "MediaContainer": {
+  "size": 1,
+  "librarySectionID": 2,
+  "librarySectionTitle": "Chương trình TV",
+  "Metadata": [
+   {
+    "ratingKey": "284",
+    "key": "/library/metadata/284/children",
+    "studio": "Television 360",
+    "type": "show",
+    "title": "Trò Chơi Vương Quyền",
+    "titleSort": "Tro Chơi Vương Quyền",
+    "librarySectionTitle": "Chương trình TV",
+    "librarySectionID": 2,
+    "librarySectionKey": "/library/sections/2",
+    "originalTitle": "Game of Thrones",
+    "contentRating": "TV-MA",
+    "contentRatingAge": 18,
+    "summary": "Game of Throne - Trò Chơi Vương Quyền kể về 7 gia tộc chiến đấu để làm chủ vùng đất thần thoại Westeros. Những gia tộc thống trị là Stark, Lannister, và Baratheon. Vị vua của Westeros, Robert Baratheon, yêu cầu người bạn cũ của ông là Eddard – lãnh chúa Stark giữ chức vụ cao, Eddard miễn cưỡng chấp nhận mệnh lệnh để tìm ra sự thật đằng sau. Trong lúc ấy, gia tộc của nữ hoàng, Lannisters, có lẽ đang dự tính mưu đồ để tước đoạt quyền lực. Ở phía bên kia biển khơi, những thành viên cuối cùng của dòng tộc trước đây đã bị truất phế quyền thống trị, Targaryens, cũng đang sắp đặt kế hoạch giành lại ngai vàng. Còn ở phía cực Bắc, Bóng Trắng – loài quỷ vốn chìm trong giấc ngủ rất dài, nay đã thức giấc…",
+    "index": 1,
+    "audienceRating": 8.5,
+    "viewCount": 5,
+    "skipCount": 1,
+    "lastViewedAt": 1784261183,
+    "year": 2011,
+    "tagline": "Mùa đông sắp đến.",
+    "thumb": "/library/metadata/284/thumb/1796414384",
+    "art": "/library/metadata/284/art/1796414384",
+    "duration": 3600000,
+    "originallyAvailableAt": "2011-04-17",
+    "leafCount": 63,
+    "viewedLeafCount": 2,
+    "childCount": 7,
+    "addedAt": 1767425548,
+    "updatedAt": 1796414384,
+    "audienceRatingImage": "themoviedb://image.rating",
+    "hasPremiumPrimaryExtra": "1",
+    "Genre": [
+     {
+      "id": 4,
+      "filter": "genre=4",
+      "tag": "Phim Chính Kịch"
+     },
+     {
+      "id": 270,
+      "filter": "genre=270",
+      "tag": "Phim Giả Tượng"
+     },
+     {
+      "id": 5688,
+      "filter": "genre=5688",
+      "tag": "Phim Phiêu Lưu"
+     },
+     {
+      "id": 1142,
+      "filter": "genre=1142",
+      "tag": "Sci-Fi & Fantasy"
+     },
+     {
+      "id": 5687,
+      "filter": "genre=5687",
+      "tag": "Phim Hành Động"
+     }
+    ],
+    "Rating": [
+     {
+      "image": "imdb://image.rating",
+      "value": 9.2,
+      "type": "audience"
+     },
+     {
+      "image": "rottentomatoes://image.rating.ripe",
+      "value": 8.9,
+      "type": "critic"
+     },
+     {
+      "image": "rottentomatoes://image.rating.upright",
+      "value": 8.5,
+      "type": "audience"
+     },
+     {
+      "image": "themoviedb://image.rating",
+      "value": 8.5,
+      "type": "audience"
+     }
+    ],
+    "Role": [
+     {
+      "id": 1988,
+      "filter": "actor=1988",
+      "tag": "Peter Dinklage",
+      "tagKey": "5d77682685719b001f3a0b35",
+      "role": "Tyrion 'The Halfman' Lannister",
+      "thumb": "https://metadata-static.plex.tv/9/people/90f8a372f6b1e363100e17739893b331.jpg"
+     },
+     {
+      "id": 1989,
+      "filter": "actor=1989",
+      "tag": "Kit Harington",
+      "tagKey": "5d7768a0decfcd001f2ee613",
+      "role": "Jon Snow",
+      "thumb": "https://metadata-static.plex.tv/3/people/3dcd3bae1b57db64e71c058b483720a8.jpg"
+     },
+     {
+      "id": 1990,
+      "filter": "actor=1990",
+      "tag": "Nikolaj Coster-Waldau",
+      "tagKey": "5d776828961905001eb91673",
+      "role": "Sir Jaime 'Kingslayer' Lannister",
+      "thumb": "https://metadata-static.plex.tv/a/people/a29c1fb96f2e297907fea3389b5787d4.jpg"
+     }
+    ],
+    "Location": [
+     {
+      "path": "/Volumes/Data/Plex/tvshow/game of thrones"
+     }
+    ]
+   }
+  ]
+ }
+}
