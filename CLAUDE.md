@@ -632,6 +632,18 @@ Server through the gateway; nothing else talks to Plex.
   decision call precedes the start; a profile's new transcode stops its last.
 - **Artwork falls back**: Plex lists art it cannot serve (404), so a backdrop
   tries the art, then the thumb.
+- **English is fetched, not translated** (2026-12-13): `Accept-Language: en`
+  answers with each item's English title, tagline, summary and genres, asked
+  of Plex's metadata provider by its `plex://` guid after a sync and kept in
+  `films-en.json`. Anything not known yet answers in the library's language.
+- **A stream's audio track says its codec**: the phone's VLC has no TrueHD
+  decoder, and the app routes such a track through the transcoder.
+- **Go's JSON decoder matches field names without case.** Plex sends `guid`
+  (string) and `Guid` (array) on one item; until `Guid` was declared on its
+  own field, the array landed on the string and every film page failed.
+  Declare both whenever a wire object carries two keys that differ in case.
+- **A WebVTT cue under an hour has no hours** (`MM:SS.mmm`); read it, or a
+  film's narration starts at 1:00:00.
 
 ## 4b. Code conventions
 
