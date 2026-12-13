@@ -28,7 +28,6 @@ import (
 	"github.com/lucnguyen/local-youtube/gen/go/ingest/v1/ingestv1connect"
 	"github.com/lucnguyen/local-youtube/gen/go/recsys/v1/recsysv1connect"
 	"github.com/lucnguyen/local-youtube/services/gateway/internal/api"
-	"github.com/lucnguyen/local-youtube/services/gateway/internal/plex"
 )
 
 func env(key, fallback string) string {
@@ -93,9 +92,9 @@ func main() {
 		mediaRoot,
 		configDir,
 	)
-	// The household's Plex, read for the Films tab. Its token stays here: the
-	// app reaches films only through this gateway.
-	gateway.UseFilms(plex.New(env("PLEX_URL", ""), env("PLEX_TOKEN", "")))
+	// The household's Plex, read for the Films tab, as Settings last set it.
+	// Its token stays here: the app reaches films only through this gateway.
+	gateway.UsePlexFromSettings()
 
 	mux := http.NewServeMux()
 

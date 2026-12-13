@@ -331,9 +331,10 @@ func TestAFilmFileIsServedWithRanges(t *testing.T) {
 		t.Fatal(err)
 	}
 	lib := newFakeLibrary(root)
-	g := &Gateway{catalog: newFilmCatalog(), logger: discardLogger(), mediaRoot: t.TempDir(), films: &filmStore{lib: lib},
+	g := &Gateway{catalog: newFilmCatalog(), logger: discardLogger(), mediaRoot: t.TempDir(),
 		extractSubtitles: func(context.Context, string, []subtitleOut) error { return nil }}
-	t.Cleanup(g.films.sweeps.Wait)
+	g.useFilms(lib)
+	t.Cleanup(g.films().sweeps.Wait)
 	req := httptest.NewRequest("GET", "/api/films/plex-868/file", nil)
 	req.Header.Set("Range", "bytes=2-5")
 	rec := httptest.NewRecorder()
@@ -407,7 +408,7 @@ func TestFilmsTeachTheRankerNothing(t *testing.T) {
 
 func TestAMemberWatchesOneTranscodeAtATime(t *testing.T) {
 	g, _, _, _ := newFilmGateway(t)
-	lib := g.films.lib.(*fakeLibrary)
+	lib := g.films().lib.(*fakeLibrary)
 	start := func(user string) {
 		req := httptest.NewRequest("GET", "/api/films/plex-868/hls/start.m3u8?height=480", nil)
 		req.Header.Set("X-User-Id", user)
@@ -435,7 +436,7 @@ func TestAMemberInEnglishReadsTheLibraryInEnglish(t *testing.T) {
 	if _, err := g.syncFilms(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	g.films.sweeps.Wait()
+	g.films().sweeps.Wait()
 
 	inEnglish := func(path string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest("GET", path, nil)
@@ -461,7 +462,7 @@ func TestAMemberInEnglishReadsTheLibraryInEnglish(t *testing.T) {
 	}
 	asked := len(lib.english)
 	delete(lib.english, "plex://movie/m868")
-	g.films.english = filmEnglish{}
+	g.films().english = filmEnglish{}
 	if d := decodeFilm[filmDetailDTO](t, inEnglish("/api/films/plex-868")); d.Title != "13 Hours" || asked != 1 {
 		t.Fatalf("a restart forgot the english titles: %+v", d)
 	}
@@ -479,7 +480,7 @@ func TestUpNextAfterAnEpisodeIsInTheMembersLanguage(t *testing.T) {
 	if _, err := g.syncFilms(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	g.films.sweeps.Wait()
+	g.films().sweeps.Wait()
 
 	req := httptest.NewRequest("GET", "/api/videos/plex-294/up-next", nil)
 	req.Header.Set("X-User-Id", "u_test")

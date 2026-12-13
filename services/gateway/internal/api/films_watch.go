@@ -111,10 +111,11 @@ func (g *Gateway) upNextFilm(w http.ResponseWriter, r *http.Request, key string)
 // English read Vietnamese titles in up next, History and on the lock screen.
 func (g *Gateway) filmRow(r *http.Request, dto *videoDTO) {
 	key, ok := plexKeyOf(dto.ID)
-	if !ok || g.films == nil {
+	fs := g.films()
+	if !ok || fs == nil {
 		return
 	}
-	ix := g.films.index()
+	ix := fs.index()
 	it, ok := ix.item(key)
 	if !ok {
 		return

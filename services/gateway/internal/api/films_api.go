@@ -26,6 +26,9 @@ import (
 
 func (g *Gateway) filmRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/films", g.handleFilmHome)
+	mux.HandleFunc("GET /api/films/plex", g.handlePlexStatus)
+	mux.HandleFunc("PUT /api/films/plex", g.handlePlexSave)
+	mux.HandleFunc("DELETE /api/films/plex", g.handlePlexForget)
 	mux.HandleFunc("POST /api/films/sync", g.handleFilmSync)
 	mux.HandleFunc("GET /api/films/search", g.handleFilmSearch)
 	mux.HandleFunc("GET /api/films/shelf", g.handleFilmShelf)
@@ -452,7 +455,7 @@ func (g *Gateway) handleFilmHome(w http.ResponseWriter, r *http.Request) {
 // handleFilmSync is the tab's pull: the library read again now, and the tab
 // answered from it.
 func (g *Gateway) handleFilmSync(w http.ResponseWriter, r *http.Request) {
-	if g.films == nil {
+	if g.films() == nil {
 		g.writeFilmErr(w, r, plex.ErrNotConfigured)
 		return
 	}
@@ -541,7 +544,10 @@ func (g *Gateway) handleFilmSearch(w http.ResponseWriter, r *http.Request) {
 		}
 		// In the library's own words too: a member in English may still
 		// type the title the household knows a film by.
-		own := g.films.index()
+		own := ix
+		if fs := g.films(); fs != nil && fs.index() != nil {
+			own = fs.index()
+		}
 		matches := func(it plex.Item) bool {
 			mine, ok := own.item(it.Key)
 			return filmMatches(it, query) || (ok && filmMatches(mine, query))
@@ -578,7 +584,7 @@ func (g *Gateway) handleFilmDetail(w http.ResponseWriter, r *http.Request) {
 		g.writeFilmErr(w, r, plex.ErrNotFound)
 		return
 	}
-	full, err := g.films.lib.Item(r.Context(), key)
+	full, err := g.filmItem(r.Context(), key)
 	if err != nil {
 		g.writeFilmErr(w, r, err)
 		return
@@ -605,7 +611,7 @@ func (g *Gateway) withShowFacts(r *http.Request, ix *filmIndex, ep plex.Item) pl
 	if len(ep.Cast) > 0 && len(ep.Ratings) > 0 && len(ep.Genres) > 0 {
 		return ep
 	}
-	show, err := g.films.lib.Item(r.Context(), ep.ShowKey)
+	show, err := g.filmItem(r.Context(), ep.ShowKey)
 	if err != nil {
 		return ep
 	}
@@ -824,7 +830,12 @@ func (g *Gateway) handleFilmDelete(w http.ResponseWriter, r *http.Request) {
 		g.writeFilmErr(w, r, plex.ErrNotFound)
 		return
 	}
-	if err := g.films.lib.Delete(r.Context(), key); err != nil {
+	fs := g.films()
+	if fs == nil {
+		g.writeFilmErr(w, r, plex.ErrNotConfigured)
+		return
+	}
+	if err := fs.lib.Delete(r.Context(), key); err != nil {
 		g.writeFilmErr(w, r, err)
 		return
 	}

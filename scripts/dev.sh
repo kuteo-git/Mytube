@@ -51,14 +51,8 @@ fi
 
 export MEDIA_ROOT="${MEDIA_ROOT:-/Volumes/Data2/Youtube}"
 
-# The household's Plex, read by the gateway for the Films tab. The token is
-# read from Plex's own preferences at start rather than copied anywhere, so a
-# token Plex rotates is picked up by the next restart. No Plex, no Films tab.
-export PLEX_URL="${PLEX_URL:-http://127.0.0.1:32400}"
-if [ -z "${PLEX_TOKEN:-}" ]; then
-  PLEX_TOKEN="$(defaults read com.plexapp.plexmediaserver PlexOnlineToken 2>/dev/null || true)"
-  export PLEX_TOKEN
-fi
+# The household's Plex is set in the app's Settings and kept by the gateway in
+# its config dir (plex.json); nothing about it is read from the environment.
 export STORAGE_BUDGET_BYTES="${STORAGE_BUDGET_BYTES:-322122547200}"    # 300 GiB
 export EVICTION_HIGH_BYTES="${EVICTION_HIGH_BYTES:-375809638400}"      # 350 GiB
 export EVICTION_LOW_BYTES="${EVICTION_LOW_BYTES:-322122547200}"        # 300 GiB

@@ -217,10 +217,11 @@ func (s *filmStore) index() *filmIndex {
 // filmIndexNow is the index, reading the library first when it has never been
 // read: the first request after a restart should not see an empty library.
 func (g *Gateway) filmIndexNow(ctx context.Context) (*filmIndex, error) {
-	if g.films == nil {
+	fs := g.films()
+	if fs == nil {
 		return nil, plex.ErrNotConfigured
 	}
-	if ix := g.films.index(); ix != nil {
+	if ix := fs.index(); ix != nil {
 		return ix, nil
 	}
 	return g.syncFilms(ctx)
@@ -233,29 +234,33 @@ func (g *Gateway) filmIndexNow(ctx context.Context) (*filmIndex, error) {
 // subtitles are made afterwards, in the background (films_media.go), because
 // reading subtitles out of a 30 GB file takes minutes.
 func (g *Gateway) syncFilms(ctx context.Context) (*filmIndex, error) {
-	v, err, _ := g.films.syncs.Do("sync", func() (any, error) {
+	fs := g.films()
+	if fs == nil {
+		return nil, plex.ErrNotConfigured
+	}
+	v, err, _ := fs.syncs.Do("sync", func() (any, error) {
 		// Detached from the request: a pull that gives up waiting must not
 		// leave the catalog half written.
 		syncCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Minute)
 		defer cancel()
-		ix, err := buildFilmIndex(syncCtx, g.films.lib, time.Now())
+		ix, err := buildFilmIndex(syncCtx, fs.lib, time.Now())
 		if err != nil {
 			return nil, err
 		}
 		if err := g.mirrorFilms(syncCtx, ix); err != nil {
 			return nil, err
 		}
-		g.films.mu.Lock()
-		g.films.ix = ix
-		g.films.mu.Unlock()
-		g.films.sweeps.Add(2)
+		fs.mu.Lock()
+		fs.ix = ix
+		fs.mu.Unlock()
+		fs.sweeps.Add(2)
 		go func() {
-			defer g.films.sweeps.Done()
-			g.sweepFilmMedia(ix)
+			defer fs.sweeps.Done()
+			g.sweepFilmMedia(fs, ix)
 		}()
 		go func() {
-			defer g.films.sweeps.Done()
-			g.translateFilms(ix)
+			defer fs.sweeps.Done()
+			g.translateFilms(fs, ix)
 		}()
 		return ix, nil
 	})
@@ -265,24 +270,42 @@ func (g *Gateway) syncFilms(ctx context.Context) (*filmIndex, error) {
 	return v.(*filmIndex), nil
 }
 
-// UseFilms gives the gateway a Plex library. Nil (no PLEX_URL or no token)
-// leaves the Films tab answering "no film library".
-func (g *Gateway) UseFilms(lib *plex.Client) {
+// films is the Plex library now, or nil when none is set. A request or a
+// pass reads it once and keeps what it read: Settings can swap it, or take it
+// away, at any moment.
+func (g *Gateway) films() *filmStore { return g.filmsNow.Load() }
+
+// filmItem is one item as Plex has it now.
+func (g *Gateway) filmItem(ctx context.Context, key string) (plex.Item, error) {
+	fs := g.films()
+	if fs == nil {
+		return plex.Item{}, plex.ErrNotConfigured
+	}
+	return fs.lib.Item(ctx, key)
+}
+
+// useFilms makes lib the library every request reads, nil for none, and
+// wakes the sync loop to read it.
+func (g *Gateway) useFilms(lib filmLibrary) {
 	if lib == nil {
+		g.filmsNow.Store(nil)
 		return
 	}
-	g.films = &filmStore{lib: lib}
+	g.filmsNow.Store(&filmStore{lib: lib})
+	select {
+	case g.filmKick <- struct{}{}:
+	default:
+	}
 }
 
 // RunFilmSync reads the library now and every filmSyncEvery after, until ctx
-// ends.
+// ends. With no library it waits for one to be set in Settings, which wakes it.
 func (g *Gateway) RunFilmSync(ctx context.Context) {
-	if g.films == nil {
-		return
-	}
 	for {
 		wait := filmSyncEvery
-		if _, err := g.syncFilms(ctx); err != nil {
+		if g.films() == nil {
+			// Nothing to read; a library set in Settings wakes this at once.
+		} else if _, err := g.syncFilms(ctx); err != nil {
 			// At boot the catalog may not be listening yet: try again soon
 			// rather than leaving the tab empty for a quarter of an hour.
 			g.logger.Warn("film sync", "error", err)
@@ -292,6 +315,7 @@ func (g *Gateway) RunFilmSync(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-time.After(wait):
+		case <-g.filmKick:
 		}
 	}
 }
