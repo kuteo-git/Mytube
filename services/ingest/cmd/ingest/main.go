@@ -225,7 +225,7 @@ func main() {
 		logger,
 		envDuration("SCAN_INTERVAL", time.Hour),
 	)
-	go scanner.Run(ctx)
+	go scanner.Run(ctx, envDuration("SCAN_START_DELAY", 0))
 	// A second, much cheaper timer over subscribed channels only. The full pass
 	// above is bounded by how expensive listings are; this one reads one static
 	// RSS document per followed channel, which is what lets it run twelve times

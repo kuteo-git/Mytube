@@ -82,7 +82,10 @@ func NewScanner(
 // expensive part is the per-video metadata fetch, which the scanner
 // deliberately does not do. Going much below an hour buys little, since uploads
 // do not arrive by the minute, and starts to look like a bot to the source.
-func (s *Scanner) Run(ctx context.Context) {
+//
+// startDelay is how long a fresh start waits before its first pass; zero
+// scans at once. A restart is not a reason to walk every channel again.
+func (s *Scanner) Run(ctx context.Context, startDelay time.Duration) {
 	// Off means off, including the pass that used to run before the interval was
 	// ever consulted. Two things were wrong with starting regardless: a scan
 	// walks every source and takes minutes, so "switch the scanner off" left the
@@ -94,6 +97,13 @@ func (s *Scanner) Run(ctx context.Context) {
 		return
 	}
 
+	if startDelay > 0 {
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(startDelay):
+		}
+	}
 	if _, err := s.ScanNow(ctx); err != nil {
 		s.logger.Error("initial scan", "error", err)
 	}

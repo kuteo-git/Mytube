@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+## 0.1.26 — 2026-12-13
+
+**YouTube is walked a third as often.** From 10:18 every video was answered
+"Sign in to confirm you're not a bot": the newest yt-dlp (2026.12.12), a PO
+token (bgutil), the web, web_safari, ios, tv and android_vr clients, and
+IPv4 were refused or offered no format alike, so the address was flagged,
+not the code (yt-dlp #18219 has the same reports this week). The traffic
+this house sends was the lever left: the full pass of 662 channels every
+hour and the live pass of 656 every twenty minutes, about 2,600 listings an
+hour.
+
+- `dev.sh` sets `SCAN_INTERVAL=3h` and `LIVE_SCAN_INTERVAL=1h`. New uploads
+  from subscribed channels still arrive within five minutes by RSS.
+- **A restart no longer walks every channel** (`SCAN_START_DELAY`, 3h in
+  `dev.sh`, zero in code). The stack was restarted five times in a day and
+  each start was a whole pass on top of the timer's. Red first in
+  `TestTheScannerWaitsItsStartDelayBeforeTheFirstPass`.
+
 ## 0.1.25 — 2026-12-13
 
 **Plex is set from the app** (app 0.3.3).
