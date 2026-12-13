@@ -31,7 +31,6 @@ func newFilmGateway(t *testing.T) (*Gateway, *fakeLibrary, *filmCatalog, *[]extr
 		logger:    discardLogger(),
 		mediaRoot: root,
 		devUserID: "u_test",
-		films:     &filmStore{lib: lib},
 		extractSubtitles: func(_ context.Context, src string, outs []subtitleOut) error {
 			mu.Lock()
 			calls = append(calls, extractCall{src: src, outs: outs})
@@ -45,7 +44,8 @@ func newFilmGateway(t *testing.T) (*Gateway, *fakeLibrary, *filmCatalog, *[]extr
 			return nil
 		},
 	}
-	t.Cleanup(g.films.sweeps.Wait)
+	g.useFilms(lib)
+	t.Cleanup(g.films().sweeps.Wait)
 	return g, lib, cat, &calls
 }
 
@@ -138,7 +138,7 @@ func TestASyncWritesEveryMovieAndEpisodeIntoTheCatalog(t *testing.T) {
 	if _, err := g.syncFilms(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	g.films.sweeps.Wait()
+	g.films().sweeps.Wait()
 	if len(cat.videos) != 5 {
 		t.Fatalf("rows = %d, want 2 movies and 3 episodes", len(cat.videos))
 	}
@@ -167,7 +167,7 @@ func TestSubtitlesAreReadOnceAndRecorded(t *testing.T) {
 	if _, err := g.syncFilms(ctx); err != nil {
 		t.Fatal(err)
 	}
-	g.films.sweeps.Wait()
+	g.films().sweeps.Wait()
 	got, err := g.ensureFilmSubtitles(ctx, "868")
 	if err != nil {
 		t.Fatal(err)
@@ -205,7 +205,7 @@ func TestASubtitleAddedBesideAFilmIsReadOnTheNextPass(t *testing.T) {
 	if _, err := g.syncFilms(ctx); err != nil {
 		t.Fatal(err)
 	}
-	g.films.sweeps.Wait()
+	g.films().sweeps.Wait()
 	if _, err := g.ensureFilmSubtitles(ctx, "868"); err != nil {
 		t.Fatal(err)
 	}
@@ -239,7 +239,7 @@ func TestASidecarOutsideTheLibraryIsNotRead(t *testing.T) {
 	if _, err := g.syncFilms(ctx); err != nil {
 		t.Fatal(err)
 	}
-	g.films.sweeps.Wait()
+	g.films().sweeps.Wait()
 	if _, err := g.ensureFilmSubtitles(ctx, "868"); err != nil {
 		t.Fatal(err)
 	}
@@ -259,7 +259,7 @@ func TestArtworkIsFetchedOncePerPicture(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	g.films.sweeps.Wait()
+	g.films().sweeps.Wait()
 	for _, it := range ix.artworkItems() {
 		if err := g.ensureFilmArt(ctx, it); err != nil {
 			t.Fatal(err)
@@ -289,7 +289,7 @@ func TestAPicturePlexCannotServeFallsBackAndIsNotAskedForAgain(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	g.films.sweeps.Wait()
+	g.films().sweeps.Wait()
 	lib.images = nil
 	movie, _ := ix.item("868")
 	ep, _ := ix.item("294")

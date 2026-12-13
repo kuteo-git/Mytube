@@ -268,19 +268,26 @@ func insideRoots(path string, roots []string) bool {
 // sweepFilmMedia fetches every picture, then reads subtitles out of every film,
 // newest first. Skipped when a sweep is already running: the next sync, at
 // most filmSyncEvery away, starts another.
-func (g *Gateway) sweepFilmMedia(ix *filmIndex) {
-	if !g.films.sweeping.TryLock() {
+func (g *Gateway) sweepFilmMedia(fs *filmStore, ix *filmIndex) {
+	if !fs.sweeping.TryLock() {
 		return
 	}
-	defer g.films.sweeping.Unlock()
+	defer fs.sweeping.Unlock()
 	ctx := context.Background()
 
 	for _, it := range ix.artworkItems() {
+		// A library changed in Settings ends the pass over the old one.
+		if g.films() != fs {
+			return
+		}
 		if err := g.ensureFilmArt(ctx, it); err != nil {
 			g.logger.Warn("film artwork", "film", it.Key, "error", err)
 		}
 	}
 	for _, it := range ix.playable() {
+		if g.films() != fs {
+			return
+		}
 		if _, err := g.ensureFilmSubtitles(ctx, it.Key); err != nil {
 			g.logger.Warn("film subtitles", "film", it.Key, "error", err)
 		}
@@ -335,9 +342,13 @@ func (g *Gateway) ensureFilmArt(ctx context.Context, it plex.Item) error {
 // fetchFilmArt is the first of the candidates Plex serves.
 func (g *Gateway) fetchFilmArt(ctx context.Context, candidates []string, size [2]int) ([]byte, error) {
 	err := plex.ErrNotFound
+	fs := g.films()
+	if fs == nil {
+		return nil, plex.ErrNotConfigured
+	}
 	for _, src := range candidates {
 		var resp *http.Response
-		resp, err = g.films.lib.Image(ctx, src, size[0], size[1])
+		resp, err = fs.lib.Image(ctx, src, size[0], size[1])
 		if errors.Is(err, plex.ErrNotFound) {
 			continue
 		}
@@ -355,8 +366,12 @@ func (g *Gateway) fetchFilmArt(ctx context.Context, candidates []string, size [2
 // there yet, records them in the catalog, and returns them. One run per film at
 // a time, shared between the sweep and somebody opening the film.
 func (g *Gateway) ensureFilmSubtitles(ctx context.Context, key string) ([]filmSubtitle, error) {
-	v, err, _ := g.films.making.Do(key, func() (any, error) {
-		return g.makeFilmSubtitles(ctx, key)
+	fs := g.films()
+	if fs == nil {
+		return nil, plex.ErrNotConfigured
+	}
+	v, err, _ := fs.making.Do(key, func() (any, error) {
+		return g.makeFilmSubtitles(ctx, fs, key)
 	})
 	if err != nil {
 		return nil, err
@@ -364,9 +379,9 @@ func (g *Gateway) ensureFilmSubtitles(ctx context.Context, key string) ([]filmSu
 	return v.([]filmSubtitle), nil
 }
 
-func (g *Gateway) makeFilmSubtitles(ctx context.Context, key string) ([]filmSubtitle, error) {
+func (g *Gateway) makeFilmSubtitles(ctx context.Context, fs *filmStore, key string) ([]filmSubtitle, error) {
 	id := filmID(key)
-	it, err := g.films.lib.Item(ctx, key)
+	it, err := fs.lib.Item(ctx, key)
 	if err != nil {
 		return nil, err
 	}
@@ -383,7 +398,7 @@ func (g *Gateway) makeFilmSubtitles(ctx context.Context, key string) ([]filmSubt
 	if marker.Part == part.ID && marker.Size == part.Size && slices.Equal(marker.Tracks, ids) {
 		return marker.Subtitles, nil
 	}
-	ix := g.films.index()
+	ix := fs.index()
 	if ix == nil || !insideRoots(part.File, ix.roots()) {
 		return nil, fmt.Errorf("file outside the library: %s", part.File)
 	}

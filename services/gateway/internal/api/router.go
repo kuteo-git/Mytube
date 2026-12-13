@@ -113,9 +113,12 @@ type Gateway struct {
 	charts *chartStore
 	// Pages of YouTube's watch-next panel, and the rows they held; see up_next.go.
 	related *relatedCache
-	// The household's Plex library; nil when no Plex server is configured.
-	// See films_library.go.
-	films *filmStore
+	// The household's Plex library, nil when none is set in Settings;
+	// swapped whole when it is changed there. Read through films(), once per
+	// request. See films_library.go and films_plex.go.
+	filmsNow atomic.Pointer[filmStore]
+	// Wakes RunFilmSync when a library is set, rather than at its next tick.
+	filmKick chan struct{}
 	// Reading a film's subtitles out of its file; see films_media.go. A field
 	// so tests can stand in for ffmpeg.
 	extractSubtitles func(ctx context.Context, src string, outs []subtitleOut) error
@@ -152,6 +155,7 @@ func NewGateway(
 		configDir:        configDir,
 		charts:           newChartStore(configDir),
 		related:          newRelatedCache(time.Now),
+		filmKick:         make(chan struct{}, 1),
 		skipLocalTier:    skipLocal,
 		narration:        newNarrationRegistry(),
 		coldTranslate:    newColdRegistry(),

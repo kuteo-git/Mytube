@@ -721,7 +721,7 @@ func (g *Gateway) handleStream(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	videoID := r.PathValue("id")
 	prefetch := r.URL.Query().Get("prefetch") == "1"
-	if key, ok := plexKeyOf(videoID); ok && g.films != nil {
+	if key, ok := plexKeyOf(videoID); ok && g.films() != nil {
 		g.streamFilm(w, r, videoID, key)
 		return
 	}

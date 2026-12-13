@@ -16,6 +16,9 @@ import (
 // ErrNotFound is Plex saying it holds no such item.
 var ErrNotFound = errors.New("plex: not found")
 
+// ErrUnauthorized is Plex refusing the token.
+var ErrUnauthorized = errors.New("plex: the token was refused")
+
 // ErrNotConfigured means no Plex server was named, so there is no film library.
 var ErrNotConfigured = errors.New("plex: not configured")
 
@@ -271,6 +274,9 @@ func (c *Client) do(hc *http.Client, req *http.Request) (*http.Response, error) 
 	case resp.StatusCode == http.StatusNotFound:
 		_ = resp.Body.Close()
 		return nil, ErrNotFound
+	case resp.StatusCode == http.StatusUnauthorized:
+		_ = resp.Body.Close()
+		return nil, ErrUnauthorized
 	case resp.StatusCode >= 300:
 		_ = resp.Body.Close()
 		return nil, fmt.Errorf("plex %s %s: %s", method, path, resp.Status)

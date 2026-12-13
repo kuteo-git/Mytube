@@ -133,7 +133,11 @@ func localize(it plex.Item, texts map[string]filmText) plex.Item {
 
 // filmTexts are the English titles, read from disk the first time.
 func (g *Gateway) filmTexts() map[string]filmText {
-	e := &g.films.english
+	fs := g.films()
+	if fs == nil {
+		return nil
+	}
+	e := &fs.english
 	e.mu.RLock()
 	if e.loaded {
 		defer e.mu.RUnlock()
@@ -162,8 +166,8 @@ const filmEnglishSaveEvery = 25
 // translateFilms asks Plex's service for every title in the index it has not
 // asked for before. Idempotent: a title once answered, or once refused, is
 // never asked for again, so a pass after a crash picks up where it stopped.
-func (g *Gateway) translateFilms(ix *filmIndex) {
-	e := &g.films.english
+func (g *Gateway) translateFilms(fs *filmStore, ix *filmIndex) {
+	e := &fs.english
 	if !e.asking.TryLock() {
 		return
 	}
@@ -197,7 +201,11 @@ func (g *Gateway) translateFilms(ix *filmIndex) {
 	added := 0
 	for _, it := range wanted {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-		en, err := g.films.lib.Localized(ctx, it.GUID, "en")
+		if g.films() != fs {
+			cancel()
+			return
+		}
+		en, err := fs.lib.Localized(ctx, it.GUID, "en")
 		cancel()
 		if err != nil && !errors.Is(err, plex.ErrNotFound) {
 			g.logger.Warn("film english", "key", it.Key, "error", err)
@@ -206,18 +214,18 @@ func (g *Gateway) translateFilms(ix *filmIndex) {
 		next[it.GUID] = filmText{Title: en.Title, OriginalTitle: en.OriginalTitle, Summary: en.Summary, Tagline: en.Tagline, Genres: en.Genres}
 		added++
 		if added%filmEnglishSaveEvery == 0 {
-			g.publishFilmTexts(maps.Clone(next))
+			g.publishFilmTexts(fs, maps.Clone(next))
 		}
 	}
 	if added > 0 {
-		g.publishFilmTexts(next)
+		g.publishFilmTexts(fs, next)
 		g.logger.Info("films in english", "added", added)
 	}
 }
 
 // publishFilmTexts makes texts the ones requests read, and keeps them on disk.
-func (g *Gateway) publishFilmTexts(texts map[string]filmText) {
-	e := &g.films.english
+func (g *Gateway) publishFilmTexts(fs *filmStore, texts map[string]filmText) {
+	e := &fs.english
 	e.mu.Lock()
 	e.texts = texts
 	e.mu.Unlock()

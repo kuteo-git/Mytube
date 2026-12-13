@@ -613,10 +613,15 @@ Also fetch the 720p rendition YouTube already publishes and remux `-c copy` into
 The phone app's Films tab (app v0.3.0) reads the household's Plex Media
 Server through the gateway; nothing else talks to Plex.
 
-- **The gateway holds the token** (`PLEX_URL`, `PLEX_TOKEN`; `scripts/dev.sh`
-  reads the token from Plex's own preferences and never writes it to a file).
-  It is sent in a header, never in a query string. No Plex, no films: the API
-  answers 404 and the app says so.
+- **The gateway holds the token, set from the app's Settings** (2026-12-13,
+  `GET|PUT|DELETE /api/films/plex`), kept in `<configDir>/plex.json` (0600);
+  no environment variable. A save is refused unless Plex answers with the
+  address and token (`error`: `address`, `token` or `unreachable`); the token
+  is never sent back, and an empty one keeps the saved one. The library is
+  swapped whole at runtime (`films()`, an atomic pointer read once per
+  request or pass; a background pass stops when it changes). The token goes
+  to Plex in a header, never in a query string. No Plex, no films: the API
+  answers 404 and the app hides the tab.
 - **A film is a catalogue video** of kind `movie` or `episode` (migration
   0021), id `plex-<rating key>`. That is what gives films History, Saved,
   playlists, per-profile progress and narration with no new code. They never

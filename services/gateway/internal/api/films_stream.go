@@ -100,7 +100,11 @@ func (g *Gateway) filmPart(ctx context.Context, key string) (plex.Part, error) {
 	if err != nil {
 		return plex.Part{}, err
 	}
-	it, err := g.films.lib.Item(ctx, key)
+	fs := g.films()
+	if fs == nil {
+		return plex.Part{}, plex.ErrNotConfigured
+	}
+	it, err := fs.lib.Item(ctx, key)
 	if err != nil {
 		return plex.Part{}, err
 	}
@@ -206,6 +210,11 @@ func (g *Gateway) handleFilmTranscodeStart(w http.ResponseWriter, r *http.Reques
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "height must be 1080, 720 or 480"})
 		return
 	}
+	fs := g.films()
+	if fs == nil {
+		g.writeFilmErr(w, r, plex.ErrNotConfigured)
+		return
+	}
 	part, err := g.filmPart(r.Context(), key)
 	if err != nil {
 		g.writeFilmErr(w, r, err)
@@ -216,16 +225,16 @@ func (g *Gateway) handleFilmTranscodeStart(w http.ResponseWriter, r *http.Reques
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "no such audio track"})
 			return
 		}
-		if err := g.films.lib.SelectAudio(r.Context(), part.ID, audio); err != nil {
+		if err := fs.lib.SelectAudio(r.Context(), part.ID, audio); err != nil {
 			g.writeFilmErr(w, r, err)
 			return
 		}
 	}
 	session := newTranscodeSession()
-	if old := g.films.swapTranscode(g.userID(r), session); old != "" {
-		g.films.lib.StopTranscode(context.WithoutCancel(r.Context()), old)
+	if old := fs.swapTranscode(g.userID(r), session); old != "" {
+		fs.lib.StopTranscode(context.WithoutCancel(r.Context()), old)
 	}
-	playlist, err := g.films.lib.StartTranscode(r.Context(), plex.Transcode{
+	playlist, err := fs.lib.StartTranscode(r.Context(), plex.Transcode{
 		ItemKey: key, Session: session,
 		Width: quality.width, Height: quality.height, MaxBitrate: quality.kbps,
 	})
@@ -254,11 +263,12 @@ func newTranscodeSession() string {
 }
 
 func (g *Gateway) handleFilmTranscodeFile(w http.ResponseWriter, r *http.Request) {
-	if g.films == nil {
+	fs := g.films()
+	if fs == nil {
 		g.writeFilmErr(w, r, plex.ErrNotConfigured)
 		return
 	}
-	resp, err := g.films.lib.TranscodeFile(r.Context(), "session/"+r.PathValue("rest"))
+	resp, err := fs.lib.TranscodeFile(r.Context(), "session/"+r.PathValue("rest"))
 	if err != nil {
 		g.writeFilmErr(w, r, err)
 		return
