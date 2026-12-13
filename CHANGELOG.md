@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+## 0.1.25 — 2026-12-13
+
+**Plex is set from the app** (app 0.3.3).
+
+- **The household's Plex is set in the app's Settings, not the
+  environment.** `GET /api/films/plex` says `{url, hasToken, connected}`
+  and never the token. `PUT` with `{url, token}` asks Plex for its sections
+  first (5 s); a bad address, a refused token or no answer is a 422 with
+  `error` = `address`, `token` or `unreachable`, and nothing is written.
+  An empty token keeps the saved one. Kept in `data/plex.json` (0600,
+  written under the file lock), read at start; the library is read again at
+  once. `DELETE` forgets it (204) and `/api/films` answers 404 again.
+  `PLEX_URL` and `PLEX_TOKEN` are no longer read.
+- **The film store is swapped whole** (`atomic.Pointer`): every request and
+  every background pass (sync, art, subtitles, English texts) takes it once
+  and stops when it has been replaced, so a Plex changed or forgotten in
+  the middle of a sync cannot crash the gateway.
+
 ## 0.1.24 — 2026-12-13
 
 **Films, third round** (app 0.3.2).
