@@ -37,6 +37,7 @@ type filmLibrary interface {
 	StartTranscode(ctx context.Context, t plex.Transcode) ([]byte, error)
 	TranscodeFile(ctx context.Context, rest string) (*http.Response, error)
 	StopTranscode(ctx context.Context, session string)
+	Delete(ctx context.Context, key string) error
 }
 
 // filmSyncEvery is how often the library is read again on its own; a pull on

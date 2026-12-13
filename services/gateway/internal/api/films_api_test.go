@@ -216,10 +216,57 @@ func TestAMoviesPageResumesAndListsItsTracks(t *testing.T) {
 	}
 }
 
-func TestAnEpisodeHasNoPageOfItsOwn(t *testing.T) {
+func TestAnEpisodesPageIsItsOwnWithItsShowsSeasons(t *testing.T) {
+	g, lib, _, _ := newFilmGateway(t)
+	show := lib.full["284"]
+	show.Cast = []plex.Person{{Name: "Emilia Clarke", Role: "Daenerys"}}
+	show.Ratings = []plex.Rating{{Source: plex.RatingIMDb, Value: 9.2}}
+	lib.full["284"] = show
+	ep := lib.full["295"]
+	ep.Summary = "Arya meets a stranger."
+	lib.full["295"] = ep
+
+	d := decodeFilm[filmDetailDTO](t, filmRequest(t, g, "GET", "/api/films/plex-295", ""))
+	if d.Kind != "episode" || d.Title != "Tập 295" || d.Summary != "Arya meets a stranger." {
+		t.Fatalf("page = %+v", d)
+	}
+	if d.ShowID != "plex-284" || d.ShowTitle != "Trò Chơi Vương Quyền" {
+		t.Fatalf("show = %q %q", d.ShowID, d.ShowTitle)
+	}
+	if len(d.Cast) != 1 || len(d.Ratings) != 1 || len(d.Genres) != 1 {
+		t.Fatalf("the show's facts were not lent: cast %v ratings %v genres %v", d.Cast, d.Ratings, d.Genres)
+	}
+	if len(d.Seasons) != 2 || len(d.Seasons[0].Episodes) != 2 {
+		t.Fatalf("seasons = %+v", d.Seasons)
+	}
+	if d.Play.VideoID != "plex-295" || d.Play.Season != 2 || d.Play.Episode != 2 {
+		t.Fatalf("play = %+v", d.Play)
+	}
+}
+
+func TestASeasonHasNoPageOfItsOwn(t *testing.T) {
 	g, _, _, _ := newFilmGateway(t)
-	if rec := filmRequest(t, g, "GET", "/api/films/plex-294", ""); rec.Code != http.StatusNotFound {
+	if rec := filmRequest(t, g, "GET", "/api/films/plex-293", ""); rec.Code != http.StatusNotFound {
 		t.Fatalf("status %d", rec.Code)
+	}
+}
+
+func TestDeletingAFilmTakesItOffTheDiskAndTheTab(t *testing.T) {
+	g, lib, _, _ := newFilmGateway(t)
+	if rec := filmRequest(t, g, "DELETE", "/api/films/plex-923", ""); rec.Code != http.StatusNoContent {
+		t.Fatalf("status %d", rec.Code)
+	}
+	if len(lib.deleted) != 1 || lib.deleted[0] != "923" {
+		t.Fatalf("deleted %v", lib.deleted)
+	}
+	if rec := filmRequest(t, g, "GET", "/api/films/plex-923", ""); rec.Code != http.StatusNotFound {
+		t.Fatalf("a deleted movie still has a page: %d", rec.Code)
+	}
+	if rec := filmRequest(t, g, "DELETE", "/api/films/plex-284", ""); rec.Code != http.StatusNotFound {
+		t.Fatalf("a whole show was deletable: %d", rec.Code)
+	}
+	if rec := filmRequest(t, g, "DELETE", "/api/films/plex-304", ""); rec.Code != http.StatusNoContent {
+		t.Fatalf("an episode: %d", rec.Code)
 	}
 }
 
@@ -417,5 +464,40 @@ func TestAMemberInEnglishReadsTheLibraryInEnglish(t *testing.T) {
 	g.films.english = filmEnglish{}
 	if d := decodeFilm[filmDetailDTO](t, inEnglish("/api/films/plex-868")); d.Title != "13 Hours" || asked != 1 {
 		t.Fatalf("a restart forgot the english titles: %+v", d)
+	}
+}
+
+func TestUpNextAfterAnEpisodeIsInTheMembersLanguage(t *testing.T) {
+	g, lib, _, _ := newFilmGateway(t)
+	lib.listed["2"][0].GUID = "plex://show/s284"
+	lib.full["284"] = lib.listed["2"][0]
+	for i := range lib.episodes["284"] {
+		lib.episodes["284"][i].GUID = "plex://episode/e" + lib.episodes["284"][i].Key
+	}
+	lib.english["plex://show/s284"] = plex.Item{Title: "Game of Thrones"}
+	lib.english["plex://episode/e295"] = plex.Item{Title: "The Night Lands", Summary: "Arya meets a stranger."}
+	if _, err := g.syncFilms(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	g.films.sweeps.Wait()
+
+	req := httptest.NewRequest("GET", "/api/videos/plex-294/up-next", nil)
+	req.Header.Set("X-User-Id", "u_test")
+	req.Header.Set("Accept-Language", "en")
+	rec := httptest.NewRecorder()
+	g.Routes().ServeHTTP(rec, req)
+	out := decodeFilm[feedResponse](t, rec)
+	if len(out.Videos) != 2 {
+		t.Fatalf("up next = %+v", out.Videos)
+	}
+	if v := out.Videos[0]; v.Title != "The Night Lands" || v.Description != "Arya meets a stranger." || v.Channel.Name != "Game of Thrones" {
+		t.Fatalf("an episode in english = %q / %q / %q", v.Title, v.Description, v.Channel.Name)
+	}
+	if v := out.Videos[1]; v.Title != "Tập 304" || v.Channel.Name != "Game of Thrones" {
+		t.Fatalf("an episode with no english title = %q / %q", v.Title, v.Channel.Name)
+	}
+	own := decodeFilm[feedResponse](t, filmRequest(t, g, "GET", "/api/videos/plex-294/up-next", ""))
+	if own.Videos[0].Channel.Name == "Game of Thrones" {
+		t.Fatalf("the library's own language was written over")
 	}
 }

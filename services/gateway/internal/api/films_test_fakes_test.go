@@ -33,6 +33,7 @@ type fakeLibrary struct {
 	selected [][2]int
 	started  []plex.Transcode
 	stopped  []string
+	deleted  []string
 }
 
 func newFakeLibrary(root string) *fakeLibrary {
@@ -253,6 +254,33 @@ func (f *fakeLibrary) StopTranscode(_ context.Context, session string) {
 	f.mu.Lock()
 	f.stopped = append(f.stopped, session)
 	f.mu.Unlock()
+}
+
+// Delete takes the item out of every list Plex would stop answering with.
+func (f *fakeLibrary) Delete(_ context.Context, key string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if _, ok := f.full[key]; !ok {
+		return plex.ErrNotFound
+	}
+	f.deleted = append(f.deleted, key)
+	delete(f.full, key)
+	without := func(items []plex.Item) []plex.Item {
+		var out []plex.Item
+		for _, it := range items {
+			if it.Key != key {
+				out = append(out, it)
+			}
+		}
+		return out
+	}
+	for id, items := range f.listed {
+		f.listed[id] = without(items)
+	}
+	for show, items := range f.episodes {
+		f.episodes[show] = without(items)
+	}
+	return nil
 }
 
 func (f *fakeLibrary) Localized(_ context.Context, guid, lang string) (plex.Item, error) {
