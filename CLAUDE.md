@@ -553,6 +553,8 @@ there.
 
 Every video has `last_accessed_at` + `pinned`. Above the high-water mark, the **media file** of the least-recently-used unpinned video is deleted, keeping metadata + thumbnail + history. The UI shows "Removed — press to fetch again". Thresholds are set by `EVICTION_HIGH_BYTES`/`EVICTION_LOW_BYTES`.
 
+**Narration clips are swept by age, not by the catalog** (`narration_sweep.go`). A video's `narration-tts/` folder unused for 30 days is deleted, once a day by the gateway; starting a pass dates it to now, and a running pass's folder is never swept. Its translations (`narration.vi.json`, cues, the `.vi-mt.vtt`) stay: text, and the expensive part. The catalog's eviction never saw these files, since it counts only what the catalogue records, and uncompressed WAV clips were 211 GB of the disk when it filled (2026-12-13). A video narrated again after the month re-synthesises its lines.
+
 ### A media state describes the disk, not an intention
 
 `media_state` is `ABSENT · DOWNLOADING · READY · EVICTED · FAILED · UNAVAILABLE`. **`ABSENT` was called `QUEUED` and nothing was ever queued by it**: it is the column's `DEFAULT`, so every row the scanner inserts starts there — measured at **26,233 of the 26,958 videos in the catalogue**, against zero jobs queued or running in ingest. The activity UI reads jobs, so it was not the cause of "two videos downloading at once" (that was a queued job drawn identically to a running one), but the name was a claim about a download queue on twenty-six thousand rows that had nothing to do with one.

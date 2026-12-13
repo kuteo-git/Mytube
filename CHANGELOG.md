@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+## 0.1.27 — 2026-12-13
+
+**Narration clips unused for a month are deleted.** The media disk filled:
+of 400 GB, 211 GB was 714,036 uncompressed WAV clips under 1,227 videos'
+`narration-tts/`, which the catalog's eviction never counts. Asked for by
+the household: clips go after 30 days.
+
+- The gateway sweeps once a day and at start (`RunNarrationClipSweep`).
+  A folder's age is its last use: starting a pass dates it to now, so a
+  video read again from clips already made is not swept under the viewer,
+  and a running pass is skipped. The translations stay.
+- Red first: each of the three tests in `narration_sweep_test.go` failed
+  with its guard removed.
+- Also by hand the same day, at the household's word: 813 video files left
+  from before streaming-only (July–August) were deleted, 498 recorded ones
+  marked `EVICTED`, 315 that no row named. 6 pinned kept.
+
 ## 0.1.26 — 2026-12-13
 
 **YouTube is walked a third as often.** From 10:18 every video was answered

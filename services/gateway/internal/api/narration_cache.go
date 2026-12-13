@@ -161,10 +161,8 @@ func writeTTSCache(root, videoID, text string, speed float64, voice string, wav 
 // tries leaves another couple of hundred megabytes of a reading nobody will
 // hear again.
 //
-// Scoped to one video on purpose. Clips of an old voice under other videos are
-// dead weight too, but they go when eviction removes those folders, and a
-// routine that deletes across the whole library is a far more dangerous thing
-// to own than the disk it would reclaim.
+// Scoped to one video. Clips of an old voice under other videos go with the
+// rest of their folder's clips once unused for a month (narration_sweep.go).
 //
 // The translation cache in the same folder is left alone: Vietnamese text does
 // not depend on who reads it, and re-translating would spend tokens on a
