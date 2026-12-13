@@ -255,6 +255,7 @@ func (g *Gateway) startNarrationPass(reqCtx context.Context, videoID string, fro
 	}
 	// Started is asked for: the first lines are awaited before the first poll.
 	pass.watchedAt = time.Now()
+	markNarrationClipsUsed(g.mediaRoot, videoID, pass.watchedAt)
 
 	pass.style = style
 	pass.Status = narrationRunning
