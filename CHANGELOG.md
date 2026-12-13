@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+## 0.1.24 — 2026-12-13
+
+**Films, third round** (app 0.3.2).
+
+- **An episode has a page of its own** (`GET /api/films/{episode}`): its
+  summary, director, guests, score and tracks, lent its show's cast, scores
+  and genres where Plex has none, with `showId`, `showTitle` and the show's
+  seasons. A season still has no page.
+- **A movie or an episode can be deleted** (`DELETE /api/films/{id}`): Plex
+  removes the item and its file (its "Allow media deletion" is on), and the
+  library is read again before the answer (a sync takes 0.27 s). A show or a
+  season is refused (404): one press should not take a series off the disk.
+  The catalog row stays, as for any video whose file is gone.
+- **A film's row is in the member's language wherever it leaves the
+  gateway** (`filmRow`): the video itself, up next, History, Saved, Pinned
+  and playlists write the English title, summary and show for an app in
+  English. Up next after an episode was Vietnamese.
+
 ## 0.1.23 — 2026-12-13
 
 **Films, second round** (app 0.3.1).

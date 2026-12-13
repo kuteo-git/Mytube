@@ -636,6 +636,12 @@ Server through the gateway; nothing else talks to Plex.
   answers with each item's English title, tagline, summary and genres, asked
   of Plex's metadata provider by its `plex://` guid after a sync and kept in
   `films-en.json`. Anything not known yet answers in the library's language.
+  **Every film row that leaves the gateway goes through `filmRow`** (the
+  catalog keeps the library's words): a handler returning catalog videos
+  calls it, or an English app reads Vietnamese there (up next did).
+- **Deleting goes through Plex** (`DELETE /api/films/{id}`, a movie or an
+  episode only), which removes the file; the sync after it is what takes
+  it off the tab. Never delete files from the library's folders directly.
 - **A stream's audio track says its codec**: the phone's VLC has no TrueHD
   decoder, and the app routes such a track through the transcoder.
 - **Go's JSON decoder matches field names without case.** Plex sends `guid`
