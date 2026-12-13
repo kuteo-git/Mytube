@@ -51,6 +51,17 @@ fi
 
 export MEDIA_ROOT="${MEDIA_ROOT:-/Volumes/Data2/Youtube}"
 
+# How often YouTube is walked. On 2026-12-13 the house's address was answered
+# "Sign in to confirm you're not a bot" for every video, with the newest
+# yt-dlp, a PO token and every player client alike: YouTube refuses by
+# address. The full pass read 662 channels every hour and the live pass 656
+# every twenty minutes, about 2,600 listings an hour; these make it about a
+# third. Subscriptions' new uploads still arrive within five minutes by RSS,
+# and a restart no longer walks every channel at once.
+export SCAN_INTERVAL="${SCAN_INTERVAL:-3h}"
+export SCAN_START_DELAY="${SCAN_START_DELAY:-3h}"
+export LIVE_SCAN_INTERVAL="${LIVE_SCAN_INTERVAL:-1h}"
+
 # The household's Plex is set in the app's Settings and kept by the gateway in
 # its config dir (plex.json); nothing about it is read from the environment.
 export STORAGE_BUDGET_BYTES="${STORAGE_BUDGET_BYTES:-322122547200}"    # 300 GiB
