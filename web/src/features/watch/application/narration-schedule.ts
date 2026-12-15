@@ -1,13 +1,5 @@
 import type { CueText } from './narration-vtt'
 
-/** The floor a line is read at: the synthesiser's own tempo, so a line is only
- * ever hurried by the time it actually has. Mirrored by defaultSpeed in
- * narration_tempo.go, and the two have to move together. */
-export const DEFAULT_SPEED = 1.0
-
-/** ffmpeg's atempo preserves pitch, so this is fast but still clear. */
-export const MAX_SPEED = 3.0
-
 /** A cue is never given less than this, however tightly it is timed. */
 export const MIN_SLOT_SECONDS = 0.1
 
@@ -53,19 +45,6 @@ export function slotFor(cues: CueText[], index: number): number {
  */
 export function shouldPlay(cueStart: number, readyAt: number): boolean {
   return readyAt <= cueStart
-}
-
-/**
- * How fast to read so the clip fits, given what it measures at natural pace.
- *
- * Never below the default — a slot with room to spare is not a reason to drawl
- * — and never above the maximum, past which the voice stops being followable
- * whatever the timing says.
- */
-export function speedFor(naturalDuration: number, slot: number): number {
-  if (!(naturalDuration > 0) || !(slot > 0)) return DEFAULT_SPEED
-  const needed = naturalDuration / slot
-  return Math.min(MAX_SPEED, Math.max(DEFAULT_SPEED, needed))
 }
 
 /**

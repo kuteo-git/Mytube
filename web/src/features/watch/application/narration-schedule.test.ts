@@ -1,11 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
-  DEFAULT_SPEED,
-  MAX_SPEED,
   MIN_SLOT_SECONDS,
   shouldPlay,
   slotFor,
-  speedFor,
   startTimeFor,
   latenessOf,
   scheduleAt,
@@ -66,30 +63,6 @@ describe('shouldPlay', () => {
 
   it('allows a clip that is exactly on time', () => {
     expect(shouldPlay(10, 10)).toBe(true)
-  })
-})
-
-describe('speedFor', () => {
-  it('reads at the default when there is room', () => {
-    expect(speedFor(2, 10)).toBe(DEFAULT_SPEED)
-  })
-
-  it('speeds up only as much as the slot demands', () => {
-    expect(speedFor(4, 2)).toBeCloseTo(2)
-  })
-
-  it('never exceeds the maximum, however tight the slot', () => {
-    expect(speedFor(60, 1)).toBe(MAX_SPEED)
-  })
-
-  it('never drawls below the default', () => {
-    expect(speedFor(0.5, 10)).toBe(DEFAULT_SPEED)
-  })
-
-  it('survives nonsense input', () => {
-    expect(speedFor(0, 5)).toBe(DEFAULT_SPEED)
-    expect(speedFor(5, 0)).toBe(DEFAULT_SPEED)
-    expect(speedFor(Number.NaN, 5)).toBe(DEFAULT_SPEED)
   })
 })
 
