@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+## 0.1.29 — 2026-12-15
+
+**An uploaded caption track is narrated in sentences, not lines.**
+Reported by the household on my-iJ1aQWM8: a line was read quickly, then
+two or three seconds of silence fell before the rest of its sentence.
+
+- An uploaded (manual) track's cues are lines cut where they wrap, not
+  sentences: on my-iJ1aQWM8, 298 of 397 ended mid-clause, and one was
+  read in 3.20 s of a 5.36 s cue. Each word is now timed in proportion to
+  its place in its cue, and the words are cut into clauses at
+  punctuation, as a transcription's are; a silence of 0.7 s or more
+  between cues still ends one. Measured on the same track: 4 of 663 lines
+  end mid-clause, all at the 40-word ceiling. The gateway and the web
+  both.
+- `&nbsp;` is decoded rather than sent to the translator.
+- Videos with an uploaded track are translated again on their next
+  narration, because their lines are new text.
+
 ## 0.1.28 — 2026-12-15
 
 **Each device chooses its narration voice from a list, with a sample.**

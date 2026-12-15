@@ -577,3 +577,67 @@ describe('lacksPunctuation', () => {
     expect(lacksPunctuation([...pieces(150, 'why?'), { start: 0, end: 1, text: 'no!' }])).toBe(false)
   })
 })
+
+// A caption track somebody uploaded is cut where its lines wrap, not where its
+// sentences end. my-iJ1aQWM8, 2026-12-15: each cue was spoken as a line of its
+// own, so "...make a difference is" was said, then 2.16s of silence, then
+// "during those mundane tasks...". The three cues are the track's own.
+describe('an uploaded track', () => {
+  const raw = [
+    'WEBVTT',
+    'Kind: captions',
+    'Language: en',
+    '',
+    '00:09:26.640 --> 00:09:30.720',
+    "So, I'm really not expecting a huge difference.&nbsp;",
+    'So, where it is going to make a difference is&nbsp;&nbsp;',
+    '',
+    '00:09:30.720 --> 00:09:36.080',
+    'during those mundane tasks outside of a workout&nbsp;',
+    'because whereas before it was sampling every 5&nbsp;&nbsp;',
+    '',
+    '00:09:36.080 --> 00:09:41.120',
+    'minutes and it could miss those peaks and those&nbsp;',
+    "valleys, now it's sampling every 5 seconds as&nbsp;&nbsp;",
+    '',
+  ].join('\n')
+
+  it('is cut into sentences across its cues', () => {
+    expect(parseVTT(raw).map((c) => c.text)).toEqual([
+      "So, I'm really not expecting a huge difference.",
+      'So, where it is going to make a difference is during those mundane tasks outside of a workout because whereas before it was sampling every 5 minutes and it could miss those peaks and those valleys,',
+      "now it's sampling every 5 seconds as",
+    ])
+  })
+
+  it('starts a sentence where its words sit inside a cue', () => {
+    const [first, second, third] = parseVTT(raw)
+    expect(first?.start).toBe(566.64)
+    expect(second?.start).toBeGreaterThan(566.64 + 1)
+    expect(second?.start).toBeLessThan(570.72 - 1)
+    expect(first?.end).toBeLessThanOrEqual(second?.start ?? 0)
+    expect(third?.start).toBeGreaterThan(576.08)
+    expect(third?.start).toBeLessThan(581.12)
+  })
+
+  it('ends a clause at a silence between cues', () => {
+    const gap = [
+      'WEBVTT',
+      '',
+      '00:00:01.000 --> 00:00:03.000',
+      'the title card says nothing more',
+      '',
+      '00:00:10.000 --> 00:00:12.000',
+      'and later somebody speaks.',
+      '',
+    ].join('\n')
+    expect(parseVTT(gap).map((c) => c.text)).toEqual([
+      'the title card says nothing more',
+      'and later somebody speaks.',
+    ])
+  })
+})
+
+it('decodes a non-breaking space', () => {
+  expect(cleanCueText('a huge difference.&nbsp; So&nbsp;&nbsp;')).toBe('a huge difference. So')
+})
