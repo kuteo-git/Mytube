@@ -412,3 +412,95 @@ func TestTracksExpireBeforeTheirURLsDo(t *testing.T) {
 		}
 	}
 }
+
+func TestASegmentDuringAReResolveIsServedFromTheEntryItReplaces(t *testing.T) {
+	h, u, r := headsRig(t)
+	u.refuse("/a1")
+	serve(t, h, "/hls/abc/master.m3u8", "")
+	serve(t, h, "/hls/abc/video-720.m3u8", "")
+	gate := make(chan struct{})
+	r.mu.Lock()
+	r.resolveGate = gate
+	r.mu.Unlock()
+
+	audio := make(chan int)
+	go func() { audio <- serve(t, h, "/hls/abc/audio.m3u8", "").Code }()
+	for deadline := time.Now().Add(2 * time.Second); ; time.Sleep(5 * time.Millisecond) {
+		if _, resolved := r.counts(); resolved == 1 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the audio playlist never resolved again")
+		}
+	}
+	if seg := serve(t, h, "/hls/abc/video-720", "bytes=0-99"); seg.Code != http.StatusPartialContent {
+		t.Fatalf("segment during the re-resolve = %d", seg.Code)
+	}
+	close(gate)
+	if code := <-audio; code != http.StatusOK {
+		t.Fatalf("audio playlist = %d", code)
+	}
+	if found, resolved := r.counts(); found != 1 || resolved != 1 {
+		t.Fatalf("found=%d resolved=%d, want 1 and 1", found, resolved)
+	}
+	key := "https://youtu.be/abc|hls|" + fmt.Sprint(hlsMaxHeight)
+	if cached, _ := h.hls.get(key); cached.Audio.URL != u.url("/a2") {
+		t.Fatalf("cache holds %s, want the verified audio", cached.Audio.URL)
+	}
+}
+
+func TestARungGoneFromTheReResolveIsServedByTheNearestOne(t *testing.T) {
+	u := newUpstream(t, map[string][]byte{
+		"/v1080": syntheticTrack([]uint32{4000}),
+		"/v720":  syntheticTrack([]uint32{2000}),
+		"/a1":    syntheticTrack([]uint32{500}),
+		"/v480":  syntheticTrack([]uint32{1000}),
+		"/a2":    syntheticTrack([]uint32{500}),
+	})
+	first := twoTrackLadder(u, "/v720", "/a1")
+	first.Videos = append([]domain.MediaTrack{{URL: u.url("/v1080"), Codec: "avc1.640028", Width: 1920, Height: 1080}}, first.Videos...)
+	verified := domain.MediaTracks{
+		Videos: []domain.MediaTrack{{URL: u.url("/v480"), Codec: "avc1.4d401e", Width: 854, Height: 480}},
+		Audio:  domain.MediaTrack{URL: u.url("/a2"), Codec: "mp4a.40.2"},
+	}
+	r := &twoPaths{first: first, verified: verified}
+	h := NewHandler(r, fixedSource{url: "https://youtu.be/abc"}, nil, 720, discardLogger())
+	u.refuse("/v1080")
+	serve(t, h, "/hls/abc/master.m3u8", "")
+
+	rec := serve(t, h, "/hls/abc/video-1080.m3u8", "")
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "video-1080") {
+		t.Fatalf("video-1080.m3u8 = %d:\n%s", rec.Code, rec.Body.String())
+	}
+	seg := serve(t, h, "/hls/abc/video-1080", "bytes=0-99")
+	if seg.Code != http.StatusPartialContent || !bytes.Equal(seg.Body.Bytes(), u.bodies["/v480"][:100]) {
+		t.Fatalf("segment = %d, not the 480p file's bytes", seg.Code)
+	}
+}
+
+func TestASpeakerProbesOnlyTheAudio(t *testing.T) {
+	h, u, _ := headsRig(t)
+	if rec := serve(t, h, "/audio/abc", ""); rec.Code != http.StatusOK {
+		t.Fatalf("audio = %d", rec.Code)
+	}
+	time.Sleep(50 * time.Millisecond)
+	if got := u.requests("/v1"); len(got) != 0 {
+		t.Fatalf("a speaker's song read the video: %v", got)
+	}
+}
+
+func TestTrackOfFallsToTheNearestRung(t *testing.T) {
+	tracks := domain.MediaTracks{Videos: []domain.MediaTrack{
+		{URL: "1080", Height: 1080}, {URL: "720", Height: 720}, {URL: "360", Height: 360},
+	}}
+	for kind, want := range map[string]string{
+		"video-720": "720", "video-480": "360", "video-1440": "1080", "video-240": "360", "video": "1080",
+	} {
+		if got, ok := trackOf(tracks, kind); !ok || got.URL != want {
+			t.Errorf("%s = %q %v, want %s", kind, got.URL, ok, want)
+		}
+	}
+	if _, ok := trackOf(domain.MediaTracks{}, "video-720"); ok {
+		t.Error("an empty ladder answered a rung")
+	}
+}

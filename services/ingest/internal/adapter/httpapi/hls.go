@@ -224,6 +224,13 @@ func (c *hlsCache) mayResolve(key string, cooldown time.Duration) bool {
 	return true
 }
 
+// replaced reports whether the cached resolve for key no longer holds url:
+// another request has already resolved again past it.
+func (c *hlsCache) replaced(key, url string) bool {
+	tracks, ok := c.get(key)
+	return ok && !holdsURL(tracks, url)
+}
+
 func (c *hlsCache) forget(key string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -253,7 +260,6 @@ func (h *Handler) resolveOnce(
 		if err != nil {
 			return domain.MediaTracks{}, err
 		}
-		h.probeAll(tracks)
 
 		// What the ladder came out as, said once per resolve.
 		//
@@ -319,6 +325,7 @@ func (h *Handler) handleHLS(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "cannot resolve media", http.StatusBadGateway)
 			return
 		}
+		h.probeAll(tracks)
 	}
 
 	switch {
@@ -396,10 +403,13 @@ func (h *Handler) writeMediaPlaylist(
 		if resolveErr != nil {
 			if ctx.Err() == nil {
 				h.logger.Warn("resolve hls tracks again", "video", videoID, "error", resolveErr)
-				http.Error(w, "cannot read media", http.StatusBadGateway)
+				if !h.refuse(w, ctx, sourceURL, videoID, resolveErr) {
+					http.Error(w, "cannot read media", http.StatusBadGateway)
+				}
 			}
 			return
 		}
+		h.probeAll(fresh)
 		if track, ok = trackOf(fresh, kind); !ok {
 			http.Error(w, "unknown track", http.StatusNotFound)
 			return
@@ -433,8 +443,9 @@ func (h *Handler) probeAll(tracks domain.MediaTracks) {
 	}
 }
 
-// resolveAgain replaces a resolve one of whose URLs failed its probe, with one
-// whose every URL has served. Requests that arrive together share one run, and
+// resolveAgain replaces a resolve one of whose URLs was refused, with one whose
+// every URL has served. Every re-resolve after a refusal comes here: a probe's,
+// a segment's and a speaker's. Requests that arrive together share one run, and
 // a request that arrives after another has already replaced the URL it holds
 // takes the replacement rather than resolving a third time.
 func (h *Handler) resolveAgain(
@@ -444,16 +455,18 @@ func (h *Handler) resolveAgain(
 		if current, ok := h.hls.get(key); ok && !holdsURL(current, refusedURL) {
 			return current, nil
 		}
+		// The refused entry stays in the cache until its replacement is in.
+		// Dropped, a request arriving meanwhile would miss the cache and start
+		// a resolve of its own, unverified, which could land after this one
+		// and put the refused URL back.
 		runCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), resolveTimeout)
 		defer cancel()
-		h.hls.forget(key)
 		fresh, err := resolver.ResolveTracks(runCtx, sourceURL, hlsMaxHeight)
 		if err != nil {
 			return domain.MediaTracks{}, err
 		}
 		h.logger.Info("hls tracks resolved again", "video", videoID)
 		h.hls.put(key, fresh)
-		h.probeAll(fresh)
 		return fresh, nil
 	})
 	if err != nil {
@@ -515,18 +528,15 @@ func (h *Handler) proxyTrackBytes(
 	// Once, deliberately. A second refusal is a real answer — the wave §4
 	// documents refuses everything from this address for a few minutes — and
 	// asking a third time only adds to whatever count upstream is keeping.
-	if refusedUpstream(err) && h.hls.mayResolve(key, resolveCooldown) {
+	if refusedUpstream(err) && (h.hls.replaced(key, track.URL) || h.hls.mayResolve(key, resolveCooldown)) {
 		h.logger.Warn("hls segment refused, resolving again",
 			"video", videoID, "kind", kind, "error", err)
-		h.hls.forget(key)
-
-		fresh, resolveErr := resolver.ResolveTracks(r.Context(), sourceURL, hlsMaxHeight)
+		fresh, resolveErr := h.resolveAgain(r.Context(), videoID, key, resolver, sourceURL, track.URL)
 		if resolveErr != nil {
 			h.logger.Warn("resolve hls tracks again", "video", videoID, "error", resolveErr)
 			http.Error(w, "cannot read media", http.StatusBadGateway)
 			return
 		}
-		h.hls.put(key, fresh)
 		if track, ok = trackOf(fresh, kind); !ok {
 			http.Error(w, "unknown track", http.StatusNotFound)
 			return
@@ -558,9 +568,6 @@ func (h *Handler) proxyTrackBytes(
 	_, _ = io.Copy(w, body)
 }
 
-// One client for both, with redirects followed: googlevideo hands a reader to
-// the CDN host that actually holds the bytes, and refusing to follow that is
-// how a working URL gets mistaken for a dead one (see ytdlp/verify.go).
 // serveFromHead answers a range the probe already read, as upstream would have.
 func serveFromHead(w http.ResponseWriter, head trackHead, start, end int64) {
 	if head.contentType != "" {
@@ -577,6 +584,9 @@ func serveFromHead(w http.ResponseWriter, head trackHead, start, end int64) {
 	_, _ = w.Write(head.bytes[start : end+1])
 }
 
+// One client for both, with redirects followed: googlevideo hands a reader to
+// the CDN host that actually holds the bytes, and refusing to follow that is
+// how a working URL gets mistaken for a dead one (see ytdlp/verify.go).
 var hlsClient = &http.Client{Timeout: 60 * time.Second}
 
 func openRange(ctx context.Context, url string, start, end int64) (io.ReadCloser, int, http.Header, error) {
@@ -632,12 +642,24 @@ func trackOf(tracks domain.MediaTracks, kind string) (domain.MediaTrack, bool) {
 	if err != nil {
 		return domain.MediaTrack{}, false
 	}
+	// The nearest rung when that height is gone: a master playlist offered
+	// it from one resolve, and a refusal can replace that resolve with one
+	// whose ladder differs. The tallest below it, else the shortest above.
+	var below, above domain.MediaTrack
 	for _, v := range tracks.Videos {
-		if v.Height == want {
+		switch {
+		case v.Height == want:
 			return v, true
+		case v.Height < want && v.Height > below.Height:
+			below = v
+		case v.Height > want && (above.URL == "" || v.Height < above.Height):
+			above = v
 		}
 	}
-	return domain.MediaTrack{}, false
+	if below.URL != "" {
+		return below, true
+	}
+	return above, above.URL != ""
 }
 
 // videoTrackName is the other direction, and the two must agree: this is what

@@ -84,99 +84,13 @@ func TestPrepareStaysOffWhenYtdlpIsAskedAsSomebodyElse(t *testing.T) {
 		{"a player client", ytdlpConfig{playerClient: "mweb"}, ""},
 		{"a media proxy", ytdlpConfig{}, "http://proxy.example:8080"},
 	} {
-		if _, why, ok := f.prepare(context.Background(), tc.cfg, tc.proxy); ok || why == "" {
+		if _, why, ok := f.prepare(tc.cfg, tc.proxy); ok || why == "" {
 			t.Errorf("%s: ok=%v why=%q, want off with a reason", tc.name, ok, why)
 		}
 	}
 	if *n != 0 {
 		t.Fatalf("home page read %d times while off, want 0", *n)
 	}
-}
-
-func TestPrepareReusesAVisitorUntilItIsOld(t *testing.T) {
-	c := &clock{t: time.Unix(1_800_000_000, 0)}
-	fetch, n := countingFetch(goodVisitor, nil)
-	f := newFast(c, fetch)
-	for range 3 {
-		v, _, ok := f.prepare(context.Background(), ytdlpConfig{}, "")
-		if !ok || v != goodVisitor {
-			t.Fatalf("prepare = %q %v", v, ok)
-		}
-		c.advance(time.Hour)
-	}
-	if *n != 1 {
-		t.Fatalf("home page read %d times within %s, want 1", *n, visitorMaxAge)
-	}
-	c.advance(visitorMaxAge)
-	f.prepare(context.Background(), ytdlpConfig{}, "")
-	if *n != 2 {
-		t.Fatalf("home page read %d times after the visitor aged, want 2", *n)
-	}
-}
-
-func TestAFailedHomePageIsNotAskedAgainAtOnce(t *testing.T) {
-	c := &clock{t: time.Unix(1_800_000_000, 0)}
-	fetch, n := countingFetch("", errors.New("timeout"))
-	f := newFast(c, fetch)
-	for range 3 {
-		if _, _, ok := f.prepare(context.Background(), ytdlpConfig{}, ""); ok {
-			t.Fatal("prepare ok without a visitor")
-		}
-	}
-	if *n != 1 {
-		t.Fatalf("home page read %d times inside the retry window, want 1", *n)
-	}
-	c.advance(visitorRetryAfter)
-	f.prepare(context.Background(), ytdlpConfig{}, "")
-	if *n != 2 {
-		t.Fatalf("home page read %d times after the window, want 2", *n)
-	}
-}
-
-func TestAVisitorThatWouldBreakTheExtractorArgsIsRefused(t *testing.T) {
-	for _, bad := range []string{"abc;def,ghi", "short", "has space in it", "quo\"te12345"} {
-		c := &clock{t: time.Unix(1_800_000_000, 0)}
-		fetch, _ := countingFetch(bad, nil)
-		f := newFast(c, fetch)
-		if v, _, ok := f.prepare(context.Background(), ytdlpConfig{}, ""); ok {
-			t.Errorf("visitor %q accepted as %q", bad, v)
-		}
-	}
-}
-
-func TestOthersDoNotWaitOnAHomePageInFlight(t *testing.T) {
-	c := &clock{t: time.Unix(1_800_000_000, 0)}
-	release := make(chan struct{})
-	entered := make(chan struct{})
-	f := newFast(c, func(context.Context) (string, error) {
-		close(entered)
-		<-release
-		return goodVisitor, nil
-	})
-	var wg sync.WaitGroup
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
-		if _, _, ok := f.prepare(context.Background(), ytdlpConfig{}, ""); !ok {
-			t.Error("the caller that read the home page should get the visitor")
-		}
-	}()
-	<-entered
-	done := make(chan bool)
-	go func() {
-		_, _, ok := f.prepare(context.Background(), ytdlpConfig{}, "")
-		done <- ok
-	}()
-	select {
-	case ok := <-done:
-		if ok {
-			t.Fatal("a second caller got a visitor that was still on its way")
-		}
-	case <-time.After(2 * time.Second):
-		t.Fatal("a second caller waited on the home page")
-	}
-	close(release)
-	wg.Wait()
 }
 
 func TestFailuresInARowPauseTheFastPathForAnHour(t *testing.T) {
@@ -191,11 +105,11 @@ func TestFailuresInARowPauseTheFastPathForAnHour(t *testing.T) {
 	if !f.failed() {
 		t.Fatalf("not paused after %d failures", fastTripAfter)
 	}
-	if _, why, ok := f.prepare(context.Background(), ytdlpConfig{}, ""); ok || why != "paused after failures" {
+	if _, why, ok := f.prepare(ytdlpConfig{}, ""); ok || why != "paused after failures" {
 		t.Fatalf("prepare while paused = %v %q", ok, why)
 	}
 	c.advance(fastPause)
-	if _, _, ok := f.prepare(context.Background(), ytdlpConfig{}, ""); !ok {
+	if _, ok := settle(f); !ok {
 		t.Fatal("still paused after the pause")
 	}
 }
@@ -210,7 +124,7 @@ func TestASuccessClearsTheFailuresInARow(t *testing.T) {
 		}
 		f.succeeded()
 	}
-	if _, _, ok := f.prepare(context.Background(), ytdlpConfig{}, ""); !ok {
+	if _, ok := settle(f); !ok {
 		t.Fatal("paused although no run of failures reached the limit")
 	}
 }
@@ -219,9 +133,12 @@ func TestAFailureDropsTheVisitor(t *testing.T) {
 	c := &clock{t: time.Unix(1_800_000_000, 0)}
 	fetch, n := countingFetch(goodVisitor, nil)
 	f := newFast(c, fetch)
-	f.prepare(context.Background(), ytdlpConfig{}, "")
+	settle(f)
 	f.failed()
-	f.prepare(context.Background(), ytdlpConfig{}, "")
+	if _, _, ok := f.prepare(ytdlpConfig{}, ""); ok {
+		t.Fatal("the failed visitor was used again")
+	}
+	f.reading.Wait()
 	if *n != 2 {
 		t.Fatalf("home page read %d times, want a fresh visitor after a failure", *n)
 	}
@@ -289,7 +206,10 @@ func readyFast(t *testing.T) (*fastPath, *clock) {
 	t.Helper()
 	c := &clock{t: time.Unix(1_800_000_000, 0)}
 	fetch, _ := countingFetch(goodVisitor, nil)
-	return newFast(c, fetch), c
+	f := newFast(c, fetch)
+	f.prepare(ytdlpConfig{}, "")
+	f.reading.Wait()
+	return f, c
 }
 
 func TestAFastResolveIsTheOnlyCallWhenItWorks(t *testing.T) {
@@ -333,8 +253,8 @@ func TestAFailedFastResolveIsFollowedByTheFullOneInTheSameCall(t *testing.T) {
 	if tracks.Audio.URL != srv.URL+"/full-audio" {
 		t.Fatalf("audio from %s, want the full resolve's", tracks.Audio.URL)
 	}
-	if f.failures != 1 {
-		t.Fatalf("failures = %d, want 1", f.failures)
+	if len(f.failures) != 1 {
+		t.Fatalf("failures = %d, want 1", len(f.failures))
 	}
 	if botCheck.holds() {
 		t.Fatal("the fast path's bot check started the address-wide cooldown")
@@ -349,8 +269,8 @@ func TestBothPathsFailingIsTheVideoAndNotCountedAgainstTheFastPath(t *testing.T)
 	if _, err := d.ResolveTracks(context.Background(), "https://www.youtube.com/watch?v=v", 720); err == nil {
 		t.Fatal("a private video resolved")
 	}
-	if f.failures != 0 {
-		t.Fatalf("failures = %d, want 0: the video failed, not the fast path", f.failures)
+	if len(f.failures) != 0 {
+		t.Fatalf("failures = %d, want 0: the video failed, not the fast path", len(f.failures))
 	}
 }
 
@@ -375,8 +295,8 @@ func TestRefusedFastURLsSendTheNextAttemptTheFullWay(t *testing.T) {
 	if tracks.Audio.URL != srv.URL+"/full-audio" {
 		t.Fatalf("audio from %s, want the full resolve's", tracks.Audio.URL)
 	}
-	if f.failures != 1 {
-		t.Fatalf("failures = %d, want 1", f.failures)
+	if len(f.failures) != 1 {
+		t.Fatalf("failures = %d, want 1", len(f.failures))
 	}
 }
 
@@ -392,6 +312,7 @@ func TestFiveFastFailuresInARowStopTheFastPathBeingTried(t *testing.T) {
 		return infoWith(t, srv.URL, "full"), nil
 	})
 	for range fastTripAfter + 3 {
+		settle(f)
 		if _, err := d.ResolveTracks(context.Background(), "https://www.youtube.com/watch?v=v", 720); err != nil {
 			t.Fatal(err)
 		}
@@ -447,8 +368,8 @@ func TestTheFastPathWaitsOutARunningBotCheckCooldown(t *testing.T) {
 	if n.fast != 0 {
 		t.Fatalf("fast path ran %d times during a cooldown", n.fast)
 	}
-	if f.failures != 0 {
-		t.Fatalf("failures = %d, want 0", f.failures)
+	if len(f.failures) != 0 {
+		t.Fatalf("failures = %d, want 0", len(f.failures))
 	}
 }
 
@@ -464,8 +385,8 @@ func TestACancelledResolveStopsWithoutTheFullPath(t *testing.T) {
 	if _, err := d.ResolveTracks(ctx, "https://www.youtube.com/watch?v=v", 720); !errors.Is(err, context.Canceled) {
 		t.Fatalf("err = %v, want cancelled", err)
 	}
-	if n.full != 0 || f.failures != 0 {
-		t.Fatalf("full=%d failures=%d after the caller left, want 0 and 0", n.full, f.failures)
+	if n.full != 0 || len(f.failures) != 0 {
+		t.Fatalf("full=%d failures=%d after the caller left, want 0 and 0", n.full, len(f.failures))
 	}
 }
 
@@ -520,8 +441,8 @@ func TestFindTracksFallsBackInFullAndCountsIt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n.fast != 1 || n.full != 1 || f.failures != 1 {
-		t.Fatalf("fast=%d full=%d failures=%d, want 1, 1 and 1", n.fast, n.full, f.failures)
+	if n.fast != 1 || n.full != 1 || len(f.failures) != 1 {
+		t.Fatalf("fast=%d full=%d failures=%d, want 1, 1 and 1", n.fast, n.full, len(f.failures))
 	}
 	if tracks.Audio.URL != "https://full.example/full-audio" {
 		t.Fatalf("audio = %s", tracks.Audio.URL)
@@ -570,8 +491,8 @@ func TestAFastLadderShortOfHDIsCheckedAgainstTheFullOne(t *testing.T) {
 			if got := tracks.Best().Height; got != tc.wantTop {
 				t.Fatalf("top = %d, want %d", got, tc.wantTop)
 			}
-			if n.fast != 1 || n.full != 1 || f.failures != tc.wantFailures {
-				t.Fatalf("fast=%d full=%d failures=%d, want 1, 1, %d", n.fast, n.full, f.failures, tc.wantFailures)
+			if n.fast != 1 || n.full != 1 || len(f.failures) != tc.wantFailures {
+				t.Fatalf("fast=%d full=%d failures=%d, want 1, 1, %d", n.fast, n.full, len(f.failures), tc.wantFailures)
 			}
 		})
 	}
@@ -589,5 +510,154 @@ func TestAFastLadderUnderAPhonesCapIsNotCheckedAgain(t *testing.T) {
 	}
 	if n.full != 0 {
 		t.Fatalf("full ran %d times under a 480 cap", n.full)
+	}
+}
+
+// settle runs prepare and waits for any home page read it started.
+func settle(f *fastPath) (string, bool) {
+	f.prepare(ytdlpConfig{}, "")
+	f.reading.Wait()
+	v, _, ok := f.prepare(ytdlpConfig{}, "")
+	return v, ok
+}
+
+func TestTheFirstResolveTakesTheFullPathWhileTheVisitorIsRead(t *testing.T) {
+	c := &clock{t: time.Unix(1_800_000_000, 0)}
+	fetch, n := countingFetch(goodVisitor, nil)
+	f := newFast(c, fetch)
+	if _, why, ok := f.prepare(ytdlpConfig{}, ""); ok || why == "" {
+		t.Fatalf("ok=%v why=%q before any visitor was read", ok, why)
+	}
+	f.reading.Wait()
+	if v, _, ok := f.prepare(ytdlpConfig{}, ""); !ok || v != goodVisitor {
+		t.Fatalf("prepare after the read = %q %v", v, ok)
+	}
+	if *n != 1 {
+		t.Fatalf("home page read %d times, want 1", *n)
+	}
+}
+
+func TestAVisitorIsReadAgainBeforeItIsOldWithoutAnyoneWaiting(t *testing.T) {
+	c := &clock{t: time.Unix(1_800_000_000, 0)}
+	fetch, n := countingFetch(goodVisitor, nil)
+	f := newFast(c, fetch)
+	settle(f)
+	c.advance(visitorMaxAge - visitorRefreshAhead - time.Minute)
+	if _, _, ok := f.prepare(ytdlpConfig{}, ""); !ok {
+		t.Fatal("a young visitor was not used")
+	}
+	f.reading.Wait()
+	if *n != 1 {
+		t.Fatalf("home page read %d times while young, want 1", *n)
+	}
+	c.advance(2 * time.Minute)
+	if _, _, ok := f.prepare(ytdlpConfig{}, ""); !ok {
+		t.Fatal("a visitor near its age was not used while the next was read")
+	}
+	f.reading.Wait()
+	if *n != 2 {
+		t.Fatalf("home page read %d times near the age, want 2", *n)
+	}
+	c.advance(visitorMaxAge - time.Minute)
+	if _, _, ok := f.prepare(ytdlpConfig{}, ""); !ok {
+		t.Fatal("the refreshed visitor was not used")
+	}
+}
+
+func TestAFailedHomePageIsNotAskedAgainAtOnce(t *testing.T) {
+	c := &clock{t: time.Unix(1_800_000_000, 0)}
+	fetch, n := countingFetch("", errors.New("timeout"))
+	f := newFast(c, fetch)
+	for range 3 {
+		if _, ok := settle(f); ok {
+			t.Fatal("prepare ok without a visitor")
+		}
+	}
+	if *n != 1 {
+		t.Fatalf("home page read %d times inside the retry window, want 1", *n)
+	}
+	c.advance(visitorRetryAfter)
+	settle(f)
+	if *n != 2 {
+		t.Fatalf("home page read %d times after the window, want 2", *n)
+	}
+}
+
+func TestAVisitorThatWouldBreakTheExtractorArgsIsRefused(t *testing.T) {
+	for _, bad := range []string{"abc;def,ghi", "short", "has space in it", "quo\"te12345"} {
+		c := &clock{t: time.Unix(1_800_000_000, 0)}
+		fetch, _ := countingFetch(bad, nil)
+		f := newFast(c, fetch)
+		if v, ok := settle(f); ok {
+			t.Errorf("visitor %q accepted as %q", bad, v)
+		}
+	}
+}
+
+func TestPrepareNeverWaitsOnTheHomePage(t *testing.T) {
+	c := &clock{t: time.Unix(1_800_000_000, 0)}
+	release := make(chan struct{})
+	calls := 0
+	var mu sync.Mutex
+	f := newFast(c, func(context.Context) (string, error) {
+		mu.Lock()
+		calls++
+		mu.Unlock()
+		<-release
+		return goodVisitor, nil
+	})
+	done := make(chan struct{})
+	go func() {
+		for range 5 {
+			f.prepare(ytdlpConfig{}, "")
+		}
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("prepare waited on the home page")
+	}
+	close(release)
+	f.reading.Wait()
+	mu.Lock()
+	defer mu.Unlock()
+	if calls != 1 {
+		t.Fatalf("home page read %d times at once, want 1", calls)
+	}
+}
+
+func TestAnAgreedShortLadderIsNotCheckedAgain(t *testing.T) {
+	f, _ := readyFast(t)
+	var n calls
+	d := downloaderWith(f, func(_ context.Context, _, visitor string) (*ytdlp.ExtractedInfo, error) {
+		n.count(visitor)
+		return infoUpTo(t, "https://x.example", "p", 480, 360), nil
+	})
+	for range 3 {
+		if _, err := d.FindTracks(context.Background(), "https://www.youtube.com/watch?v=old", 1080); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n.fast != 3 || n.full != 1 {
+		t.Fatalf("fast=%d full=%d, want 3 and 1", n.fast, n.full)
+	}
+}
+
+func TestOnlyFailuresWithinTheHourPause(t *testing.T) {
+	c := &clock{t: time.Unix(1_800_000_000, 0)}
+	fetch, _ := countingFetch(goodVisitor, nil)
+	f := newFast(c, fetch)
+	for i := range 3 * fastTripAfter {
+		if f.failed() {
+			t.Fatalf("paused at failure %d though they were 59 minutes apart", i+1)
+		}
+		c.advance(59 * time.Minute)
+	}
+	for i := 1; i < fastTripAfter; i++ {
+		c.advance(10 * time.Minute)
+		if f.failed() {
+			t.Fatalf("paused at %d failures within the hour", i+1)
+		}
 	}
 }

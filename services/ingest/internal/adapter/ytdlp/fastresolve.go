@@ -47,9 +47,9 @@ import (
 //     full one it replaced. Somebody waits as long as they did before.
 //  2. It is counted as a failure only when the full resolve then succeeds:
 //     both failing says something about the video (removed, private), not
-//     about the fast path. fastTripAfter such failures within fastPause, with
-//     no verified fast resolve between them, pause it for fastPause, so a
-//     YouTube change does not make every open pay for both.
+//     about the fast path. fastTripAfter such failures within fastPause,
+//     with no verified fast resolve between them, pause it for fastPause, so
+//     a YouTube change does not make every open pay for both.
 //  3. ytdlp-fast.json in the config directory switches it off, read on every
 //     resolve: {"enabled": false}. No restart.
 //
@@ -68,10 +68,11 @@ const (
 // A visitor_data is reused for visitorMaxAge, and after a failed read of the
 // home page none is asked for again for visitorRetryAfter.
 const (
-	visitorMaxAge     = 3 * time.Hour
-	visitorRetryAfter = 5 * time.Minute
-	visitorTimeout    = 5 * time.Second
-	homePageMaxBytes  = 4 << 20
+	visitorMaxAge       = 3 * time.Hour
+	visitorRefreshAhead = 15 * time.Minute
+	visitorRetryAfter   = 5 * time.Minute
+	visitorTimeout      = 5 * time.Second
+	homePageMaxBytes    = 4 << 20
 )
 
 const fastSwitchFile = "ytdlp-fast.json"
@@ -106,12 +107,15 @@ type fastPath struct {
 	visitor       string
 	visitorAt     time.Time
 	visitorFailAt time.Time
-	// fetching is true while one caller reads the home page; the others take
-	// the full resolve rather than wait on it.
+	// fetching is true while the home page is being read.
 	fetching bool
+	reading  sync.WaitGroup
 
-	failures    int
-	lastFailure time.Time
+	// shortAgreed holds videos whose fast ladder stopped below 720p and the
+	// full resolve agreed, with when that was learned.
+	shortAgreed map[string]time.Time
+
+	failures    []time.Time
 	pausedUntil time.Time
 }
 
@@ -129,11 +133,7 @@ func SetFastResolveSwitch(configDir string) {
 // opened after a restart does not wait for YouTube's home page (about a
 // second, measured 2026-12-15).
 func WarmFastResolve() {
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), visitorTimeout)
-		defer cancel()
-		fast.prepare(ctx, loadConfig(), proxyFor(proxycfg.Media))
-	}()
+	fast.prepare(loadConfig(), proxyFor(proxycfg.Media))
 }
 
 // switchedOn reads the switch file. Absent is on. Present and unreadable is
@@ -163,65 +163,65 @@ func switchedOn(path string) (bool, string) {
 }
 
 // prepare answers whether the fast path may run now and with which
-// visitor_data. why says why not, for the log.
-func (f *fastPath) prepare(ctx context.Context, cfg ytdlpConfig, proxy string) (visitor string, why string, ok bool) {
+// visitor_data. why says why not, for the log. It never waits on YouTube: a
+// visitor_data missing or near its age is read in the background, and the
+// resolve that found it missing takes the full path.
+func (f *fastPath) prepare(cfg ytdlpConfig, proxy string) (visitor string, why string, ok bool) {
 	f.mu.Lock()
+	defer f.mu.Unlock()
 	if on, reason := switchedOn(f.switchPath); !on {
-		f.mu.Unlock()
 		return "", reason, false
 	}
 	// Any of these changes what yt-dlp is asked as, and the fast path was
 	// measured with none of them.
 	switch {
 	case cfg.cookiesFile != "":
-		f.mu.Unlock()
 		return "", "cookies configured", false
 	case cfg.playerClient != "":
-		f.mu.Unlock()
 		return "", "player client configured", false
 	case proxy != "":
-		f.mu.Unlock()
 		return "", "media proxy configured", false
 	}
 	now := f.now()
 	switch {
 	case botCheck.holds():
-		f.mu.Unlock()
 		return "", "bot check cooldown", false
 	case now.Before(f.pausedUntil):
-		f.mu.Unlock()
 		return "", "paused after failures", false
-	case f.visitor != "" && now.Sub(f.visitorAt) < visitorMaxAge:
-		v := f.visitor
-		f.mu.Unlock()
-		return v, "", true
-	case f.fetching:
-		f.mu.Unlock()
-		return "", "visitor data on its way", false
-	case !f.visitorFailAt.IsZero() && now.Sub(f.visitorFailAt) < visitorRetryAfter:
-		f.mu.Unlock()
-		return "", "no visitor data", false
+	}
+	if f.visitor != "" && now.Sub(f.visitorAt) < visitorMaxAge {
+		if now.Sub(f.visitorAt) >= visitorMaxAge-visitorRefreshAhead {
+			f.refreshLocked(now)
+		}
+		return f.visitor, "", true
+	}
+	f.visitor = ""
+	f.refreshLocked(now)
+	return "", "no visitor data yet", false
+}
+
+// refreshLocked starts reading a visitor_data unless one read is running or
+// the last one failed a moment ago. f.mu is held.
+func (f *fastPath) refreshLocked(now time.Time) {
+	if f.fetching || (!f.visitorFailAt.IsZero() && now.Sub(f.visitorFailAt) < visitorRetryAfter) {
+		return
 	}
 	f.fetching = true
-	f.mu.Unlock()
-
-	fetchCtx, cancel := context.WithTimeout(ctx, visitorTimeout)
-	v, err := f.fetch(fetchCtx)
-	cancel()
-
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.fetching = false
-	if err != nil || !validVisitor(v) {
-		f.visitor = ""
-		// A read cut short because its caller left says nothing about YouTube.
-		if ctx.Err() == nil {
+	f.reading.Add(1)
+	go func() {
+		defer f.reading.Done()
+		ctx, cancel := context.WithTimeout(context.Background(), visitorTimeout)
+		v, err := f.fetch(ctx)
+		cancel()
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		f.fetching = false
+		if err != nil || !validVisitor(v) {
 			f.visitorFailAt = f.now()
+			return
 		}
-		return "", "no visitor data", false
-	}
-	f.visitor, f.visitorAt, f.visitorFailAt = v, f.now(), time.Time{}
-	return v, "", true
+		f.visitor, f.visitorAt, f.visitorFailAt = v, f.now(), time.Time{}
+	}()
 }
 
 // failed records a fast resolve that failed where the full one then worked.
@@ -232,16 +232,18 @@ func (f *fastPath) failed() (paused bool) {
 	defer f.mu.Unlock()
 	f.visitor = ""
 	now := f.now()
-	// Failures in a row within the hour: a verified fast resolve clears the
-	// count, and so does an hour without a failure, because the player's
-	// path (FindTracks) never verifies and so never clears it.
-	if now.Sub(f.lastFailure) >= fastPause {
-		f.failures = 0
+	// The failures of the last hour, cleared by a verified fast resolve. An
+	// hour is also what clears them on the player's path, which never
+	// verifies (FindTracks).
+	kept := f.failures[:0]
+	for _, at := range f.failures {
+		if now.Sub(at) < fastPause {
+			kept = append(kept, at)
+		}
 	}
-	f.lastFailure = now
-	f.failures++
-	if f.failures >= fastTripAfter {
-		f.failures = 0
+	f.failures = append(kept, now)
+	if len(f.failures) >= fastTripAfter {
+		f.failures = nil
 		f.pausedUntil = now.Add(fastPause)
 		return true
 	}
@@ -252,7 +254,7 @@ func (f *fastPath) failed() (paused bool) {
 func (f *fastPath) succeeded() {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.failures = 0
+	f.failures = nil
 }
 
 // scrub takes a visitor_data out of text bound for the log.
@@ -307,4 +309,40 @@ func (d *Downloader) log() *slog.Logger {
 		return d.logger
 	}
 	return slog.New(slog.DiscardHandler)
+}
+
+// shortAgreedFor is how long a video's agreed short ladder is remembered, and
+// shortAgreedMax how many are.
+const (
+	shortAgreedFor = 24 * time.Hour
+	shortAgreedMax = 4096
+)
+
+// agreedShort reports whether the full resolve lately confirmed that this
+// video's ladder stops below 720p.
+func (f *fastPath) agreedShort(videoURL string) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	at, ok := f.shortAgreed[videoURL]
+	return ok && f.now().Sub(at) < shortAgreedFor
+}
+
+func (f *fastPath) rememberShort(videoURL string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	now := f.now()
+	if f.shortAgreed == nil {
+		f.shortAgreed = map[string]time.Time{}
+	}
+	if len(f.shortAgreed) >= shortAgreedMax {
+		for k, at := range f.shortAgreed {
+			if now.Sub(at) >= shortAgreedFor {
+				delete(f.shortAgreed, k)
+			}
+		}
+		if len(f.shortAgreed) >= shortAgreedMax {
+			f.shortAgreed = map[string]time.Time{}
+		}
+	}
+	f.shortAgreed[videoURL] = now
 }

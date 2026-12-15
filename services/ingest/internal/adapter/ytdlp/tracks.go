@@ -112,10 +112,10 @@ func (d *Downloader) FindTracks(ctx context.Context, videoURL string, height int
 func (d *Downloader) extractTracks(ctx context.Context, videoURL string, height int32, tryFast bool) (tracks domain.MediaTracks, viaFast bool, err error) {
 	f := d.fastPath()
 	if tryFast {
-		visitor, why, ok := f.prepare(ctx, loadConfig(), proxyFor(proxycfg.Media))
+		visitor, why, ok := f.prepare(loadConfig(), proxyFor(proxycfg.Media))
 		if ok {
 			tracks, err = d.resolveTracksOnce(ctx, videoURL, height, visitor)
-			if err == nil && !shortOfHD(tracks, height) {
+			if err == nil && (!shortOfHD(tracks, height) || f.agreedShort(videoURL)) {
 				return tracks, true, nil
 			}
 			if err == nil {
@@ -123,7 +123,11 @@ func (d *Downloader) extractTracks(ctx context.Context, videoURL string, height 
 				// and also what a client YouTube serves less to would look
 				// like. The full resolve tells them apart.
 				full, fullErr := d.resolveTracksOnce(ctx, videoURL, height, "")
-				if fullErr != nil || full.Best().Height <= tracks.Best().Height {
+				if fullErr != nil {
+					return tracks, true, nil
+				}
+				if full.Best().Height <= tracks.Best().Height {
+					f.rememberShort(videoURL)
 					return tracks, true, nil
 				}
 				d.log().Warn("fast resolve was short of the full ladder",

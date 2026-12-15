@@ -9,8 +9,8 @@ web.
 
 - The ladder is resolved by one request for the visionOS client's player
   response (`player_skip=webpage,configs,js,initial_data`, `skip=hls`,
-  with a `visitor_data` read from YouTube's home page and kept three
-  hours). Measured on 2026-12-15: 0.44–1.28 s against 1.58–2.95 s for
+  with a `visitor_data` read from YouTube's home page in the background
+  and kept three hours). Measured on 2026-12-15: 0.44–1.28 s against 1.58–2.95 s for
   yt-dlp's own path, the same heights, codecs and audio languages.
 - Three ways back to the old path. A fast resolve that fails is followed in
   the same request by the full one. Five such failures within an hour
@@ -20,10 +20,15 @@ web.
   first megabyte is still read before the player is given it, but each
   media playlist waits only for its own track's, not the slowest of
   seven (0.24–3.01 s, measured). A track that fails it is resolved again,
-  verified, as before.
+  verified, as before; the refused entry is kept until its replacement is
+  in, so nothing resolves twice meanwhile. A rung gone from the new ladder
+  is served by the nearest one. The speakers' `/audio` reads only the
+  audio track's megabyte.
 - That megabyte is kept ten minutes. The media playlist is written from it
   and a segment inside it is answered from memory, where each was another
   round trip to googlevideo.
+- A fast ladder that stops below 720p is checked once against the full
+  one, and the answer kept a day.
 - Resolved URLs are reused until half an hour before they expire (six
   hours, measured), not for ninety minutes.
 
