@@ -527,3 +527,67 @@ func TestFindTracksFallsBackInFullAndCountsIt(t *testing.T) {
 		t.Fatalf("audio = %s", tracks.Audio.URL)
 	}
 }
+
+// infoUpTo is yt-dlp's answer with one video track at each of heights.
+func infoUpTo(t *testing.T, base, prefix string, heights ...int) *ytdlp.ExtractedInfo {
+	t.Helper()
+	formats := fmt.Sprintf(`{"url":"%s/%s-audio","protocol":"https","vcodec":"none","acodec":"mp4a.40.2","ext":"m4a","tbr":128,"language":"vi"}`, base, prefix)
+	for _, h := range heights {
+		formats += fmt.Sprintf(`,{"url":"%s/%s-%d","protocol":"https","vcodec":"avc1.4d401f","acodec":"none","ext":"mp4","height":%d,"width":%d,"tbr":%d}`,
+			base, prefix, h, h, h*16/9, h*2)
+	}
+	var info ytdlp.ExtractedInfo
+	if err := json.Unmarshal([]byte(`{"id":"v","formats":[`+formats+`]}`), &info); err != nil {
+		t.Fatal(err)
+	}
+	return &info
+}
+
+func TestAFastLadderShortOfHDIsCheckedAgainstTheFullOne(t *testing.T) {
+	for _, tc := range []struct {
+		name         string
+		fast, full   []int
+		wantTop      int
+		wantFailures int
+	}{
+		{"the full one is taller", []int{480, 360}, []int{1080, 720, 480}, 1080, 1},
+		{"an old upload is short on both", []int{480, 360}, []int{480, 360}, 480, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f, _ := readyFast(t)
+			var n calls
+			d := downloaderWith(f, func(_ context.Context, _, visitor string) (*ytdlp.ExtractedInfo, error) {
+				n.count(visitor)
+				if visitor != "" {
+					return infoUpTo(t, "https://x.example", "fast", tc.fast...), nil
+				}
+				return infoUpTo(t, "https://x.example", "full", tc.full...), nil
+			})
+			tracks, err := d.FindTracks(context.Background(), "https://www.youtube.com/watch?v=v", 1080)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := tracks.Best().Height; got != tc.wantTop {
+				t.Fatalf("top = %d, want %d", got, tc.wantTop)
+			}
+			if n.fast != 1 || n.full != 1 || f.failures != tc.wantFailures {
+				t.Fatalf("fast=%d full=%d failures=%d, want 1, 1, %d", n.fast, n.full, f.failures, tc.wantFailures)
+			}
+		})
+	}
+}
+
+func TestAFastLadderUnderAPhonesCapIsNotCheckedAgain(t *testing.T) {
+	f, _ := readyFast(t)
+	var n calls
+	d := downloaderWith(f, func(_ context.Context, _, visitor string) (*ytdlp.ExtractedInfo, error) {
+		n.count(visitor)
+		return infoUpTo(t, "https://x.example", "fast", 480, 360), nil
+	})
+	if _, err := d.FindTracks(context.Background(), "https://www.youtube.com/watch?v=v", 480); err != nil {
+		t.Fatal(err)
+	}
+	if n.full != 0 {
+		t.Fatalf("full ran %d times under a 480 cap", n.full)
+	}
+}

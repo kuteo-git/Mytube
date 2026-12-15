@@ -115,8 +115,21 @@ func (d *Downloader) extractTracks(ctx context.Context, videoURL string, height 
 		visitor, why, ok := f.prepare(ctx, loadConfig(), proxyFor(proxycfg.Media))
 		if ok {
 			tracks, err = d.resolveTracksOnce(ctx, videoURL, height, visitor)
-			if err == nil {
+			if err == nil && !shortOfHD(tracks, height) {
 				return tracks, true, nil
+			}
+			if err == nil {
+				// A ladder that stops below 720p is what an old upload has,
+				// and also what a client YouTube serves less to would look
+				// like. The full resolve tells them apart.
+				full, fullErr := d.resolveTracksOnce(ctx, videoURL, height, "")
+				if fullErr != nil || full.Best().Height <= tracks.Best().Height {
+					return tracks, true, nil
+				}
+				d.log().Warn("fast resolve was short of the full ladder",
+					"url", videoURL, "fast", tracks.Best().Height, "full", full.Best().Height)
+				d.fastFailed(f)
+				return full, false, nil
 			}
 			if ctx.Err() != nil {
 				return domain.MediaTracks{}, false, ctx.Err()
@@ -135,6 +148,11 @@ func (d *Downloader) extractTracks(ctx context.Context, videoURL string, height 
 	}
 	tracks, err = d.resolveTracksOnce(ctx, videoURL, height, "")
 	return tracks, false, err
+}
+
+// shortOfHD reports whether a ladder stops below 720p when 720p was allowed.
+func shortOfHD(tracks domain.MediaTracks, ceiling int32) bool {
+	return ceiling >= 720 && tracks.Best().Height < 720
 }
 
 func (d *Downloader) fastFailed(f *fastPath) {
