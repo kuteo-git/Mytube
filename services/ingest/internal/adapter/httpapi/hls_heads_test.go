@@ -341,10 +341,10 @@ func TestAProbeIsKeptWhenItServedAndAskedAgainWhenItDidNot(t *testing.T) {
 		return trackHead{bytes: []byte("head")}, nil
 	}}
 	for range 3 {
-		if _, err := s.wait(context.Background(), "good"); err != nil {
+		if err := s.served(context.Background(), "good"); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := s.wait(context.Background(), "bad"); err == nil {
+		if err := s.served(context.Background(), "bad"); err == nil {
 			t.Fatal("a refused probe passed")
 		}
 	}
@@ -355,7 +355,7 @@ func TestAProbeIsKeptWhenItServedAndAskedAgainWhenItDidNot(t *testing.T) {
 	}
 }
 
-func TestReadHeadAcceptsOnlyARange(t *testing.T) {
+func TestAProbeAcceptsOnlyARange(t *testing.T) {
 	for _, tc := range []struct {
 		status int
 		ok     bool
@@ -372,17 +372,64 @@ func TestReadHeadAcceptsOnlyARange(t *testing.T) {
 			w.WriteHeader(tc.status)
 			_, _ = w.Write([]byte("head"))
 		}))
-		head, err := readHead(context.Background(), srv.URL)
-		srv.Close()
+		var s headStore
+		err := s.served(context.Background(), srv.URL)
 		if (err == nil) != tc.ok {
 			t.Fatalf("status %d: err = %v", tc.status, err)
 		}
-		if tc.ok && (string(head.bytes) != "head" || head.size != 9000) {
-			t.Fatalf("head = %+v", head)
+		head, ok := s.within(context.Background(), srv.URL, 0, 3)
+		if ok != tc.ok || (ok && (string(head.bytes) != "head" || head.size != 9000)) {
+			t.Fatalf("status %d: within = %+v %v", tc.status, head, ok)
 		}
+		srv.Close()
 	}
 }
 
+// The index is a few kilobytes into the megabyte. A playlist that waited for
+// the whole megabyte waited up to two seconds on a slow host for nothing.
+func TestAPlaylistGoesOutOnceTheIndexHasArrived(t *testing.T) {
+	video := syntheticTrack([]uint32{1000, 2000, 3000})
+	padded := append(append([]byte{}, video...), make([]byte, 600*1024)...)
+	release := make(chan struct{})
+	slow := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Range", fmt.Sprintf("bytes 0-%d/%d", hlsProbeBytes-1, 5_000_000))
+		w.WriteHeader(http.StatusPartialContent)
+		_, _ = w.Write(padded[:len(video)])
+		w.(http.Flusher).Flush()
+		<-release
+		_, _ = w.Write(padded[len(video):])
+	}))
+	t.Cleanup(slow.Close)
+	t.Cleanup(func() { close(release) })
+	u := newUpstream(t, map[string][]byte{"/a1": syntheticTrack([]uint32{500})})
+	r := &twoPaths{first: domain.MediaTracks{
+		Videos: []domain.MediaTrack{{URL: slow.URL, Codec: "avc1.4d401f", Width: 1280, Height: 720}},
+		Audio:  domain.MediaTrack{URL: u.url("/a1"), Codec: "mp4a.40.2"},
+	}}
+	h := NewHandler(r, fixedSource{url: "https://youtu.be/abc"}, nil, 720, discardLogger())
+
+	done := make(chan *httptest.ResponseRecorder, 1)
+	go func() { done <- serve(t, h, "/hls/abc/video-720.m3u8", "") }()
+	select {
+	case rec := <-done:
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "#EXT-X-MAP") {
+			t.Fatalf("playlist = %d:\n%s", rec.Code, rec.Body.String())
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("the playlist waited for the whole megabyte")
+	}
+	// A range inside what has arrived is answered while the rest is on its way.
+	seg := make(chan *httptest.ResponseRecorder, 1)
+	go func() { seg <- serve(t, h, "/hls/abc/video-720", "bytes=0-99") }()
+	select {
+	case rec := <-seg:
+		if rec.Code != http.StatusPartialContent || !bytes.Equal(rec.Body.Bytes(), video[:100]) {
+			t.Fatalf("segment = %d", rec.Code)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("a range already read waited for the rest")
+	}
+}
 func TestTracksExpireBeforeTheirURLsDo(t *testing.T) {
 	now := time.Unix(1_800_000_000, 0)
 	at := func(d time.Duration) string {

@@ -392,7 +392,7 @@ func (h *Handler) writeMediaPlaylist(
 		http.Error(w, "unknown track", http.StatusNotFound)
 		return
 	}
-	head, err := h.heads.wait(ctx, track.URL)
+	err := h.heads.served(ctx, track.URL)
 	if err != nil && ctx.Err() == nil {
 		// The probe is the verification FindTracks left out. A URL that
 		// failed it is not handed to the player: the video is resolved again,
@@ -414,7 +414,7 @@ func (h *Handler) writeMediaPlaylist(
 			http.Error(w, "unknown track", http.StatusNotFound)
 			return
 		}
-		head, err = h.heads.wait(ctx, track.URL)
+		err = h.heads.served(ctx, track.URL)
 	}
 	if err != nil {
 		if ctx.Err() == nil {
@@ -423,10 +423,12 @@ func (h *Handler) writeMediaPlaylist(
 		}
 		return
 	}
-	indexed, err := domain.IndexTrack(head.bytes)
+	indexed, err := h.heads.index(ctx, track.URL)
 	if err != nil {
-		h.logger.Warn("index hls track", "video", videoID, "kind", kind, "error", err)
-		http.Error(w, "cannot read media", http.StatusBadGateway)
+		if ctx.Err() == nil {
+			h.logger.Warn("index hls track", "video", videoID, "kind", kind, "error", err)
+			http.Error(w, "cannot read media", http.StatusBadGateway)
+		}
 		return
 	}
 	// Relative, so the playlist points back through whatever path it was served
@@ -509,7 +511,7 @@ func (h *Handler) proxyTrackBytes(
 		return
 	}
 
-	if head, ok := h.heads.ready(track.URL); ok && head.covers(start, end) {
+	if head, ok := h.heads.within(r.Context(), track.URL, start, end); ok {
 		serveFromHead(w, head, start, end)
 		return
 	}

@@ -61,7 +61,7 @@ func (h *Handler) handleAudio(w http.ResponseWriter, r *http.Request) {
 	}
 	// The tracks are found unverified (FindTracks); a speaker is handed the
 	// audio URL only once its probe has served, as it was before.
-	if _, err := h.heads.wait(ctx, tracks.Audio.URL); err != nil {
+	if err := h.heads.served(ctx, tracks.Audio.URL); err != nil {
 		if ctx.Err() != nil {
 			return
 		}
