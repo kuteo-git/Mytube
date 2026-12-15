@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"sync"
@@ -34,19 +35,12 @@ import (
 // which stand in for a muxer — do not have to grow a method they have nothing
 // to do with. The same shape as the Stderr() assertion in remux.go.
 type TrackResolver interface {
+	// ResolveTracks answers with tracks whose every URL has served a byte.
 	ResolveTracks(ctx context.Context, videoURL string, height int32) (domain.MediaTracks, error)
+	// FindTracks answers sooner, with none of them tried: the caller probes
+	// what it uses (hls_heads.go) and goes back to ResolveTracks on a refusal.
+	FindTracks(ctx context.Context, videoURL string, height int32) (domain.MediaTracks, error)
 }
-
-// How much of a track's front to read before giving up on finding its index.
-//
-// Measured on this library: `ftyp`+`moov` ends at 740 bytes and the segment
-// index at 1408, for a 9.8 MB video track. 64 KiB is generous by a factor of
-// forty, and it is one bounded request — the only kind googlevideo answers.
-const hlsHeadBytes = 64 * 1024
-
-// The wider second attempt, for a file whose header is unusually large. Still
-// bounded, and still one request.
-const hlsHeadBytesWide = 512 * 1024
 
 // The top of the HLS ladder.
 //
@@ -114,12 +108,63 @@ func parseMaxHeight(raw string) int32 {
 	return int32(n)
 }
 
-// How long a resolved pair of track URLs is reused.
+// How long a resolved pair of track URLs is reused when they do not say.
 //
 // The same reasoning and the same window as the muxer's cache: the playlist is
 // fetched once and then every segment of the video is fetched against those
 // URLs, so resolving per request would mean a yt-dlp process per segment.
 const hlsTrackTTL = 90 * time.Minute
+
+// How long before its URLs expire an entry is dropped, and the bounds on what
+// an `expire` parameter is believed for.
+//
+// YouTube signs each URL with its own expiry, measured at six hours from the
+// resolve on 2026-12-15. Ninety minutes threw away four and a half hours of
+// good URLs, and every video reopened after that paid for yt-dlp again. The
+// margin leaves a video opened just before the drop time to play on; a segment
+// asked for after the real expiry is refused, and a refusal resolves again
+// (proxyTrackBytes), which is the same path a refusal for any other reason
+// takes.
+const (
+	hlsExpiryMargin = 30 * time.Minute
+	hlsMinTTL       = 5 * time.Minute
+	hlsMaxTTL       = 6 * time.Hour
+)
+
+// tracksExpireAt is when a resolve's URLs stop being worth reusing: the
+// earliest `expire` among them less the margin, or hlsTrackTTL from now when
+// none carries one.
+func tracksExpireAt(tracks domain.MediaTracks, now time.Time) time.Time {
+	var earliest time.Time
+	consider := func(raw string) {
+		u, err := url.Parse(raw)
+		if err != nil {
+			return
+		}
+		sec, err := strconv.ParseInt(u.Query().Get("expire"), 10, 64)
+		if err != nil || sec <= 0 {
+			return
+		}
+		if at := time.Unix(sec, 0); earliest.IsZero() || at.Before(earliest) {
+			earliest = at
+		}
+	}
+	consider(tracks.Audio.URL)
+	for _, v := range tracks.Videos {
+		consider(v.URL)
+	}
+	if earliest.IsZero() {
+		return now.Add(hlsTrackTTL)
+	}
+	at := earliest.Add(-hlsExpiryMargin)
+	if lo := now.Add(hlsMinTTL); at.Before(lo) {
+		return lo
+	}
+	if hi := now.Add(hlsMaxTTL); at.After(hi) {
+		return hi
+	}
+	return at
+}
 
 type hlsEntry struct {
 	tracks    domain.MediaTracks
@@ -150,7 +195,7 @@ func (c *hlsCache) put(key string, tracks domain.MediaTracks) {
 	if c.entries == nil {
 		c.entries = map[string]hlsEntry{}
 	}
-	c.entries[key] = hlsEntry{tracks: tracks, expiresAt: time.Now().Add(hlsTrackTTL)}
+	c.entries[key] = hlsEntry{tracks: tracks, expiresAt: tracksExpireAt(tracks, time.Now())}
 	// Bounded rather than swept on a timer, as elsewhere here: a household
 	// watches a handful of videos at a time, and a map that only grows while the
 	// process lives is a leak however slow.
@@ -204,10 +249,11 @@ func (h *Handler) resolveOnce(
 		runCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), resolveTimeout)
 		defer cancel()
 
-		tracks, err := resolver.ResolveTracks(runCtx, sourceURL, hlsMaxHeight)
+		tracks, err := resolver.FindTracks(runCtx, sourceURL, hlsMaxHeight)
 		if err != nil {
 			return domain.MediaTracks{}, err
 		}
+		h.probeAll(tracks)
 
 		// What the ladder came out as, said once per resolve.
 		//
@@ -279,7 +325,7 @@ func (h *Handler) handleHLS(w http.ResponseWriter, r *http.Request) {
 	case name == "master.m3u8":
 		h.writeMasterPlaylist(w, videoID, tracks, parseMaxHeight(r.URL.Query().Get("max")))
 	case strings.HasSuffix(name, ".m3u8"):
-		h.writeMediaPlaylist(w, r, videoID, key, tracks, strings.TrimSuffix(name, ".m3u8"))
+		h.writeMediaPlaylist(w, r, videoID, key, tracks, strings.TrimSuffix(name, ".m3u8"), resolver, sourceURL)
 	default:
 		h.proxyTrackBytes(w, r, videoID, key, tracks, name, resolver, sourceURL)
 	}
@@ -331,18 +377,44 @@ func (h *Handler) writeMasterPlaylist(
 
 func (h *Handler) writeMediaPlaylist(
 	w http.ResponseWriter, r *http.Request, videoID, key string, tracks domain.MediaTracks, kind string,
+	resolver TrackResolver, sourceURL string,
 ) {
+	ctx := r.Context()
 	track, ok := trackOf(tracks, kind)
 	if !ok {
 		http.Error(w, "unknown track", http.StatusNotFound)
 		return
 	}
-
-	indexed, err := h.indexTrack(r.Context(), track.URL)
+	head, err := h.heads.wait(ctx, track.URL)
+	if err != nil && ctx.Err() == nil {
+		// The probe is the verification FindTracks left out. A URL that
+		// failed it is not handed to the player: the video is resolved again,
+		// verified, and this playlist written from the new URL.
+		h.logger.Warn("hls track refused, resolving again",
+			"video", videoID, "kind", kind, "error", err)
+		fresh, resolveErr := h.resolveAgain(ctx, videoID, key, resolver, sourceURL, track.URL)
+		if resolveErr != nil {
+			if ctx.Err() == nil {
+				h.logger.Warn("resolve hls tracks again", "video", videoID, "error", resolveErr)
+				http.Error(w, "cannot read media", http.StatusBadGateway)
+			}
+			return
+		}
+		if track, ok = trackOf(fresh, kind); !ok {
+			http.Error(w, "unknown track", http.StatusNotFound)
+			return
+		}
+		head, err = h.heads.wait(ctx, track.URL)
+	}
 	if err != nil {
-		// The URLs may simply have died in the cache, which is the one thing a
-		// second resolve fixes and nothing else does.
-		h.hls.forget(key)
+		if ctx.Err() == nil {
+			h.logger.Warn("read hls track", "video", videoID, "kind", kind, "error", err)
+			http.Error(w, "cannot read media", http.StatusBadGateway)
+		}
+		return
+	}
+	indexed, err := domain.IndexTrack(head.bytes)
+	if err != nil {
 		h.logger.Warn("index hls track", "video", videoID, "kind", kind, "error", err)
 		http.Error(w, "cannot read media", http.StatusBadGateway)
 		return
@@ -352,23 +424,54 @@ func (h *Handler) writeMediaPlaylist(
 	writePlaylist(w, domain.MediaPlaylist(indexed, kind))
 }
 
-// indexTrack fetches the front of a track and reads its segment index, asking
-// for more only when the first, small request did not reach it.
-func (h *Handler) indexTrack(ctx context.Context, url string) (domain.Track, error) {
-	for _, size := range []int64{hlsHeadBytes, hlsHeadBytesWide} {
-		head, err := fetchRange(ctx, url, 0, size-1)
+// probeAll starts reading the head of every track at once, so that each media
+// playlist finds its own already on the way.
+func (h *Handler) probeAll(tracks domain.MediaTracks) {
+	h.heads.start(tracks.Audio.URL)
+	for _, v := range tracks.Videos {
+		h.heads.start(v.URL)
+	}
+}
+
+// resolveAgain replaces a resolve one of whose URLs failed its probe, with one
+// whose every URL has served. Requests that arrive together share one run, and
+// a request that arrives after another has already replaced the URL it holds
+// takes the replacement rather than resolving a third time.
+func (h *Handler) resolveAgain(
+	ctx context.Context, videoID, key string, resolver TrackResolver, sourceURL, refusedURL string,
+) (domain.MediaTracks, error) {
+	shared, err, _ := h.resolving.Do(key+"|again", func() (any, error) {
+		if current, ok := h.hls.get(key); ok && !holdsURL(current, refusedURL) {
+			return current, nil
+		}
+		runCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), resolveTimeout)
+		defer cancel()
+		h.hls.forget(key)
+		fresh, err := resolver.ResolveTracks(runCtx, sourceURL, hlsMaxHeight)
 		if err != nil {
-			return domain.Track{}, err
+			return domain.MediaTracks{}, err
 		}
-		indexed, err := domain.IndexTrack(head)
-		if err == nil {
-			return indexed, nil
-		}
-		if err != domain.ErrNoSegmentIndex {
-			return domain.Track{}, err
+		h.logger.Info("hls tracks resolved again", "video", videoID)
+		h.hls.put(key, fresh)
+		h.probeAll(fresh)
+		return fresh, nil
+	})
+	if err != nil {
+		return domain.MediaTracks{}, err
+	}
+	return shared.(domain.MediaTracks), nil
+}
+
+func holdsURL(tracks domain.MediaTracks, u string) bool {
+	if tracks.Audio.URL == u {
+		return true
+	}
+	for _, v := range tracks.Videos {
+		if v.URL == u {
+			return true
 		}
 	}
-	return domain.Track{}, fmt.Errorf("no segment index in the first %d bytes", hlsHeadBytesWide)
+	return false
 }
 
 // proxyTrackBytes serves the byte range the player asked for.
@@ -393,10 +496,15 @@ func (h *Handler) proxyTrackBytes(
 		return
 	}
 
+	if head, ok := h.heads.ready(track.URL); ok && head.covers(start, end) {
+		serveFromHead(w, head, start, end)
+		return
+	}
 	body, status, header, err := openRange(r.Context(), track.URL, start, end)
 
-	// A refused segment is almost always a signed URL that has expired, and the
-	// cache holds it for ninety minutes.
+	// A refused segment is almost always a signed URL that has expired: the
+	// cache holds it until shortly before its `expire` (tracksExpireAt), and a
+	// sitting can outlast that.
 	//
 	// Only the playlist path used to drop the entry, and a playlist is fetched
 	// once at the start — so a URL that died halfway through a video broke every
@@ -453,6 +561,22 @@ func (h *Handler) proxyTrackBytes(
 // One client for both, with redirects followed: googlevideo hands a reader to
 // the CDN host that actually holds the bytes, and refusing to follow that is
 // how a working URL gets mistaken for a dead one (see ytdlp/verify.go).
+// serveFromHead answers a range the probe already read, as upstream would have.
+func serveFromHead(w http.ResponseWriter, head trackHead, start, end int64) {
+	if head.contentType != "" {
+		w.Header().Set("Content-Type", head.contentType)
+	}
+	size := "*"
+	if head.size > 0 {
+		size = strconv.FormatInt(head.size, 10)
+	}
+	w.Header().Set("Content-Length", strconv.FormatInt(end-start+1, 10))
+	w.Header().Set("Content-Range", fmt.Sprintf("bytes %d-%d/%s", start, end, size))
+	w.Header().Set("Accept-Ranges", "bytes")
+	w.WriteHeader(http.StatusPartialContent)
+	_, _ = w.Write(head.bytes[start : end+1])
+}
+
 var hlsClient = &http.Client{Timeout: 60 * time.Second}
 
 func openRange(ctx context.Context, url string, start, end int64) (io.ReadCloser, int, http.Header, error) {

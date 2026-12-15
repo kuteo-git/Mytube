@@ -59,6 +59,21 @@ func (h *Handler) handleAudio(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	// The tracks are found unverified (FindTracks); a speaker is handed the
+	// audio URL only once its probe has served, as it was before.
+	if _, err := h.heads.wait(ctx, tracks.Audio.URL); err != nil {
+		if ctx.Err() != nil {
+			return
+		}
+		h.logger.Warn("audio track refused, resolving again", "video", videoID, "error", err)
+		if tracks, err = h.resolveAgain(ctx, videoID, key, resolver, sourceURL, tracks.Audio.URL); err != nil {
+			if ctx.Err() == nil {
+				h.logger.Warn("resolve audio track again", "video", videoID, "error", err)
+				http.Error(w, "cannot resolve media", http.StatusBadGateway)
+			}
+			return
+		}
+	}
 	track := &audioTrack{h: h, videoID: videoID, key: key, resolver: resolver, sourceURL: sourceURL, url: tracks.Audio.URL}
 
 	firstEnd := start + audioChunkBytes - 1

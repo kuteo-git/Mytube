@@ -56,6 +56,8 @@ type Handler struct {
 	// together — measured, three yt-dlp runs against YouTube for one video,
 	// 3.0s, 3.0s and 3.5s. The two that lose now wait on the one that wins.
 	resolving singleflight.Group
+	// The first megabyte of every track lately resolved (hls_heads.go).
+	heads headStore
 }
 
 // liveHeight is the rendition muxed on the fly, which is deliberately not the
