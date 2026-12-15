@@ -28,6 +28,12 @@ vi.mock('@/features/catalog/application/queries', () => ({
   }),
 }))
 
+let filmsOffered = false
+
+vi.mock('@/features/films/application/queries', () => ({
+  useFilmsOffered: () => filmsOffered,
+}))
+
 vi.mock('@/features/identity/application/use-profile', () => ({
   useProfiles: () => ({ data: [{ id: 'p1', name: 'Teo' }] }),
   useCurrentProfile: () => ({ id: 'p1' }),
@@ -52,6 +58,7 @@ const channelLinks = () =>
 
 beforeEach(() => {
   localStorage.clear()
+  filmsOffered = false
   subscriptions = [
     channel('c1', 'Small', 1_500),
     channel('c2', 'Trúc Nhân', 2_300_000),
@@ -150,6 +157,39 @@ describe('Sidebar links', () => {
       '/history',
       '/charts',
       '/settings',
+      '/account',
+      '/watch-later',
+      '/playlists',
+    ])
+  })
+})
+
+describe('Sidebar films', () => {
+  const hrefs = () => screen.getAllByRole('link').map((a) => a.getAttribute('href'))
+
+  it('draws no Films group while the server has no Plex answering', () => {
+    renderSidebar()
+    expect(screen.queryByRole('heading', { name: 'Films' })).not.toBeInTheDocument()
+    expect(hrefs().filter((h) => h?.startsWith('/films'))).toEqual([])
+  })
+
+  it('draws Films, Movies and TV shows under their heading once Plex answers', () => {
+    filmsOffered = true
+    renderSidebar()
+    expect(screen.getByRole('heading', { name: 'Films' })).toBeInTheDocument()
+    expect(hrefs().filter((h) => h?.startsWith('/films'))).toEqual(['/films', '/films/movies', '/films/shows'])
+  })
+
+  it('puts only Films on the mini rail, after the main items', () => {
+    filmsOffered = true
+    renderSidebar(true)
+    expect(hrefs()).toEqual([
+      '/',
+      '/saved',
+      '/history',
+      '/charts',
+      '/settings',
+      '/films',
       '/account',
       '/watch-later',
       '/playlists',

@@ -1,7 +1,7 @@
 # Films on the web — plan (2026-12-15)
 
 Status: requirements settled with the household. Unit 0 done
-(2026-12-15): **A, Plex's transcoder**, wins. Next is Unit 1.
+(2026-12-15): **A, Plex's transcoder**, wins. Unit 1 done (2026-12-16). Next is Unit 2.
 
 ## Goal
 

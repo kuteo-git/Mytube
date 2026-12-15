@@ -63,6 +63,18 @@ export const vi: Dictionary = {
     topics: 'Chủ đề',
     profile: 'Hồ sơ',
     charts: 'Bảng xếp hạng',
+    films: 'Phim',
+    movies: 'Phim ảnh',
+    shows: 'Chương trình TV',
+  },
+
+  films: {
+    continue: 'Tiếp tục xem',
+    noLibrary: 'Chưa có thư viện phim',
+    noLibraryDetail: 'Máy chủ chưa kết nối Plex để lấy phim.',
+    empty: 'Thư viện trống',
+    emptyDetail: 'Phim thêm vào Plex sẽ hiện ở đây.',
+    failed: 'Không tải được danh sách phim.',
   },
 
   charts: {

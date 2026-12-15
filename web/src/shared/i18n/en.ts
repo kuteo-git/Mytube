@@ -52,6 +52,18 @@ export const en = {
     topics: 'Topics',
     profile: 'Profile',
     charts: 'Charts',
+    films: 'Films',
+    movies: 'Movies',
+    shows: 'TV shows',
+  },
+
+  films: {
+    continue: 'Continue watching',
+    noLibrary: 'No film library',
+    noLibraryDetail: 'The server has no Plex to read films from.',
+    empty: 'The library is empty',
+    emptyDetail: 'Films added to Plex appear here.',
+    failed: 'Could not load the films.',
   },
 
   charts: {
