@@ -178,9 +178,13 @@ fi
 # Vite is checked here as well as by strictPort, because by the time Vite runs
 # the four services have already started and stopping them again is worse than
 # not starting.
+#
+# Listeners only: a client's socket on the port is not a server. The Android
+# emulator's netsimd kept a closed connection to :8180 after a restart, and the
+# login agent refused to start the stack every ten seconds (2026-12-15).
 busy=""
 for port in 8180 8181 8182 8183 8184 8186 5173; do
-  if pid=$(lsof -ti:"$port" 2>/dev/null | head -1); then
+  if pid=$(lsof -ti:"$port" -sTCP:LISTEN 2>/dev/null | head -1); then
     busy+=$'\n'"  :$port held by pid $pid ($(ps -o comm= -p "$pid" 2>/dev/null | xargs basename 2>/dev/null))"
   fi
 done
@@ -294,12 +298,12 @@ transcript_is_ours() {
     | grep -q "local-mytube-transcript"
 }
 
-if lsof -ti:"$TRANSCRIPT_PORT" >/dev/null 2>&1; then
+if lsof -ti:"$TRANSCRIPT_PORT" -sTCP:LISTEN >/dev/null 2>&1; then
   if transcript_is_ours; then
     echo "captions helper already running on :$TRANSCRIPT_PORT, leaving it alone"
   else
     echo "PORT :$TRANSCRIPT_PORT IS HELD BY SOMETHING ELSE — captions will not work." >&2
-    echo "  what is there: $(lsof -ti:"$TRANSCRIPT_PORT" | head -1 | xargs -I{} ps -o command= -p {} 2>/dev/null)" >&2
+    echo "  what is there: $(lsof -ti:"$TRANSCRIPT_PORT" -sTCP:LISTEN | head -1 | xargs -I{} ps -o command= -p {} 2>/dev/null)" >&2
     echo "  set TRANSCRIPT_PORT to a free port and restart." >&2
   fi
 elif [ -x "$TRANSCRIPT_VENV/bin/python" ]; then
@@ -322,12 +326,12 @@ CASTBRIDGE_VENV="${CASTBRIDGE_VENV:-$(pwd)/.venv-castbridge}"
 castbridge_is_ours() {
   curl -sf --max-time 2 "http://127.0.0.1:8187/health" 2>/dev/null | grep -q "local-mytube-castbridge"
 }
-if lsof -ti:8187 >/dev/null 2>&1; then
+if lsof -ti:8187 -sTCP:LISTEN >/dev/null 2>&1; then
   if castbridge_is_ours; then
     echo "castbridge already running on :8187, leaving it alone"
   else
     echo "PORT :8187 IS HELD BY SOMETHING ELSE -- the Nest speakers will not be offered." >&2
-    echo "  what is there: $(lsof -ti:8187 | head -1 | xargs -I{} ps -o command= -p {} 2>/dev/null)" >&2
+    echo "  what is there: $(lsof -ti:8187 -sTCP:LISTEN | head -1 | xargs -I{} ps -o command= -p {} 2>/dev/null)" >&2
   fi
 elif [ -x "$CASTBRIDGE_VENV/bin/python" ]; then
   echo "starting castbridge (port 8187)..."
@@ -369,13 +373,13 @@ if launchctl print "gui/$(id -u)/$TTS_AGENT" >/dev/null 2>&1; then
   TTS_SERVER=""
 else
   for _ in 1 2 3 4 5 6 7 8 9 10; do
-    lsof -ti:8002 >/dev/null 2>&1 && break
+    lsof -ti:8002 -sTCP:LISTEN >/dev/null 2>&1 && break
     sleep 1
   done
 fi
 if [ -z "$TTS_SERVER" ]; then
   :
-elif lsof -ti:8002 >/dev/null 2>&1; then
+elif lsof -ti:8002 -sTCP:LISTEN >/dev/null 2>&1; then
   echo "speech already running on :8002, leaving it alone"
 elif [ -f "$TTS_SERVER" ]; then
   echo "starting speech server (port 8002) with $TTS_PYTHON..."
@@ -394,7 +398,7 @@ echo
 for entry in "8181:catalog" "8182:recsys" "8183:ingest" "8180:gateway" "8184:logview" "8186:cast" "8187:castbridge" "8005:translate" "8002:speech" "$TRANSCRIPT_PORT:transcript"; do
   port="${entry%%:*}"
   name="${entry##*:}"
-  if lsof -ti:"$port" >/dev/null 2>&1; then
+  if lsof -ti:"$port" -sTCP:LISTEN >/dev/null 2>&1; then
     printf '  %-10s :%s  up\n' "$name" "$port"
   else
     printf '  %-10s :%s  DOWN — see %s/%s.log\n' "$name" "$port" "$LOG_DIR" "$name"

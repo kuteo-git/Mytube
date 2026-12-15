@@ -18,7 +18,7 @@ stopped=0
 for entry in "5173:web" "8180:gateway" "8183:ingest" "8182:recsys" "8181:catalog" "8184:logview" "8005:translate" "8185:transcript" "8186:cast" "8187:castbridge"; do
   port="${entry%%:*}"
   name="${entry##*:}"
-  pids=$(lsof -ti:"$port" 2>/dev/null || true)
+  pids=$(lsof -ti:"$port" -sTCP:LISTEN 2>/dev/null || true)
   if [ -z "$pids" ]; then
     printf '  %-10s :%s  already stopped\n' "$name" "$port"
     continue
@@ -33,7 +33,7 @@ done
 sleep 1
 for entry in "5173:web" "8180:gateway" "8183:ingest" "8182:recsys" "8181:catalog" "8184:logview" "8005:translate" "8185:transcript" "8186:cast" "8187:castbridge"; do
   port="${entry%%:*}"
-  pids=$(lsof -ti:"$port" 2>/dev/null || true)
+  pids=$(lsof -ti:"$port" -sTCP:LISTEN 2>/dev/null || true)
   [ -n "$pids" ] && kill -9 $pids 2>/dev/null || true
 done
 
