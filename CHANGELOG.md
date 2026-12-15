@@ -39,6 +39,22 @@ web.
   opened: the master playlist in 0.49–0.58 s (2.52–4.49 s before), the
   whole open sequence a median 2.24 s (4.95 s before).
 
+**Films on the web, Unit 0: Plex makes the browser's HLS.** Measured with a
+throwaway proxy; the numbers are in `docs/films-web-plan.md`.
+
+- Declared as iOS, Plex copies the 4K HEVC Dolby Vision film into HLS and
+  converts its EAC3 to AAC. First frame 1.16 s in Chrome and 0.51 s in
+  Safari, through hls.js; a seek to 01:30:00 0.46 s and 0.72 s. Safari's
+  own HLS refuses HEVC in MPEG-TS, so a film plays through hls.js there too.
+- With HEVC withheld, Plex converts that film to 1080p H.264 at 5.3–6.5×
+  real time, without tone-mapping. Chrome on the Mac reads the HDR tags and
+  shows the same colours.
+- DTS-HD MA and AC3 films play with sound in Chrome (video copied, audio
+  converted).
+- A Plex session nobody reads is not throttled: one copied 25% of a 23 GB
+  film onto the internal disk in seconds. A film's player stops its session
+  on an error and on close.
+
 ## 0.1.30 — 2026-12-15
 
 **Narration reads slower when it has time, rather than falling silent.**
