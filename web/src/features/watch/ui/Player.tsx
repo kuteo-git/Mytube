@@ -103,8 +103,8 @@ import { centreCues } from '@/features/watch/application/cue-placement'
 import { useSwipeToMinimise } from '@/features/watch/application/use-swipe-to-minimise'
 import { levelsFor } from '@/features/watch/application/narration-levels'
 import { BAR_THUMB_WIDTH } from '@/features/watch/application/player-geometry'
+import { VOICE_SAMPLE_EVENT } from '@/features/settings/application/voice-sample'
 import {
-  deleteNarrationClips,
   deleteNarrationVtt,
   setCachePartition,
 } from '@/features/watch/infrastructure/narration-cache'
@@ -906,27 +906,28 @@ export function Player({
     }
   }, [])
 
-  // A change of voice invalidates every clip already made.
-  //
-  // The voice is part of each clip's key at both tiers, so nothing can be
-  // misread as the new voice — but with a whole video prepared in advance, the
-  // old recordings are a couple of hundred megabytes of a reading nobody will
-  // hear again. So they go, and the sweep starts over.
+  // A change of voice reads on in the new one. Its clips are kept: the voice
+  // is in each clip's key, another device may be reading this video in it, and
+  // the gateway sweeps clips nobody has used for a month.
   //
   // The first run is skipped on purpose: mounting the player is not a change of
-  // voice, and clearing here would delete the clips of the video just opened
-  // and re-synthesise the lot.
+  // voice.
   const lastVoiceRef = useRef<string | null>(null)
   useEffect(() => {
     setNarrationVoice(audioPrefs.voice)
     const previous = lastVoiceRef.current
     lastVoiceRef.current = audioPrefs.voice
     if (previous === null || previous === audioPrefs.voice) return
-    // Fired from the stored preference rather than from the picker, so this is
-    // the settled choice — scrolling a list of voices writes nothing.
-    void deleteNarrationClips(videoId)
     restartNarrationPregenForVoice()
-  }, [audioPrefs.voice, videoId])
+  }, [audioPrefs.voice])
+
+  // A voice's sample is about to play on the settings page: the video pauses
+  // so the sample is heard.
+  useEffect(() => {
+    const pause = () => front()?.pause()
+    window.addEventListener(VOICE_SAMPLE_EVENT, pause)
+    return () => window.removeEventListener(VOICE_SAMPLE_EVENT, pause)
+  }, [front])
 
   const ducking = narrationSpeaks && narrationAvailable
   const levels = levelsFor({

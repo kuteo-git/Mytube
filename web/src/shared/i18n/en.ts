@@ -393,7 +393,15 @@ export const en = {
     openaiFormat:
       "Anything that speaks OpenAI's audio API: its own /v1, or any service that copies it. The /v1 is optional here; both forms work.",
     modelHint: 'Sent as-is. Services that have no models ignore it.',
-    voiceHint: 'Typed, because providers do not agree on a list. Per device.',
+    voiceHint: "This browser's voice. Until one is chosen, it reads in the server's default.",
+    voiceDefault: 'Default ({{name}})',
+    voiceDefaultUnknown: 'Default',
+    voiceOther: 'Other…',
+    voiceTyped: 'The name your speech service uses',
+    voiceNotListed: 'Not in the list',
+    playSample: 'Play {{name}}',
+    stopSample: 'Stop sample',
+    sampleFailed: 'Could not play the sample',
     tryIt:
       'Open a video and come back here to hear these against it — the player keeps going in the corner.',
     voiceVolume: 'Voice volume',

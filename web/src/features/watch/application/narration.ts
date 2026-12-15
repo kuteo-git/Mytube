@@ -52,11 +52,11 @@ import {
   tooLateToPlay,
 } from './narration-schedule'
 
-/** Whichever voice the viewer picked. The default is what shipped before. */
-let _voice = 'Ngọc Linh'
+/** Whichever voice the viewer picked; empty is the household's default. */
+let _voice = ''
 
 export function setNarrationVoice(voice: string) {
-  if (voice) _voice = voice
+  _voice = voice
 }
 
 /**

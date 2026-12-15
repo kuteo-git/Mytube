@@ -7,8 +7,7 @@ import { MOBILE_BREAKPOINT } from '@/features/watch/application/player-geometry'
 import { SettingsPage } from './SettingsPage'
 
 vi.mock('@/features/settings/application/queries', () => ({
-  // The voice list endpoint is gone: OpenAI publishes none, so the voice is
-  // typed. What the form asks for now is where to synthesise.
+  useVoices: () => ({ data: { default: 'Đức Trí', voices: ['Mai Anh'] } }),
   useTTSConfig: () => ({ data: { baseUrl: '', model: '', voice: '', hasKey: false, keyHint: '' } }),
   useSaveTTSConfig: () => ({ mutate: () => {}, isPending: false, isSuccess: false }),
   useTestTTS: () => ({ mutate: () => {}, isPending: false, data: undefined }),

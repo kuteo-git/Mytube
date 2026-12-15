@@ -50,6 +50,13 @@ export function useSaveTTSConfig() {
   })
 }
 
+export function useVoices() {
+  return useQuery({
+    queryKey: ['tts-voices'],
+    queryFn: () => settingsRepository.getVoices(),
+  })
+}
+
 export function useTranslateConfig() {
   return useQuery({
     queryKey: ['translate-config'],

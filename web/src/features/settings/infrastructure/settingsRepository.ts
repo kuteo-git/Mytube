@@ -163,7 +163,19 @@ export interface TTSTestResult {
   error?: string
 }
 
+/** The household's default TTS voice and the speech service's list (empty when it has none). */
+export interface VoiceList {
+  default: string
+  voices: string[]
+}
+
+export const voiceSampleUrl = (voice: string) => `/api/tts/voices/sample?voice=${encodeURIComponent(voice)}`
+
 export const settingsRepository = {
+  async getVoices(): Promise<VoiceList> {
+    return json<VoiceList>(await apiFetch('/api/tts/voices'))
+  },
+
   async testTTS(input: {
     baseUrl: string
     model: string
