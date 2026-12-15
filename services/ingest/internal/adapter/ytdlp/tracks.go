@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"time"
 
+	"github.com/lrstanley/go-ytdlp"
 	"golang.org/x/sync/errgroup"
 
 	"github.com/lucnguyen/local-youtube/services/ingest/internal/adapter/proxycfg"
@@ -27,13 +29,21 @@ func (d *Downloader) ResolveTracks(ctx context.Context, videoURL string, height 
 		height = 1080
 	}
 
+	// Asked only after a URL was refused (the HLS handler's resolveAgain), so
+	// the answer comes the full way, whose URLs are the ones refusals were
+	// measured against. A refusal of a URL the fast path issued minutes ago
+	// counts against the fast path.
+	f := d.fastPath()
+	if f.takeIssued(videoURL) {
+		d.fastFailed(f)
+	}
 	var lastErr error
-	for range resolveAttempts {
-		tracks, err := d.resolveTracksOnce(ctx, videoURL, height)
+	for attempt := range resolveAttempts {
+		started := time.Now()
+		tracks, _, err := d.extractTracks(ctx, videoURL, height, false)
 		if err != nil {
 			return domain.MediaTracks{}, err
 		}
-		lastErr = nil
 		// Every rendition is verified, not just the best one. A ladder whose
 		// second rung is dead is worse than one rung: the player switches down
 		// when the network dips — exactly when it can least afford a stall —
@@ -58,6 +68,8 @@ func (d *Downloader) ResolveTracks(ctx context.Context, videoURL string, height 
 		// already answered.
 		lastErr = group.Wait()
 		if lastErr == nil {
+			d.log().Info("tracks resolved and verified", "url", videoURL,
+				"attempt", attempt+1, "took", time.Since(started).Round(time.Millisecond))
 			return tracks, nil
 		}
 		if ctx.Err() != nil {
@@ -67,23 +79,145 @@ func (d *Downloader) ResolveTracks(ctx context.Context, videoURL string, height 
 	return domain.MediaTracks{}, fmt.Errorf("resolve tracks %q: every resolved url was refused: %w", videoURL, lastErr)
 }
 
-func (d *Downloader) resolveTracksOnce(ctx context.Context, videoURL string, height int32) (domain.MediaTracks, error) {
-	result, err := run(ctx, newCommand(purposeMedia, proxycfg.Media).
-		SkipDownload().
-		NoPlaylist().
-		DumpJSON().
-		NoWarnings(), videoURL)
-	if err != nil {
-		return domain.MediaTracks{}, fmt.Errorf("resolve tracks %q: %w", videoURL, err)
+// FindTracks is ResolveTracks without the verification: the caller probes the
+// tracks it uses, and goes back to ResolveTracks when one is refused.
+//
+// For the player, which needs only codecs and heights to write its master
+// playlist, and one track's first megabyte to write a media playlist. Waiting
+// for all seven probes before the master playlist was waiting on the slowest
+// googlevideo host of seven (0.24–3.01 s, measured 2026-12-15) for tracks the
+// player had not asked for yet.
+func (d *Downloader) FindTracks(ctx context.Context, videoURL string, height int32) (domain.MediaTracks, error) {
+	if height <= 0 {
+		height = 1080
 	}
-	infos, err := result.GetExtractedInfo()
+	started := time.Now()
+	tracks, viaFast, err := d.extractTracks(ctx, videoURL, height, true)
 	if err != nil {
 		return domain.MediaTracks{}, err
 	}
-	if len(infos) == 0 {
-		return domain.MediaTracks{}, domain.ErrNotFound
+	if viaFast {
+		d.fastPath().markIssued(videoURL)
 	}
+	d.log().Info("tracks found", "url", videoURL, "path", pathName(viaFast),
+		"took", time.Since(started).Round(time.Millisecond))
+	return tracks, nil
+}
 
+// extractTracks asks yt-dlp for the ladder: by the fast path when tryFast and
+// the fast path may run, and in full when it may not or when it failed. A fast
+// failure the full resolve then answered counts against the fast path.
+func (d *Downloader) extractTracks(ctx context.Context, videoURL string, height int32, tryFast bool) (tracks domain.MediaTracks, viaFast bool, err error) {
+	f := d.fastPath()
+	if tryFast {
+		visitor, why, ok := f.prepare(loadConfig(), proxyFor(proxycfg.Media))
+		if ok {
+			tracks, err = d.resolveTracksOnce(ctx, videoURL, height, visitor)
+			if err == nil && (!shortOfHD(tracks, height) || f.agreedShort(videoURL)) {
+				return tracks, true, nil
+			}
+			if err == nil {
+				// A ladder that stops below 720p is what an old upload has,
+				// and also what a client YouTube serves less to would look
+				// like. The full resolve tells them apart.
+				full, fullErr := d.resolveTracksOnce(ctx, videoURL, height, "")
+				if fullErr != nil {
+					return tracks, true, nil
+				}
+				if full.Best().Height <= tracks.Best().Height {
+					f.rememberShort(videoURL)
+					return tracks, true, nil
+				}
+				d.log().Warn("fast resolve was short of the full ladder",
+					"url", videoURL, "fast", tracks.Best().Height, "full", full.Best().Height)
+				d.fastFailed(f)
+				return full, false, nil
+			}
+			if ctx.Err() != nil {
+				return domain.MediaTracks{}, false, ctx.Err()
+			}
+			d.log().Warn("fast resolve failed, resolving in full",
+				"url", videoURL, "error", scrub(err.Error(), visitor))
+			tracks, err = d.resolveTracksOnce(ctx, videoURL, height, "")
+			if err == nil {
+				d.fastFailed(f)
+			}
+			return tracks, false, err
+		}
+		if why != "" {
+			d.log().Debug("fast resolve skipped", "url", videoURL, "why", why)
+		}
+	}
+	tracks, err = d.resolveTracksOnce(ctx, videoURL, height, "")
+	return tracks, false, err
+}
+
+// shortOfHD reports whether a ladder stops below 720p when 720p was allowed.
+func shortOfHD(tracks domain.MediaTracks, ceiling int32) bool {
+	return ceiling >= 720 && tracks.Best().Height < 720
+}
+
+func (d *Downloader) fastFailed(f *fastPath) {
+	if f.failed() {
+		d.log().Warn("fast resolve paused after failures",
+			"failures", fastTripAfter, "within", fastPause, "for", fastPause)
+	}
+}
+
+func pathName(viaFast bool) string {
+	if viaFast {
+		return "fast"
+	}
+	return "full"
+}
+
+// resolveTracksOnce asks yt-dlp once: in full, or by the fast path when a
+// visitor_data is given.
+func (d *Downloader) resolveTracksOnce(ctx context.Context, videoURL string, height int32, visitor string) (domain.MediaTracks, error) {
+	info, err := d.formatsOf(ctx, videoURL, visitor)
+	if err != nil {
+		return domain.MediaTracks{}, err
+	}
+	return tracksFromInfo(info, height)
+}
+
+// formatsOf runs yt-dlp for one video's formats.
+func (d *Downloader) formatsOf(ctx context.Context, videoURL, visitor string) (*ytdlp.ExtractedInfo, error) {
+	// Past the cooldown rather than through it, but never while it holds:
+	// see fastresolve.go.
+	if visitor != "" && botCheck.holds() {
+		return nil, ErrBotCheck
+	}
+	if d.extractInfo != nil {
+		return d.extractInfo(ctx, videoURL, visitor)
+	}
+	cmd := newCommand(purposeMedia, proxycfg.Media).
+		SkipDownload().
+		NoPlaylist().
+		DumpJSON().
+		NoWarnings()
+	var result *ytdlp.Result
+	var err error
+	if visitor == "" {
+		result, err = run(ctx, cmd, videoURL)
+	} else {
+		result, err = cmd.ExtractorArgs(fastExtractorArgs(visitor)).Run(ctx, videoURL)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("resolve tracks %q: %w", videoURL, err)
+	}
+	infos, err := result.GetExtractedInfo()
+	if err != nil {
+		return nil, err
+	}
+	if len(infos) == 0 {
+		return nil, domain.ErrNotFound
+	}
+	return infos[0], nil
+}
+
+// tracksFromInfo picks the ladder and the audio track from yt-dlp's formats.
+func tracksFromInfo(info *ytdlp.ExtractedInfo, height int32) (domain.MediaTracks, error) {
 	// One entry per height, keeping the best bitrate at each. YouTube publishes
 	// several encodings of the same height and a ladder wants one rung apiece.
 	byHeight := map[int]domain.MediaTrack{}
@@ -93,7 +227,7 @@ func (d *Downloader) resolveTracksOnce(ctx context.Context, videoURL string, hei
 	// YouTube calls it the original.
 	var chosenAudio audioCandidate
 	seen := formatTally{}
-	for _, f := range infos[0].Formats {
+	for _, f := range info.Formats {
 		seen.total++
 		if f.URL == "" {
 			seen.noURL++

@@ -59,6 +59,23 @@ func (h *Handler) handleAudio(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	// The tracks are found unverified (FindTracks); a speaker is handed the
+	// audio URL only once its probe has served, as it was before.
+	if err := h.heads.served(ctx, tracks.Audio.URL); err != nil {
+		if ctx.Err() != nil {
+			return
+		}
+		h.logger.Warn("audio track refused, resolving again", "video", videoID, "error", err)
+		if tracks, err = h.resolveAgain(ctx, videoID, key, resolver, sourceURL, tracks.Audio.URL); err != nil {
+			if ctx.Err() == nil {
+				h.logger.Warn("resolve audio track again", "video", videoID, "error", err)
+				if !h.refuse(w, ctx, sourceURL, videoID, err) {
+					http.Error(w, "cannot resolve media", http.StatusBadGateway)
+				}
+			}
+			return
+		}
+	}
 	track := &audioTrack{h: h, videoID: videoID, key: key, resolver: resolver, sourceURL: sourceURL, url: tracks.Audio.URL}
 
 	firstEnd := start + audioChunkBytes - 1
@@ -126,15 +143,13 @@ type audioTrack struct {
 
 func (a *audioTrack) read(ctx context.Context, start, end int64) ([]byte, int64, error) {
 	piece, total, err := readPiece(ctx, a.url, start, end)
-	if refusedUpstream(err) && !a.retried && a.h.hls.mayResolve(a.key, resolveCooldown) {
+	if refusedUpstream(err) && !a.retried && (a.h.hls.replaced(a.key, a.url) || a.h.hls.mayResolve(a.key, resolveCooldown)) {
 		a.retried = true
 		a.h.logger.Warn("audio track refused, resolving again", "video", a.videoID, "error", err)
-		a.h.hls.forget(a.key)
-		fresh, resolveErr := a.resolver.ResolveTracks(ctx, a.sourceURL, hlsMaxHeight)
+		fresh, resolveErr := a.h.resolveAgain(ctx, a.videoID, a.key, a.resolver, a.sourceURL, a.url)
 		if resolveErr != nil {
 			return nil, 0, resolveErr
 		}
-		a.h.hls.put(a.key, fresh)
 		a.url = fresh.Audio.URL
 		piece, total, err = readPiece(ctx, a.url, start, end)
 	}

@@ -30,6 +30,10 @@ func (r *countingResolver) ResolveTracks(
 	}, nil
 }
 
+func (r *countingResolver) FindTracks(ctx context.Context, url string, height int32) (domain.MediaTracks, error) {
+	return r.ResolveTracks(ctx, url, height)
+}
+
 // The measured defect: opening a video asks for the master playlist and both
 // media playlists at once, all three miss the cache together, and each went
 // upstream on its own — 3.01s, 3.05s and 3.50s, three yt-dlp processes and

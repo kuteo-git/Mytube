@@ -1,6 +1,43 @@
 # Changelog
 
-## Unreleased
+## 0.1.31 — 2026-12-16
+
+**A YouTube video starts sooner: one request to YouTube instead of three,
+and no second trip for bytes already read.** Asked by the household: three
+to six seconds from a press to the picture, on the phone, the TV and the
+web.
+
+- The ladder is resolved by one request for the visionOS client's player
+  response (`player_skip=webpage,configs,js,initial_data`, `skip=hls`,
+  with a `visitor_data` read from YouTube's home page in the background
+  and kept three hours). Measured on 2026-12-15: 0.44–1.28 s against 1.58–2.95 s for
+  yt-dlp's own path, the same heights, codecs and audio languages.
+- Three ways back to the old path. A fast resolve that fails is followed in
+  the same request by the full one. Five such failures within an hour
+  pause the fast path for an hour. `data/ytdlp-fast.json` with
+  `{"enabled": false}` switches it off, read on every resolve.
+- The master playlist goes out as soon as yt-dlp answers. Every track's
+  first megabyte is still read before the player is given it, but each
+  media playlist waits only for its own track's, not the slowest of
+  seven (0.24–3.01 s, measured). A track that fails it is resolved again,
+  verified, as before; the refused entry is kept until its replacement is
+  in, so nothing resolves twice meanwhile; that resolve takes the full
+  path. A rung gone from the new ladder has its playlist written from the
+  nearest one, under that one's name. Only the rungs a master playlist
+  offers are read (1080p and below when it names no ceiling), and the
+  speakers' `/audio` reads only the audio. A playlist waits for 206 and
+  the segment index, not the whole megabyte, and a range waits on the
+  probe only while bytes keep arriving.
+- That megabyte is kept ten minutes. The media playlist is written from it
+  and a segment inside it is answered from memory, where each was another
+  round trip to googlevideo.
+- A fast ladder that stops below 720p is checked once against the full
+  one, and the answer kept a day.
+- Resolved URLs are reused until half an hour before they expire (six
+  hours, measured), not for ninety minutes.
+- Measured through the gateway on 2026-12-16, five videos nobody had
+  opened: the master playlist in 0.49–0.58 s (2.52–4.49 s before), the
+  whole open sequence a median 2.24 s (4.95 s before).
 
 ## 0.1.30 — 2026-12-15
 

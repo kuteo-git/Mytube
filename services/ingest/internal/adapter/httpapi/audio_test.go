@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -62,7 +63,15 @@ func audioRig(t *testing.T, size, refuse int) (*Handler, *rangeRecorder, *hlsRem
 		Videos: []domain.MediaTrack{{URL: srv.URL + "/video", Codec: "avc1.4d401f", Height: 720}},
 		Audio:  domain.MediaTrack{URL: srv.URL + "/audio", Codec: "mp4a.40.2", Bitrate: 128_000},
 	}}
-	return NewHandler(remux, fixedSource{url: "https://youtu.be/abc"}, nil, 720, discardLogger()), rec, remux
+	h := NewHandler(remux, fixedSource{url: "https://youtu.be/abc"}, nil, 720, discardLogger())
+	probesPass(h)
+	return h, rec, remux
+}
+
+// probesPass answers every probe as served without asking upstream, so these
+// tests count only the reader's own requests. The probe has tests of its own.
+func probesPass(h *Handler) {
+	h.heads.read = func(context.Context, string) (trackHead, error) { return trackHead{}, nil }
 }
 
 func assertBounded(t *testing.T, asked []string) {

@@ -85,6 +85,12 @@ const subtitleLanguages = "en,vi"
 var subtitleRetryDelays = []time.Duration{5 * time.Second, 20 * time.Second, 60 * time.Second}
 
 type Downloader struct {
+	// extractInfo stands in for yt-dlp in tests: a video's formats, asked in
+	// full or, with a visitor_data, by the fast path. Nil runs yt-dlp.
+	extractInfo func(ctx context.Context, videoURL, visitor string) (*ytdlp.ExtractedInfo, error)
+	// fast is the fast path's state; nil is the process's own.
+	fast *fastPath
+
 	mediaRoot string
 	// Where the caption passes say what happened. They used to say nothing at
 	// all — `_, _ = cmd.Run(...)` — and a caption fetch that YouTube refused was

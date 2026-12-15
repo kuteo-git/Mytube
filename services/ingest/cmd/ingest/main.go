@@ -160,6 +160,8 @@ func main() {
 	// the thing it affects, rather than among the env reads at the top.
 	proxies := proxycfg.New(configDir)
 	ytdlp.SetProxyConfig(proxies)
+	ytdlp.SetFastResolveSwitch(configDir)
+	ytdlp.WarmFastResolve()
 
 	logger.Info("preparing yt-dlp and ffmpeg")
 	downloader := ytdlp.New(ctx, mediaRoot, logger)

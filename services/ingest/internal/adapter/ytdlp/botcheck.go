@@ -59,6 +59,13 @@ func (c *cooldown) run(ctx context.Context, cmd runner, args ...string) (*ytdlp.
 	return res, err
 }
 
+// holds reports whether the address is refused right now.
+func (c *cooldown) holds() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.now().Before(c.until)
+}
+
 func run(ctx context.Context, cmd runner, args ...string) (*ytdlp.Result, error) {
 	return botCheck.run(ctx, cmd, args...)
 }

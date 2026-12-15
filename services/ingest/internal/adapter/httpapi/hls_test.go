@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -98,6 +99,10 @@ func (h *hlsRemuxer) ResolveTracks(context.Context, string, int32) (domain.Media
 	return h.tracks, nil
 }
 
+func (h *hlsRemuxer) FindTracks(ctx context.Context, url string, height int32) (domain.MediaTracks, error) {
+	return h.ResolveTracks(ctx, url, height)
+}
+
 func newHLSHandler(t *testing.T) (*Handler, *hlsRemuxer, []byte) {
 	t.Helper()
 	video := syntheticTrack([]uint32{1000, 2000, 3000})
@@ -112,6 +117,14 @@ func newHLSHandler(t *testing.T) (*Handler, *hlsRemuxer, []byte) {
 		Audio: domain.MediaTrack{URL: as.URL, Codec: "mp4a.40.2", Bitrate: 128_000},
 	}}
 	return NewHandler(remux, fixedSource{url: "https://youtu.be/abc"}, nil, 720, discardLogger()), remux, video
+}
+
+// segmentsFromUpstream keeps the probes from reading any head, so every
+// segment is asked of upstream: the path these tests are about.
+func segmentsFromUpstream(h *Handler) {
+	h.heads.read = func(context.Context, string) (trackHead, error) {
+		return trackHead{}, errors.New("no head in this test")
+	}
 }
 
 func serve(t *testing.T, h *Handler, path, rangeHeader string) *httptest.ResponseRecorder {
@@ -265,6 +278,7 @@ func TestARefusedSegmentResolvesAgainAndServesTheBytes(t *testing.T) {
 		Audio: domain.MediaTrack{URL: as.URL, Codec: "mp4a.40.2", Bitrate: 128_000},
 	}}
 	h := NewHandler(remux, fixedSource{url: "https://youtu.be/abc"}, nil, 720, discardLogger())
+	segmentsFromUpstream(h)
 
 	rec := serve(t, h, "/hls/abc/video", "bytes=0-99")
 
@@ -343,6 +357,7 @@ func TestASegmentAnsweredWithAServerErrorIsRetriedOnAFreshURL(t *testing.T) {
 		Audio: domain.MediaTrack{URL: as.URL, Codec: "mp4a.40.2"},
 	}}
 	h := NewHandler(remux, fixedSource{url: "https://youtu.be/abc"}, nil, 720, discardLogger())
+	segmentsFromUpstream(h)
 
 	rec := serve(t, h, "/hls/abc/video", "bytes=0-99")
 
@@ -375,6 +390,7 @@ func TestARefusalWaveResolvesOnceRatherThanOncePerSegment(t *testing.T) {
 		Audio: domain.MediaTrack{URL: as.URL, Codec: "mp4a.40.2"},
 	}}
 	h := NewHandler(remux, fixedSource{url: "https://youtu.be/abc"}, nil, 720, discardLogger())
+	segmentsFromUpstream(h)
 
 	for i := 0; i < 5; i++ {
 		serve(t, h, "/hls/abc/video", "bytes=0-99")
