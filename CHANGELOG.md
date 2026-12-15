@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+## 0.1.30 — 2026-12-15
+
+**Narration reads slower when it has time, rather than falling silent.**
+Reported by the household on my-iJ1aQWM8: two or three seconds of silence
+inside a sentence the speaker was still saying.
+
+- A line with time to spare is read slower, down to 0.85 of natural, to
+  fill its slot less the quarter second left for the next line. It was
+  never read slower than natural: 49 of that video's 663 lines left more
+  than two seconds the speaker had not paused for. Simulated on its clips:
+  26 at 0.85, 30 at 0.9. Starting the next line early removed none: the
+  silence moved behind it.
+- The web's unused copy of the tempo rule is removed.
 - `scripts/dev.sh` and `scripts/stop.sh` look at a port's listener only.
   A client's socket counted as the stack running: the Android emulator's
   netsimd held a closed connection to :8180, and the login agent refused
