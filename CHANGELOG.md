@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+**Each device chooses its narration voice from a list, with a sample.**
+Asked for by the household: tapping the voice shows the voices with a
+play button beside each, on the app, the web and the TV.
+
+- `GET /api/tts/voices` (the household default and the speech service's
+  list) and `GET /api/tts/voices/sample?voice=`, a fixed sentence cached
+  per voice and made for every voice ahead of time. Measured: 26 voices,
+  a sample in 1.5 s cold.
+- Narration passes are keyed by video and voice, so two voices on one
+  video are two passes; `voice=` on the narration and narrated-audio
+  routes, empty meaning the household default.
+- Casting carries the caster's voice and follows a change, keeping the
+  old voice on the speaker until the new one is ready. Requires
+  `services/cast/migrations/0004_voice.sql` applied as `cast_svc`.
+- Web: the typed voice field became a popover of voices with a play
+  button; no voice means the server's default rather than a hard-coded
+  Ngọc Linh, Save no longer writes this browser's voice over the
+  household default, and a change of voice no longer deletes the video's
+  clips (another device may be reading it in that voice).
+
 ## 0.1.27 — 2026-12-13
 
 **Narration clips unused for a month are deleted.** The media disk filled:
