@@ -143,6 +143,11 @@ type Session struct {
 	// NarrationForcedFor is a song that speaks Vietnamese and is narrated
 	// all the same: narration was switched on while it played.
 	NarrationForcedFor string
+	// Voice is the TTS voice narration is read in ("" the household's
+	// default); LoadedVoice the voice of the narrated sound the speaker was
+	// handed. They differ while the new voice's sound is made.
+	Voice       string
+	LoadedVoice string
 
 	// LoadedMediaKey is what was handed to the speaker for the current item,
 	// and how a takeover is recognised. PrevMediaKey is the one before it,
@@ -174,10 +179,14 @@ func (s Session) Current() (Item, bool) {
 }
 
 // Loaded records what the driver handed the speaker for the current item,
-// and whether it was the narrated form.
+// and whether it was the narrated form, read in s.Voice.
 func (s Session) Loaded(mediaKey string, narrated bool) Session {
 	s.PrevMediaKey, s.LoadedMediaKey = s.LoadedMediaKey, mediaKey
 	s.LoadedNarrated = narrated
+	s.LoadedVoice = ""
+	if narrated {
+		s.LoadedVoice = s.Voice
+	}
 	return s
 }
 

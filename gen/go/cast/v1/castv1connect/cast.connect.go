@@ -65,6 +65,8 @@ const (
 	// CastServiceSetNarrationProcedure is the fully-qualified name of the CastService's SetNarration
 	// RPC.
 	CastServiceSetNarrationProcedure = "/cast.v1.CastService/SetNarration"
+	// CastServiceSetVoiceProcedure is the fully-qualified name of the CastService's SetVoice RPC.
+	CastServiceSetVoiceProcedure = "/cast.v1.CastService/SetVoice"
 )
 
 // CastServiceClient is a client for the cast.v1.CastService service.
@@ -92,6 +94,9 @@ type CastServiceClient interface {
 	// Narration on the speaker, or off. On, the song plays as it is until the
 	// gateway has its narrated sound ready, and then from where it is.
 	SetNarration(context.Context, *connect.Request[v1.SetNarrationRequest]) (*connect.Response[v1.SetNarrationResponse], error)
+	// The TTS voice the narration is read in. A song playing narrated goes on
+	// in the old voice until the new one's sound is ready.
+	SetVoice(context.Context, *connect.Request[v1.SetVoiceRequest]) (*connect.Response[v1.SetVoiceResponse], error)
 }
 
 // NewCastServiceClient constructs a client for the cast.v1.CastService service. By default, it uses
@@ -189,6 +194,12 @@ func NewCastServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(castServiceMethods.ByName("SetNarration")),
 			connect.WithClientOptions(opts...),
 		),
+		setVoice: connect.NewClient[v1.SetVoiceRequest, v1.SetVoiceResponse](
+			httpClient,
+			baseURL+CastServiceSetVoiceProcedure,
+			connect.WithSchema(castServiceMethods.ByName("SetVoice")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -208,6 +219,7 @@ type castServiceClient struct {
 	replaceQueue *connect.Client[v1.ReplaceQueueRequest, v1.ReplaceQueueResponse]
 	handoff      *connect.Client[v1.HandoffRequest, v1.HandoffResponse]
 	setNarration *connect.Client[v1.SetNarrationRequest, v1.SetNarrationResponse]
+	setVoice     *connect.Client[v1.SetVoiceRequest, v1.SetVoiceResponse]
 }
 
 // ListDevices calls cast.v1.CastService.ListDevices.
@@ -280,6 +292,11 @@ func (c *castServiceClient) SetNarration(ctx context.Context, req *connect.Reque
 	return c.setNarration.CallUnary(ctx, req)
 }
 
+// SetVoice calls cast.v1.CastService.SetVoice.
+func (c *castServiceClient) SetVoice(ctx context.Context, req *connect.Request[v1.SetVoiceRequest]) (*connect.Response[v1.SetVoiceResponse], error) {
+	return c.setVoice.CallUnary(ctx, req)
+}
+
 // CastServiceHandler is an implementation of the cast.v1.CastService service.
 type CastServiceHandler interface {
 	// Speakers answering now. One that does not answer is not listed.
@@ -305,6 +322,9 @@ type CastServiceHandler interface {
 	// Narration on the speaker, or off. On, the song plays as it is until the
 	// gateway has its narrated sound ready, and then from where it is.
 	SetNarration(context.Context, *connect.Request[v1.SetNarrationRequest]) (*connect.Response[v1.SetNarrationResponse], error)
+	// The TTS voice the narration is read in. A song playing narrated goes on
+	// in the old voice until the new one's sound is ready.
+	SetVoice(context.Context, *connect.Request[v1.SetVoiceRequest]) (*connect.Response[v1.SetVoiceResponse], error)
 }
 
 // NewCastServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -398,6 +418,12 @@ func NewCastServiceHandler(svc CastServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(castServiceMethods.ByName("SetNarration")),
 		connect.WithHandlerOptions(opts...),
 	)
+	castServiceSetVoiceHandler := connect.NewUnaryHandler(
+		CastServiceSetVoiceProcedure,
+		svc.SetVoice,
+		connect.WithSchema(castServiceMethods.ByName("SetVoice")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/cast.v1.CastService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case CastServiceListDevicesProcedure:
@@ -428,6 +454,8 @@ func NewCastServiceHandler(svc CastServiceHandler, opts ...connect.HandlerOption
 			castServiceHandoffHandler.ServeHTTP(w, r)
 		case CastServiceSetNarrationProcedure:
 			castServiceSetNarrationHandler.ServeHTTP(w, r)
+		case CastServiceSetVoiceProcedure:
+			castServiceSetVoiceHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -491,4 +519,8 @@ func (UnimplementedCastServiceHandler) Handoff(context.Context, *connect.Request
 
 func (UnimplementedCastServiceHandler) SetNarration(context.Context, *connect.Request[v1.SetNarrationRequest]) (*connect.Response[v1.SetNarrationResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cast.v1.CastService.SetNarration is not implemented"))
+}
+
+func (UnimplementedCastServiceHandler) SetVoice(context.Context, *connect.Request[v1.SetVoiceRequest]) (*connect.Response[v1.SetVoiceResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cast.v1.CastService.SetVoice is not implemented"))
 }

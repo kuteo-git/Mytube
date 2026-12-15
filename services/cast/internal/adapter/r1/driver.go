@@ -101,14 +101,23 @@ type song struct {
 // takeover.
 const narratedSuffix = "~narrated"
 
-func (d *Driver) Load(ctx context.Context, deviceID, sessionID string, it domain.Item, startS int, first, narrated bool) (string, error) {
+// voiceQuery names the TTS voice of a narrated sound; none is the household's
+// default.
+func voiceQuery(voice string) string {
+	if voice == "" {
+		return ""
+	}
+	return "?voice=" + url.QueryEscape(voice)
+}
+
+func (d *Driver) Load(ctx context.Context, deviceID, sessionID string, it domain.Item, startS int, first, narrated bool, voice string) (string, error) {
 	base, err := d.base(deviceID)
 	if err != nil {
 		return "", err
 	}
 	key, audio := it.VideoID, d.mediaBase+"/api/videos/"+url.PathEscape(it.VideoID)+"/audio"
 	if narrated {
-		key, audio = it.VideoID+narratedSuffix, audio+"/narrated.wav"
+		key, audio = it.VideoID+narratedSuffix, audio+"/narrated.wav"+voiceQuery(voice)
 	}
 	body, err := json.Marshal(map[string]any{
 		"items": []song{{

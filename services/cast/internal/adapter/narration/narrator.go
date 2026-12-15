@@ -27,11 +27,15 @@ func New(gateway string, client *http.Client) *Narrator {
 }
 
 // Prepare is POST /api/videos/{id}/audio/narrated, which starts the
-// narration pass when none runs and answers at once whether the stream can be
-// offered.
-func (n *Narrator) Prepare(ctx context.Context, videoID string, fromS int) (domain.Narrated, error) {
+// narration pass in voice when none runs and answers at once whether the
+// stream can be offered.
+func (n *Narrator) Prepare(ctx context.Context, videoID, voice string, fromS int) (domain.Narrated, error) {
+	q := url.Values{"from": {strconv.Itoa(max(fromS, 0))}}
+	if voice != "" {
+		q.Set("voice", voice)
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost,
-		n.gateway+"/api/videos/"+url.PathEscape(videoID)+"/audio/narrated?from="+strconv.Itoa(max(fromS, 0)), nil)
+		n.gateway+"/api/videos/"+url.PathEscape(videoID)+"/audio/narrated?"+q.Encode(), nil)
 	if err != nil {
 		return domain.NarratedPreparing, err
 	}

@@ -88,6 +88,7 @@ type call struct {
 	arg      int
 	first    bool
 	narrated bool
+	voice    string
 }
 
 type fakeDriver struct {
@@ -109,8 +110,8 @@ func (d *fakeDriver) record(c call) error {
 	return d.failErr
 }
 
-func (d *fakeDriver) Load(_ context.Context, dev, _ string, it domain.Item, startS int, first, narrated bool) (string, error) {
-	if err := d.record(call{op: "load", device: dev, video: it.VideoID, arg: startS, first: first, narrated: narrated}); err != nil {
+func (d *fakeDriver) Load(_ context.Context, dev, _ string, it domain.Item, startS int, first, narrated bool, voice string) (string, error) {
+	if err := d.record(call{op: "load", device: dev, video: it.VideoID, arg: startS, first: first, narrated: narrated, voice: voice}); err != nil {
 		return "", err
 	}
 	if narrated {
@@ -193,6 +194,7 @@ type fakeNarrator struct {
 	spokenErr   error
 	asked       []string
 	from        []int
+	voices      []string
 }
 
 func (n *fakeNarrator) SpokenLanguage(_ context.Context, videoID string) (string, error) {
@@ -205,11 +207,17 @@ func (n *fakeNarrator) SpokenLanguage(_ context.Context, videoID string) (string
 	return n.spoken[videoID], nil
 }
 
-func (n *fakeNarrator) Prepare(_ context.Context, videoID string, fromS int) (domain.Narrated, error) {
+// Prepare answers what was set for the song in that voice ("abc@Mai Anh"),
+// or else for the song.
+func (n *fakeNarrator) Prepare(_ context.Context, videoID, voice string, fromS int) (domain.Narrated, error) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	n.asked = append(n.asked, videoID)
 	n.from = append(n.from, fromS)
+	n.voices = append(n.voices, voice)
+	if a, ok := n.answers[videoID+"@"+voice]; ok {
+		return a, nil
+	}
 	if a, ok := n.answers[videoID]; ok {
 		return a, nil
 	}

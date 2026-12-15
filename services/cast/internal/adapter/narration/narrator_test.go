@@ -17,18 +17,18 @@ func TestPrepareReadsTheGatewaysWord(t *testing.T) {
 		`{}`:                                     domain.NarratedPreparing,
 	}
 	for body, want := range cases {
-		var path, method, from string
+		var path, method, from, voice string
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			path, method, from = r.URL.Path, r.Method, r.URL.Query().Get("from")
+			path, method, from, voice = r.URL.Path, r.Method, r.URL.Query().Get("from"), r.URL.Query().Get("voice")
 			_, _ = w.Write([]byte(body))
 		}))
-		got, err := New(srv.URL+"/", srv.Client()).Prepare(context.Background(), "abc", 47)
+		got, err := New(srv.URL+"/", srv.Client()).Prepare(context.Background(), "abc", "Mai Anh", 47)
 		srv.Close()
 		if err != nil || got != want {
 			t.Errorf("%s: got %+v %v, want %+v", body, got, err, want)
 		}
-		if method != http.MethodPost || path != "/api/videos/abc/audio/narrated" || from != "47" {
-			t.Errorf("asked %s %s from=%s", method, path, from)
+		if method != http.MethodPost || path != "/api/videos/abc/audio/narrated" || from != "47" || voice != "Mai Anh" {
+			t.Errorf("asked %s %s from=%s voice=%s", method, path, from, voice)
 		}
 	}
 }
@@ -38,7 +38,7 @@ func TestAGatewayFailureIsAnError(t *testing.T) {
 		w.WriteHeader(http.StatusBadGateway)
 	}))
 	defer srv.Close()
-	if _, err := New(srv.URL, srv.Client()).Prepare(context.Background(), "abc", 0); err == nil {
+	if _, err := New(srv.URL, srv.Client()).Prepare(context.Background(), "abc", "", 0); err == nil {
 		t.Fatal("a 502 was read as an answer")
 	}
 }

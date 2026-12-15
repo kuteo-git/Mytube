@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"strings"
 	"time"
 
 	"connectrpc.com/connect"
@@ -30,6 +31,7 @@ func (g *Gateway) castRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/cast/sessions/{id}/jump", g.castCommand(g.castJump))
 	mux.HandleFunc("PUT /api/cast/sessions/{id}/queue", g.castCommand(g.castQueue))
 	mux.HandleFunc("POST /api/cast/sessions/{id}/narration", g.castCommand(g.castNarration))
+	mux.HandleFunc("POST /api/cast/sessions/{id}/voice", g.castCommand(g.castVoice))
 	mux.HandleFunc("POST /api/cast/sessions/{id}/handoff", g.handleCastHandoff)
 }
 
@@ -67,6 +69,9 @@ type castSessionDTO struct {
 	// preparing (the song plays as it is meanwhile), on, or unavailable.
 	Narration       bool   `json:"narration"`
 	NarrationStatus string `json:"narration_status"`
+	// The TTS voice the speaker reads in: the caster's, "" the household's
+	// default.
+	Voice string `json:"voice"`
 }
 
 var castNarrationStatuses = map[castv1.NarrationStatus]string{
@@ -128,6 +133,7 @@ func toCastSession(s *castv1.Session) castSessionDTO {
 		DurationS: s.GetDurationSeconds(), Volume: s.GetVolume(), Version: s.GetVersion(),
 		StartedBy: s.GetStartedBy(), UpdatedAt: updated,
 		Narration: s.GetNarration(), NarrationStatus: castNarrationStatuses[s.GetNarrationStatus()],
+		Voice: s.GetVoice(),
 	}
 }
 
@@ -211,6 +217,7 @@ func (g *Gateway) handleStartCast(w http.ResponseWriter, r *http.Request) {
 		StartIndex     int32         `json:"start_index"`
 		StartPositionS int32         `json:"start_position_s"`
 		Narration      bool          `json:"narration"`
+		Voice          string        `json:"voice"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid body"})
@@ -219,7 +226,7 @@ func (g *Gateway) handleStartCast(w http.ResponseWriter, r *http.Request) {
 	g.writeSuggestions(r.Context(), g.userID(r), body.Items.ids())
 	resp, err := g.cast.StartSession(r.Context(), connect.NewRequest(&castv1.StartSessionRequest{
 		DeviceId: body.DeviceID, VideoIds: body.Items.ids(), StartIndex: body.StartIndex,
-		StartPositionSeconds: body.StartPositionS, UserId: g.userID(r), Narration: body.Narration,
+		StartPositionSeconds: body.StartPositionS, UserId: g.userID(r), Narration: body.Narration, Voice: strings.TrimSpace(body.Voice),
 	}))
 	if err != nil {
 		g.writeCastErr(w, r, err)
@@ -387,6 +394,20 @@ func (g *Gateway) castNarration(r *http.Request, id string, body json.RawMessage
 		return nil, err
 	}
 	resp, err := g.cast.SetNarration(r.Context(), connect.NewRequest(&castv1.SetNarrationRequest{SessionId: id, On: b.On}))
+	if err != nil {
+		return nil, err
+	}
+	return resp.Msg.GetSession(), nil
+}
+
+func (g *Gateway) castVoice(r *http.Request, id string, body json.RawMessage) (*castv1.Session, error) {
+	var b struct {
+		Voice string `json:"voice"`
+	}
+	if err := decode(body, &b); err != nil {
+		return nil, err
+	}
+	resp, err := g.cast.SetVoice(r.Context(), connect.NewRequest(&castv1.SetVoiceRequest{SessionId: id, Voice: strings.TrimSpace(b.Voice)}))
 	if err != nil {
 		return nil, err
 	}
