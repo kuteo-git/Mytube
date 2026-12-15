@@ -120,8 +120,8 @@ func TestSwitchingVoiceMidRunLeavesEveryPartitionItsOwn(t *testing.T) {
 
 	cancelled, cancel := context.WithCancel(context.Background())
 	cancel()
-	g.narration.passes["envideo"] = &narrationPass{Status: narrationRunning, style: stylePlayful}
-	g.runNarration(cancelled, "envideo", 0, 0, stylePlayful)
+	g.narration.passes[passKey{video: "envideo"}] = &narrationPass{Status: narrationRunning, style: stylePlayful}
+	g.runNarration(cancelled, passRun{passKey{video: "envideo"}, 0}, 0, stylePlayful)
 
 	runPass(g, styleStandard)
 

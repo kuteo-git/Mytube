@@ -159,31 +159,48 @@ type passCue struct {
 	spoken bool
 }
 
+// passKey names a pass: one video read in one voice. The voice is each
+// device's own, so two people watching the same video in two voices are two
+// passes, each with its own clips; the translation under them is shared on disk.
+type passKey struct {
+	video, voice string
+}
+
+// passRun is one run of a pass, the handle its goroutine writes through.
+type passRun struct {
+	passKey
+	gen int
+}
+
 type narrationRegistry struct {
 	mu     sync.Mutex
-	passes map[string]*narrationPass
+	passes map[passKey]*narrationPass
 }
 
 func newNarrationRegistry() *narrationRegistry {
-	return &narrationRegistry{passes: map[string]*narrationPass{}}
+	return &narrationRegistry{passes: map[passKey]*narrationPass{}}
 }
 
 // active reports whether a server narration pass is translating this video right
-// now, so the cold sweep can leave it to that pass (it writes the same cache)
-// rather than grind the same video against the one shared model at once.
+// now, in any voice, so the cold sweep can leave it to that pass (it writes the
+// same cache) rather than grind the same video against the one shared model at once.
 func (r *narrationRegistry) active(videoID string) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	p := r.passes[videoID]
-	return p != nil && p.Status == narrationRunning
+	for key, p := range r.passes {
+		if key.video == videoID && p.Status == narrationRunning {
+			return true
+		}
+	}
+	return false
 }
 
-// watched reports whether somebody has asked for this video's lines within
+// watched reports whether somebody has asked for this pass's lines within
 // [narrationWatchedFor].
-func (r *narrationRegistry) watched(videoID string) bool {
+func (r *narrationRegistry) watched(key passKey) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	p := r.passes[videoID]
+	p := r.passes[key]
 	return p != nil && time.Since(p.watchedAt) < narrationWatchedFor
 }
 
@@ -212,8 +229,24 @@ func (g *Gateway) handleStartNarration(w http.ResponseWriter, r *http.Request) {
 		// memory of it is lost, and MEDIA_ROOT can be an unmounted disk.
 		g.logger.Warn("video style write", "video", videoID, "error", err)
 	}
-	pass := g.startNarrationPass(r.Context(), videoID, narrationStartAt(r), style)
+	pass := g.startNarrationPass(r.Context(), g.narrationKey(r), narrationStartAt(r), style)
 	writeJSON(w, http.StatusAccepted, pass)
+}
+
+// narrationKey is the pass a request is about: its video, read in the TTS
+// voice the request names.
+func (g *Gateway) narrationKey(r *http.Request) passKey {
+	return passKey{video: r.PathValue("id"), voice: g.requestedVoice(r)}
+}
+
+// requestedVoice is the TTS voice a request names (`voice=`), or the
+// household's default when it names none. Resolved here, once, so a device
+// asking for the default by name and one asking for nothing share a pass.
+func (g *Gateway) requestedVoice(r *http.Request) string {
+	if voice := strings.TrimSpace(r.URL.Query().Get("voice")); voice != "" {
+		return voice
+	}
+	return loadTTSConfig(g.ttsConfigPath()).Voice
 }
 
 // requestedStyle is the voice a start asks for: `style=`, or nothing, which
@@ -233,9 +266,9 @@ func requestedStyle(r *http.Request) (translationStyle, bool) {
 
 // startNarrationPass begins a pass from `from`, or leaves the one already
 // running from about there, and answers it.
-func (g *Gateway) startNarrationPass(reqCtx context.Context, videoID string, from float64, style translationStyle) *narrationPass {
+func (g *Gateway) startNarrationPass(reqCtx context.Context, key passKey, from float64, style translationStyle) *narrationPass {
 	g.narration.mu.Lock()
-	pass := g.narration.passes[videoID]
+	pass := g.narration.passes[key]
 	if pass != nil && pass.Status == narrationRunning {
 		// Already running from here. Pressing the switch twice, or a poll
 		// racing a start, must not begin the work again. Asking for another
@@ -251,11 +284,11 @@ func (g *Gateway) startNarrationPass(reqCtx context.Context, videoID string, fro
 		pass.cancel()
 	} else {
 		pass = &narrationPass{}
-		g.narration.passes[videoID] = pass
+		g.narration.passes[key] = pass
 	}
 	// Started is asked for: the first lines are awaited before the first poll.
 	pass.watchedAt = time.Now()
-	markNarrationClipsUsed(g.mediaRoot, videoID, pass.watchedAt)
+	markNarrationClipsUsed(g.mediaRoot, key.video, pass.watchedAt)
 
 	pass.style = style
 	pass.Status = narrationRunning
@@ -267,7 +300,7 @@ func (g *Gateway) startNarrationPass(reqCtx context.Context, videoID string, fro
 	pass.Done = 0
 	pass.startedAt = from
 	pass.gen++
-	gen := pass.gen
+	run := passRun{key, pass.gen}
 
 	// Detached from the request's context, deliberately. The request is about to
 	// return 202; a pass tied to it would be cancelled the instant it did.
@@ -278,10 +311,10 @@ func (g *Gateway) startNarrationPass(reqCtx context.Context, videoID string, fro
 	// A broadcast is a different pass, not a parameter on this one. Everything
 	// `runNarration` does is indexed against a caption file that exists in
 	// full; a live stream has a feed instead, and no end. See narration_live.go.
-	if live, sourceURL := g.broadcast(reqCtx, videoID); live {
-		go g.runLiveNarration(ctx, videoID, gen, sourceURL)
+	if live, sourceURL := g.broadcast(reqCtx, key.video); live {
+		go g.runLiveNarration(ctx, run, sourceURL)
 	} else {
-		go g.runNarration(ctx, videoID, gen, from, style)
+		go g.runNarration(ctx, run, from, style)
 	}
 	return pass
 }
@@ -324,10 +357,10 @@ func narrationStartAt(r *http.Request) float64 {
 // minutes of a still screen; the clips already fitted are playable now, and the
 // client polls for the rest exactly as it polls for a stream.
 func (g *Gateway) handleGetNarration(w http.ResponseWriter, r *http.Request) {
-	videoID := r.PathValue("id")
+	key := g.narrationKey(r)
 
 	g.narration.mu.Lock()
-	pass := g.narration.passes[videoID]
+	pass := g.narration.passes[key]
 	var snapshot narrationPass
 	if pass == nil {
 		snapshot = narrationPass{Status: narrationIdle, Clips: []narrationClip{}}
@@ -354,10 +387,10 @@ func (g *Gateway) handleGetNarration(w http.ResponseWriter, r *http.Request) {
 // disk, and starting again picks them up. Stopping means "stop spending on this
 // now", not "undo it".
 func (g *Gateway) handleStopNarration(w http.ResponseWriter, r *http.Request) {
-	videoID := r.PathValue("id")
+	key := g.narrationKey(r)
 
 	g.narration.mu.Lock()
-	if pass := g.narration.passes[videoID]; pass != nil && pass.cancel != nil {
+	if pass := g.narration.passes[key]; pass != nil && pass.cancel != nil {
 		pass.cancel()
 	}
 	g.narration.mu.Unlock()
@@ -365,23 +398,23 @@ func (g *Gateway) handleStopNarration(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (g *Gateway) runNarration(ctx context.Context, videoID string, gen int, fromSeconds float64, style translationStyle) {
+func (g *Gateway) runNarration(ctx context.Context, run passRun, fromSeconds float64, style translationStyle) {
 	start := time.Now()
 
-	cues, translate, err := g.narrationCues(videoID)
+	cues, translate, err := g.narrationCues(run.video)
 	if err != nil {
-		g.failNarration(videoID, gen, err.Error())
+		g.failNarration(run, err.Error())
 		return
 	}
 	if len(cues) == 0 {
 		// Not a failure. A video with no captions has nothing to narrate, and
 		// saying "failed" would send somebody looking for a fault.
-		g.finishNarration(videoID, gen, narrationDone)
+		g.finishNarration(run, narrationDone)
 		return
 	}
 
 	g.narration.mu.Lock()
-	if pass := g.narration.passes[videoID]; pass != nil && pass.gen == gen {
+	if pass := g.narration.passes[run.passKey]; pass != nil && pass.gen == run.gen {
 		pass.Total = len(cues)
 		if len(pass.cues) != len(cues) {
 			pass.cues = make([]passCue, len(cues))
@@ -409,14 +442,14 @@ func (g *Gateway) runNarration(ctx context.Context, videoID string, gen int, fro
 			// Refused rather than attempted. Translating into a partition named
 			// after nothing is worse than a cold cache: the answers land somewhere
 			// they will later be read back as another model's work.
-			g.failNarration(videoID, gen, "no translation model configured")
+			g.failNarration(run, "no translation model configured")
 			return
 		}
 		partition = stylePartition(cfg.Model, style)
 		cfg.Style = style.prompt()
 
 		var owned map[string]bool
-		translations, owned = styleTranslations(g.mediaRoot, videoID, cfg.Model, style, cues)
+		translations, owned = styleTranslations(g.mediaRoot, run.video, cfg.Model, style, cues)
 		if style != styleDraft {
 			stale = map[string]bool{}
 			for _, cue := range cues {
@@ -433,8 +466,6 @@ func (g *Gateway) runNarration(ctx context.Context, videoID string, gen int, fro
 		}
 	}
 
-	voice := loadTTSConfig(g.ttsConfigPath()).Voice
-
 	// From where the viewer is, then back to fill in the start.
 	//
 	// A pass takes minutes and somebody who has seeked to 1:20 is waiting for
@@ -447,15 +478,15 @@ func (g *Gateway) runNarration(ctx context.Context, videoID string, gen int, fro
 	// watching it again tomorrow, wants those lines, and they are already paid
 	// for by the time anybody looks.
 	first := cueIndexAt(cues, fromSeconds)
-	if !g.narrateRange(ctx, cfg, videoID, gen, cues, first, len(cues), translations, stale, voice, partition) {
+	if !g.narrateRange(ctx, cfg, run, cues, first, len(cues), translations, stale, partition) {
 		return
 	}
-	if !g.narrateRange(ctx, cfg, videoID, gen, cues, 0, first, translations, stale, voice, partition) {
+	if !g.narrateRange(ctx, cfg, run, cues, 0, first, translations, stale, partition) {
 		return
 	}
 
-	g.finishNarration(videoID, gen, narrationDone)
-	g.logger.Info("narration pass", "video", videoID, "cues", len(cues),
+	g.finishNarration(run, narrationDone)
+	g.logger.Info("narration pass", "video", run.video, "cues", len(cues),
 		"seconds", int(time.Since(start).Seconds()))
 }
 
@@ -484,17 +515,16 @@ func cueIndexAt(cues []vttCue, seconds float64) int {
 func (g *Gateway) narrateRange(
 	ctx context.Context,
 	cfg translateConfig,
-	videoID string,
-	gen int,
+	run passRun,
 	cues []vttCue,
 	from, to int,
 	translations map[string]string,
 	stale map[string]bool,
-	voice, partition string,
+	partition string,
 ) bool {
 	for i := from; i < to; {
 		if ctx.Err() != nil {
-			g.finishNarration(videoID, gen, narrationIdle)
+			g.finishNarration(run, narrationIdle)
 			return false
 		}
 
@@ -510,14 +540,14 @@ func (g *Gateway) narrateRange(
 		// Hot narration keeps its old behaviour: a failed batch leaves its cues
 		// untranslated and the pass speaks what it has. The cold sweep is the
 		// caller that reads this error, to retry a transient outage.
-		if err := g.translateInto(ctx, cfg, cues[i:end], cues, i, translations, stale, videoID, partition); err == nil {
+		if err := g.translateInto(ctx, cfg, cues[i:end], cues, i, translations, stale, run.video, partition); err == nil {
 			markTranslated(cues[i:end], stale)
 		}
 		// Cancelled during the batch: a newer run owns the track now, perhaps
 		// in another voice, and this run's lines written over it would put the
 		// voice just left back on screen.
 		if ctx.Err() != nil {
-			g.finishNarration(videoID, gen, narrationIdle)
+			g.finishNarration(run, narrationIdle)
 			return false
 		}
 		// After every batch, as the web app does: the file is what makes the
@@ -526,18 +556,18 @@ func (g *Gateway) narrateRange(
 		// Vietnamese track.
 		if partition != "" {
 			if body := machineVTT(cues, translations); len(body) > 0 {
-				if _, err := writeMachineVTT(g.mediaRoot, videoID, body); err != nil {
-					g.logger.Warn("narration vtt write", "video", videoID, "error", err)
+				if _, err := writeMachineVTT(g.mediaRoot, run.video, body); err != nil {
+					g.logger.Warn("narration vtt write", "video", run.video, "error", err)
 				}
 			}
 		}
 
 		for k := i; k < end; k++ {
 			if ctx.Err() != nil {
-				g.finishNarration(videoID, gen, narrationIdle)
+				g.finishNarration(run, narrationIdle)
 				return false
 			}
-			g.speakCue(ctx, videoID, gen, cues, k, translations, voice)
+			g.speakCue(ctx, run, cues, k, translations)
 		}
 		i = end
 	}
@@ -768,14 +798,12 @@ func slotFor(cues []vttCue, i int) float64 {
 // speakCue synthesises one line, fitted to its slot, and records where it went.
 func (g *Gateway) speakCue(
 	ctx context.Context,
-	videoID string,
-	gen int,
+	run passRun,
 	cues []vttCue,
 	i int,
 	translations map[string]string,
-	voice string,
 ) {
-	defer g.cueDone(videoID, gen, i)
+	defer g.cueDone(run, i)
 
 	line := translations[cues[i].Text]
 	if line == "" {
@@ -786,12 +814,12 @@ func (g *Gateway) speakCue(
 	}
 
 	slot := slotFor(cues, i)
-	clipURL, ok := g.spokenClip(ctx, videoID, line, slot, voice, g.narration.watched(videoID))
+	clipURL, ok := g.spokenClip(ctx, run.video, line, slot, run.voice, g.narration.watched(run.passKey))
 	if !ok {
 		return
 	}
 
-	g.addNarrationClip(videoID, gen, narrationClip{
+	g.addNarrationClip(run, narrationClip{
 		StartSeconds: cues[i].Start,
 		// The slot, not the audio's own length. It is what the client uses to
 		// duck the video's sound, and ducking has to end when the line's time
@@ -875,9 +903,9 @@ func (g *Gateway) spokenClip(
 // Nil once it has been retargeted: a cancelled run is somewhere between two
 // cues when that happens, and every write below would otherwise land on its
 // replacement. Callers must hold the lock.
-func (g *Gateway) current(videoID string, gen int) *narrationPass {
-	pass := g.narration.passes[videoID]
-	if pass == nil || pass.gen != gen {
+func (g *Gateway) current(run passRun) *narrationPass {
+	pass := g.narration.passes[run.passKey]
+	if pass == nil || pass.gen != run.gen {
 		return nil
 	}
 	return pass
@@ -891,10 +919,10 @@ func (g *Gateway) current(videoID string, gen int) *narrationPass {
 // scans it for the moment now, which does not care, and `nextClipAfter` takes
 // the *first* clip beginning after the playhead in order to buffer it — which
 // on an unsorted list buffers the wrong file.
-func (g *Gateway) addNarrationClip(videoID string, gen int, clip narrationClip) {
+func (g *Gateway) addNarrationClip(run passRun, clip narrationClip) {
 	g.narration.mu.Lock()
 	defer g.narration.mu.Unlock()
-	pass := g.current(videoID, gen)
+	pass := g.current(run)
 	if pass == nil {
 		return
 	}
@@ -919,19 +947,19 @@ func markTranslated(batch []vttCue, stale map[string]bool) {
 	}
 }
 
-func (g *Gateway) advanceNarration(videoID string, gen int) {
+func (g *Gateway) advanceNarration(run passRun) {
 	g.narration.mu.Lock()
 	defer g.narration.mu.Unlock()
-	if pass := g.current(videoID, gen); pass != nil {
+	if pass := g.current(run); pass != nil {
 		pass.Done++
 	}
 }
 
 // cueDone counts cue i done and records that it has been through the pass.
-func (g *Gateway) cueDone(videoID string, gen, i int) {
+func (g *Gateway) cueDone(run passRun, i int) {
 	g.narration.mu.Lock()
 	defer g.narration.mu.Unlock()
-	if pass := g.current(videoID, gen); pass != nil {
+	if pass := g.current(run); pass != nil {
 		pass.Done++
 		if i < len(pass.cues) {
 			pass.cues[i].spoken = true
@@ -939,20 +967,20 @@ func (g *Gateway) cueDone(videoID string, gen, i int) {
 	}
 }
 
-func (g *Gateway) failNarration(videoID string, gen int, reason string) {
+func (g *Gateway) failNarration(run passRun, reason string) {
 	g.narration.mu.Lock()
 	defer g.narration.mu.Unlock()
-	if pass := g.current(videoID, gen); pass != nil {
+	if pass := g.current(run); pass != nil {
 		pass.Status = narrationFailed
 		pass.Error = reason
 	}
-	g.logger.Warn("narration pass", "video", videoID, "error", reason)
+	g.logger.Warn("narration pass", "video", run.video, "error", reason)
 }
 
-func (g *Gateway) finishNarration(videoID string, gen int, status narrationStatus) {
+func (g *Gateway) finishNarration(run passRun, status narrationStatus) {
 	g.narration.mu.Lock()
 	defer g.narration.mu.Unlock()
-	if pass := g.current(videoID, gen); pass != nil {
+	if pass := g.current(run); pass != nil {
 		pass.Status = status
 	}
 }

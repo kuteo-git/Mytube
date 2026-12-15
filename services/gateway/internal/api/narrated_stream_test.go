@@ -80,7 +80,7 @@ func streamFixture(t *testing.T) (*Gateway, string, string) {
 	dir := filepath.Join(g.mediaRoot, "v", narrationTTSDir)
 	_ = os.MkdirAll(dir, 0o755)
 	_ = os.WriteFile(filepath.Join(dir, "line.wav"), wav(narratedRate, 1, make([]int16, narratedRate/2)), 0o644)
-	g.narration.passes["v"] = &narrationPass{
+	g.narration.passes[passKey{video: "v"}] = &narrationPass{
 		Status: narrationRunning, Total: 1, gen: 1,
 		cues: []passCue{{start: 1.5}},
 	}
@@ -90,8 +90,8 @@ func streamFixture(t *testing.T) (*Gateway, string, string) {
 func speakLater(g *Gateway, clipURL string, after time.Duration) {
 	go func() {
 		time.Sleep(after)
-		g.addNarrationClip("v", 1, narrationClip{StartSeconds: 1.5, DurationSeconds: 1, ClipURL: clipURL})
-		g.cueDone("v", 1, 0)
+		g.addNarrationClip(passRun{passKey{video: "v"}, 1}, narrationClip{StartSeconds: 1.5, DurationSeconds: 1, ClipURL: clipURL})
+		g.cueDone(passRun{passKey{video: "v"}, 1}, 0)
 	}()
 }
 
@@ -114,7 +114,7 @@ func TestTheStreamWaitsForALineAndThenDucksUnderIt(t *testing.T) {
 
 	var out bytes.Buffer
 	started := time.Now()
-	if err := g.streamNarrated(context.Background(), &out, "v", src, frames, 0, total-1); err != nil {
+	if err := g.streamNarrated(context.Background(), &out, passKey{video: "v"}, src, frames, 0, total-1); err != nil {
 		t.Fatal(err)
 	}
 	if int64(out.Len()) != total {
@@ -138,7 +138,7 @@ func TestASeekIsTheSameSongFromThere(t *testing.T) {
 	from := int64(wavHeaderBytes + 2*narratedRate*wavFrameBytes + 2) // 2s in, mid-frame
 
 	var out bytes.Buffer
-	if err := g.streamNarrated(context.Background(), &out, "v", src, frames, from, total-1); err != nil {
+	if err := g.streamNarrated(context.Background(), &out, passKey{video: "v"}, src, frames, from, total-1); err != nil {
 		t.Fatal(err)
 	}
 	if int64(out.Len()) != total-from {
@@ -157,11 +157,11 @@ func TestAStoppedPassDoesNotHoldTheSongForEver(t *testing.T) {
 	g, src, _ := streamFixture(t)
 	frames := int64(4 * narratedRate)
 	// The pass failed: nothing will be spoken, and the song goes on.
-	g.narration.passes["v"].Status = narrationFailed
+	g.narration.passes[passKey{video: "v"}].Status = narrationFailed
 	var out bytes.Buffer
 	done := make(chan error, 1)
 	go func() {
-		done <- g.streamNarrated(context.Background(), &out, "v", src, frames, 0, wavHeaderBytes+frames*wavFrameBytes-1)
+		done <- g.streamNarrated(context.Background(), &out, passKey{video: "v"}, src, frames, 0, wavHeaderBytes+frames*wavFrameBytes-1)
 	}()
 	select {
 	case err := <-done:
@@ -181,14 +181,14 @@ func TestAHungPassHoldsTheSongOnceNotOncePerLine(t *testing.T) {
 	g := narratedGateway(t)
 	defer func(was time.Duration) { streamLineWait = was }(streamLineWait)
 	streamLineWait = 300 * time.Millisecond
-	g.narration.passes["v"] = &narrationPass{
+	g.narration.passes[passKey{video: "v"}] = &narrationPass{
 		Status: narrationRunning, Total: 3, gen: 1,
 		cues: []passCue{{start: 1}, {start: 2}, {start: 3}},
 	}
 	frames := int64(4 * narratedRate)
 	started := time.Now()
 	var out bytes.Buffer
-	if err := g.streamNarrated(context.Background(), &out, "v", src, frames, 0, wavHeaderBytes+frames*wavFrameBytes-1); err != nil {
+	if err := g.streamNarrated(context.Background(), &out, passKey{video: "v"}, src, frames, 0, wavHeaderBytes+frames*wavFrameBytes-1); err != nil {
 		t.Fatal(err)
 	}
 	if took := time.Since(started); took > 700*time.Millisecond {

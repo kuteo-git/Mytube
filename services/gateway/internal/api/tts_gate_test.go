@@ -86,23 +86,23 @@ func TestTTSGateCancelledWaiterLeavesTheQueue(t *testing.T) {
 // polls stop.
 func TestNarrationWatchedFollowsPolls(t *testing.T) {
 	g := &Gateway{narration: newNarrationRegistry()}
-	g.narration.passes["v1"] = &narrationPass{Status: narrationRunning, Clips: []narrationClip{}}
-	if g.narration.watched("v1") {
+	g.narration.passes[passKey{video: "v1"}] = &narrationPass{Status: narrationRunning, Clips: []narrationClip{}}
+	if g.narration.watched(passKey{video: "v1"}) {
 		t.Fatal("a pass nobody has polled is watched")
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/api/videos/v1/narration", nil)
 	req.SetPathValue("id", "v1")
 	g.handleGetNarration(httptest.NewRecorder(), req)
-	if !g.narration.watched("v1") {
+	if !g.narration.watched(passKey{video: "v1"}) {
 		t.Fatal("a polled pass is not watched")
 	}
 
-	g.narration.passes["v1"].watchedAt = time.Now().Add(-narrationWatchedFor)
-	if g.narration.watched("v1") {
+	g.narration.passes[passKey{video: "v1"}].watchedAt = time.Now().Add(-narrationWatchedFor)
+	if g.narration.watched(passKey{video: "v1"}) {
 		t.Fatal("a pass last polled a window ago is still watched")
 	}
-	if g.narration.watched("nobody") {
+	if g.narration.watched(passKey{video: "nobody"}) {
 		t.Fatal("a video with no pass is watched")
 	}
 }

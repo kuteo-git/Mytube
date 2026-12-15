@@ -102,11 +102,11 @@ func TestAVietnameseVideoNarratesWithNoTranslatorConfigured(t *testing.T) {
 		logger:       slog.New(slog.NewTextHandler(io.Discard, nil)),
 		streamClient: &http.Client{},
 	}
-	g.narration.passes["vionly"] = &narrationPass{Status: narrationRunning}
+	g.narration.passes[passKey{video: "vionly"}] = &narrationPass{Status: narrationRunning}
 
-	g.runNarration(context.Background(), "vionly", 0, 0, styleDraft)
+	g.runNarration(context.Background(), passRun{passKey{video: "vionly"}, 0}, 0, styleDraft)
 
-	pass := g.narration.passes["vionly"]
+	pass := g.narration.passes[passKey{video: "vionly"}]
 	if pass.Status == narrationFailed {
 		t.Errorf("pass failed with %q, want a pass that needs no translator", pass.Error)
 	}
@@ -181,9 +181,9 @@ func TestAServerPassLeavesTheTranslationAsASubtitleTrack(t *testing.T) {
 		logger:       slog.New(slog.NewTextHandler(io.Discard, nil)),
 		streamClient: &http.Client{},
 	}
-	g.narration.passes["envideo"] = &narrationPass{Status: narrationRunning}
+	g.narration.passes[passKey{video: "envideo"}] = &narrationPass{Status: narrationRunning}
 
-	g.runNarration(context.Background(), "envideo", 0, 0, styleDraft)
+	g.runNarration(context.Background(), passRun{passKey{video: "envideo"}, 0}, 0, styleDraft)
 
 	got, err := os.ReadFile(filepath.Join(dir, "1080p.mp4.vi-mt.vtt"))
 	if err != nil {

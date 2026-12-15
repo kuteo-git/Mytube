@@ -65,13 +65,12 @@ const (
 // runLiveNarration follows a broadcast's caption feed until it is cancelled.
 func (g *Gateway) runLiveNarration(
 	ctx context.Context,
-	videoID string,
-	gen int,
+	run passRun,
 	sourceURL string,
 ) {
 	cfg := loadTranslateConfig(g.translateConfigPath())
 	if strings.TrimSpace(cfg.Model) == "" {
-		g.failNarration(videoID, gen, "no translation model configured")
+		g.failNarration(run, "no translation model configured")
 		return
 	}
 	partition := narrationPartition(cfg.Model)
@@ -79,11 +78,10 @@ func (g *Gateway) runLiveNarration(
 	// The cache is read once and then held: a broadcast's lines are new, so
 	// almost nothing will hit — but a rerun of the same words, which live
 	// captions produce often, costs nothing the second time.
-	translations, err := readNarrationCache(g.mediaRoot, videoID, partition)
+	translations, err := readNarrationCache(g.mediaRoot, run.video, partition)
 	if err != nil || translations == nil {
 		translations = map[string]string{}
 	}
-	voice := loadTTSConfig(g.ttsConfigPath()).Voice
 
 	feed := &liveCaptionFeed{}
 	// Clauses that have been closed and are waiting for the next one, which is
@@ -93,7 +91,7 @@ func (g *Gateway) runLiveNarration(
 
 	for {
 		if ctx.Err() != nil {
-			g.finishNarration(videoID, gen, narrationIdle)
+			g.finishNarration(run, narrationIdle)
 			return
 		}
 
@@ -104,11 +102,11 @@ func (g *Gateway) runLiveNarration(
 			// distinguished.
 			failures++
 			if failures >= liveFailuresBeforeStopping {
-				g.finishNarration(videoID, gen, narrationDone)
+				g.finishNarration(run, narrationDone)
 				return
 			}
 			if !sleepCtx(ctx, livePollEvery) {
-				g.finishNarration(videoID, gen, narrationIdle)
+				g.finishNarration(run, narrationIdle)
 				return
 			}
 			continue
@@ -118,7 +116,7 @@ func (g *Gateway) runLiveNarration(
 		if err != nil {
 			failures++
 			if failures >= liveFailuresBeforeStopping {
-				g.finishNarration(videoID, gen, narrationDone)
+				g.finishNarration(run, narrationDone)
 				return
 			}
 		} else {
@@ -126,15 +124,15 @@ func (g *Gateway) runLiveNarration(
 			pending = append(pending, fresh...)
 		}
 		if err != nil {
-			g.logger.Warn("live captions poll", "video", videoID, "error", err)
+			g.logger.Warn("live captions poll", "video", run.video, "error", err)
 		}
-		g.logger.Info("live captions", "video", videoID,
+		g.logger.Info("live captions", "video", run.video,
 			"seq", feed.lastSequence, "fresh", len(fresh), "pending", len(pending))
 
-		pending = g.speakSettled(ctx, cfg, videoID, gen, pending, translations, voice, partition)
+		pending = g.speakSettled(ctx, cfg, run, pending, translations, partition)
 
 		if !sleepCtx(ctx, livePollEvery) {
-			g.finishNarration(videoID, gen, narrationIdle)
+			g.finishNarration(run, narrationIdle)
 			return
 		}
 	}
@@ -149,11 +147,10 @@ func (g *Gateway) runLiveNarration(
 func (g *Gateway) speakSettled(
 	ctx context.Context,
 	cfg translateConfig,
-	videoID string,
-	gen int,
+	run passRun,
 	pending []liveClause,
 	translations map[string]string,
-	voice, partition string,
+	partition string,
 ) []liveClause {
 	// Everything already too late goes first, in one sweep and without a
 	// request. Reaching a stale line only after translating the ones before it
@@ -161,7 +158,7 @@ func (g *Gateway) speakSettled(
 	kept := pending[:0]
 	for _, clause := range pending {
 		if time.Since(clause.at) > liveStaleAfter {
-			g.advanceNarration(videoID, gen)
+			g.advanceNarration(run)
 			continue
 		}
 		kept = append(kept, clause)
@@ -181,9 +178,9 @@ func (g *Gateway) speakSettled(
 		if time.Since(cur.at) > liveStaleAfter {
 			// Behind the picture past the point of being worth hearing. Dropped
 			// rather than queued, or the delay only ever grows.
-			g.logger.Info("live narration dropped", "video", videoID,
+			g.logger.Info("live narration dropped", "video", run.video,
 				"behind", time.Since(cur.at).Round(time.Second).String())
-			g.advanceNarration(videoID, gen)
+			g.advanceNarration(run)
 			continue
 		}
 
@@ -194,21 +191,21 @@ func (g *Gateway) speakSettled(
 
 		if _, have := translations[cur.text]; !have {
 			_ = g.translateLines(ctx, cfg, []string{cur.text}, []float64{slot},
-				cur.context, translations, videoID, partition)
+				cur.context, translations, run.video, partition)
 		}
 		line := translations[cur.text]
 		if line == "" {
-			g.advanceNarration(videoID, gen)
+			g.advanceNarration(run)
 			continue
 		}
 
-		clipURL, ok := g.spokenClip(ctx, videoID, line, slot, voice, true)
-		g.advanceNarration(videoID, gen)
+		clipURL, ok := g.spokenClip(ctx, run.video, line, slot, run.voice, true)
+		g.advanceNarration(run)
 		if !ok {
 			continue
 		}
 
-		g.addNarrationClip(videoID, gen, narrationClip{
+		g.addNarrationClip(run, narrationClip{
 			DurationSeconds:    slot,
 			ClipURL:            clipURL,
 			Text:               line,

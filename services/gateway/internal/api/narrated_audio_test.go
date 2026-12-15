@@ -128,17 +128,17 @@ func narratedGateway(t *testing.T) *Gateway {
 func TestPrepareAnswersWhetherTheStreamCanBeOffered(t *testing.T) {
 	g := narratedGateway(t)
 
-	g.narration.passes["v"] = &narrationPass{Status: narrationRunning, Done: 3, Total: 10}
-	if a := g.prepareNarrated(context.Background(), "v", 0); a.Stream != "preparing" || a.Done != 3 || a.Total != 10 {
+	g.narration.passes[passKey{video: "v"}] = &narrationPass{Status: narrationRunning, Done: 3, Total: 10}
+	if a := g.prepareNarrated(context.Background(), passKey{video: "v"}, 0); a.Stream != "preparing" || a.Done != 3 || a.Total != 10 {
 		t.Errorf("running pass, nothing spoken: %+v", a)
 	}
-	g.narration.passes["v"] = &narrationPass{Status: narrationFailed,
+	g.narration.passes[passKey{video: "v"}] = &narrationPass{Status: narrationFailed,
 		Clips: []narrationClip{{StartSeconds: 1, DurationSeconds: 2, ClipURL: "/media/v/narration-tts/a.wav"}}}
-	if a := g.prepareNarrated(context.Background(), "v", 0); a.Stream != "none" {
+	if a := g.prepareNarrated(context.Background(), passKey{video: "v"}, 0); a.Stream != "none" {
 		t.Errorf("failed pass: %+v", a)
 	}
-	g.narration.passes["v"] = &narrationPass{Status: narrationDone}
-	if a := g.prepareNarrated(context.Background(), "v", 0); a.Stream != "none" {
+	g.narration.passes[passKey{video: "v"}] = &narrationPass{Status: narrationDone}
+	if a := g.prepareNarrated(context.Background(), passKey{video: "v"}, 0); a.Stream != "none" {
 		t.Errorf("a video with nothing to narrate: %+v", a)
 	}
 }
@@ -164,20 +164,20 @@ func TestASongWithNothingToSayIsNotOfferedAsNarrated(t *testing.T) {
 	g := narratedGateway(t)
 	g.catalog = &oneVideo{video: &catalogv1.Video{Id: "v"}}
 	_ = os.MkdirAll(filepath.Join(g.mediaRoot, "v"), 0o755) // no captions
-	if a := g.prepareNarrated(context.Background(), "v", 0); a.Stream == "ready" {
+	if a := g.prepareNarrated(context.Background(), passKey{video: "v"}, 0); a.Stream == "ready" {
 		t.Fatalf("no captions, offered as narrated: %+v", a)
 	}
 	waitFor(t, func() bool {
-		return g.prepareNarrated(context.Background(), "v", 0).Stream == "none"
+		return g.prepareNarrated(context.Background(), passKey{video: "v"}, 0).Stream == "none"
 	}, "never said there is nothing to narrate")
 
 	// Lines known, none spoken: whether any will be is not known yet.
-	g.narration.passes["v"] = &narrationPass{Status: narrationRunning, Total: 5}
-	if a := g.prepareNarrated(context.Background(), "v", 0); a.Stream != "preparing" {
+	g.narration.passes[passKey{video: "v"}] = &narrationPass{Status: narrationRunning, Total: 5}
+	if a := g.prepareNarrated(context.Background(), passKey{video: "v"}, 0); a.Stream != "preparing" {
 		t.Fatalf("nothing spoken yet: %+v", a)
 	}
-	g.narration.passes["v"].Clips = []narrationClip{{StartSeconds: 1, DurationSeconds: 2, ClipURL: "/media/v/narration-tts/a.wav"}}
-	if a := g.prepareNarrated(context.Background(), "v", 0); a.Stream != "ready" {
+	g.narration.passes[passKey{video: "v"}].Clips = []narrationClip{{StartSeconds: 1, DurationSeconds: 2, ClipURL: "/media/v/narration-tts/a.wav"}}
+	if a := g.prepareNarrated(context.Background(), passKey{video: "v"}, 0); a.Stream != "ready" {
 		t.Fatalf("a line spoken: %+v", a)
 	}
 }
