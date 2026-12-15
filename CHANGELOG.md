@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.1.28 — 2026-12-15
+
 **Each device chooses its narration voice from a list, with a sample.**
 Asked for by the household: tapping the voice shows the voices with a
 play button beside each, on the app, the web and the TV.
