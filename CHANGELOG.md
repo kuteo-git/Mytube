@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.31 — 2026-12-16
 
 **A YouTube video starts sooner: one request to YouTube instead of three,
 and no second trip for bytes already read.** Asked by the household: three
@@ -35,6 +35,9 @@ web.
   one, and the answer kept a day.
 - Resolved URLs are reused until half an hour before they expire (six
   hours, measured), not for ninety minutes.
+- Measured through the gateway on 2026-12-16, five videos nobody had
+  opened: the master playlist in 0.49–0.58 s (2.52–4.49 s before), the
+  whole open sequence a median 2.24 s (4.95 s before).
 
 ## 0.1.30 — 2026-12-15
 
