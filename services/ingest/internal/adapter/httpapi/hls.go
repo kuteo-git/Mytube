@@ -325,7 +325,9 @@ func (h *Handler) handleHLS(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "cannot resolve media", http.StatusBadGateway)
 			return
 		}
-		h.probeAll(tracks)
+	}
+	if name == "master.m3u8" {
+		h.probeAll(tracks, parseMaxHeight(r.URL.Query().Get("max")))
 	}
 
 	switch {
@@ -387,7 +389,7 @@ func (h *Handler) writeMediaPlaylist(
 	resolver TrackResolver, sourceURL string,
 ) {
 	ctx := r.Context()
-	track, ok := trackOf(tracks, kind)
+	track, ok := rungFor(tracks, kind)
 	if !ok {
 		http.Error(w, "unknown track", http.StatusNotFound)
 		return
@@ -409,8 +411,7 @@ func (h *Handler) writeMediaPlaylist(
 			}
 			return
 		}
-		h.probeAll(fresh)
-		if track, ok = trackOf(fresh, kind); !ok {
+		if track, ok = rungFor(fresh, kind); !ok {
 			http.Error(w, "unknown track", http.StatusNotFound)
 			return
 		}
@@ -433,14 +434,30 @@ func (h *Handler) writeMediaPlaylist(
 	}
 	// Relative, so the playlist points back through whatever path it was served
 	// under without being told what that path is.
-	writePlaylist(w, domain.MediaPlaylist(indexed, kind))
+	// Segments are named after the file the playlist was indexed from, which
+	// is not the rung asked for when that rung is gone (rungFor): byte ranges
+	// of one file are never asked of another under a shared name.
+	name := kind
+	if strings.HasPrefix(kind, "video-") {
+		name = videoTrackName(track)
+	}
+	writePlaylist(w, domain.MediaPlaylist(indexed, name))
 }
 
-// probeAll starts reading the head of every track at once, so that each media
-// playlist finds its own already on the way.
-func (h *Handler) probeAll(tracks domain.MediaTracks) {
+// probeAll starts reading the head of the audio and of every rung a master
+// playlist asked with maxHeight offers, at once, so that each media playlist
+// finds its own already on the way. Asked on every master playlist: a probe
+// already running is not started again.
+//
+// Without a ceiling (the gateway's warm-up, a desktop) it stops at 1080p, the
+// television's. A rung above that (a 2160p AV1 file) is probed only when it is
+// asked for.
+func (h *Handler) probeAll(tracks domain.MediaTracks, maxHeight int32) {
+	if maxHeight <= 0 {
+		maxHeight = 1080
+	}
 	h.heads.start(tracks.Audio.URL)
-	for _, v := range tracks.Videos {
+	for _, v := range cappedRenditions(tracks.Videos, maxHeight) {
 		h.heads.start(v.URL)
 	}
 }
@@ -644,14 +661,33 @@ func trackOf(tracks domain.MediaTracks, kind string) (domain.MediaTrack, bool) {
 	if err != nil {
 		return domain.MediaTrack{}, false
 	}
-	// The nearest rung when that height is gone: a master playlist offered
-	// it from one resolve, and a refusal can replace that resolve with one
-	// whose ladder differs. The tallest below it, else the shortest above.
+	for _, v := range tracks.Videos {
+		if v.Height == want {
+			return v, true
+		}
+	}
+	return domain.MediaTrack{}, false
+}
+
+// rungFor is the track a media playlist for kind is written from: trackOf's,
+// or the nearest rung when that height is gone. A master playlist offered it
+// from one resolve, and a refusal can replace that resolve with one whose
+// ladder differs. The tallest below it, else the shortest above.
+func rungFor(tracks domain.MediaTracks, kind string) (domain.MediaTrack, bool) {
+	if track, ok := trackOf(tracks, kind); ok {
+		return track, true
+	}
+	height, ok := strings.CutPrefix(kind, "video-")
+	if !ok {
+		return domain.MediaTrack{}, false
+	}
+	want, err := strconv.Atoi(height)
+	if err != nil {
+		return domain.MediaTrack{}, false
+	}
 	var below, above domain.MediaTrack
 	for _, v := range tracks.Videos {
 		switch {
-		case v.Height == want:
-			return v, true
 		case v.Height < want && v.Height > below.Height:
 			below = v
 		case v.Height > want && (above.URL == "" || v.Height < above.Height):

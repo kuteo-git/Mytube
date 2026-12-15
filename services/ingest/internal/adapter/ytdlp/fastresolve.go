@@ -47,9 +47,10 @@ import (
 //     full one it replaced. Somebody waits as long as they did before.
 //  2. It is counted as a failure only when the full resolve then succeeds:
 //     both failing says something about the video (removed, private), not
-//     about the fast path. fastTripAfter such failures within fastPause,
-//     with no verified fast resolve between them, pause it for fastPause, so
-//     a YouTube change does not make every open pay for both.
+//     about the fast path, and so is a URL it issued that is refused within
+//     fastIssuedFor. fastTripAfter such failures within fastPause pause it
+//     for fastPause, so a YouTube change does not make every open pay for
+//     both.
 //  3. ytdlp-fast.json in the config directory switches it off, read on every
 //     resolve: {"enabled": false}. No restart.
 //
@@ -110,6 +111,10 @@ type fastPath struct {
 	// fetching is true while the home page is being read.
 	fetching bool
 	reading  sync.WaitGroup
+
+	// issued holds videos whose tracks the fast path found lately, so that a
+	// refusal of one of their URLs can be told apart (ResolveTracks).
+	issued map[string]time.Time
 
 	// shortAgreed holds videos whose fast ladder stopped below 720p and the
 	// full resolve agreed, with when that was learned.
@@ -232,9 +237,7 @@ func (f *fastPath) failed() (paused bool) {
 	defer f.mu.Unlock()
 	f.visitor = ""
 	now := f.now()
-	// The failures of the last hour, cleared by a verified fast resolve. An
-	// hour is also what clears them on the player's path, which never
-	// verifies (FindTracks).
+	// The failures of the last hour.
 	kept := f.failures[:0]
 	for _, at := range f.failures {
 		if now.Sub(at) < fastPause {
@@ -248,13 +251,6 @@ func (f *fastPath) failed() (paused bool) {
 		return true
 	}
 	return false
-}
-
-// succeeded clears the count of failures in a row.
-func (f *fastPath) succeeded() {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.failures = nil
 }
 
 // scrub takes a visitor_data out of text bound for the log.
@@ -345,4 +341,33 @@ func (f *fastPath) rememberShort(videoURL string) {
 		}
 	}
 	f.shortAgreed[videoURL] = now
+}
+
+// fastIssuedFor is how long after the fast path found a video's tracks a
+// refusal of one of them is taken as the fast path's.
+const fastIssuedFor = 10 * time.Minute
+
+func (f *fastPath) markIssued(videoURL string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	now := f.now()
+	if f.issued == nil {
+		f.issued = map[string]time.Time{}
+	}
+	for k, at := range f.issued {
+		if now.Sub(at) >= fastIssuedFor {
+			delete(f.issued, k)
+		}
+	}
+	f.issued[videoURL] = now
+}
+
+// takeIssued reports whether the fast path found this video's tracks within
+// fastIssuedFor, and forgets it, so that one refusal counts once.
+func (f *fastPath) takeIssued(videoURL string) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	at, ok := f.issued[videoURL]
+	delete(f.issued, videoURL)
+	return ok && f.now().Sub(at) < fastIssuedFor
 }

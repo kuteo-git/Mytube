@@ -516,12 +516,17 @@ func TestARungGoneFromTheReResolveIsServedByTheNearestOne(t *testing.T) {
 	serve(t, h, "/hls/abc/master.m3u8", "")
 
 	rec := serve(t, h, "/hls/abc/video-1080.m3u8", "")
-	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "video-1080") {
-		t.Fatalf("video-1080.m3u8 = %d:\n%s", rec.Code, rec.Body.String())
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "video-480") || strings.Contains(rec.Body.String(), "video-1080") {
+		t.Fatalf("video-1080.m3u8 = %d, want segments named after the 480p file:\n%s", rec.Code, rec.Body.String())
 	}
-	seg := serve(t, h, "/hls/abc/video-1080", "bytes=0-99")
+	seg := serve(t, h, "/hls/abc/video-480", "bytes=0-99")
 	if seg.Code != http.StatusPartialContent || !bytes.Equal(seg.Body.Bytes(), u.bodies["/v480"][:100]) {
 		t.Fatalf("segment = %d, not the 480p file's bytes", seg.Code)
+	}
+	// A player still holding the 1080p playlist from before is told the rung
+	// is gone, and switches, rather than given the 480p file at 1080p offsets.
+	if old := serve(t, h, "/hls/abc/video-1080", "bytes=0-99"); old.Code != http.StatusNotFound {
+		t.Fatalf("an old 1080p segment = %d, want 404", old.Code)
 	}
 }
 
@@ -536,18 +541,77 @@ func TestASpeakerProbesOnlyTheAudio(t *testing.T) {
 	}
 }
 
-func TestTrackOfFallsToTheNearestRung(t *testing.T) {
+func TestAPlaylistFallsToTheNearestRungAndASegmentNever(t *testing.T) {
 	tracks := domain.MediaTracks{Videos: []domain.MediaTrack{
 		{URL: "1080", Height: 1080}, {URL: "720", Height: 720}, {URL: "360", Height: 360},
 	}}
 	for kind, want := range map[string]string{
 		"video-720": "720", "video-480": "360", "video-1440": "1080", "video-240": "360", "video": "1080",
 	} {
-		if got, ok := trackOf(tracks, kind); !ok || got.URL != want {
+		if got, ok := rungFor(tracks, kind); !ok || got.URL != want {
 			t.Errorf("%s = %q %v, want %s", kind, got.URL, ok, want)
 		}
 	}
-	if _, ok := trackOf(domain.MediaTracks{}, "video-720"); ok {
+	if _, ok := rungFor(domain.MediaTracks{}, "video-720"); ok {
 		t.Error("an empty ladder answered a rung")
+	}
+	if _, ok := trackOf(tracks, "video-480"); ok {
+		t.Error("a segment of a rung that is gone was given another file")
+	}
+}
+
+func TestARangeDoesNotWaitOnAStalledProbe(t *testing.T) {
+	video := syntheticTrack([]uint32{1000, 2000, 3000})
+	stall := make(chan struct{})
+	served := 0
+	var mu sync.Mutex
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		served++
+		first := served == 1
+		mu.Unlock()
+		start, end, _ := parseByteRange(r.Header.Get("Range"))
+		end = min(end, int64(len(video))-1)
+		w.Header().Set("Content-Range", fmt.Sprintf("bytes %d-%d/%d", start, end, len(video)))
+		w.WriteHeader(http.StatusPartialContent)
+		if first {
+			// The probe: the index, then nothing.
+			_, _ = w.Write(video[:200])
+			w.(http.Flusher).Flush()
+			<-stall
+			return
+		}
+		_, _ = w.Write(video[start : end+1])
+	}))
+	t.Cleanup(srv.Close)
+	t.Cleanup(func() { close(stall) })
+	var s headStore
+	s.start(srv.URL)
+	began := time.Now()
+	if _, ok := s.within(context.Background(), srv.URL, 1000, 1999); ok {
+		t.Fatal("a range the probe never reached was answered from it")
+	}
+	if waited := time.Since(began); waited > 2*time.Second {
+		t.Fatalf("waited %s on a stalled probe", waited)
+	}
+}
+
+func TestTheMasterProbesOnlyTheRungsItOffers(t *testing.T) {
+	u := newUpstream(t, map[string][]byte{
+		"/v2160": syntheticTrack([]uint32{4000}),
+		"/v720":  syntheticTrack([]uint32{2000}),
+		"/a1":    syntheticTrack([]uint32{500}),
+	})
+	tracks := twoTrackLadder(u, "/v720", "/a1")
+	tracks.Videos = append([]domain.MediaTrack{{URL: u.url("/v2160"), Codec: "av01.0.12M.08", Width: 3840, Height: 2160}}, tracks.Videos...)
+	h := NewHandler(&twoPaths{first: tracks}, fixedSource{url: "https://youtu.be/abc"}, nil, 720, discardLogger())
+	// The gateway's warm-up asks first, with no ceiling.
+	serve(t, h, "/hls/abc/master.m3u8", "")
+	serve(t, h, "/hls/abc/master.m3u8?max=720", "")
+	serve(t, h, "/hls/abc/video-720.m3u8", "")
+	serve(t, h, "/hls/abc/audio.m3u8", "")
+	time.Sleep(50 * time.Millisecond)
+	if got := u.requests("/v2160"); len(got) != 0 {
+		t.Fatalf("a phone's open read the 2160p rung: %v", got)
 	}
 }

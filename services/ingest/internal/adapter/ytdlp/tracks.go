@@ -29,14 +29,18 @@ func (d *Downloader) ResolveTracks(ctx context.Context, videoURL string, height 
 		height = 1080
 	}
 
+	// Asked only after a URL was refused (the HLS handler's resolveAgain), so
+	// the answer comes the full way, whose URLs are the ones refusals were
+	// measured against. A refusal of a URL the fast path issued minutes ago
+	// counts against the fast path.
 	f := d.fastPath()
-	// The fast path's URLs were refused in this resolve. Whether that was the
-	// fast path or the video is known only once the full resolve has answered.
-	fastRefused := false
+	if f.takeIssued(videoURL) {
+		d.fastFailed(f)
+	}
 	var lastErr error
 	for attempt := range resolveAttempts {
 		started := time.Now()
-		tracks, viaFast, err := d.extractTracks(ctx, videoURL, height, attempt == 0)
+		tracks, _, err := d.extractTracks(ctx, videoURL, height, false)
 		if err != nil {
 			return domain.MediaTracks{}, err
 		}
@@ -64,21 +68,12 @@ func (d *Downloader) ResolveTracks(ctx context.Context, videoURL string, height 
 		// already answered.
 		lastErr = group.Wait()
 		if lastErr == nil {
-			switch {
-			case viaFast:
-				f.succeeded()
-			case fastRefused:
-				d.fastFailed(f)
-			}
-			d.log().Info("tracks resolved and verified", "url", videoURL, "path", pathName(viaFast),
+			d.log().Info("tracks resolved and verified", "url", videoURL,
 				"attempt", attempt+1, "took", time.Since(started).Round(time.Millisecond))
 			return tracks, nil
 		}
 		if ctx.Err() != nil {
 			return domain.MediaTracks{}, ctx.Err()
-		}
-		if viaFast {
-			fastRefused = true
 		}
 	}
 	return domain.MediaTracks{}, fmt.Errorf("resolve tracks %q: every resolved url was refused: %w", videoURL, lastErr)
@@ -100,6 +95,9 @@ func (d *Downloader) FindTracks(ctx context.Context, videoURL string, height int
 	tracks, viaFast, err := d.extractTracks(ctx, videoURL, height, true)
 	if err != nil {
 		return domain.MediaTracks{}, err
+	}
+	if viaFast {
+		d.fastPath().markIssued(videoURL)
 	}
 	d.log().Info("tracks found", "url", videoURL, "path", pathName(viaFast),
 		"took", time.Since(started).Round(time.Millisecond))

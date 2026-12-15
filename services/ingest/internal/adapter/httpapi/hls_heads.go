@@ -41,6 +41,9 @@ const hlsProbeBytes = 1 << 20
 const (
 	hlsHeadKeep    = 10 * time.Minute
 	hlsProbeWithin = 15 * time.Second
+	// hlsProbeStall is how long a range waits on a probe that has stopped
+	// bringing bytes before it is asked of upstream itself.
+	hlsProbeStall = 500 * time.Millisecond
 )
 
 // trackHead is the start of a track as upstream served it.
@@ -214,9 +217,24 @@ func (s *headStore) within(ctx context.Context, url string, start, end int64) (t
 	if !ok || end >= hlsProbeBytes {
 		return trackHead{}, false
 	}
-	err := p.until(ctx, func() bool { return p.statusKnown && (!p.served || p.head.covers(start, end)) })
-	if err != nil {
-		return trackHead{}, false
+	// Only while the probe keeps moving: a connection that has stalled would
+	// otherwise hold the range to the probe's deadline, where a fresh request
+	// answers at once.
+	for {
+		p.mu.Lock()
+		if p.done || (p.statusKnown && (!p.served || p.head.covers(start, end))) {
+			p.mu.Unlock()
+			break
+		}
+		changed := p.changed
+		p.mu.Unlock()
+		select {
+		case <-changed:
+		case <-ctx.Done():
+			return trackHead{}, false
+		case <-time.After(hlsProbeStall):
+			return trackHead{}, false
+		}
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()

@@ -21,9 +21,13 @@ web.
   media playlist waits only for its own track's, not the slowest of
   seven (0.24–3.01 s, measured). A track that fails it is resolved again,
   verified, as before; the refused entry is kept until its replacement is
-  in, so nothing resolves twice meanwhile. A rung gone from the new ladder
-  is served by the nearest one. The speakers' `/audio` reads only the
-  audio track's megabyte.
+  in, so nothing resolves twice meanwhile; that resolve takes the full
+  path. A rung gone from the new ladder has its playlist written from the
+  nearest one, under that one's name. Only the rungs a master playlist
+  offers are read (1080p and below when it names no ceiling), and the
+  speakers' `/audio` reads only the audio. A playlist waits for 206 and
+  the segment index, not the whole megabyte, and a range waits on the
+  probe only while bytes keep arriving.
 - That megabyte is kept ten minutes. The media playlist is written from it
   and a segment inside it is answered from memory, where each was another
   round trip to googlevideo.

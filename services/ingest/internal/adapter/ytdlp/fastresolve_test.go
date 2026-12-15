@@ -114,21 +114,6 @@ func TestFailuresInARowPauseTheFastPathForAnHour(t *testing.T) {
 	}
 }
 
-func TestASuccessClearsTheFailuresInARow(t *testing.T) {
-	c := &clock{t: time.Unix(1_800_000_000, 0)}
-	fetch, _ := countingFetch(goodVisitor, nil)
-	f := newFast(c, fetch)
-	for range 50 {
-		for range fastTripAfter - 1 {
-			f.failed()
-		}
-		f.succeeded()
-	}
-	if _, ok := settle(f); !ok {
-		t.Fatal("paused although no run of failures reached the limit")
-	}
-}
-
 func TestAFailureDropsTheVisitor(t *testing.T) {
 	c := &clock{t: time.Unix(1_800_000_000, 0)}
 	fetch, n := countingFetch(goodVisitor, nil)
@@ -220,7 +205,7 @@ func TestAFastResolveIsTheOnlyCallWhenItWorks(t *testing.T) {
 		n.count(visitor)
 		return infoWith(t, srv.URL, "fast"), nil
 	})
-	tracks, err := d.ResolveTracks(context.Background(), "https://www.youtube.com/watch?v=v", 720)
+	tracks, err := d.FindTracks(context.Background(), "https://www.youtube.com/watch?v=v", 720)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -243,7 +228,7 @@ func TestAFailedFastResolveIsFollowedByTheFullOneInTheSameCall(t *testing.T) {
 		}
 		return infoWith(t, srv.URL, "full"), nil
 	})
-	tracks, err := d.ResolveTracks(context.Background(), "https://www.youtube.com/watch?v=v", 720)
+	tracks, err := d.FindTracks(context.Background(), "https://www.youtube.com/watch?v=v", 720)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -266,37 +251,11 @@ func TestBothPathsFailingIsTheVideoAndNotCountedAgainstTheFastPath(t *testing.T)
 	d := downloaderWith(f, func(_ context.Context, _, _ string) (*ytdlp.ExtractedInfo, error) {
 		return nil, errors.New("Video unavailable. This video is private")
 	})
-	if _, err := d.ResolveTracks(context.Background(), "https://www.youtube.com/watch?v=v", 720); err == nil {
+	if _, err := d.FindTracks(context.Background(), "https://www.youtube.com/watch?v=v", 720); err == nil {
 		t.Fatal("a private video resolved")
 	}
 	if len(f.failures) != 0 {
 		t.Fatalf("failures = %d, want 0: the video failed, not the fast path", len(f.failures))
-	}
-}
-
-func TestRefusedFastURLsSendTheNextAttemptTheFullWay(t *testing.T) {
-	srv := trackServer(t, map[string]bool{"/fast-720": true})
-	f, _ := readyFast(t)
-	var n calls
-	d := downloaderWith(f, func(_ context.Context, _, visitor string) (*ytdlp.ExtractedInfo, error) {
-		n.count(visitor)
-		if visitor != "" {
-			return infoWith(t, srv.URL, "fast"), nil
-		}
-		return infoWith(t, srv.URL, "full"), nil
-	})
-	tracks, err := d.ResolveTracks(context.Background(), "https://www.youtube.com/watch?v=v", 720)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if n.fast != 1 || n.full != 1 {
-		t.Fatalf("calls fast=%d full=%d, want 1 and 1", n.fast, n.full)
-	}
-	if tracks.Audio.URL != srv.URL+"/full-audio" {
-		t.Fatalf("audio from %s, want the full resolve's", tracks.Audio.URL)
-	}
-	if len(f.failures) != 1 {
-		t.Fatalf("failures = %d, want 1", len(f.failures))
 	}
 }
 
@@ -313,7 +272,7 @@ func TestFiveFastFailuresInARowStopTheFastPathBeingTried(t *testing.T) {
 	})
 	for range fastTripAfter + 3 {
 		settle(f)
-		if _, err := d.ResolveTracks(context.Background(), "https://www.youtube.com/watch?v=v", 720); err != nil {
+		if _, err := d.FindTracks(context.Background(), "https://www.youtube.com/watch?v=v", 720); err != nil {
 			t.Fatal(err)
 		}
 		c.advance(time.Minute)
@@ -338,7 +297,7 @@ func TestTheSwitchFileKeepsEveryResolveOnTheFullPath(t *testing.T) {
 		n.count(visitor)
 		return infoWith(t, srv.URL, "full"), nil
 	})
-	if _, err := d.ResolveTracks(context.Background(), "https://www.youtube.com/watch?v=v", 720); err != nil {
+	if _, err := d.FindTracks(context.Background(), "https://www.youtube.com/watch?v=v", 720); err != nil {
 		t.Fatal(err)
 	}
 	if n.fast != 0 || n.full != 1 {
@@ -362,7 +321,7 @@ func TestTheFastPathWaitsOutARunningBotCheckCooldown(t *testing.T) {
 		n.count(visitor)
 		return nil, ErrBotCheck
 	})
-	if _, err := d.ResolveTracks(context.Background(), "https://www.youtube.com/watch?v=v", 720); !errors.Is(err, ErrBotCheck) {
+	if _, err := d.FindTracks(context.Background(), "https://www.youtube.com/watch?v=v", 720); !errors.Is(err, ErrBotCheck) {
 		t.Fatalf("err = %v, want the bot check", err)
 	}
 	if n.fast != 0 {
@@ -382,7 +341,7 @@ func TestACancelledResolveStopsWithoutTheFullPath(t *testing.T) {
 		cancel()
 		return nil, context.Canceled
 	})
-	if _, err := d.ResolveTracks(ctx, "https://www.youtube.com/watch?v=v", 720); !errors.Is(err, context.Canceled) {
+	if _, err := d.FindTracks(ctx, "https://www.youtube.com/watch?v=v", 720); !errors.Is(err, context.Canceled) {
 		t.Fatalf("err = %v, want cancelled", err)
 	}
 	if n.full != 0 || len(f.failures) != 0 {
@@ -659,5 +618,62 @@ func TestOnlyFailuresWithinTheHourPause(t *testing.T) {
 		if f.failed() {
 			t.Fatalf("paused at %d failures within the hour", i+1)
 		}
+	}
+}
+
+func TestResolveTracksIsTheFullPathVerified(t *testing.T) {
+	srv := trackServer(t, nil)
+	f, _ := readyFast(t)
+	var n calls
+	d := downloaderWith(f, func(_ context.Context, _, visitor string) (*ytdlp.ExtractedInfo, error) {
+		n.count(visitor)
+		return infoWith(t, srv.URL, "full"), nil
+	})
+	tracks, err := d.ResolveTracks(context.Background(), "https://www.youtube.com/watch?v=v", 720)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n.fast != 0 || n.full != 1 || tracks.Audio.URL != srv.URL+"/full-audio" {
+		t.Fatalf("fast=%d full=%d audio=%s, want the full path alone", n.fast, n.full, tracks.Audio.URL)
+	}
+}
+
+func TestARefusalOfAURLTheFastPathJustIssuedCountsOnce(t *testing.T) {
+	srv := trackServer(t, nil)
+	f, c := readyFast(t)
+	d := downloaderWith(f, func(_ context.Context, _, visitor string) (*ytdlp.ExtractedInfo, error) {
+		return infoWith(t, srv.URL, "x"), nil
+	})
+	const video = "https://www.youtube.com/watch?v=v"
+	if _, err := d.FindTracks(context.Background(), video, 720); err != nil {
+		t.Fatal(err)
+	}
+	c.advance(time.Minute)
+	for range 2 {
+		if _, err := d.ResolveTracks(context.Background(), video, 720); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := len(f.failures); got != 1 {
+		t.Fatalf("failures = %d, want 1", got)
+	}
+}
+
+func TestARefusalLongAfterTheFastPathIsNotItsFault(t *testing.T) {
+	srv := trackServer(t, nil)
+	f, c := readyFast(t)
+	d := downloaderWith(f, func(_ context.Context, _, visitor string) (*ytdlp.ExtractedInfo, error) {
+		return infoWith(t, srv.URL, "x"), nil
+	})
+	const video = "https://www.youtube.com/watch?v=v"
+	if _, err := d.FindTracks(context.Background(), video, 720); err != nil {
+		t.Fatal(err)
+	}
+	c.advance(fastIssuedFor)
+	if _, err := d.ResolveTracks(context.Background(), video, 720); err != nil {
+		t.Fatal(err)
+	}
+	if got := len(f.failures); got != 0 {
+		t.Fatalf("failures = %d, want 0 for a URL that had time to expire", got)
 	}
 }
