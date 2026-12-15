@@ -88,8 +88,8 @@ func locallyTranslated(t *testing.T) (*Gateway, *hotTranslator) {
 }
 
 func runPass(g *Gateway, style translationStyle) {
-	g.narration.passes["envideo"] = &narrationPass{Status: narrationRunning, style: style}
-	g.runNarration(context.Background(), "envideo", 0, 0, style)
+	g.narration.passes[passKey{video: "envideo"}] = &narrationPass{Status: narrationRunning, style: style}
+	g.runNarration(context.Background(), passRun{passKey{video: "envideo"}, 0}, 0, style)
 }
 
 const draftPartition = "omniroute:test-model"
@@ -176,12 +176,12 @@ func TestAnotherVoiceRestartsAPassRunningFromHere(t *testing.T) {
 	g, _ := locallyTranslated(t)
 	g.catalog = noBroadcasts{}
 	cancelled := false
-	g.narration.passes["envideo"] = &narrationPass{
+	g.narration.passes[passKey{video: "envideo"}] = &narrationPass{
 		Status: narrationRunning, startedAt: 10, gen: 1, style: styleDraft,
 		cancel: func() { cancelled = true },
 	}
 
-	same := g.startNarrationPass(context.Background(), "envideo", 12, styleDraft)
+	same := g.startNarrationPass(context.Background(), passKey{video: "envideo"}, 12, styleDraft)
 	g.narration.mu.Lock()
 	sameGen := same.gen
 	g.narration.mu.Unlock()
@@ -189,7 +189,7 @@ func TestAnotherVoiceRestartsAPassRunningFromHere(t *testing.T) {
 		t.Fatalf("cancelled=%v gen=%d, want the running pass left alone", cancelled, sameGen)
 	}
 
-	pass := g.startNarrationPass(context.Background(), "envideo", 12, styleStandard)
+	pass := g.startNarrationPass(context.Background(), passKey{video: "envideo"}, 12, styleStandard)
 
 	g.narration.mu.Lock()
 	gen, style := pass.gen, pass.style
@@ -329,7 +329,7 @@ func waitIdle(t *testing.T, g *Gateway, videoID string) {
 	t.Helper()
 	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
 		g.narration.mu.Lock()
-		pass := g.narration.passes[videoID]
+		pass := g.narration.passes[passKey{video: videoID}]
 		running := pass != nil && pass.Status == narrationRunning
 		g.narration.mu.Unlock()
 		if !running {

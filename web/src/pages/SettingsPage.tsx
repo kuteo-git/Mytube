@@ -34,7 +34,6 @@ import {
 } from '@/features/settings/application/queries'
 import type { ColdItem } from '@/features/settings/infrastructure/settingsRepository'
 import {
-  DEFAULT_VOICE,
   MAX_VOICE_LEVEL,
   loadNarrationAudioPrefs,
   saveNarrationAudioPrefs,
@@ -46,6 +45,7 @@ import {
 } from '@/features/settings/application/settings-sections'
 import { usePlayer } from '@/features/watch/application/player-context'
 import { ModelPicker } from '@/features/settings/ui/ModelPicker'
+import { VoicePicker } from '@/features/settings/ui/VoicePicker'
 import { ToggleRow } from '@/features/settings/ui/ToggleRow'
 import { ActionBar } from '@/features/settings/ui/ActionBar'
 
@@ -222,12 +222,15 @@ export function NarrationSettings({ headless = false }: { headless?: boolean } =
 
   // Named once. Test and Save acting on two separately assembled objects is how
   // "it worked when I tested it" starts being true and useless.
+  // The test reads in this browser's voice; Save leaves the household's
+  // default alone, which an empty voice means to the gateway.
   const ttsForm = {
     baseUrl: ttsBaseUrl,
     model: ttsModel,
     apiKey: ttsKey,
     voice: prefs.voice,
   }
+  const ttsSave = { ...ttsForm, voice: '' }
   const ttsResult = testTTS.data
 
   // Written on every change, not on a Save button. The player re-reads them and
@@ -314,7 +317,7 @@ export function NarrationSettings({ headless = false }: { headless?: boolean } =
         </button>
         <button
           type="button"
-          onClick={() => saveTTS.mutate(ttsForm)}
+          onClick={() => saveTTS.mutate(ttsSave)}
           disabled={saveTTS.isPending}
           className="h-11 rounded-lg bg-invert-bg px-5 text-sm font-medium text-invert-text transition-opacity duration-150 ease-out hover:opacity-90 disabled:opacity-50"
         >
@@ -345,25 +348,9 @@ export function NarrationSettings({ headless = false }: { headless?: boolean } =
       <div className="mt-4 rounded-lg bg-surface-input p-3">
         <h3 className="mb-3 text-xs font-medium uppercase tracking-wide text-text-2">{t('ui.audio')}</h3>
         <div className="flex flex-col gap-4">
-          {/* Typed, not chosen.
-              
-              It was a menu filled from the synthesiser's own voice list. OpenAI
-              publishes no such endpoint — its voices are a fixed set in the
-              documentation — and every service that copies the API brings its
-              own names, so a menu would be right for one provider and wrong the
-              day it added a voice, in the worst way: the voice exists and this
-              app refuses it.
-              
-              Still per device, which the levels below are too: two people in
-              one house should be able to disagree about a voice. */}
+          {/* This browser's own voice, chosen from the service's list. */}
           <SettingRow label={t('ui.voice')} hint={t('narration.voiceHint')}>
-            <input
-              className="min-w-0 flex-1 rounded-lg bg-surface-input px-3 py-2 text-sm outline-none ring-1 ring-line focus:ring-2 focus:ring-ring"
-              value={prefs.voice}
-              placeholder={DEFAULT_VOICE}
-              aria-label={t('ui.voice')}
-              onChange={(e) => update({ voice: e.target.value })}
-            />
+            <VoicePicker value={prefs.voice} onChange={(voice) => update({ voice })} />
           </SettingRow>
 
           <SliderRow

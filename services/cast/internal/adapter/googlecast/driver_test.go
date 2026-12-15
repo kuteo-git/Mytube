@@ -52,7 +52,7 @@ func TestATelevisionIsNotASpeaker(t *testing.T) {
 func TestLoadHandsTheSpeakerTheAudioURL(t *testing.T) {
 	d, calls := bridge(t, nil)
 	key, err := d.Load(context.Background(), "u1", "s1",
-		domain.Item{VideoID: "abc", Title: "Bài", ThumbnailURL: "https://i.ytimg.com/a.jpg"}, 90, true, false)
+		domain.Item{VideoID: "abc", Title: "Bài", ThumbnailURL: "https://i.ytimg.com/a.jpg"}, 90, true, false, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -112,12 +112,24 @@ func TestABridgeThatIsDownIsAnError(t *testing.T) {
 
 func TestTheNarratedSoundHasItsOwnAddress(t *testing.T) {
 	d, calls := bridge(t, nil)
-	key, err := d.Load(context.Background(), "u1", "s1", domain.Item{VideoID: "abc"}, 47, false, true)
+	key, err := d.Load(context.Background(), "u1", "s1", domain.Item{VideoID: "abc"}, 47, false, true, "")
 	if err != nil {
 		t.Fatal(err)
 	}
 	const want = "http://10.0.0.2:8180/api/videos/abc/audio/narrated.wav"
 	if key != want || (*calls)[0].body["url"] != want || (*calls)[0].body["content_type"] != "audio/wav" {
+		t.Fatalf("key = %q, body = %v", key, (*calls)[0].body)
+	}
+}
+
+func TestTheNarratedSoundIsReadInTheCastersVoice(t *testing.T) {
+	d, calls := bridge(t, nil)
+	key, err := d.Load(context.Background(), "u1", "s1", domain.Item{VideoID: "abc"}, 47, false, true, "Mai Anh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const want = "http://10.0.0.2:8180/api/videos/abc/audio/narrated.wav?voice=Mai+Anh"
+	if key != want || (*calls)[0].body["url"] != want {
 		t.Fatalf("key = %q, body = %v", key, (*calls)[0].body)
 	}
 }

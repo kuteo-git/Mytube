@@ -89,6 +89,8 @@ type Gateway struct {
 	// One synthesis at a time to the TTS engine, a watched line first; see
 	// tts_gate.go.
 	tts ttsGate
+	// Set while every voice's sample is being recorded; see tts_voices.go.
+	voiceSampling atomic.Bool
 	// The background sweep that translates new videos' subtitles into Vietnamese
 	// before anybody opens them; see cold_translate.go. In memory because the
 	// result is on disk and a restart re-scans.
@@ -221,6 +223,8 @@ func (g *Gateway) Routes() http.Handler {
 	mux.HandleFunc("GET /api/settings/tts", g.handleGetTTSConfig)
 	mux.HandleFunc("POST /api/settings/tts", g.handleSaveTTSConfig)
 	mux.HandleFunc("POST /api/settings/tts/test", g.handleTestTTS)
+	mux.HandleFunc("GET /api/tts/voices", g.handleListVoices)
+	mux.HandleFunc("GET /api/tts/voices/sample", g.handleVoiceSample)
 	// Where captions can be asked for when this address is being refused. See
 	// proxy_config.go: YouTube refuses by public address, so the only thing
 	// that helps is asking from a different one. This replaced the transcript

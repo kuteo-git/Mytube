@@ -68,7 +68,7 @@ func (g *Gateway) handlePrepareNarratedAudio(w http.ResponseWriter, r *http.Requ
 	if !ok {
 		return
 	}
-	writeJSON(w, http.StatusOK, g.prepareNarrated(r.Context(), v.GetId(), narrationStartAt(r)))
+	writeJSON(w, http.StatusOK, g.prepareNarrated(r.Context(), passKey{v.GetId(), g.requestedVoice(r)}, narrationStartAt(r)))
 }
 
 // narratableVideo reads the video a narrated-sound request names, or
@@ -126,9 +126,9 @@ func streamAnswer(pass *narrationPass) string {
 // prepareNarrated answers whether the song's narrated stream can be offered,
 // and starts the narration pass, from where the speaker is (`from`), when
 // none is running.
-func (g *Gateway) prepareNarrated(ctx context.Context, videoID string, from float64) narratedAnswer {
+func (g *Gateway) prepareNarrated(ctx context.Context, key passKey, from float64) narratedAnswer {
 	g.narration.mu.Lock()
-	pass := g.narration.passes[videoID]
+	pass := g.narration.passes[key]
 	var status narrationStatus
 	var done, total int
 	stream := streamAnswer(pass)
@@ -142,14 +142,14 @@ func (g *Gateway) prepareNarrated(ctx context.Context, videoID string, from floa
 		// Not running, or cancelled part way (the phone's close button). A
 		// pass over lines already on disk is a read, so this is cheap when
 		// the phone has narrated it before.
-		g.startNarrationPass(context.WithoutCancel(ctx), videoID, from, readVideoStyle(g.mediaRoot, videoID))
+		g.startNarrationPass(context.WithoutCancel(ctx), key, from, readVideoStyle(g.mediaRoot, key.video))
 		// A moment for its first line, so the stream can be offered on this
 		// answer rather than one reload later. A second at most: the cast
 		// service asks inside its tick.
 		stream = "preparing"
 		for wait := 0; wait < 10 && stream == "preparing" && sleepCtx(ctx, 100*time.Millisecond); wait++ {
 			g.narration.mu.Lock()
-			stream = streamAnswer(g.narration.passes[videoID])
+			stream = streamAnswer(g.narration.passes[key])
 			g.narration.mu.Unlock()
 		}
 		return narratedAnswer{Stream: stream}

@@ -66,16 +66,21 @@ func (d *Driver) Devices(ctx context.Context) ([]domain.Device, error) {
 	return out, nil
 }
 
-func (d *Driver) audioURL(videoID string, narrated bool) string {
+// audioURL is the song's sound, or its narrated sound read in voice ("" the
+// household's default). It is also the media key the speaker reports back.
+func (d *Driver) audioURL(videoID string, narrated bool, voice string) string {
 	u := d.mediaBase + "/api/videos/" + url.PathEscape(videoID) + "/audio"
 	if narrated {
 		u += "/narrated.wav"
+		if voice != "" {
+			u += "?voice=" + url.QueryEscape(voice)
+		}
 	}
 	return u
 }
 
-func (d *Driver) Load(ctx context.Context, deviceID, _ string, it domain.Item, startS int, _, narrated bool) (string, error) {
-	media := d.audioURL(it.VideoID, narrated)
+func (d *Driver) Load(ctx context.Context, deviceID, _ string, it domain.Item, startS int, _, narrated bool, voice string) (string, error) {
+	media := d.audioURL(it.VideoID, narrated, voice)
 	contentType := "audio/mp4"
 	if narrated {
 		contentType = "audio/wav"

@@ -89,7 +89,7 @@ func (g *Gateway) handleNarratedStream(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodHead {
 		return
 	}
-	if err := g.streamNarrated(r.Context(), w, videoID, src, frames, first, last); err != nil &&
+	if err := g.streamNarrated(r.Context(), w, passKey{videoID, g.requestedVoice(r)}, src, frames, first, last); err != nil &&
 		!errors.Is(err, context.Canceled) {
 		g.logger.Warn("narrated stream", "video", videoID, "from", first, "error", err)
 	}
@@ -153,7 +153,7 @@ func wavHeader(frames int64) []byte {
 }
 
 // streamNarrated writes bytes first..last of the narrated WAV.
-func (g *Gateway) streamNarrated(ctx context.Context, w io.Writer, videoID, src string, frames, first, last int64) error {
+func (g *Gateway) streamNarrated(ctx context.Context, w io.Writer, key passKey, src string, frames, first, last int64) error {
 	flusher, _ := w.(http.Flusher)
 	if first < wavHeaderBytes {
 		head := wavHeader(frames)[first:min(last+1, wavHeaderBytes)]
@@ -191,7 +191,7 @@ func (g *Gateway) streamNarrated(ctx context.Context, w io.Writer, videoID, src 
 	for remaining > 0 {
 		blockStart := float64(m.frame) / narratedRate
 		asked := time.Now()
-		lines, now, err := g.linesUntil(ctx, videoID, blockStart, blockStart+0.1, asked.Add(patience), seen)
+		lines, now, err := g.linesUntil(ctx, key, blockStart, blockStart+0.1, asked.Add(patience), seen)
 		patience = max(patience-time.Since(asked), 0)
 		if err != nil {
 			return err
@@ -236,12 +236,12 @@ type linesSeen struct {
 // speaker is leaves the start for last, and a stream that waited on it sent
 // 0.1s of sound in 40s. It starts a pass when there is none, moves it here
 // when it is working somewhere else, and gives up waiting at `deadline`.
-func (g *Gateway) linesUntil(ctx context.Context, videoID string, from, until float64, deadline time.Time, seen linesSeen) ([]narratedLine, linesSeen, error) {
+func (g *Gateway) linesUntil(ctx context.Context, key passKey, from, until float64, deadline time.Time, seen linesSeen) ([]narratedLine, linesSeen, error) {
 	started := time.Now()
 	asked := false
 	for {
 		g.narration.mu.Lock()
-		pass := g.narration.passes[videoID]
+		pass := g.narration.passes[key]
 		var status narrationStatus
 		var now linesSeen
 		ready := false
@@ -263,7 +263,7 @@ func (g *Gateway) linesUntil(ctx context.Context, videoID string, from, until fl
 		g.narration.mu.Unlock()
 
 		if pass == nil || status == narrationIdle || (!asked && waited > streamRetargetAfter) {
-			g.startNarrationPass(context.WithoutCancel(ctx), videoID, math.Max(until-0.1, 0), readVideoStyle(g.mediaRoot, videoID))
+			g.startNarrationPass(context.WithoutCancel(ctx), key, math.Max(until-0.1, 0), readVideoStyle(g.mediaRoot, key.video))
 			asked = true
 		}
 		if !sleepCtx(ctx, 150*time.Millisecond) {

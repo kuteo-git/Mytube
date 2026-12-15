@@ -33,13 +33,10 @@ type ttsConfig struct {
 	BaseURL string `json:"baseUrl"`
 	Model   string `json:"model"`
 	APIKey  string `json:"apiKey"`
-	// Voice is typed rather than chosen from a list.
-	//
-	// OpenAI publishes no endpoint that lists voices — they are a fixed set in
-	// its documentation — and every service that imitates the API brings its
-	// own names. A menu would be right for exactly one provider and wrong the
-	// day that provider added a voice, in the worst way: the voice exists and
-	// this app refuses it.
+	// Voice is the household's default TTS voice: what a device reads in
+	// until it chooses its own (narrationKey). Devices choose from the
+	// service's list when it has one (tts_voices.go); OpenAI's API publishes
+	// none, so a typed name stays possible.
 	Voice string `json:"voice"`
 }
 

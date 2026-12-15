@@ -11,8 +11,8 @@ const VOICE_KEY = 'yt-narration-voice-v1'
 const VOICE_LEVEL_KEY = 'yt-narration-voice-level-v1'
 const DUCK_LEVEL_KEY = 'yt-narration-duck-level-v1'
 
-/** What shipped before any of this was adjustable. */
-export const DEFAULT_VOICE = 'Ngọc Linh'
+/** No voice of this browser's own: the gateway reads in the household's default. */
+export const DEFAULT_VOICE = ''
 export const DEFAULT_VOICE_LEVEL = 0.5
 export const DEFAULT_DUCK_LEVEL = 0.2
 

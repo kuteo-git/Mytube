@@ -22,6 +22,7 @@ type fakeCast struct {
 	queue  *castv1.ReplaceQueueRequest
 	seek   *castv1.SeekRequest
 	narr   *castv1.SetNarrationRequest
+	voice  *castv1.SetVoiceRequest
 	err    error
 	called string
 }
@@ -91,6 +92,13 @@ func (f *fakeCast) SetNarration(_ context.Context, req *connect.Request[castv1.S
 	s := sessionMsg()
 	s.Narration, s.NarrationStatus = true, castv1.NarrationStatus_NARRATION_STATUS_PREPARING
 	return connect.NewResponse(&castv1.SetNarrationResponse{Session: s}), nil
+}
+
+func (f *fakeCast) SetVoice(_ context.Context, req *connect.Request[castv1.SetVoiceRequest]) (*connect.Response[castv1.SetVoiceResponse], error) {
+	f.voice = req.Msg
+	s := sessionMsg()
+	s.Voice = req.Msg.GetVoice()
+	return connect.NewResponse(&castv1.SetVoiceResponse{Session: s}), nil
 }
 
 func castCall(t *testing.T, cast *fakeCast, method, path, body string) *httptest.ResponseRecorder {
@@ -213,6 +221,25 @@ func TestNarrationIsAskedForAndReported(t *testing.T) {
 	var view map[string]any
 	_ = json.Unmarshal(rec.Body.Bytes(), &view)
 	if view["narration"] != true || view["narration_status"] != "preparing" {
+		t.Fatalf("view = %v", view)
+	}
+}
+
+func TestTheSpeakerReadsInTheCastersVoice(t *testing.T) {
+	cast := &fakeCast{}
+	rec := castCall(t, cast, http.MethodPost, "/api/cast/sessions",
+		`{"device_id":"r1-living","items":[{"video_id":"abc"}],"narration":true,"voice":"Mai Anh"}`)
+	if rec.Code != http.StatusOK || cast.start.GetVoice() != "Mai Anh" {
+		t.Fatalf("start: status %d, voice asked = %q", rec.Code, cast.start.GetVoice())
+	}
+
+	rec = castCall(t, cast, http.MethodPost, "/api/cast/sessions/s1/voice", `{"voice":"Ngọc Linh"}`)
+	if rec.Code != http.StatusOK || cast.voice.GetSessionId() != "s1" || cast.voice.GetVoice() != "Ngọc Linh" {
+		t.Fatalf("set: status %d request %+v", rec.Code, cast.voice)
+	}
+	var view map[string]any
+	_ = json.Unmarshal(rec.Body.Bytes(), &view)
+	if view["voice"] != "Ngọc Linh" {
 		t.Fatalf("view = %v", view)
 	}
 }

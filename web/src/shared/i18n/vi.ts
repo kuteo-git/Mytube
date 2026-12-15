@@ -421,7 +421,15 @@ export const vi: Dictionary = {
     openaiFormat:
       'Bất cứ thứ gì nói được API audio của OpenAI: chính /v1 của họ, hoặc dịch vụ nào làm theo. Kèm /v1 hay không đều được.',
     modelHint: 'Gửi nguyên xi. Dịch vụ nào không có khái niệm model thì bỏ qua.',
-    voiceHint: 'Gõ tay, vì các nhà cung cấp không thống nhất danh sách. Theo từng máy.',
+    voiceHint: 'Giọng của trình duyệt này. Chưa chọn thì đọc bằng giọng mặc định của server.',
+    voiceDefault: 'Mặc định ({{name}})',
+    voiceDefaultUnknown: 'Mặc định',
+    voiceOther: 'Khác…',
+    voiceTyped: 'Tên giọng mà dịch vụ đọc của bạn dùng',
+    voiceNotListed: 'Không có trong danh sách',
+    playSample: 'Nghe thử {{name}}',
+    stopSample: 'Dừng nghe thử',
+    sampleFailed: 'Không phát thử được',
     tryIt:
       'Mở một video rồi quay lại đây để nghe thử — trình phát vẫn chạy ở góc màn hình.',
     voiceVolume: 'Âm lượng giọng đọc',

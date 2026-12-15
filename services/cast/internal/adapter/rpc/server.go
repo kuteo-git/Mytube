@@ -84,7 +84,7 @@ func (s *Server) StartSession(ctx context.Context, req *connect.Request[castv1.S
 	sess, err := s.engine.StartSession(ctx, usecase.StartRequest{
 		UserID: m.GetUserId(), DeviceID: m.GetDeviceId(), VideoIDs: m.GetVideoIds(),
 		StartIndex: int(m.GetStartIndex()), StartPositionS: int(m.GetStartPositionSeconds()),
-		Narration: m.GetNarration(),
+		Narration: m.GetNarration(), Voice: m.GetVoice(),
 	})
 	if err != nil {
 		return nil, toConnect(err)
@@ -181,6 +181,14 @@ func (s *Server) SetNarration(ctx context.Context, req *connect.Request[castv1.S
 	return connect.NewResponse(&castv1.SetNarrationResponse{Session: s.toProto(sess)}), nil
 }
 
+func (s *Server) SetVoice(ctx context.Context, req *connect.Request[castv1.SetVoiceRequest]) (*connect.Response[castv1.SetVoiceResponse], error) {
+	sess, err := s.engine.SetVoice(ctx, req.Msg.GetSessionId(), req.Msg.GetVoice())
+	if err != nil {
+		return nil, toConnect(err)
+	}
+	return connect.NewResponse(&castv1.SetVoiceResponse{Session: s.toProto(sess)}), nil
+}
+
 func kind(k domain.Kind) castv1.DeviceKind {
 	switch k {
 	case domain.KindR1:
@@ -232,6 +240,6 @@ func (srv *Server) toProto(s domain.Session) *castv1.Session {
 		Queue: queue, CurrentIndex: int32(s.CurrentIndex),
 		PositionSeconds: int32(s.PositionS), DurationSeconds: int32(s.DurationS), Volume: int32(s.Volume),
 		Version: int32(s.Version), StartedBy: s.StartedBy, UpdatedAt: timestamppb.New(s.UpdatedAt),
-		Narration: s.Narration, NarrationStatus: narrationStatuses[srv.engine.NarrationStatus(s)],
+		Narration: s.Narration, NarrationStatus: narrationStatuses[srv.engine.NarrationStatus(s)], Voice: s.Voice,
 	}
 }

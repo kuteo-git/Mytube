@@ -27,11 +27,11 @@ type Repo interface {
 
 // Driver talks to one family of speaker. Load returns the media key the
 // speaker will report while playing what it was handed; narrated hands it the
-// song's narrated sound instead of its own.
+// song's narrated sound, read in voice, instead of its own.
 type Driver interface {
 	Kind() domain.Kind
 	Devices(ctx context.Context) ([]domain.Device, error)
-	Load(ctx context.Context, deviceID, sessionID string, it domain.Item, startS int, first, narrated bool) (string, error)
+	Load(ctx context.Context, deviceID, sessionID string, it domain.Item, startS int, first, narrated bool, voice string) (string, error)
 	Pause(ctx context.Context, deviceID string) error
 	Resume(ctx context.Context, deviceID string) error
 	Stop(ctx context.Context, deviceID string) error
@@ -58,10 +58,11 @@ type Catalog interface {
 
 // Narrator is the gateway, as far as narration on a speaker needs it.
 type Narrator interface {
-	// Prepare asks for the song's narrated sound, starting its narration pass
-	// from fromS when none runs, and says whether the stream can be offered.
-	// Asking again is how it is followed.
-	Prepare(ctx context.Context, videoID string, fromS int) (domain.Narrated, error)
+	// Prepare asks for the song's narrated sound in voice ("" the household's
+	// default), starting its narration pass from fromS when none runs, and
+	// says whether the stream can be offered. Asking again is how it is
+	// followed.
+	Prepare(ctx context.Context, videoID, voice string, fromS int) (domain.Narrated, error)
 	// SpokenLanguage is the language spoken in the song ("vi", "en"), or
 	// empty when it is not known.
 	SpokenLanguage(ctx context.Context, videoID string) (string, error)
@@ -89,11 +90,11 @@ type Engine struct {
 	mu    sync.Mutex
 	locks map[string]*sync.Mutex
 
-	// The gateway's last word on each song's narrated sound. Kept in memory:
-	// it is asked again every tick it matters, and lost on a restart costs
-	// one question.
+	// The gateway's last word on each song's narrated sound, per voice. Kept
+	// in memory: it is asked again every tick it matters, and lost on a
+	// restart costs one question.
 	narratedMu sync.Mutex
-	narrated   map[string]domain.Narrated
+	narrated   map[narratedKey]domain.Narrated
 	// The language spoken in each song asked about, under narratedMu. An
 	// empty answer is kept too, with when it was given, and asked again after
 	// spokenRetry.
@@ -107,7 +108,7 @@ func NewEngine(repo Repo, drivers []Driver, catalog Catalog, narrator Narrator, 
 	}
 	return &Engine{
 		repo: repo, drivers: byKind, catalog: catalog, narrator: narrator, now: now, logger: logger,
-		locks: map[string]*sync.Mutex{}, narrated: map[string]domain.Narrated{},
+		locks: map[string]*sync.Mutex{}, narrated: map[narratedKey]domain.Narrated{},
 		spoken: map[string]spokenAnswer{},
 	}
 }
@@ -199,7 +200,7 @@ func (e *Engine) followNarration(ctx context.Context, drv Driver, s domain.Sessi
 	}
 	if s.State == domain.Playing && s.LoadedNarrated && s.CurrentIndex+1 < len(s.Queue) {
 		if next := s.Queue[s.CurrentIndex+1].VideoID; e.covers(ctx, s, next) {
-			e.narratedForm(ctx, drv, next, 0)
+			e.narratedForm(ctx, s.Voice, next, 0)
 		}
 	}
 	return s
@@ -211,22 +212,23 @@ func (e *Engine) followNarration(ctx context.Context, drv Driver, s domain.Sessi
 //
 // A gateway that cannot say yet leaves the song as it is, either way: a
 // narrated song is not reloaded plain because the cast service restarted and
-// forgot, or one ask timed out.
+// forgot, or one ask timed out, and a song narrated in the old voice goes on
+// in it until the new voice's sound is ready.
 func (e *Engine) narrationSwitch(ctx context.Context, drv Driver, s domain.Session, now time.Time) (domain.Session, []domain.Action) {
 	item, ok := s.Current()
 	if !ok || s.State != domain.Playing {
 		return s, nil
 	}
-	want := false
+	reload := s.LoadedNarrated
 	if e.covers(ctx, s, item.VideoID) {
-		switch e.narratedForm(ctx, drv, item.VideoID, s.PositionS) {
+		switch e.narratedForm(ctx, s.Voice, item.VideoID, s.PositionS) {
 		case domain.NarratedReady:
-			want = true
+			reload = !s.LoadedNarrated || s.LoadedVoice != s.Voice
 		case domain.NarratedPreparing:
-			want = s.LoadedNarrated
+			reload = false
 		}
 	}
-	if want == s.LoadedNarrated {
+	if !reload {
 		return s, nil
 	}
 	s, load := domain.Reload(s, now)
@@ -236,7 +238,7 @@ func (e *Engine) narrationSwitch(ctx context.Context, drv Driver, s domain.Sessi
 // wantsNarrated is whether a song of s is to be loaded narrated: asked for,
 // and ready in the form this speaker is handed it.
 func (e *Engine) wantsNarrated(ctx context.Context, drv Driver, s domain.Session, videoID string, fromS int) bool {
-	return e.covers(ctx, s, videoID) && e.narratedForm(ctx, drv, videoID, fromS) == domain.NarratedReady
+	return e.covers(ctx, s, videoID) && e.narratedForm(ctx, s.Voice, videoID, fromS) == domain.NarratedReady
 }
 
 // covers is whether narration on s covers the song videoID — see
@@ -289,15 +291,18 @@ func (e *Engine) spokenLanguage(ctx context.Context, videoID string) string {
 	return lang
 }
 
-// narratedForm asks the gateway about a song, in the form this speaker is
-// handed it, and remembers the answer. A gateway that does not answer is
-// "still preparing".
-func (e *Engine) narratedForm(ctx context.Context, drv Driver, videoID string, fromS int) domain.Narrated {
+// narratedKey is a song's narrated sound in one voice.
+type narratedKey struct{ videoID, voice string }
+
+// narratedForm asks the gateway about a song's narrated sound in voice, and
+// remembers the answer. A gateway that does not answer is "still preparing".
+func (e *Engine) narratedForm(ctx context.Context, voice, videoID string, fromS int) domain.Narrated {
 	if e.narrator == nil {
 		return domain.NarratedPreparing
 	}
+	key := narratedKey{videoID, voice}
 	e.narratedMu.Lock()
-	known := e.narrated[videoID]
+	known := e.narrated[key]
 	e.narratedMu.Unlock()
 	// Ready is final; anything else is asked again, so a pass that failed
 	// for a moment (the TTS server restarting) is tried again.
@@ -305,14 +310,14 @@ func (e *Engine) narratedForm(ctx context.Context, drv Driver, videoID string, f
 		return domain.NarratedReady
 	}
 	askCtx, cancel := context.WithTimeout(ctx, narratorTimeout)
-	answer, err := e.narrator.Prepare(askCtx, videoID, fromS)
+	answer, err := e.narrator.Prepare(askCtx, videoID, voice, fromS)
 	cancel()
 	if err != nil {
 		e.logger.Warn("prepare narrated sound", "video", videoID, "error", err)
 		return domain.NarratedPreparing
 	}
 	e.narratedMu.Lock()
-	e.narrated[videoID] = answer
+	e.narrated[key] = answer
 	e.narratedMu.Unlock()
 	return answer
 }
@@ -324,7 +329,7 @@ func (e *Engine) narratedForm(ctx context.Context, drv Driver, videoID string, f
 func (e *Engine) NarrationStatus(s domain.Session) domain.NarrationStatus {
 	item, _ := s.Current()
 	e.narratedMu.Lock()
-	known := e.narrated[item.VideoID]
+	known := e.narrated[narratedKey{item.VideoID, s.Voice}]
 	spoken := e.spoken[item.VideoID].language
 	e.narratedMu.Unlock()
 	covers := domain.NarratesSong(s, item.VideoID, spoken)
@@ -339,7 +344,7 @@ func (e *Engine) apply(ctx context.Context, drv Driver, s domain.Session, action
 		case domain.Load:
 			item := s.Queue[a.Index]
 			narrated := e.wantsNarrated(ctx, drv, s, item.VideoID, a.StartS)
-			key, err := drv.Load(ctx, s.DeviceID, s.ID, item, a.StartS, a.First, narrated)
+			key, err := drv.Load(ctx, s.DeviceID, s.ID, item, a.StartS, a.First, narrated, s.Voice)
 			if err != nil {
 				e.logger.Warn("load refused, skipping", "session", s.ID, "video", item.VideoID, "error", err)
 				var more []domain.Action
@@ -349,7 +354,7 @@ func (e *Engine) apply(ctx context.Context, drv Driver, s domain.Session, action
 			}
 			s = s.Loaded(key, narrated)
 			e.logger.Info("loaded", "session", s.ID, "device", s.DeviceID, "video", item.VideoID, "start", a.StartS,
-				"narrated", narrated)
+				"narrated", narrated, "voice", s.Voice)
 		case domain.StopDevice:
 			if err := drv.Stop(ctx, s.DeviceID); err != nil {
 				e.logger.Warn("stop speaker", "session", s.ID, "error", err)
@@ -384,6 +389,7 @@ type StartRequest struct {
 	StartIndex     int
 	StartPositionS int
 	Narration      bool
+	Voice          string
 }
 
 // Devices lists the speakers answering now.
@@ -439,7 +445,7 @@ func (e *Engine) StartSession(ctx context.Context, req StartRequest) (domain.Ses
 	now := e.now()
 	s := domain.Session{
 		ID: uuid.NewString(), DeviceID: device.ID, DeviceName: device.Name, DeviceKind: device.Kind, StartedBy: req.UserID,
-		Queue: items, LastSeenOK: now, CreatedAt: now, UpdatedAt: now, Narration: req.Narration,
+		Queue: items, LastSeenOK: now, CreatedAt: now, UpdatedAt: now, Narration: req.Narration, Voice: req.Voice,
 	}
 	startS := req.StartPositionS
 	if start != req.StartIndex {
@@ -448,7 +454,7 @@ func (e *Engine) StartSession(ctx context.Context, req StartRequest) (domain.Ses
 	}
 	s, load := domain.LoadAt(s, start, max(startS, 0), true, now)
 	narrated := e.wantsNarrated(ctx, drv, s, s.Queue[start].VideoID, load.(domain.Load).StartS)
-	key, err := drv.Load(ctx, s.DeviceID, s.ID, s.Queue[start], load.(domain.Load).StartS, true, narrated)
+	key, err := drv.Load(ctx, s.DeviceID, s.ID, s.Queue[start], load.(domain.Load).StartS, true, narrated, s.Voice)
 	if err != nil {
 		return domain.Session{}, fmt.Errorf("load on %q: %v: %w", device.ID, err, domain.ErrDeviceOffline)
 	}
@@ -667,6 +673,17 @@ func (e *Engine) SetNarration(ctx context.Context, id string, on bool) (domain.S
 		if item, ok := s.Current(); ok && on {
 			s.NarrationForcedFor = item.VideoID
 		}
+		s, reload := e.narrationSwitch(ctx, drv, s, now)
+		return s, reload, nil
+	})
+}
+
+// SetVoice reads the narration in voice from now on. The song playing
+// narrated goes on in the old voice until the new one's sound is ready, and
+// the tick switches it then.
+func (e *Engine) SetVoice(ctx context.Context, id, voice string) (domain.Session, error) {
+	return e.command(ctx, id, func(s domain.Session, drv Driver, now time.Time) (domain.Session, []domain.Action, error) {
+		s.Voice = voice
 		s, reload := e.narrationSwitch(ctx, drv, s, now)
 		return s, reload, nil
 	})

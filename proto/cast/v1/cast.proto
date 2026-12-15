@@ -38,6 +38,9 @@ service CastService {
   // Narration on the speaker, or off. On, the song plays as it is until the
   // gateway has its narrated sound ready, and then from where it is.
   rpc SetNarration(SetNarrationRequest) returns (SetNarrationResponse);
+  // The TTS voice the narration is read in. A song playing narrated goes on
+  // in the old voice until the new one's sound is ready.
+  rpc SetVoice(SetVoiceRequest) returns (SetVoiceResponse);
 }
 
 enum DeviceKind {
@@ -101,6 +104,9 @@ message Session {
   // Narration asked for. What the speaker is playing is narration_status.
   bool narration = 13;
   NarrationStatus narration_status = 14;
+  // The TTS voice of the phone that started the cast; "" is the household's
+  // default.
+  string voice = 15;
 }
 
 // Narration on the speaker, for the song playing now.
@@ -136,6 +142,7 @@ message StartSessionRequest {
   int32 start_position_seconds = 4;
   string user_id = 5;
   bool narration = 6;
+  string voice = 7;
 }
 
 message StartSessionResponse {
@@ -235,5 +242,14 @@ message SetNarrationRequest {
 }
 
 message SetNarrationResponse {
+  Session session = 1;
+}
+
+message SetVoiceRequest {
+  string session_id = 1;
+  string voice = 2;
+}
+
+message SetVoiceResponse {
   Session session = 1;
 }
