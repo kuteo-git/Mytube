@@ -8,15 +8,32 @@ import (
 	"testing"
 )
 
-func TestTempoForRoomySlotDoesNotDrawl(t *testing.T) {
-	// Ten seconds of room for a two-second line. Nothing to hurry for — but a
-	// wide slot is not a reason to read slower than natural either.
-	got, err := tempoFor(2.0, 10.0)
+// A line with time to spare is read more slowly, down to minSpeed, so the
+// time is spoken rather than silent. my-iJ1aQWM8, 2026-12-15: a line of 7.79s
+// in a 10.42s slot left 2.63s of silence before the next; 150 of its 663 lines
+// left more than a second the speaker had not paused for.
+func TestTempoForFillsTheRoomItHas(t *testing.T) {
+	// 3s of speech, 3.4s of slot: read to end tailRoom before the next line.
+	got, err := tempoFor(3.0, 3.4)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if got != defaultSpeed {
-		t.Fatalf("want %v, got %v", defaultSpeed, got)
+	if want := 3.0 / (3.4 - tailRoom); math.Abs(got-want) > 1e-9 {
+		t.Fatalf("want %v, got %v", want, got)
+	}
+}
+
+func TestTempoForRoomySlotSlowsOnlyToTheFloor(t *testing.T) {
+	// The reported line, and a two-second line with ten seconds: neither is
+	// read slower than minSpeed, past which the voice drawls.
+	for _, c := range []struct{ natural, slot float64 }{{7.79, 10.42}, {2.0, 10.0}} {
+		got, err := tempoFor(c.natural, c.slot)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if got != minSpeed {
+			t.Errorf("tempoFor(%v, %v) = %v, want %v", c.natural, c.slot, got, minSpeed)
+		}
 	}
 }
 

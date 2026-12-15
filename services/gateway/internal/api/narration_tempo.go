@@ -6,15 +6,14 @@ import (
 	"math"
 )
 
-// The tempo rules, mirrored from narration-schedule.ts.
-//
-// They live here as well as in the browser because the decision moved: the
-// client knows how much time a line has (the gap to the next cue, which is in
-// the subtitle file), but only the synthesiser knows how long the line actually
-// takes to say. Asking the client to find that out cost a second round trip and
-// a second synthesis at a different tempo — and because the cache key includes
-// tempo, the second one was always a miss. Long lines were therefore the slowest
-// to arrive and the likeliest to be dropped for arriving late.
+// The tempo rules. The browser kept a copy until 2026-12-15, unused since the
+// decision moved here: the client knows how much time a line has (the gap to
+// the next cue, which is in the subtitle file), but only the synthesiser knows
+// how long the line actually takes to say. Asking the client to find that out
+// cost a second round trip and a second synthesis at a different tempo — and
+// because the cache key includes tempo, the second one was always a miss. Long
+// lines were therefore the slowest to arrive and the likeliest to be dropped
+// for arriving late.
 //
 // Giving the server the slot lets it answer in one trip: synthesise once at
 // natural speed, measure, stretch to fit.
@@ -24,10 +23,8 @@ const (
 	// one natural copy serves every tempo the same words are ever asked for.
 	naturalSpeed = 1.0
 
-	// defaultSpeed matches DEFAULT_SPEED: the floor a line is read at when its
-	// slot has room to spare. It is the synthesiser's own tempo, so a line is
-	// only ever hurried by the time it actually has — never by a standing
-	// opinion that the voice is slow.
+	// defaultSpeed is the tempo a line is read at when
+	// there is no slot to fit it to. It is the synthesiser's own tempo.
 	//
 	// It being equal to naturalSpeed is load-bearing rather than a coincidence:
 	// the two then share a cache key, so the common case runs no atempo and
@@ -36,7 +33,17 @@ const (
 	// and TestTTSNaturalAndDefaultShareAKeyWhileTheyAreEqual says so.
 	defaultSpeed = 1.0
 
-	// maxSpeed matches MAX_SPEED. Past this a line stops being followable
+	// minSpeed is how slowly a line may be read to fill the time it has.
+	//
+	// It was defaultSpeed, on the view that a roomy slot is no reason to
+	// drawl, and the room was left silent. On my-iJ1aQWM8 (2026-12-15) the
+	// Vietnamese voice ran shorter than the English speaker so often that 150
+	// of 663 lines left more than a second the speaker had not paused for, 49
+	// more than two. Simulated on its clips, 0.9 brought those two-second
+	// silences to 30 and 0.85 to 26; the household chose 0.85.
+	minSpeed = 0.85
+
+	// maxSpeed: past this a line stops being followable
 	// whatever the timing says, so it is dropped rather than played — see
 	// errTooFast.
 	maxSpeed = 3.0
@@ -58,23 +65,23 @@ const (
 // too. Refusing it costs one line and leaves the next intact.
 var errTooFast = errors.New("line does not fit even at maximum tempo")
 
-// tempoFor works out how fast to read a line so it fits the time available.
+// tempoFor works out how fast to read a line so it fills the time available.
 //
-// Never below defaultSpeed — a slot with room to spare is not a reason to
-// drawl — and errTooFast rather than a clamp above maxSpeed. It aims to end
-// tailRoom early, and gives that up before it gives up the line.
+// Slower than natural when there is room, down to minSpeed, and errTooFast
+// rather than a clamp above maxSpeed. It aims to end tailRoom early, and gives
+// that up before it gives up the line.
 func tempoFor(naturalDuration, slot float64) (float64, error) {
 	if !(naturalDuration > 0) || !(slot > 0) {
 		return defaultSpeed, nil
 	}
 	if room := slot - tailRoom; room > 0 && naturalDuration/room <= maxSpeed {
-		return math.Max(defaultSpeed, naturalDuration/room), nil
+		return math.Max(minSpeed, naturalDuration/room), nil
 	}
 	needed := naturalDuration / slot
 	if needed > maxSpeed {
 		return 0, errTooFast
 	}
-	return math.Max(defaultSpeed, needed), nil
+	return math.Max(minSpeed, needed), nil
 }
 
 // wavDuration reads how many seconds of audio a WAV holds.
