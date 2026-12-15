@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- `scripts/dev.sh` and `scripts/stop.sh` look at a port's listener only.
+  A client's socket counted as the stack running: the Android emulator's
+  netsimd held a closed connection to :8180, and the login agent refused
+  to start the stack every ten seconds until it was found.
+
 ## 0.1.29 — 2026-12-15
 
 **An uploaded caption track is narrated in sentences, not lines.**
