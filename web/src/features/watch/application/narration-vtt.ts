@@ -10,9 +10,12 @@
  * Two caption shapes arrive from YouTube and they are not variations of one
  * format, they are different formats:
  *
- *   manual    one cue, one or more plain lines, complete sentences already
+ *   manual    one cue, one or more plain lines, cut where they wrap on screen
+ *             rather than where sentences end
  *   automatic rolling cues, where each carries the tail of the previous line
  *             plus one new phrase, the new phrase timestamped word by word
+ *
+ * Both are cut into clauses by the same rules.
  *
  * The automatic shape is the awkward one. Its cues overlap by design, and the
  * per-word timestamps are the only accurate timing in the file.
@@ -60,6 +63,7 @@ export function cleanCueText(raw: string): string {
     .replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"')
     .replace(/&#39;/g, "'")
+    .replace(/&nbsp;/g, ' ')
 
   // The four quote marks are written as escapes on purpose. As literals they
   // were at some point flattened to straight " and ' — by an editor or a
@@ -448,9 +452,55 @@ export function parseVTT(raw: string): CueText[] {
     if (text) manual.push({ start: block.start, end: block.end, text })
   }
 
-  if (!isAuto) {
-    return manual.map((c) => ({ ...c, text: stripBrackets(c.text) })).filter((c) => c.text)
-  }
+  if (!isAuto) return clausesFromLines(manual)
 
   return groupIntoClauses(pieces, lacksPunctuation(pieces))
+}
+
+/**
+ * Cut an uploaded track into clauses across its cues.
+ *
+ * Its cues were taken for sentences and spoken one each, but they are lines,
+ * cut where they wrap: my-iJ1aQWM8 (2026-12-15) ended 298 of its 397 cues
+ * mid-clause, each a line said quickly and then a silence before the rest of
+ * its sentence. A cue has no word timing, so each word is placed in proportion
+ * to where its text sits in the cue, and the words are grouped by the rules a
+ * transcription is.
+ *
+ * A silence between cues of PAUSE_SECONDS or more ends a clause whatever the
+ * punctuation: words after it would otherwise be said before they are spoken.
+ */
+function clausesFromLines(lines: CueText[]): CueText[] {
+  const runs: Piece[][] = []
+  let run: Piece[] = []
+  lines.forEach((line, i) => {
+    const prev = lines[i - 1]
+    if (prev && line.start - prev.end >= PAUSE_SECONDS && run.length > 0) {
+      runs.push(run)
+      run = []
+    }
+    run.push(...wordsOf(line))
+  })
+  if (run.length > 0) runs.push(run)
+
+  const bare = lacksPunctuation(runs.flat())
+  return runs.flatMap((r) => groupIntoClauses(r, bare))
+}
+
+/** One piece per word, each starting at the share of the cue's time the text before it takes. */
+function wordsOf(line: CueText): Piece[] {
+  const words = line.text.split(/\s+/).filter(Boolean)
+  const total = words.join(' ').length
+  if (total === 0) return []
+  const at = (offset: number) => line.start + ((line.end - line.start) * offset) / total
+  const pieces: Piece[] = []
+  let offset = 0
+  for (const text of words) {
+    const start = at(offset)
+    const prev = pieces[pieces.length - 1]
+    if (prev) prev.end = start
+    pieces.push({ start, end: line.end, text })
+    offset += text.length + 1
+  }
+  return pieces
 }

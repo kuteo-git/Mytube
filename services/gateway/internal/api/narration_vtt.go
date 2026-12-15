@@ -21,9 +21,9 @@ import (
 // Vietnamese. Every offset below is an index into a []rune.
 //
 // Two caption shapes arrive from YouTube and they are different formats, not
-// variations of one: manual cues carry complete sentences, automatic cues roll,
-// each carrying the tail of the previous line plus one new phrase timestamped
-// word by word.
+// variations of one: manual cues are lines cut where they wrap on screen,
+// automatic cues roll, each carrying the tail of the previous line plus one new
+// phrase timestamped word by word. Both are cut into clauses the same way.
 
 // vttCue is one line of narration with the seconds it occupies.
 type vttCue struct {
@@ -131,6 +131,7 @@ func cleanCueText(raw string) string {
 		"&gt;", ">",
 		"&quot;", `"`,
 		"&#39;", "'",
+		"&nbsp;", " ",
 	).Replace(raw)
 
 	s = tagRe.ReplaceAllString(s, "")
@@ -589,14 +590,68 @@ func parseVTT(raw string) []vttCue {
 	}
 
 	if !isAuto {
-		out := make([]vttCue, 0, len(manual))
-		for _, c := range manual {
-			if text := stripBrackets(c.Text); text != "" {
-				out = append(out, vttCue{Start: c.Start, End: c.End, Text: text})
-			}
-		}
-		return out
+		return clausesFromLines(manual)
 	}
 
 	return groupIntoClauses(pieces, lacksPunctuation(pieces))
+}
+
+// clausesFromLines cuts an uploaded track into clauses across its cues.
+//
+// Its cues were taken for sentences and spoken one each, but they are lines,
+// cut where they wrap: my-iJ1aQWM8 (2026-12-15) ended 298 of its 397 cues
+// mid-clause, and every one was a line said quickly and then a silence before
+// the rest of its sentence. A cue has no word timing, so each word is placed in
+// proportion to where its text sits in the cue, and the words are grouped by
+// the rules a transcription is.
+//
+// A silence between cues of pauseSeconds or more ends a clause whatever the
+// punctuation: words after it would otherwise be said before they are spoken.
+func clausesFromLines(lines []vttCue) []vttCue {
+	var runs [][]piece
+	var run []piece
+	var all []piece
+	for i, line := range lines {
+		if i > 0 && line.Start-lines[i-1].End >= pauseSeconds && len(run) > 0 {
+			runs = append(runs, run)
+			run = nil
+		}
+		words := wordsOf(line)
+		run = append(run, words...)
+		all = append(all, words...)
+	}
+	if len(run) > 0 {
+		runs = append(runs, run)
+	}
+
+	bare := lacksPunctuation(all)
+	var out []vttCue
+	for _, r := range runs {
+		out = append(out, groupIntoClauses(r, bare)...)
+	}
+	return out
+}
+
+// wordsOf splits a cue into one piece per word, each starting at the share of
+// the cue's time that the text before it takes.
+func wordsOf(line vttCue) []piece {
+	words := strings.Fields(line.Text)
+	total := len([]rune(strings.Join(words, " ")))
+	if total == 0 {
+		return nil
+	}
+	at := func(offset int) float64 {
+		return line.Start + (line.End-line.Start)*float64(offset)/float64(total)
+	}
+	pieces := make([]piece, len(words))
+	offset := 0
+	for i, w := range words {
+		pieces[i] = piece{start: at(offset), text: w}
+		offset += len([]rune(w)) + 1
+		if i > 0 {
+			pieces[i-1].end = pieces[i].start
+		}
+	}
+	pieces[len(pieces)-1].end = line.End
+	return pieces
 }

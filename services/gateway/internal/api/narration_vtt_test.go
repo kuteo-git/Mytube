@@ -726,3 +726,87 @@ func TestParseVTTReadsATimestampWithoutHours(t *testing.T) {
 		t.Errorf("first start = %v, want 75.001", cues[0].Start)
 	}
 }
+
+// A caption track somebody uploaded is cut where its lines wrap, not where its
+// sentences end. my-iJ1aQWM8, 2026-12-15: each cue was spoken as a line of its
+// own, so "...where it is going to make a difference is" was said, then 2.16s
+// of silence, then "during those mundane tasks...". The three cues are the
+// track's own, copied with their &nbsp; padding.
+func TestAnUploadedTrackIsCutIntoSentencesAcrossItsCues(t *testing.T) {
+	raw := strings.Join([]string{
+		"WEBVTT",
+		"Kind: captions",
+		"Language: en",
+		"",
+		"00:09:26.640 --> 00:09:30.720",
+		"So, I'm really not expecting a huge difference.&nbsp;",
+		"So, where it is going to make a difference is&nbsp;&nbsp;",
+		"",
+		"00:09:30.720 --> 00:09:36.080",
+		"during those mundane tasks outside of a workout&nbsp;",
+		"because whereas before it was sampling every 5&nbsp;&nbsp;",
+		"",
+		"00:09:36.080 --> 00:09:41.120",
+		"minutes and it could miss those peaks and those&nbsp;",
+		"valleys, now it's sampling every 5 seconds as&nbsp;&nbsp;",
+		"",
+	}, "\n")
+
+	cues := parseVTT(raw)
+	want := []string{
+		"So, I'm really not expecting a huge difference.",
+		"So, where it is going to make a difference is during those mundane tasks outside of a workout because whereas before it was sampling every 5 minutes and it could miss those peaks and those valleys,",
+		"now it's sampling every 5 seconds as",
+	}
+	var got []string
+	for _, c := range cues {
+		got = append(got, c.Text)
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("lines =\n%q\nwant\n%q", got, want)
+	}
+
+	// A sentence that begins inside a cue begins where its words are, read in
+	// proportion to the cue's text: the second sentence starts about half way
+	// through the first cue, not at its start, which the first sentence holds.
+	if c := cues[1]; !(c.Start > 566.64+1 && c.Start < 570.72-1) {
+		t.Errorf("second sentence starts at %.2f, want inside 566.64..570.72", c.Start)
+	}
+	if c := cues[2]; !(c.Start > 576.08 && c.Start < 581.12) {
+		t.Errorf("third sentence starts at %.2f, want inside 576.08..581.12", c.Start)
+	}
+	if c := cues[0]; c.Start != 566.64 || !(c.End < cues[1].Start+1e-9) {
+		t.Errorf("first sentence %.2f..%.2f, want from 566.64 and over before the second", c.Start, c.End)
+	}
+}
+
+func TestCleanCueTextDecodesANonBreakingSpace(t *testing.T) {
+	// YouTube pads every wrapped line of an uploaded track with it, and it was
+	// sent to the translator as the six characters.
+	if got := cleanCueText("a huge difference.&nbsp; So&nbsp;&nbsp;"); got != "a huge difference. So" {
+		t.Errorf("got %q, want %q", got, "a huge difference. So")
+	}
+}
+
+func TestAnUploadedTrackEndsAClauseAtASilenceBetweenCues(t *testing.T) {
+	// Words after a silence would otherwise be said before they are spoken.
+	raw := strings.Join([]string{
+		"WEBVTT",
+		"",
+		"00:00:01.000 --> 00:00:03.000",
+		"the title card says nothing more",
+		"",
+		"00:00:10.000 --> 00:00:12.000",
+		"and later somebody speaks.",
+		"",
+	}, "\n")
+
+	var got []string
+	for _, c := range parseVTT(raw) {
+		got = append(got, c.Text)
+	}
+	want := []string{"the title card says nothing more", "and later somebody speaks."}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("lines = %q, want %q", got, want)
+	}
+}
