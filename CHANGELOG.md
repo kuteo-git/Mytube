@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.32 — 2026-12-16
 
 **Films on the web, Unit 7: search and Settings → Plex.**
 
