@@ -22,6 +22,19 @@ import { useQueryClient } from '@tanstack/react-query'
 import type { MediaState, SubtitleTrack } from '@/features/catalog/domain/video'
 import type { UnavailableReason } from '@/features/catalog/infrastructure/catalogRepository'
 import { useStoryboard, useStream } from '@/features/catalog/application/queries'
+import {
+  FILM_QUALITIES,
+  browserDecodesHEVC,
+  chosenAudio,
+  filmStreamOf,
+  filmStreamURL,
+  isFilmStreamURL,
+  loadFilmChoice,
+  saveFilmChoice,
+  type FilmChoice,
+  type FilmQuality,
+} from '@/features/films/application/film-stream'
+import { apiFetch } from '@/shared/api/http'
 import { atLiveEdge, livePercent } from '../application/live-timeline'
 import { playbackDuration } from '../application/player-duration'
 import { log } from '@/shared/api/log'
@@ -466,9 +479,25 @@ export function Player({
   // rather than measured again, so the two can never disagree about what a
   // phone is.
   const deviceMaxHeight = coarse ? PHONE_MAX_HEIGHT : undefined
-  const tiers = useMemo(
-    () => availableTiers(sources, quality, deviceMaxHeight),
-    [sources, quality, deviceMaxHeight],
+  // A film from the household's Plex plays the stream Plex makes for this
+  // browser, in the quality and audio track chosen for that film on this
+  // device (the app's `FilmChoice`), read before the first load.
+  const filmStream = useMemo(() => filmStreamOf(sources), [sources])
+  const [filmChoice, setFilmChoiceState] = useState<FilmChoice>(() => loadFilmChoice(videoId))
+  const decodesHEVC = useMemo(browserDecodesHEVC, [])
+  const chooseFilm = useCallback(
+    (next: FilmChoice) => {
+      saveFilmChoice(videoId, next)
+      setFilmChoiceState(next)
+    },
+    [videoId],
+  )
+  const tiers = useMemo<Tier[]>(
+    () =>
+      filmStream
+        ? [{ name: 'film', url: filmStreamURL(filmStream, filmChoice, decodesHEVC) }]
+        : availableTiers(sources, quality, deviceMaxHeight),
+    [sources, quality, deviceMaxHeight, filmStream, filmChoice, decodesHEVC],
   )
   // Which tier the front element is playing, and where in the video that
   // element's zero is. Only the muxed stream has a non-zero offset.
@@ -1183,6 +1212,7 @@ export function Player({
     // was left, which is not a position that means anything here.
     resumeAtRef.current = initialPositionRef.current
     setPosition(initialPositionRef.current)
+    setFilmChoiceState(loadFilmChoice(videoId))
     setFrontSrc(undefined)
     setTier(undefined)
     setOffsetSeconds(0)
@@ -1246,6 +1276,38 @@ export function Player({
     setTier(opening)
     setFrontSrc(opening.url)
   }, [tiers, frontSrc])
+
+  // A film's quality or audio track changed: Plex makes another stream, opened
+  // where the viewer is. A track cannot be switched inside Plex's stream, which
+  // carries the one it was asked for.
+  useEffect(() => {
+    if (tier?.name !== 'film' || !frontSrc) return
+    const next = openingTier(tiers)
+    if (!next || next.url === frontSrc) return
+    resumeAtRef.current = positionRef.current
+    setTier(next)
+    setFrontSrc(next.url)
+  }, [tiers, frontSrc, tier])
+
+  // A film's stream is ended when the player leaves it: Plex converts ahead,
+  // unthrottled, for a session nobody reads (Unit 0 of docs/films-web-plan.md).
+  // Keyed on the film rather than the URL, so a change of quality, which the
+  // gateway swaps itself, sends nothing; `film=` keeps a stop that arrives late
+  // from ending the next episode's stream.
+  const filmPlaying = isFilmStreamURL(frontSrc) ? videoId : undefined
+  useEffect(() => {
+    if (!filmPlaying) return
+    const stop = () =>
+      void apiFetch(`${import.meta.env.VITE_API_BASE ?? '/api'}/films/hls/stop?film=${encodeURIComponent(filmPlaying)}`, {
+        method: 'POST',
+        keepalive: true,
+      }).catch(() => undefined)
+    window.addEventListener('pagehide', stop)
+    return () => {
+      window.removeEventListener('pagehide', stop)
+      stop()
+    }
+  }, [filmPlaying])
 
   // Kept in a ref because the progress reporter runs on a timer, from an effect
   // that must not be torn down and rebuilt every time the duration is refined.
@@ -1876,6 +1938,32 @@ export function Player({
     ) : undefined
 
 
+  // A film's quality and audio track, which Plex makes into one stream: the
+  // file's own picture or a conversion, and the track it was asked for.
+  const filmRows = filmStream ? (
+    <>
+      <SegmentedSetting<FilmQuality>
+        label={t('films.quality')}
+        value={filmChoice.quality}
+        tall={coarse}
+        onSelect={(q) => chooseFilm({ ...filmChoice, quality: q })}
+        options={FILM_QUALITIES.map((q) => ({
+          value: q,
+          label: q === 'original' ? t('films.qualityOriginal') : labelForHeight(q),
+        }))}
+      />
+      {filmStream.audio.length > 1 && (
+        <ListSetting
+          label={t('films.audioTrack')}
+          value={chosenAudio(filmStream, filmChoice)}
+          tall={coarse}
+          onSelect={(id) => chooseFilm({ ...filmChoice, audioId: id })}
+          options={filmStream.audio.map((a) => ({ value: a.id, label: a.label }))}
+        />
+      )}
+    </>
+  ) : undefined
+
   // Tell the operating system what is playing.
   //
   // This is what puts the title, the channel and working transport buttons on a
@@ -2104,7 +2192,7 @@ export function Player({
           quarter of what there is to see and is too small to read anyway. The
           same is true of the subtitles, which are switched off with it — see
           the caption effect above. */}
-      {tier && !bar && (
+      {tierLabel && !bar && (
         <div
           style={morph > 0 ? { opacity: 1 - morph } : undefined}
           className={clsx(
@@ -2363,7 +2451,8 @@ export function Player({
           // Three hops with nobody touching anything means nobody
           // is here.
           if (autoplayChainExhausted()) return
-          setCountdown(5)
+          // A film's next episode waits longer: the credits are still on screen.
+          setCountdown(filmStream ? 10 : 5)
         }}
         onError={(e) => {
           console.error(
@@ -2644,13 +2733,14 @@ export function Player({
               control bar was Pause, Next, Mute, Go to live, Audio, PiP, Full
               screen: the track was in hand with nothing anywhere to select it
               with. */}
-          {(qualityOptions.length > 1 || coarse || narrationAvailable || captionsAvailable) &&
+          {(qualityOptions.length > 1 || coarse || narrationAvailable || captionsAvailable || filmStream) &&
             variant === 'full' && (
               <SettingsMenu
                 buttonClassName={controlButton}
                 sheet={coarse}
                 onOpenChange={trackMenu}
               >
+                {filmRows}
                 {resolutionRow}
                 {subtitleRows}
                 {narrationRows}
@@ -3234,6 +3324,49 @@ function NarrationStatus({
  * and what the alternatives are. Matches the Like/Dislike pair in the design
  * system (MASTER.md), which is segmented for the same reason.
  */
+/** One choice of several with labels too long to sit side by side: a film's audio tracks. */
+function ListSetting<T extends string | number>({
+  label,
+  options,
+  value,
+  onSelect,
+  tall,
+}: {
+  label: string
+  options: Array<{ value: T; label: string }>
+  value: T
+  onSelect: (v: T) => void
+  tall?: boolean
+}) {
+  return (
+    <li className="px-4 py-2">
+      <div className="pb-1.5 text-xs text-text-2">{label}</div>
+      <div role="radiogroup" aria-label={label} className="flex flex-col gap-0.5">
+        {options.map((o) => {
+          const on = o.value === value
+          return (
+            <button
+              key={o.value}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              onClick={() => onSelect(o.value)}
+              className={clsx(
+                'flex items-center gap-2 rounded-md px-2 text-left text-sm transition-colors duration-150 ease-out',
+                tall ? 'py-2.5' : 'py-1.5',
+                on ? 'bg-white/15 font-medium text-text' : 'text-text-2 hover:bg-white/10 hover:text-text',
+              )}
+            >
+              <span className={clsx('h-1.5 w-1.5 shrink-0 rounded-full', on ? 'bg-text' : 'bg-transparent')} />
+              <span className="clamp-1">{o.label}</span>
+            </button>
+          )
+        })}
+      </div>
+    </li>
+  )
+}
+
 function SegmentedSetting<T extends string | number>({
   label,
   options,

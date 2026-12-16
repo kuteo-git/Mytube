@@ -12,6 +12,8 @@ import { QueueRail } from '@/features/watch/ui/QueueRail'
 import { UpNextRail } from '@/features/watch/ui/UpNextRail'
 import { useSuggestionsHidden } from '@/features/watch/application/suggestions'
 import { VideoActions } from '@/features/watch/ui/VideoActions'
+import { filmIdOf } from '@/features/films/domain/film'
+import { FilmEpisodePanel, FilmWatchInfo } from '@/features/films/ui/FilmWatchInfo'
 import { hueFromId } from '@/shared/lib/hue'
 import { mediaURL } from '@/shared/lib/media'
 import { useTranslation } from 'react-i18next'
@@ -49,12 +51,16 @@ export function WatchPage() {
   // Suggestions are better than popularity, but nothing is worse than going
   // round in a circle.
   const unseen = (video: { id: string }) => !trail.has(video.id) && video.id !== videoId
+  // A film is followed by what the server puts after it (an episode by the
+  // next one), never by the YouTube videos that fill in for anyone else.
+  const filmId = video ? filmIdOf(video) : undefined
+  const fallback = filmId ? undefined : popular
   const next =
     queue.next ??
     upNext?.find(unseen) ??
-    popular?.find(unseen) ??
+    fallback?.find(unseen) ??
     upNext?.find((video) => video.id !== videoId) ??
-    popular?.find((video) => video.id !== videoId)
+    fallback?.find((video) => video.id !== videoId)
   const nextInQueue = Boolean(queue.next)
   const castUpcoming = queue.currentIndex >= 0 ? queue.items.slice(queue.currentIndex + 1).map((it) => it.id) : []
   // A string, so the effect below re-runs when the list changes and not on
@@ -174,21 +180,27 @@ export function WatchPage() {
           className={clsx('hidden aspect-video w-full rounded-xl bg-black min-[700px]:block')}
         />
 
-        <h1 className="mt-3 text-xl leading-7 font-bold">{video.title}</h1>
+        {filmId ? (
+          <FilmWatchInfo id={filmId} />
+        ) : (
+          <>
+            <h1 className="mt-3 text-xl leading-7 font-bold">{video.title}</h1>
 
-        <div className="mt-3">
-          <VideoActions video={video} likeCount={video.likeCount} />
-        </div>
+            <div className="mt-3">
+              <VideoActions video={video} likeCount={video.likeCount} />
+            </div>
 
-        <div className="mt-3">
-          <DescriptionBox video={video} />
-        </div>
+            <div className="mt-3">
+              <DescriptionBox video={video} />
+            </div>
+          </>
+        )}
 
         {/* Not for a video YouTube will not hand over. The section fetches
             comments the moment it has none, so leaving it there is a request
             per visit to an endpoint that can only answer "no" — which is how
             this was found: a 500 on /comments/fetch. */}
-        {video.mediaState !== 'UNAVAILABLE' && <CommentSection videoId={video.id} />}
+        {video.mediaState !== 'UNAVAILABLE' && !filmId && <CommentSection videoId={video.id} />}
       </div>
 
       {/* Hidden from the player's own control row. The column simply goes, and
@@ -206,6 +218,8 @@ export function WatchPage() {
             search={queue.search}
             label={queue.label}
           />
+        ) : filmId && video.kind === 'episode' ? (
+          <FilmEpisodePanel id={filmId} />
         ) : (
           <UpNextRail current={video} exclude={trail} />
         )}

@@ -98,6 +98,14 @@ export interface Video {
    */
   isLiveNow?: boolean
   /**
+   * What the row is: a YouTube video, or a film from the household's Plex
+   * ("movie", "episode"), whose id is "plex-<key>". Absent on older answers.
+   */
+  kind?: string
+  /** An episode's place in its show. */
+  season?: number
+  episode?: number
+  /**
    * yt-dlp's own word: "is_live", "is_upcoming", "was_live", "post_live",
    * "not_live", or empty where nobody has asked.
    *

@@ -162,3 +162,8 @@ export interface PlexServer {
   /** Whether that Plex answered the gateway: Films is offered only then. */
   connected: boolean
 }
+
+/** A catalogue video's film id when it is a film from the household's Plex (a movie or an episode). */
+export function filmIdOf(video: { id: string; kind?: string }): FilmId | undefined {
+  return isFilmId(video.id) && (video.kind === 'movie' || video.kind === 'episode') ? video.id : undefined
+}

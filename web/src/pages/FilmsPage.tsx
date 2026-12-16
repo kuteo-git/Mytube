@@ -1,17 +1,35 @@
 import { ChevronRight } from 'lucide-react'
+import { useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useNavigate, useParams } from 'react-router-dom'
 
 import { heroCard } from '@/features/films/application/browse'
 import { useFilmHome, useFilmsOffered, usePlexStatus } from '@/features/films/application/queries'
-import type { FilmShelf } from '@/features/films/domain/film'
+import { isFilmId, type FilmShelf } from '@/features/films/domain/film'
+import { FilmModal } from '@/features/films/ui/FilmModal'
 import { FilmHero, FilmHeroSkeleton } from '@/features/films/ui/FilmHero'
 import { FilmPoster, FilmPosterSkeleton, FilmsMessage } from '@/features/films/ui/parts'
 import { shelfPath, shelfTitle } from '@/features/films/ui/shelf'
-import { PageLink } from '@/shared/ui/PageLink'
+import { navigateBack, PageLink } from '@/shared/ui/PageLink'
 import { ScrollRow } from '@/shared/ui/ScrollRow'
 
-/** The household's Plex library: one film large, then every shelf, each heading opening its whole list. */
+/**
+ * The household's Plex library: one film large, then every shelf, each heading
+ * opening its whole list; `/films/:filmId` opens a film over it.
+ */
 export function FilmsPage() {
+  const { filmId = '' } = useParams()
+  const navigate = useNavigate()
+  const close = useCallback(() => navigateBack(navigate, '/films'), [navigate])
+  return (
+    <>
+      <FilmsBrowse />
+      {isFilmId(filmId) && <FilmModal key={filmId} id={filmId} onClose={close} />}
+    </>
+  )
+}
+
+function FilmsBrowse() {
   const { t } = useTranslation()
   const plex = usePlexStatus()
   const offered = useFilmsOffered()

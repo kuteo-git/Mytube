@@ -2,6 +2,31 @@
 
 ## Unreleased
 
+**Films on the web, Units 4–6: a film's page, and it plays.**
+
+- A poster opens the film over the Films page, on its own address
+  (`/films/plex-921`), so Back closes it and a pasted link opens it: Play
+  or Resume (a show's next episode), Mark as watched, Save to a playlist,
+  Delete with its file after a question; a show's seasons and episodes,
+  each marked watched on its own; the cast and the file's tracks.
+- A film plays in the site's one player, so subtitles, narration, the
+  keyboard, progress and resume per profile come with it. It plays Plex's
+  stream through hls.js in every browser, Safari included, in the quality
+  (Original, 1080p, 720p) and audio track chosen in the settings menu,
+  kept per film on the device; a change reopens where it was. hls.js sends
+  the profile with the playlist, so each profile has its own stream.
+- Under the picture: the film's title, facts, actions and summary in place
+  of a channel, likes and comments; beside an episode, its season with the
+  one playing marked; after it, the next episode after a 10 s count, never
+  a YouTube video.
+- `POST /api/films/hls/stop?film=` ends the stream only while it is still
+  that film's: a stop sent for the last episode as the next one opens no
+  longer ends the new one. Sent on closing the player, on leaving the page
+  and on moving to another video; the gateway logs it.
+- Measured in Chrome against a gateway built from this branch: a film's
+  first frame 0.41 s from Play, 720p reopened at the same second, a stop
+  logged on closing and on leaving.
+
 **Films on the web, Unit 3: the stream a browser asks for.**
 
 - `GET /api/films/{id}/hls/start.m3u8?quality=original&hevc=1` keeps the

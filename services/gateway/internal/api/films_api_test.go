@@ -431,6 +431,21 @@ func TestTheWebAsksForOriginalAndStopsItsStream(t *testing.T) {
 	}
 }
 
+func TestAStopForTheLastFilmLeavesTheNextOnePlaying(t *testing.T) {
+	g, lib, _, _ := newFilmGateway(t)
+	if rec := filmRequest(t, g, "GET", "/api/films/plex-923/hls/start.m3u8?quality=720", ""); rec.Code != http.StatusOK {
+		t.Fatalf("status %d", rec.Code)
+	}
+	filmRequest(t, g, "POST", "/api/films/hls/stop?film=plex-868", "")
+	if len(lib.stopped) != 0 {
+		t.Fatalf("a stop for another film ended this one: %v", lib.stopped)
+	}
+	filmRequest(t, g, "POST", "/api/films/hls/stop?film=plex-923", "")
+	if len(lib.stopped) != 1 || lib.stopped[0] != lib.started[0].Session {
+		t.Fatalf("stopped %v", lib.stopped)
+	}
+}
+
 func TestUpNextAfterAnEpisodeIsTheRestOfTheShow(t *testing.T) {
 	g, _, _, _ := newFilmGateway(t)
 	out := decodeFilm[feedResponse](t, filmRequest(t, g, "GET", "/api/videos/plex-294/up-next", ""))

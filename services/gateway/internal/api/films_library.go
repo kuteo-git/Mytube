@@ -186,23 +186,43 @@ type filmStore struct {
 	// another quality, or another film, is no longer watching the last one,
 	// and Plex would otherwise convert it on at six cores until it ended.
 	transcodeMu sync.Mutex
-	transcodes  map[string]string
+	transcodes  map[string]memberStream
 
 	// The library's titles in English. See films_english.go.
 	english filmEnglish
 }
 
-// swapTranscode records a member's new transcode and returns the one it
+// memberStream is one member's running stream: Plex's session, and the film.
+type memberStream struct {
+	session string
+	film    string
+}
+
+// swapTranscode records a member's new transcode and returns the session it
 // replaces, if any.
-func (s *filmStore) swapTranscode(userID, session string) string {
+func (s *filmStore) swapTranscode(userID string, next memberStream) string {
 	s.transcodeMu.Lock()
 	defer s.transcodeMu.Unlock()
 	if s.transcodes == nil {
-		s.transcodes = map[string]string{}
+		s.transcodes = map[string]memberStream{}
 	}
 	old := s.transcodes[userID]
-	s.transcodes[userID] = session
-	return old
+	s.transcodes[userID] = next
+	return old.session
+}
+
+// endTranscode forgets a member's stream of film and returns its session; ""
+// when the member's stream is of another film by now (the player moved on to
+// the next episode before its stop for the last one arrived) or there is none.
+func (s *filmStore) endTranscode(userID, film string) string {
+	s.transcodeMu.Lock()
+	defer s.transcodeMu.Unlock()
+	cur, ok := s.transcodes[userID]
+	if !ok || (film != "" && cur.film != film) {
+		return ""
+	}
+	delete(s.transcodes, userID)
+	return cur.session
 }
 
 func (s *filmStore) index() *filmIndex {

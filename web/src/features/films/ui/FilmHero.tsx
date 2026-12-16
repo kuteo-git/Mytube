@@ -3,8 +3,8 @@ import { useTranslation } from 'react-i18next'
 
 import { cardPageId, shownProgress } from '@/features/films/application/browse'
 import { useFilmPage } from '@/features/films/application/queries'
-import type { FilmCard, FilmPage } from '@/features/films/domain/film'
-import { filmLength } from '@/features/films/ui/text'
+import type { FilmCard } from '@/features/films/domain/film'
+import { FilmFacts } from '@/features/films/ui/FilmFacts'
 import { mediaURL } from '@/shared/lib/media'
 import { PageLink } from '@/shared/ui/PageLink'
 
@@ -39,7 +39,7 @@ export function FilmHero({ card }: { card: FilmCard }) {
                    min-[700px]:max-w-[46%] min-[700px]:justify-center min-[700px]:px-10 min-[700px]:pt-0"
       >
         <h1 className="text-2xl font-bold leading-tight min-[700px]:text-4xl min-[1200px]:text-5xl">{film.title}</h1>
-        <Facts film={film} />
+        <FilmFacts film={film} className="text-text-2 min-[700px]:text-white/80" />
         {film.summary && (
           <p className="clamp-3 text-sm text-text-2 min-[700px]:text-base min-[700px]:text-white/85">{film.summary}</p>
         )}
@@ -62,28 +62,6 @@ export function FilmHero({ card }: { card: FilmCard }) {
       </div>
     </section>
   )
-}
-
-function Facts({ film }: { film: FilmPage }) {
-  const { t } = useTranslation()
-  const imdb = film.ratings.find((r) => r.source === 'imdb')
-  const parts = [
-    film.year > 0 ? String(film.year) : '',
-    film.kind === 'show'
-      ? film.seasons.length === 1
-        ? t('films.oneSeason')
-        : film.seasons.length > 1
-          ? t('films.seasons', { count: film.seasons.length })
-          : ''
-      : film.durationSeconds > 0
-        ? filmLength(film.durationSeconds, t)
-        : '',
-    film.contentRating,
-    imdb ? `IMDb ${imdb.value.toFixed(1)}` : '',
-    film.genres.slice(0, 2).join(', '),
-  ].filter(Boolean)
-  if (parts.length === 0) return null
-  return <p className="text-sm text-text-2 min-[700px]:text-white/80">{parts.join(' · ')}</p>
 }
 
 export function FilmHeroSkeleton() {

@@ -272,7 +272,7 @@ func (g *Gateway) handleFilmTranscodeStart(w http.ResponseWriter, r *http.Reques
 	}
 	t, _ := filmTranscode(quality, query.Get("hevc") == "1", filmVideoCodec(part))
 	t.ItemKey, t.Session = key, newTranscodeSession()
-	if old := fs.swapTranscode(g.userID(r), t.Session); old != "" {
+	if old := fs.swapTranscode(g.userID(r), memberStream{session: t.Session, film: r.PathValue("id")}); old != "" {
 		fs.lib.StopTranscode(context.WithoutCancel(r.Context()), old)
 	}
 	playlist, err := fs.lib.StartTranscode(r.Context(), t)
@@ -286,9 +286,10 @@ func (g *Gateway) handleFilmTranscodeStart(w http.ResponseWriter, r *http.Reques
 	_, _ = w.Write(playlist)
 }
 
-// handleFilmTranscodeStop ends the member's stream. A session nobody reads is
-// not throttled: Plex copied a quarter of a 23 GB film in seconds into its
-// cache on the internal disk (Unit 0), so the web player stops its stream on
+// handleFilmTranscodeStop ends the member's stream: ?film=plex-921 ends it
+// only while it is still that film's. A session nobody reads is not
+// throttled: Plex copied a quarter of a 23 GB film in seconds into its cache
+// on the internal disk (Unit 0), so the web player stops its stream on
 // closing, on an error and on leaving the page.
 func (g *Gateway) handleFilmTranscodeStop(w http.ResponseWriter, r *http.Request) {
 	fs := g.films()
@@ -296,8 +297,10 @@ func (g *Gateway) handleFilmTranscodeStop(w http.ResponseWriter, r *http.Request
 		g.writeFilmErr(w, r, plex.ErrNotConfigured)
 		return
 	}
-	if old := fs.swapTranscode(g.userID(r), ""); old != "" {
+	film := r.URL.Query().Get("film")
+	if old := fs.endTranscode(g.userID(r), film); old != "" {
 		fs.lib.StopTranscode(context.WithoutCancel(r.Context()), old)
+		g.logger.Info("film stream stopped", "film", film)
 	}
 	w.WriteHeader(http.StatusNoContent)
 }

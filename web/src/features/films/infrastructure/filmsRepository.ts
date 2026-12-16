@@ -287,6 +287,17 @@ export const filmsRepository = {
     )
     return toFilmCards(w.items)
   },
+  /** A movie, a show, a season or an episode, watched or not, for this profile. */
+  async setWatched(id: FilmId, watched: boolean): Promise<void> {
+    await apiJSON<void>(`${BASE}/${encodeURIComponent(id)}/watched`, {
+      method: 'POST',
+      body: JSON.stringify({ watched }),
+    })
+  },
+  /** A movie or an episode, taken out of Plex with its file. */
+  async remove(id: FilmId): Promise<void> {
+    await apiJSON<void>(`${BASE}/${encodeURIComponent(id)}`, { method: 'DELETE' })
+  },
   async page(id: FilmId, language: string): Promise<FilmPage> {
     return toFilmPage(await apiJSON<FilmPageWire>(`${BASE}/${encodeURIComponent(id)}`, inLanguage(language)))
   },

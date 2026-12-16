@@ -31,6 +31,14 @@ func voiceGateway(t *testing.T, base string) *Gateway {
 	if err := saveTTSConfig(g.ttsConfigPath(), ttsConfig{BaseURL: base + "/v1", Voice: "Đức Trí"}); err != nil {
 		t.Fatal(err)
 	}
+	// Listing starts sampling every voice in the background, into configDir.
+	// Registered after TempDir, so it runs before TempDir's removal: a sample
+	// written after it was "directory not empty".
+	t.Cleanup(func() {
+		for deadline := time.Now().Add(5 * time.Second); g.voiceSampling.Load() && time.Now().Before(deadline); {
+			time.Sleep(5 * time.Millisecond)
+		}
+	})
 	return g
 }
 
