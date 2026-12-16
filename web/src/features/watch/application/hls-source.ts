@@ -69,6 +69,11 @@ export function canPlayHLSNatively(): boolean {
  * player has to be able to tell "cannot play this at all" from "cannot play it
  * unaided", because only the first means fall back to the muxed stream.
  */
+/** Apple's Media Source Extensions, the only kind Safari on iOS 17.1+ has. */
+export function hasManagedMediaSource(): boolean {
+  return typeof window !== 'undefined' && 'ManagedMediaSource' in window
+}
+
 export function canPlayHLSWithLibrary(): boolean {
   return typeof window !== 'undefined' && 'MediaSource' in window
 }
@@ -136,7 +141,10 @@ export function needsHLSLibrary(url: string | undefined): boolean {
   // A film goes through the library wherever there is one, Safari included:
   // Plex writes a copied HEVC film in MPEG-TS, which Apple's own HLS refuses
   // (MEDIA_ERR_DECODE at 0.25 s, measured in Unit 0 of docs/films-web-plan.md).
-  if (isFilmStreamURL(url) && canPlayHLSWithLibrary()) return true
+  // On an iPhone that means Apple's ManagedMediaSource, which hls.js uses by
+  // itself: left to its own HLS, Safari on iOS went black or stalled whenever
+  // Plex's stream began mid-film (a resume, a seek, another track).
+  if (isFilmStreamURL(url) && (canPlayHLSWithLibrary() || hasManagedMediaSource())) return true
   return !canPlayHLSNatively()
 }
 

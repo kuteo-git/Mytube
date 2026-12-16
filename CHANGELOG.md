@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.34 — 2026-12-16
+
+- **A film plays on an iPhone.** Safari on iOS has no `MediaSource`, so a
+  film fell to Safari's own HLS, which stalled or went black whenever
+  Plex's stream began mid-film (a resume at 6:22 sat there; another audio
+  track mid-episode was black), and pressing Play on the household's
+  iPhone sent nothing at all. A film now goes through hls.js on an iPhone
+  too, on Apple's `ManagedMediaSource` (iOS 17.1+), the same path as a
+  computer; HEVC is probed on it. Measured in Safari on the iOS 26.5
+  simulator: the resume at 6:22 plays (7:17 → 7:26 in 9 s), the track
+  change mid-episode keeps its picture.
+
 ## 0.1.33 — 2026-12-16
 
 - **Play from a film's page did nothing on a phone** (reported from an

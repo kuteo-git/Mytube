@@ -199,4 +199,22 @@ describe('a film in the web player', () => {
     fireEvent.error(video)
     await waitFor(() => expect(stops()).toEqual(['/api/films/hls/stop?film=plex-921']))
   })
+
+  it('goes through hls.js on an iPhone too, which has only Apple\'s ManagedMediaSource', async () => {
+    // Safari on iOS left to its own HLS stalled or went black when Plex's
+    // stream began mid-film (a resume, a seek, a track change), measured in
+    // the iOS 26.5 simulator and on the household's iPhone.
+    delete (window as unknown as Record<string, unknown>).MediaSource
+    const mms = function () {} as unknown as { isTypeSupported: (t: string) => boolean }
+    mms.isTypeSupported = (type) => type.includes('hvc1')
+    ;(window as unknown as Record<string, unknown>).ManagedMediaSource = mms
+    try {
+      mount()
+      await waitFor(() =>
+        expect(loadSource).toHaveBeenCalledWith('/api/films/plex-921/hls/start.m3u8?quality=original&audio=8536&hevc=1'),
+      )
+    } finally {
+      delete (window as unknown as Record<string, unknown>).ManagedMediaSource
+    }
+  })
 })

@@ -67,11 +67,11 @@ export function isFilmStreamURL(url: string | undefined): boolean {
 
 /** Asked of the engine once: the codec string Plex labels a copied 4K HEVC film with (Unit 0). */
 export function browserDecodesHEVC(): boolean {
-  return (
-    typeof MediaSource !== 'undefined' &&
-    typeof MediaSource.isTypeSupported === 'function' &&
-    MediaSource.isTypeSupported('video/mp4; codecs="hvc1.2.4.H150.B0"')
-  )
+  // An iPhone has only Apple's ManagedMediaSource, which hls.js plays through.
+  const source = (globalThis as { MediaSource?: unknown; ManagedMediaSource?: unknown }).MediaSource ??
+    (globalThis as { ManagedMediaSource?: unknown }).ManagedMediaSource
+  const probe = (source as { isTypeSupported?: (type: string) => boolean } | undefined)?.isTypeSupported
+  return typeof probe === 'function' && probe.call(source, 'video/mp4; codecs="hvc1.2.4.H150.B0"')
 }
 
 const CHOICES_KEY = 'yt-film-choice-v1'
