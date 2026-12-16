@@ -1294,7 +1294,9 @@ export function Player({
   // Keyed on the film rather than the URL, so a change of quality, which the
   // gateway swaps itself, sends nothing; `film=` keeps a stop that arrives late
   // from ending the next episode's stream.
-  const filmPlaying = isFilmStreamURL(frontSrc) ? videoId : undefined
+  // A failure counts as letting go: the "could not play" stays up, and Plex
+  // would go on converting behind it.
+  const filmPlaying = isFilmStreamURL(frontSrc) && !loadFailed ? videoId : undefined
   useEffect(() => {
     if (!filmPlaying) return
     const stop = () =>

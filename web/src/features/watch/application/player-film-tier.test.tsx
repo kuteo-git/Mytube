@@ -186,4 +186,17 @@ describe('a film in the web player', () => {
     unmount()
     await waitFor(() => expect(stops()).toEqual(['/api/films/hls/stop?film=plex-921']))
   })
+
+  it('ends the stream once the player has given up on it, which leaves its failure on screen', async () => {
+    mount()
+    await waitFor(() => expect(loadSource).toHaveBeenCalled())
+    await settle()
+    const video = document.querySelector('video')!
+    // The first failure asks for the stream again; the second is reported.
+    fireEvent.error(video)
+    await settle(60)
+    expect(stops()).toEqual([])
+    fireEvent.error(video)
+    await waitFor(() => expect(stops()).toEqual(['/api/films/hls/stop?film=plex-921']))
+  })
 })

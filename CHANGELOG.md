@@ -31,8 +31,9 @@
   a YouTube video.
 - `POST /api/films/hls/stop?film=` ends the stream only while it is still
   that film's: a stop sent for the last episode as the next one opens no
-  longer ends the new one. Sent on closing the player, on leaving the page
-  and on moving to another video; the gateway logs it.
+  longer ends the new one. Sent on closing the player, on leaving the page,
+  on moving to another video and once the player shows it could not play;
+  the gateway logs it.
 - Measured in Chrome against a gateway built from this branch: a film's
   first frame 0.41 s from Play, 720p reopened at the same second, a stop
   logged on closing and on leaving.
