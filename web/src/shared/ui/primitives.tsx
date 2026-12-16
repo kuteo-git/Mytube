@@ -140,6 +140,7 @@ export function ThumbnailSurface({
 
   return (
     <div
+      data-row-art
       style={{ background: gradient }}
       className={clsx('relative aspect-video w-full overflow-hidden', rounded)}
     >

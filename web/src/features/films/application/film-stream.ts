@@ -20,6 +20,12 @@ export interface FilmStream {
   defaultAudioId: number
 }
 
+/** The language of the track that plays, which decides whether the film opens narrated: '' when unknown. */
+export function playingLanguage(stream: FilmStream, choice: FilmChoice): string {
+  const id = chosenAudio(stream, choice)
+  return stream.audio.find((a) => a.id === id)?.language ?? ''
+}
+
 /**
  * The device's choice for one film (the app's `FilmChoice`): read before the
  * first load and written whole on every change, so the server's default never

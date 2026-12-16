@@ -204,6 +204,13 @@ describe('parseVTTTime', () => {
     expect(parseVTTTime('01:00:00.000')).toBe(3600)
   })
 
+  // A film's subtitles (/media/plex-923/film.vi.vtt) write the first hour
+  // without hours, as WebVTT allows: every line of it went unread.
+  it('reads a timestamp with no hours', () => {
+    expect(parseVTTTime('14:58.747')).toBeCloseTo(898.747)
+    expect(parseVTTTime('00:24.633')).toBeCloseTo(24.633)
+  })
+
   it('rejects anything that is not a timestamp', () => {
     expect(Number.isNaN(parseVTTTime('nonsense'))).toBe(true)
   })

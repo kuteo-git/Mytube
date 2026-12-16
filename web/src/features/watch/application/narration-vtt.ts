@@ -37,14 +37,13 @@ export interface CueText {
   text: string
 }
 
-/** WebVTT timestamp → seconds. "00:01:23.456" → 83.456 */
+/** WebVTT timestamp → seconds. "00:01:23.456" → 83.456, and "01:23.456" too: the hours are optional. */
 export function parseVTTTime(raw: string): number {
   const parts = raw.split(':')
-  if (parts.length !== 3) return NaN
-  const h = Number.parseInt(parts[0], 10)
-  const m = Number.parseInt(parts[1], 10)
-  const s = Number.parseFloat(parts[2])
-  return h * 3600 + m * 60 + s
+  if (parts.length !== 2 && parts.length !== 3) return NaN
+  const [h, m] = parts.length === 3 ? [parts[0], parts[1]] : ['0', parts[0]]
+  const s = Number.parseFloat(parts[parts.length - 1])
+  return Number.parseInt(h, 10) * 3600 + Number.parseInt(m, 10) * 60 + s
 }
 
 /**

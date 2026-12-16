@@ -283,7 +283,7 @@ function Credits({ page }: { page: FilmPage }) {
         <ScrollRow className="-mx-3 flex gap-4 overflow-x-auto overscroll-x-contain no-scrollbar px-3 pb-1">
           {page.cast.slice(0, 20).map((p) => (
             <div key={`${p.name}-${p.role}`} className="flex w-24 shrink-0 flex-col items-center text-center">
-              <div className="h-20 w-20 overflow-hidden rounded-full bg-surface">
+              <div data-row-art className="h-20 w-20 overflow-hidden rounded-full bg-surface">
                 {p.photoUrl && <img src={p.photoUrl} alt="" loading="lazy" className="h-full w-full object-cover" />}
               </div>
               <p className="clamp-2 mt-2 text-sm leading-tight">{p.name}</p>

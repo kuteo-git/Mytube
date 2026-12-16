@@ -34,6 +34,7 @@ import {
   saveFilmChoice,
   type FilmChoice,
   type FilmQuality,
+  playingLanguage,
 } from '@/features/films/application/film-stream'
 import { apiFetch } from '@/shared/api/http'
 import { atLiveEdge, livePercent } from '../application/live-timeline'
@@ -108,7 +109,7 @@ import {
   loadNarrationPrefs,
   saveNarrationPrefs,
 } from '@/features/watch/application/narration-prefs'
-import { narratingNow } from '@/features/watch/application/narration-language'
+import { narratingNow, spokenLanguageOf } from '@/features/watch/application/narration-language'
 import { useNarrationPress } from '@/features/watch/application/use-narration-press'
 import { useSpokenLanguage } from '@/features/watch/application/use-spoken-language'
 import { useVideoTranslation } from '@/features/watch/application/use-video-translation'
@@ -595,10 +596,15 @@ export function Player({
   // preference is on: with a press the answer cannot change the outcome, with
   // the preference off nobody is going to hear narration, and a video that has
   // not started has not earned a request that may wait on YouTube.
-  const spokenLanguage = useSpokenLanguage(
+  // A film speaks the track it plays, known here: the gateway can only name
+  // the film's default track, and a film chosen in English is not Vietnamese.
+  const askedLanguage = useSpokenLanguage(
     videoId,
-    playable && narrationPrefs.speak && narrationPress === 'none',
+    !filmStream && playable && narrationPrefs.speak && narrationPress === 'none',
   )
+  const spokenLanguage = filmStream
+    ? spokenLanguageOf(playingLanguage(filmStream, filmChoice))
+    : askedLanguage
   const narrationSpeaks = narratingNow(narrationPrefs.speak, narrationPress, spokenLanguage)
   // Reading aloud is the only thing narration still decides. Showing the
   // translated text is choosing its track in the subtitle list, like any other

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import type { StreamSources } from '@/features/catalog/infrastructure/catalogRepository'
 import {
   chosenAudio,
+  playingLanguage,
   filmStreamOf,
   filmStreamURL,
   isFilmStreamURL,
@@ -44,6 +45,14 @@ describe('filmStreamURL', () => {
     expect(filmStreamURL(s, { quality: 'original', audioId: 8280 }, true)).toBe(
       '/api/films/plex-921/hls/start.m3u8?quality=original&audio=8280&hevc=1',
     )
+  })
+
+  // "bản web trên chrome ko đọc thuyết minh khi xem phim": the gateway names
+  // the default track's language, and a film played in English was taken for
+  // one speaking Vietnamese, so it opened with narration off.
+  it('speaks the language of the track that plays, not of the default', () => {
+    expect(playingLanguage(s, { quality: 'original', audioId: 8280 })).toBe('en')
+    expect(playingLanguage(s, { quality: 'original', audioId: 0 })).toBe('vi')
   })
 
   it('falls back to the film default for a track the file no longer has', () => {

@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.1.37 — 2026-12-16
+
+- **A film is narrated on the web.** Its subtitles write the first hour
+  without hours (`14:58.747`, as WebVTT allows), and the web's cue parser
+  took only `HH:MM:SS`: every line of the first hour was NaN, and the
+  first line read was at 1:00:02 (plex-923, 996 cues of 2119). The
+  gateway's parser was fixed for this before; the web's now reads both.
+  And a film's spoken language is its playing track's, not the gateway's
+  answer for its default track: a film chosen in English was taken for
+  Vietnamese and opened with narration off. Measured in Chrome: the
+  English track narrates on open, the Vietnamese one does not.
+- **Films on a computer has no top bar either**, and the sidebar starts at
+  the top. Home and the watch page keep theirs.
+- **A sideways row's arrows are white, on the middle of the picture**:
+  dark discs vanished over dark posters, and the middle of the whole card
+  (title included) sat them low. A row's cards mark their picture
+  (`data-row-art`) and the arrows are placed on its middle.
+
 ## 0.1.36 — 2026-12-16
 
 - **A film Chromium cannot decode where it begins is converted instead.**

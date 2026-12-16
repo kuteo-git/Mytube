@@ -20,6 +20,7 @@ export function FilmPoster({ card, className }: { card: FilmCard; className?: st
   return (
     <PageLink to={`/films/${cardPageId(card)}`} className={clsx('group/poster block rounded-lg outline-none', className)}>
       <div
+        data-row-art
         className="relative overflow-hidden rounded-lg bg-surface-hover transition-transform duration-200 ease-out
                    group-hover/poster:scale-[1.04] group-focus-visible/poster:scale-[1.04]
                    group-focus-visible/poster:ring-2 group-focus-visible/poster:ring-white"
