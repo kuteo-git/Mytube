@@ -29,6 +29,7 @@ export interface FilmCardWire {
   addedAt?: string
   thumbnailPath?: string
   durationSeconds?: number
+  genres?: string[] | null
   seasonCount?: number
   episodeCount?: number
   unwatchedCount?: number
@@ -130,6 +131,7 @@ export function toFilmCard(w: FilmCardWire): FilmCard | undefined {
         progress: w.progress ?? 0,
         thumbnailPath: w.thumbnailPath ?? '',
         durationSeconds: w.durationSeconds ?? 0,
+        genres: w.genres ?? [],
       }
     case 'show':
       return {
@@ -138,6 +140,7 @@ export function toFilmCard(w: FilmCardWire): FilmCard | undefined {
         seasonCount: w.seasonCount ?? 0,
         episodeCount: w.episodeCount ?? 0,
         unwatchedCount: w.unwatchedCount ?? 0,
+        genres: w.genres ?? [],
       }
     case 'episode': {
       const showId = filmId(w.showId)

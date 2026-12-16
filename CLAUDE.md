@@ -792,13 +792,24 @@ Every element either does something real or is dropped.
 
 - **One Films entry** in the sidebar and the bottom bar, after Home, only
   while the gateway's Plex answers (asked once per load, never taken away
-  mid-use). `/films` is a hero and shelves; a shelf's heading opens it whole
-  (`/films/shelf/:key`, filtered as typed); `/films/:id` opens a film over
-  the page as a modal backed by its route, so Back closes it and a pasted
-  link opens it.
+  mid-use). `/films` is the phone app's tab: Continue watching and one
+  shelf per library (`tabShelves`; genres are not shelves of the tab), with
+  a hero above them on a computer only. A library's heading opens it as a row
+  per genre (`genreRows`, from the cards' `genres`), a genre's heading its
+  grid (`/films/shelf/:key?genre=`), both filtered as typed; `/films/:id`
+  opens a film over the page as a modal backed by its route, so Back closes
+  it and a pasted link opens it.
+- **On a phone the Films pages draw no top bar** (`drawsNoTopBar`), the
+  tabs kept at the foot; a film's page starts under the status bar, its
+  cast a sideways row.
+- **Plex's stream goes through hls.js on an iPhone too**, on Apple's
+  `ManagedMediaSource`: Safari's own HLS stalled or went black whenever the
+  stream began mid-film. The seek bar reads a finger itself: iOS's range
+  input does not move to a tap and keeps a drag for itself.
 - **A film plays in the one global player** as a `film` tier, so subtitles,
   narration, the keyboard, progress and resume per profile come with it.
-  Plex's stream goes through **hls.js on every browser, Safari included**:
+  Plex's stream goes through **hls.js on every browser, Safari and iOS
+  included**:
   Safari's own HLS refuses HEVC in MPEG-TS. hls.js sends `X-User-Id` with
   a film's playlist, or every profile would share one stream slot.
 - **Quality and audio track are the device's, per film**

@@ -85,7 +85,15 @@ describe('a film card', () => {
       progress: 0,
       thumbnailPath: '',
       durationSeconds: 0,
+      genres: [],
     })
+  })
+
+  it("reads a card's genres, as the gateway sends them", () => {
+    const card = toFilmCard({ id: 'plex-868', kind: 'movie', genres: ['Phim Hành Động', 'Phim Chiến Tranh'] })
+    expect(card?.kind === 'movie' && card.genres).toEqual(['Phim Hành Động', 'Phim Chiến Tranh'])
+    const show = toFilmCard({ id: 'plex-1030', kind: 'show', genres: null })
+    expect(show?.kind === 'show' && show.genres).toEqual([])
   })
 })
 

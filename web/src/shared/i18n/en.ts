@@ -98,6 +98,7 @@ export const en = {
     moreInfo: 'More info',
     searchHint: 'Search films',
     noMatch: 'No film matches',
+    otherGenre: 'Other',
     episodeCode: 'S{{season}} · E{{number}}',
     oneSeason: '1 season',
     seasons: '{{count}} seasons',

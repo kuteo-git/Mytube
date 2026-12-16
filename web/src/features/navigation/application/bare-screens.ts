@@ -102,3 +102,12 @@ export function bareTitle(pathname: string): string | null {
 export function backFallback(pathname: string): string {
   return pathname.startsWith('/settings/') ? '/settings' : '/'
 }
+
+/**
+ * A tab whose pages draw no top bar on a phone, but keep the tabs at the foot:
+ * Films, laid out as the phone app's tab is, its own pages carrying their own
+ * way back. Not a bare screen, which loses the tabs too.
+ */
+export function drawsNoTopBar(pathname: string): boolean {
+  return pathname === '/films' || pathname.startsWith('/films/')
+}

@@ -13,6 +13,7 @@ import { usePlayer } from '@/features/watch/application/player-context'
 import { BOTTOM_NAV_HEIGHT } from '@/features/watch/application/player-geometry'
 import { mediaURL } from '@/shared/lib/media'
 import { navigateWithTransition } from '@/shared/ui/PageLink'
+import { ScrollRow } from '@/shared/ui/ScrollRow'
 
 /**
  * A film opened from the browse page: a modal over it, backed by its route
@@ -45,9 +46,13 @@ export function FilmModal({ id, onClose }: { id: FilmId; onClose: () => void }) 
     <div
       className={clsx(
         'fixed overflow-y-auto overscroll-contain',
-        isMobile ? 'inset-x-0 top-[var(--top-bar)] bottom-0 z-[15] bg-[#181818]' : 'inset-0 z-[55] bg-black/70',
+        isMobile ? 'inset-0 z-[15] bg-[#181818]' : 'inset-0 z-[55] bg-black/70',
       )}
-      style={isMobile ? { paddingBottom: mode === 'mini' ? miniReserve : BOTTOM_NAV_HEIGHT } : undefined}
+      style={
+        isMobile
+          ? { paddingTop: 'var(--safe-top)', paddingBottom: mode === 'mini' ? miniReserve : BOTTOM_NAV_HEIGHT }
+          : undefined
+      }
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose()
       }}
@@ -274,19 +279,18 @@ function Credits({ page }: { page: FilmPage }) {
         </p>
       )}
       {page.cast.length > 0 && (
-        <ul className="grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-x-4 gap-y-3">
-          {page.cast.slice(0, 12).map((p) => (
-            <li key={`${p.name}-${p.role}`} className="flex items-center gap-3">
-              <div className="h-10 w-10 shrink-0 overflow-hidden rounded-full bg-surface">
+        // Sideways, as on the phone app: a face, the name, the part.
+        <ScrollRow className="-mx-3 flex gap-4 overflow-x-auto overscroll-x-contain no-scrollbar px-3 pb-1">
+          {page.cast.slice(0, 20).map((p) => (
+            <div key={`${p.name}-${p.role}`} className="flex w-24 shrink-0 flex-col items-center text-center">
+              <div className="h-20 w-20 overflow-hidden rounded-full bg-surface">
                 {p.photoUrl && <img src={p.photoUrl} alt="" loading="lazy" className="h-full w-full object-cover" />}
               </div>
-              <div className="min-w-0">
-                <p className="clamp-1 text-sm">{p.name}</p>
-                {p.role && <p className="clamp-1 text-xs text-text-2">{p.role}</p>}
-              </div>
-            </li>
+              <p className="clamp-2 mt-2 text-sm leading-tight">{p.name}</p>
+              {p.role && <p className="clamp-2 mt-0.5 text-xs leading-tight text-text-2">{p.role}</p>}
+            </div>
           ))}
-        </ul>
+        </ScrollRow>
       )}
     </section>
   )

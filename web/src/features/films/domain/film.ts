@@ -31,6 +31,8 @@ export type FilmCard =
       thumbnailPath: string
       durationSeconds: number
       addedAt: string
+      /** Plex's, in the library's language; a library's page groups its rows by them. */
+      genres: string[]
     }
   | {
       kind: 'show'
@@ -42,6 +44,7 @@ export type FilmCard =
       episodeCount: number
       unwatchedCount: number
       addedAt: string
+      genres: string[]
     }
   | {
       /** Only in Continue watching: the show's poster, the episode's place in it. */

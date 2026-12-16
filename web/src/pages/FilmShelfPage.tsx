@@ -1,21 +1,27 @@
-import { ArrowLeft, Search } from 'lucide-react'
+import { ArrowLeft, ChevronRight, Search } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 
-import { filmsMatching } from '@/features/films/application/browse'
+import { filmsMatching, genreRows, withGenre } from '@/features/films/application/browse'
 import { useFilmShelf, useFilmsOffered, usePlexStatus } from '@/features/films/application/queries'
-import type { FilmShelf } from '@/features/films/domain/film'
-import { FilmPoster, FilmPosterSkeleton, FilmsMessage } from '@/features/films/ui/parts'
-import { shelfTitle } from '@/features/films/ui/shelf'
-import { navigateBack } from '@/shared/ui/PageLink'
+import type { FilmCard, FilmShelf } from '@/features/films/domain/film'
+import { FilmPoster, FilmPosterSkeleton, FilmRow, FilmsMessage } from '@/features/films/ui/parts'
+import { shelfPath, shelfTitle } from '@/features/films/ui/shelf'
+import { navigateBack, PageLink } from '@/shared/ui/PageLink'
 
 const GRID = 'grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-x-3 gap-y-6 min-[1200px]:grid-cols-[repeat(auto-fill,minmax(170px,1fr))]'
 
-/** One shelf whole, as a grid with a filter: what a shelf's heading on the Films page opens. */
+/**
+ * What a shelf's heading on the Films page opens. A library (Movies, TV shows)
+ * is a row per genre, each heading opening that genre whole (`?genre=`);
+ * anything else, and a genre, is one grid with a filter.
+ */
 export function FilmShelfPage() {
   const { t } = useTranslation()
   const { shelfKey = '' } = useParams()
+  const [params] = useSearchParams()
+  const genre = params.get('genre')
   const plex = usePlexStatus()
   const offered = useFilmsOffered()
   const shelf = useFilmShelf(shelfKey)
@@ -35,57 +41,108 @@ export function FilmShelfPage() {
       </div>
     )
   }
-  return <ShelfGrid shelf={shelf.data} />
+  const shelfData = shelf.data
+  if (genre !== null) return <ShelfGrid title={genre || t('films.otherGenre')} cards={withGenre(shelfData.cards, genre)} />
+  const library = shelfData.kind === 'movies' || shelfData.kind === 'shows'
+  return library ? <LibraryByGenre shelf={shelfData} /> : <ShelfGrid title={shelfTitle(shelfData, t)} cards={shelfData.cards} />
 }
 
-function ShelfGrid({ shelf }: { shelf: FilmShelf }) {
+/** A library as a row per genre; typing in the filter turns it into the grid of what matches. */
+function LibraryByGenre({ shelf }: { shelf: FilmShelf }) {
   const { t } = useTranslation()
-  const navigate = useNavigate()
   const [query, setQuery] = useState('')
-  const shown = filmsMatching(shelf.cards, query)
+  return (
+    <div className="flex flex-col gap-8 px-4 pt-4 pb-16 min-[700px]:px-6">
+      <ShelfHeader title={shelfTitle(shelf, t)} query={query} onQuery={setQuery} filter={shelf.cards.length > 0} />
+      {shelf.cards.length === 0 || query.trim() !== '' ? (
+        <Matches cards={shelf.cards} query={query} />
+      ) : (
+        genreRows(shelf.cards).map((row) => (
+          <section key={row.genre} className="flex flex-col gap-3">
+            <h2>
+              <PageLink
+                to={`${shelfPath(shelf)}?genre=${encodeURIComponent(row.genre)}`}
+                className="inline-flex items-center gap-1 rounded-md text-xl font-bold hover:text-text-2
+                           focus-visible:outline-2 focus-visible:outline-white"
+              >
+                {row.genre || t('films.otherGenre')}
+                <ChevronRight size={22} aria-hidden="true" />
+              </PageLink>
+            </h2>
+            <FilmRow cards={row.cards} />
+          </section>
+        ))
+      )}
+    </div>
+  )
+}
 
+function ShelfGrid({ title, cards }: { title: string; cards: FilmCard[] }) {
+  const [query, setQuery] = useState('')
   return (
     <div className="flex flex-col gap-4 px-4 pt-4 pb-16 min-[700px]:px-6">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-        <div className="-ml-2 flex min-w-0 flex-1 items-center gap-1">
-          {/* Back to where the shelf was opened from, or to Films when the
-              link was opened cold. */}
-          <button
-            type="button"
-            aria-label={t('common.back')}
-            onClick={() => navigateBack(navigate, '/films')}
-            className="grid h-10 w-10 shrink-0 place-items-center rounded-full
-                       transition-colors duration-150 ease-out hover:bg-surface-hover"
-          >
-            <ArrowLeft size={22} />
-          </button>
-          <h1 className="clamp-1 text-2xl font-bold">{shelfTitle(shelf, t)}</h1>
-        </div>
-        {shelf.cards.length > 0 && (
-          <label className="flex h-10 w-full items-center gap-2 rounded-full bg-surface-input px-4 ring-1 ring-line
-                            focus-within:ring-2 focus-within:ring-ring min-[700px]:w-72">
-            <Search size={18} className="shrink-0 text-text-2" aria-hidden="true" />
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder={t('films.searchHint')}
-              aria-label={t('films.searchHint')}
-              className="min-w-0 flex-1 bg-transparent text-sm outline-none"
-            />
-          </label>
-        )}
+      <ShelfHeader title={title} query={query} onQuery={setQuery} filter={cards.length > 0} />
+      <Matches cards={cards} query={query} />
+    </div>
+  )
+}
+
+function Matches({ cards, query }: { cards: FilmCard[]; query: string }) {
+  const { t } = useTranslation()
+  const shown = filmsMatching(cards, query)
+  if (cards.length === 0) return <FilmsMessage title={t('films.empty')} detail={t('films.emptyDetail')} />
+  if (shown.length === 0) return <FilmsMessage title={t('films.noMatch')} />
+  return (
+    <div className={GRID}>
+      {shown.map((card) => (
+        <FilmPoster key={card.id} card={card} />
+      ))}
+    </div>
+  )
+}
+
+function ShelfHeader({
+  title,
+  query,
+  onQuery,
+  filter,
+}: {
+  title: string
+  query: string
+  onQuery: (query: string) => void
+  filter: boolean
+}) {
+  const { t } = useTranslation()
+  const navigate = useNavigate()
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+      <div className="-ml-2 flex min-w-0 flex-1 items-center gap-1">
+        {/* Back to where the shelf was opened from, or to Films when the
+            link was opened cold. */}
+        <button
+          type="button"
+          aria-label={t('common.back')}
+          onClick={() => navigateBack(navigate, '/films')}
+          className="grid h-10 w-10 shrink-0 place-items-center rounded-full
+                     transition-colors duration-150 ease-out hover:bg-surface-hover"
+        >
+          <ArrowLeft size={22} />
+        </button>
+        <h1 className="clamp-1 text-2xl font-bold">{title}</h1>
       </div>
-      {shelf.cards.length === 0 ? (
-        <FilmsMessage title={t('films.empty')} detail={t('films.emptyDetail')} />
-      ) : shown.length === 0 ? (
-        <FilmsMessage title={t('films.noMatch')} />
-      ) : (
-        <div className={GRID}>
-          {shown.map((card) => (
-            <FilmPoster key={card.id} card={card} />
-          ))}
-        </div>
+      {filter && (
+        <label className="flex h-10 w-full items-center gap-2 rounded-full bg-surface-input px-4 ring-1 ring-line
+                          focus-within:ring-2 focus-within:ring-ring min-[700px]:w-72">
+          <Search size={18} className="shrink-0 text-text-2" aria-hidden="true" />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => onQuery(e.target.value)}
+            placeholder={t('films.searchHint')}
+            aria-label={t('films.searchHint')}
+            className="min-w-0 flex-1 bg-transparent text-sm outline-none"
+          />
+        </label>
       )}
     </div>
   )

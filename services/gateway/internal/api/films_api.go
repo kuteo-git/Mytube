@@ -64,6 +64,9 @@ type filmCardDTO struct {
 	// length, so the app can queue the rest of a shelf as videos.
 	ThumbnailPath   string `json:"thumbnailPath"`
 	DurationSeconds int    `json:"durationSeconds"`
+	// A movie's or a show's, in the library's language (English when asked):
+	// what a library's page groups its rows by.
+	Genres []string `json:"genres"`
 	// A show's.
 	SeasonCount    int `json:"seasonCount"`
 	EpisodeCount   int `json:"episodeCount"`
@@ -254,7 +257,7 @@ func (g *Gateway) movieCard(ix *filmIndex, it plex.Item, states map[string]filmS
 	return filmCardDTO{
 		ID: filmID(it.Key), Kind: string(plex.KindMovie), Title: it.Title, Year: it.Year,
 		PosterPath: filmArtPath(it.Key, artPoster), Progress: progressOf(states[filmID(it.Key)]),
-		AddedAt:       isoTime(it.AddedAt),
+		AddedAt: isoTime(it.AddedAt), Genres: genresOf(it),
 		ThumbnailPath: filmArtPath(it.Key, artBackdrop), DurationSeconds: int(it.Duration / time.Second),
 	}
 }
@@ -269,7 +272,7 @@ func (g *Gateway) showCard(ix *filmIndex, show plex.Item, states map[string]film
 	}
 	return filmCardDTO{
 		ID: filmID(show.Key), Kind: string(plex.KindShow), Title: show.Title, Year: show.Year,
-		PosterPath: filmArtPath(show.Key, artPoster), AddedAt: isoTime(show.AddedAt),
+		PosterPath: filmArtPath(show.Key, artPoster), AddedAt: isoTime(show.AddedAt), Genres: genresOf(show),
 		SeasonCount: len(ix.seasons[show.Key]), EpisodeCount: len(eps), UnwatchedCount: unwatched,
 	}
 }
@@ -278,9 +281,17 @@ func episodeCard(show, ep plex.Item, st filmState) filmCardDTO {
 	return filmCardDTO{
 		ID: filmID(ep.Key), Kind: string(plex.KindEpisode), Title: show.Title, Year: show.Year,
 		PosterPath: filmArtPath(show.Key, artPoster), Progress: progressOf(st), AddedAt: isoTime(ep.AddedAt),
-		ShowID: filmID(show.Key), Season: ep.Season, Episode: ep.Index, EpisodeTitle: ep.Title,
+		Genres: genresOf(show), ShowID: filmID(show.Key), Season: ep.Season, Episode: ep.Index, EpisodeTitle: ep.Title,
 		ThumbnailPath: filmArtPath(ep.Key, artStill), DurationSeconds: int(ep.Duration / time.Second),
 	}
+}
+
+// genresOf is never null on the wire: an empty list, not an absent one.
+func genresOf(it plex.Item) []string {
+	if it.Genres == nil {
+		return []string{}
+	}
+	return it.Genres
 }
 
 // progressOf is a card's bar: shown only while a film is being watched.

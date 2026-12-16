@@ -73,7 +73,13 @@ func TestTheTabIsALibraryShelfPerPlexLibrary(t *testing.T) {
 	if movies.Kind != "movies" || cardIDs(movies.Items) != "plex-923,plex-868" {
 		t.Fatalf("movies shelf = %+v, want newest added first", movies)
 	}
+	if got := strings.Join(movies.Items[1].Genres, ","); got != "Phim Hành Động,Phim Chiến Tranh" {
+		t.Fatalf("movie genres = %q: a library's page groups its rows by them", got)
+	}
 	show := home.Shelves[1].Items[0]
+	if show.Genres == nil {
+		t.Fatalf("show genres are null, want a list")
+	}
 	if show.Kind != "show" || show.SeasonCount != 2 || show.EpisodeCount != 3 || show.UnwatchedCount != 3 || show.PosterPath != "plex-284/poster.jpg" {
 		t.Fatalf("show card = %+v", show)
 	}

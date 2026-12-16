@@ -109,6 +109,7 @@ export const vi: Dictionary = {
     moreInfo: 'Thông tin',
     searchHint: 'Tìm phim',
     noMatch: 'Không có phim nào khớp',
+    otherGenre: 'Khác',
     episodeCode: 'P{{season}} · T{{number}}',
     oneSeason: '1 phần',
     seasons: '{{count}} phần',

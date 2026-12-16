@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { Routes, useLocation, useNavigate } from 'react-router-dom'
 import { pageRoutes } from './routes'
 import { useScrollRestoration } from '@/features/navigation/application/use-scroll-restoration'
-import { backFallback, bareTitle, isWatchScreen } from '@/features/navigation/application/bare-screens'
+import { backFallback, bareTitle, drawsNoTopBar, isWatchScreen } from '@/features/navigation/application/bare-screens'
 import { observeDirection } from '@/features/navigation/application/page-transition'
 import { BackBar } from '@/features/catalog/ui/BackBar'
 import { BottomNav } from '@/features/navigation/ui/BottomNav'
@@ -76,6 +76,10 @@ function AppShellInner() {
 
 
   const watchIsALayer = isWatch && isMobile
+  // Read from the page, not the location: under the watch layer the location
+  // is /watch while the page is still Films, and its bar must not fade in
+  // with the drag.
+  const noTopBar = isMobile && drawsNoTopBar(isWatch ? background.pathname : pathname)
 
   // Whether the bars are drawn at all — read from the provider rather than
   // worked out again here. The player's own geometry depends on the same fact
@@ -212,17 +216,23 @@ function AppShellInner() {
         />
       )}
 
-      <TopBar
-        opacity={chromeHidden ? fade : 1}
-        onToggleSidebar={() => {
-          if (isWatch) {
-            setDrawerOpen((o) => !o)
-            return
-          }
-          setSlideMargin(true)
-          setExpanded((e) => !e)
-        }}
-      />
+      {noTopBar ? (
+        // Only the status bar's strip, so a list scrolled up does not run
+        // under the clock.
+        <div className="chrome-blur absolute inset-x-0 top-0 z-40" style={{ height: 'var(--safe-top)' }} />
+      ) : (
+        <TopBar
+          opacity={chromeHidden ? fade : 1}
+          onToggleSidebar={() => {
+            if (isWatch) {
+              setDrawerOpen((o) => !o)
+              return
+            }
+            setSlideMargin(true)
+            setExpanded((e) => !e)
+          }}
+        />
+      )}
 
       {showFullSidebar && <Sidebar mini={false} />}
       {showMiniSidebar && <Sidebar mini />}
@@ -263,7 +273,8 @@ function AppShellInner() {
           // ordinary tab and expects the gap, and taking it away meant the
           // content sat 56px too high for the whole drag and then jumped down
           // the instant the navigation committed.
-          'relative h-full overflow-y-auto overscroll-y-contain pt-[var(--top-bar)]',
+          'relative h-full overflow-y-auto overscroll-y-contain',
+          noTopBar ? 'pt-[var(--safe-top)]' : 'pt-[var(--top-bar)]',
           slideMargin && 'transition-[margin] duration-200 ease-out',
           showFullSidebar && 'ml-60',
           showMiniSidebar && 'ml-[72px]',

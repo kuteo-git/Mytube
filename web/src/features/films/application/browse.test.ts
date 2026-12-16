@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'vitest'
 
 import type { FilmCard, FilmId, FilmShelf } from '@/features/films/domain/film'
-import { cardPageId, filmsMatching, heroCard, shownProgress } from './browse'
+import { cardPageId, filmsMatching, genreRows, heroCard, shownProgress, tabShelves, withGenre } from './browse'
 
 const id = (s: string) => s as FilmId
-const movie = (key: string, title: string, progress = 0): FilmCard => ({
+const movie = (key: string, title: string, progress = 0, genres: string[] = []): FilmCard => ({
   kind: 'movie', id: id(`plex-${key}`), title, year: 2025, posterPath: '', progress,
-  thumbnailPath: '', durationSeconds: 6000, addedAt: '',
+  thumbnailPath: '', durationSeconds: 6000, addedAt: '', genres,
 })
-const show = (key: string, title: string): FilmCard => ({
+const show = (key: string, title: string, genres: string[] = []): FilmCard => ({
   kind: 'show', id: id(`plex-${key}`), title, year: 2013, posterPath: '', seasonCount: 4,
-  episodeCount: 89, unwatchedCount: 80, addedAt: '',
+  episodeCount: 89, unwatchedCount: 80, addedAt: '', genres,
 })
 const episode: FilmCard = {
   kind: 'episode', id: id('plex-1100'), title: 'Attack on Titan', year: 2013, posterPath: '', progress: 0.4,
@@ -62,5 +62,41 @@ describe('shownProgress', () => {
     expect(shownProgress(movie('1', 'A', 0.3))).toBe(0.3)
     expect(shownProgress(movie('1', 'A'))).toBe(0)
     expect(shownProgress(show('2', 'B'))).toBe(0)
+  })
+})
+
+describe('tabShelves', () => {
+  it('keeps Continue watching and the libraries; genres live inside a library', () => {
+    const shelves = [shelf('continue', [episode]), shelf('movies', [movie('1', 'A')]), shelf('shows', [show('2', 'B')]), shelf('genre', [movie('1', 'A')])]
+    expect(tabShelves(shelves).map((s) => s.kind)).toEqual(['continue', 'movies', 'shows'])
+  })
+
+  it('leaves out an empty shelf', () => {
+    expect(tabShelves([shelf('continue', []), shelf('movies', [movie('1', 'A')])]).map((s) => s.kind)).toEqual(['movies'])
+  })
+})
+
+describe('genreRows', () => {
+  const a = movie('1', 'A', 0, ['Drama', 'Action'])
+  const b = movie('2', 'B', 0, ['Action'])
+  const c = movie('3', 'C', 0, ['Comedy'])
+  const d = movie('4', 'D')
+
+  it('is a row per genre, the biggest first, a film in each of its genres, in the library\'s order', () => {
+    expect(genreRows([a, b, c, d]).map((r) => [r.genre, r.cards.map((x) => x.title).join('')])).toEqual([
+      ['Action', 'AB'],
+      ['Comedy', 'C'],
+      ['Drama', 'A'],
+      ['', 'D'],
+    ])
+  })
+
+  it('has no row for films without a genre when there are none', () => {
+    expect(genreRows([b]).map((r) => r.genre)).toEqual(['Action'])
+  })
+
+  it('withGenre is one row whole; the empty genre is the films without one', () => {
+    expect(withGenre([a, b, c, d], 'Action').map((x) => x.title)).toEqual(['A', 'B'])
+    expect(withGenre([a, b, c, d], '').map((x) => x.title)).toEqual(['D'])
   })
 })

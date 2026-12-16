@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.1.35 — 2026-12-16
+
+- **Films on a phone is laid out as the phone app's tab.** No top bar on
+  the Films pages (the tabs stay at the foot); the tab is Continue
+  watching, Movies and TV shows, with no hero; a library opens as a row
+  per genre, each genre's heading its grid (`?genre=`), filtered as typed.
+  A computer keeps its hero over the same three shelves. The gateway's
+  cards carry their `genres`. A film's cast is a sideways row.
+- **The seek bar follows a finger on a phone.** iOS Safari's range input
+  does not move its thumb to a tap on the track and takes a drag over for
+  itself, so the seek committed on release was the playhead: a film tapped
+  or dragged to 8:25 went back to 0:18 (reported from the household's
+  iPhone). The bar now reads a finger itself, from its press to its lift;
+  the input stays for a mouse and the keyboard. Measured in Safari on the
+  iOS 26.5 simulator: a tap at the middle of a 1:24:49 film seeks to
+  43:34, a drag to 20:23, and it plays on from there. Every video, not
+  only films.
+
 ## 0.1.34 — 2026-12-16
 
 - **A film plays on an iPhone.** Safari on iOS has no `MediaSource`, so a
