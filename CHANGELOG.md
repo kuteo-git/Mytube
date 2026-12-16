@@ -1,5 +1,79 @@
 # Changelog
 
+## 0.1.32 — 2026-12-16
+
+**Films on the web, Unit 7: search and Settings → Plex.**
+
+- A search shows the household's films that match in a sideways row
+  above the library's videos and YouTube's, as the app's search does;
+  nothing when none match or Plex is not set.
+- Settings → Plex on the web: the address and token, kept by the gateway,
+  which asks Plex before it saves; a refusal says why (the address, the
+  token, or no answer), and the saved setting stays. An empty token keeps
+  the one saved. Disconnect forgets it.
+
+**Films on the web, Units 4–6: a film's page, and it plays.**
+
+- A poster opens the film over the Films page, on its own address
+  (`/films/plex-921`), so Back closes it and a pasted link opens it: Play
+  or Resume (a show's next episode), Mark as watched, Save to a playlist,
+  Delete with its file after a question; a show's seasons and episodes,
+  each marked watched on its own; the cast and the file's tracks.
+- A film plays in the site's one player, so subtitles, narration, the
+  keyboard, progress and resume per profile come with it. It plays Plex's
+  stream through hls.js in every browser, Safari included, in the quality
+  (Original, 1080p, 720p) and audio track chosen in the settings menu,
+  kept per film on the device; a change reopens where it was. hls.js sends
+  the profile with the playlist, so each profile has its own stream.
+- Under the picture: the film's title, facts, actions and summary in place
+  of a channel, likes and comments; beside an episode, its season with the
+  one playing marked; after it, the next episode after a 10 s count, never
+  a YouTube video.
+- `POST /api/films/hls/stop?film=` ends the stream only while it is still
+  that film's: a stop sent for the last episode as the next one opens no
+  longer ends the new one. Sent on closing the player, on leaving the page,
+  on moving to another video and once the player shows it could not play;
+  the gateway logs it.
+- Measured in Chrome against a gateway built from this branch: a film's
+  first frame 0.41 s from Play, 720p reopened at the same second, a stop
+  logged on closing and on leaving.
+
+**Films on the web, Unit 3: the stream a browser asks for.**
+
+- `GET /api/films/{id}/hls/start.m3u8?quality=original&hevc=1` keeps the
+  file's own video and converts only its audio: H.264 always, HEVC when
+  the browser says it decodes it; a 4K HEVC film for a browser without it
+  is converted to 1080p H.264. `?quality=1080|720|480` converts as the
+  app's `?height=` does, which still works.
+- `POST /api/films/hls/stop` ends the member's stream, for the web player
+  to call on closing, on an error and on leaving the page.
+- A seek in a converted stream waited minutes: once a player had given up
+  on a segment, the next one asked of Plex over the same kept-alive
+  connection hung (hls.js waited 241 s for 01:30:00 of a 4K film at
+  1080p). The gateway now asks Plex for each segment on its own
+  connection; the same seek took 0.94 s. The app's 1080p and 720p go
+  through the same path.
+- Measured in Chrome on the Mac through the gateway, hls.js 1.7.1, first
+  frame and a seek: the 4K HEVC film copied, 0.41–0.63 s and 0.63–0.66 s
+  to 01:30:00; DTS-HD MA (865) 0.19–0.22 s and 0.82–0.93 s to 00:30:00;
+  AC3 (868) 0.24 s and 0.40 s. Sound decoded in every one.
+
+**Films on the web, Unit 0: Plex makes the browser's HLS.** Measured with a
+throwaway proxy; the numbers are in `docs/films-web-plan.md`.
+
+- Declared as iOS, Plex copies the 4K HEVC Dolby Vision film into HLS and
+  converts its EAC3 to AAC. First frame 1.16 s in Chrome and 0.51 s in
+  Safari, through hls.js; a seek to 01:30:00 0.46 s and 0.72 s. Safari's
+  own HLS refuses HEVC in MPEG-TS, so a film plays through hls.js there too.
+- With HEVC withheld, Plex converts that film to 1080p H.264 at 5.3–6.5×
+  real time, without tone-mapping. Chrome on the Mac reads the HDR tags and
+  shows the same colours.
+- DTS-HD MA and AC3 films play with sound in Chrome (video copied, audio
+  converted).
+- A Plex session nobody reads is not throttled: one copied 25% of a 23 GB
+  film onto the internal disk in seconds. A film's player stops its session
+  on an error and on close.
+
 ## 0.1.31 — 2026-12-16
 
 **A YouTube video starts sooner: one request to YouTube instead of three,

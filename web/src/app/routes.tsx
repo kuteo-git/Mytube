@@ -1,6 +1,8 @@
 import { Navigate, Route } from 'react-router-dom'
 import { ChannelPage } from '@/pages/ChannelPage'
 import { ChartsPage } from '@/pages/ChartsPage'
+import { FilmsPage } from '@/pages/FilmsPage'
+import { FilmShelfPage } from '@/pages/FilmShelfPage'
 import { HistoryPage } from '@/pages/HistoryPage'
 import { HomePage } from '@/pages/HomePage'
 import { SavedPage } from '@/pages/SavedPage'
@@ -18,6 +20,7 @@ import {
   ProfileSettingsPage,
   YouTubeAccountPage,
   ProxySettingsPage,
+  PlexSettingsPage,
   TranslationSettingsPage,
 } from '@/pages/SettingsSectionPage'
 import { SubscriptionsPage } from '@/pages/SubscriptionsPage'
@@ -45,6 +48,10 @@ export const pageRoutes = (
     <Route path="/activity" element={<Navigate to="/settings/activity" replace />} />
     <Route path="/history" element={<HistoryPage />} />
     <Route path="/charts" element={<ChartsPage />} />
+    <Route path="/films" element={<FilmsPage />} />
+    <Route path="/films/shelf/:shelfKey" element={<FilmShelfPage />} />
+    {/* A title opens over the browse page (Unit 4 of docs/films-web-plan.md). */}
+    <Route path="/films/:filmId" element={<FilmsPage />} />
     <Route path="/saved" element={<SavedPage />} />
     <Route path="/watch-later" element={<WatchLaterPage />} />
     <Route path="/playlists" element={<PlaylistsPage />} />
@@ -70,6 +77,7 @@ export const pageRoutes = (
     <Route path="/settings/narration" element={<NarrationSettingsPage />} />
     <Route path="/settings/translation" element={<TranslationSettingsPage />} />
     <Route path="/settings/proxy" element={<ProxySettingsPage />} />
+    <Route path="/settings/plex" element={<PlexSettingsPage />} />
     <Route path="/settings/storage" element={<StoragePage />} />
     <Route path="/settings/activity" element={<ActivityPage />} />
     <Route path="/channel/:channelId" element={<ChannelPage />} />

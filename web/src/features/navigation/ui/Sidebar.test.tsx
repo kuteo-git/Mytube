@@ -28,6 +28,12 @@ vi.mock('@/features/catalog/application/queries', () => ({
   }),
 }))
 
+let filmsOffered = false
+
+vi.mock('@/features/films/application/queries', () => ({
+  useFilmsOffered: () => filmsOffered,
+}))
+
 vi.mock('@/features/identity/application/use-profile', () => ({
   useProfiles: () => ({ data: [{ id: 'p1', name: 'Teo' }] }),
   useCurrentProfile: () => ({ id: 'p1' }),
@@ -52,6 +58,7 @@ const channelLinks = () =>
 
 beforeEach(() => {
   localStorage.clear()
+  filmsOffered = false
   subscriptions = [
     channel('c1', 'Small', 1_500),
     channel('c2', 'Trúc Nhân', 2_300_000),
@@ -146,6 +153,40 @@ describe('Sidebar links', () => {
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
     expect(screen.getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual([
       '/',
+      '/saved',
+      '/history',
+      '/charts',
+      '/settings',
+      '/account',
+      '/watch-later',
+      '/playlists',
+    ])
+  })
+})
+
+describe('Sidebar films', () => {
+  const hrefs = () => screen.getAllByRole('link').map((a) => a.getAttribute('href'))
+
+  it('draws no Films group while the server has no Plex answering', () => {
+    renderSidebar()
+    expect(screen.queryByRole('heading', { name: 'Films' })).not.toBeInTheDocument()
+    expect(hrefs().filter((h) => h?.startsWith('/films'))).toEqual([])
+  })
+
+  it('draws one Films entry after Home once Plex answers, as on the phone', () => {
+    filmsOffered = true
+    renderSidebar()
+    expect(screen.queryByRole('heading', { name: 'Films' })).not.toBeInTheDocument()
+    expect(hrefs().slice(0, 3)).toEqual(['/', '/films', '/saved'])
+    expect(hrefs().filter((h) => h?.startsWith('/films'))).toEqual(['/films'])
+  })
+
+  it('puts Films after Home on the mini rail too', () => {
+    filmsOffered = true
+    renderSidebar(true)
+    expect(hrefs()).toEqual([
+      '/',
+      '/films',
       '/saved',
       '/history',
       '/charts',

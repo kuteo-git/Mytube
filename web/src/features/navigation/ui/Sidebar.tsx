@@ -5,6 +5,7 @@ import type { Dictionary } from '@/shared/i18n/en'
 import {
   Bookmark,
   ChevronDown,
+  Clapperboard,
   Clock,
   History,
   Home,
@@ -17,6 +18,7 @@ import {
 import type { ComponentType, ReactNode } from 'react'
 import {} from 'react-router-dom'
 import { useSubscriptions, useTopics } from '@/features/catalog/application/queries'
+import { useFilmsOffered } from '@/features/films/application/queries'
 import { Avatar } from '@/shared/ui/primitives'
 import { hueFromId } from '@/shared/lib/hue'
 import { mediaURL } from '@/shared/lib/media'
@@ -67,6 +69,19 @@ const PRIMARY: Item[] = [
 ]
 
 /**
+ * The household's Plex library, one entry like the app's Films tab: its shelves
+ * open their own lists from the page. Drawn only while the gateway says that
+ * Plex answers (a tab that can only say "none" is not drawn, the app's
+ * `phoneTabs` rule), after Home as on the phone's bar. Asked once per page
+ * load, never taken away mid-visit.
+ */
+const FILMS: Item = { icon: Clapperboard, label: 'nav.films', to: '/films' }
+
+function primaryItems(filmsOffered: boolean): Item[] {
+  return filmsOffered ? [PRIMARY[0], FILMS, ...PRIMARY.slice(1)] : PRIMARY
+}
+
+/**
  * Everything that belongs to *this account*, kept apart from everything above.
  *
  * The group was "From YouTube" and held only the two mirrors. It now also holds
@@ -95,7 +110,7 @@ const ACCOUNT: Item[] = [
  * exists in neither the router nor the other is a link to the not-found page,
  * and nothing about rendering it would say so.
  */
-export const SIDEBAR_ROUTES = [...PRIMARY, ...ACCOUNT, { to: '/profile' }].map((i) => i.to)
+export const SIDEBAR_ROUTES = [...PRIMARY, FILMS, ...ACCOUNT, { to: '/profile' }].map((i) => i.to)
 
 function Row({ item, mini }: { item: Item; mini: boolean }) {
   const { icon: Icon, label, to } = item
@@ -129,6 +144,7 @@ export function Sidebar({ mini }: { mini: boolean }) {
   const { data: subscriptions } = useSubscriptions()
   const { data: profiles } = useProfiles()
   const { id: profileID } = useCurrentProfile()
+  const filmsOffered = useFilmsOffered()
   // Whoever this browser is. Undefined only before the list has arrived, or on
   // a household of one that has never been asked — the row still draws, with
   // the neutral label, because the destination exists either way.
@@ -140,7 +156,7 @@ export function Sidebar({ mini }: { mini: boolean }) {
         aria-label={t('ui.main')}
         className="fixed top-[var(--top-bar)] bottom-0 left-0 z-20 w-[72px] overflow-y-auto bg-bg py-1 no-scrollbar"
       >
-        {[...PRIMARY, ...ACCOUNT].map((item) => (
+        {[...primaryItems(filmsOffered), ...ACCOUNT].map((item) => (
           <Row key={item.to} item={item} mini />
         ))}
       </nav>
@@ -153,7 +169,7 @@ export function Sidebar({ mini }: { mini: boolean }) {
       className="fixed top-[var(--top-bar)] bottom-0 left-0 z-20 w-60 overflow-y-auto bg-bg px-3 py-3 no-scrollbar"
     >
       <section className="flex flex-col gap-0.5">
-        {PRIMARY.map((item) => (
+        {primaryItems(filmsOffered).map((item) => (
           <Row key={item.to} item={item} mini={false} />
         ))}
       </section>

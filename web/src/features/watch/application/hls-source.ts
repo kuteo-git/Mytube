@@ -1,3 +1,6 @@
+import { isFilmStreamURL } from '@/features/films/application/film-stream'
+import { currentProfileID } from '@/features/identity/infrastructure/current-profile'
+
 /**
  * Whether this browser can play an HLS playlist by itself, and how to give it
  * one.
@@ -129,7 +132,12 @@ export function isHLSPlaylist(url: string | undefined): boolean {
  * nothing to gain by routing it through a library instead.
  */
 export function needsHLSLibrary(url: string | undefined): boolean {
-  return isHLSPlaylist(url) && !canPlayHLSNatively()
+  if (!isHLSPlaylist(url)) return false
+  // A film goes through the library wherever there is one, Safari included:
+  // Plex writes a copied HEVC film in MPEG-TS, which Apple's own HLS refuses
+  // (MEDIA_ERR_DECODE at 0.25 s, measured in Unit 0 of docs/films-web-plan.md).
+  if (isFilmStreamURL(url) && canPlayHLSWithLibrary()) return true
+  return !canPlayHLSNatively()
 }
 
 /**
@@ -236,6 +244,12 @@ export async function attachHLS(el: HTMLVideoElement, url: string): Promise<HLSA
   }
 
   const hls = new Hls({
+    // The gateway keeps one film stream per member, so a film's playlist says
+    // who is asking, the way every other request to it does (apiFetch).
+    xhrSetup: (xhr, requestURL) => {
+      const profile = currentProfileID()
+      if (profile && isFilmStreamURL(requestURL)) xhr.setRequestHeader('X-User-Id', profile)
+    },
     // `lowLatencyMode` off for two different reasons, and the comment that used
     // to be here only knew the first.
     //

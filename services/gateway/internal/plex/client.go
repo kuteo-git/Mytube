@@ -45,10 +45,15 @@ func New(baseURL, token string) *Client {
 		return nil
 	}
 	return &Client{
-		base:     strings.TrimRight(baseURL, "/"),
-		token:    token,
-		http:     &http.Client{Timeout: 15 * time.Second},
-		stream:   &http.Client{},
+		base:  strings.TrimRight(baseURL, "/"),
+		token: token,
+		http:  &http.Client{Timeout: 15 * time.Second},
+		// A connection per segment. Measured 2026-12-16 on Plex 1.43.2: once a
+		// player had given up on a segment (a seek aborts the one loading),
+		// the next segment asked over a kept-alive connection hung for minutes
+		// (hls.js waited 241 s for 01:30:00); asked over a fresh one, or of
+		// Plex directly, it came in 0.86 s.
+		stream:   &http.Client{Transport: &http.Transport{DisableKeepAlives: true}},
 		clientID: "mytube-gateway",
 		provider: "https://metadata.provider.plex.tv",
 	}
@@ -179,17 +184,33 @@ type Transcode struct {
 	Height  int
 	// In kilobits a second.
 	MaxBitrate int
+	// CopyVideo keeps the file's own video and converts only its audio
+	// (Plex's directStream). Plex copies only for a client it believes can
+	// decode the codec, so a copy is declared as iOS.
+	CopyVideo bool
+	// HEVC tells Plex the client decodes HEVC in HLS, which is what lets it
+	// copy a 4K HEVC film instead of converting it to H.264.
+	HEVC bool
 }
 
+// copyClientProfile is the profile addition that makes Plex copy HEVC into
+// HLS. Measured on Plex 1.43.2 (docs/films-web-plan.md, Unit 0): without it,
+// every declared client got H.264.
+const copyClientProfile = "append-transcode-target-codec(type=videoProfile&context=streaming&videoCodec=hevc&protocol=hls)"
+
 func (t Transcode) query(clientID string) url.Values {
-	return url.Values{
+	platform, directStream := "Chrome", "0"
+	if t.CopyVideo {
+		platform, directStream = "iOS", "1"
+	}
+	q := url.Values{
 		"path":                      {"/library/metadata/" + t.ItemKey},
 		"mediaIndex":                {"0"},
 		"partIndex":                 {"0"},
 		"protocol":                  {"hls"},
 		"fastSeek":                  {"1"},
 		"directPlay":                {"0"},
-		"directStream":              {"0"},
+		"directStream":              {directStream},
 		"directStreamAudio":         {"0"},
 		"videoResolution":           {fmt.Sprintf("%dx%d", t.Width, t.Height)},
 		"maxVideoBitrate":           {strconv.Itoa(t.MaxBitrate)},
@@ -198,9 +219,13 @@ func (t Transcode) query(clientID string) url.Values {
 		"X-Plex-Session-Identifier": {t.Session},
 		"X-Plex-Client-Identifier":  {clientID + "-" + t.Session},
 		"X-Plex-Product":            {"Mytube"},
-		"X-Plex-Platform":           {"Chrome"},
+		"X-Plex-Platform":           {platform},
 		"X-Plex-Device":             {"Mytube"},
 	}
+	if t.CopyVideo && t.HEVC {
+		q.Set("X-Plex-Client-Profile-Extra", copyClientProfile)
+	}
+	return q
 }
 
 // StartTranscode opens a converted HLS stream and returns its master playlist.

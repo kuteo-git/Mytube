@@ -40,7 +40,8 @@ import { shouldUseHLS } from '@/features/watch/application/hls-source'
  * nobody here owns.
  */
 
-export type TierName = 'hls' | 'live'
+/** `film` is a film from the household's Plex, played through hls.js everywhere. */
+export type TierName = 'hls' | 'live' | 'film'
 
 export interface Tier {
   name: TierName
@@ -135,5 +136,7 @@ export function tierLabel(tier: Tier | undefined, playingHeight?: number): strin
   // "1080p live" over a 360p picture. Worse than saying nothing: the badge
   // exists precisely so a viewer can tell a soft picture that will improve from
   // one that is broken.
+  // A film's quality is in its menu; a letterboxed film's height (534p) says nothing.
+  if (tier.name === 'film') return ''
   return `${labelForHeight(playingHeight ?? tier.height ?? DEFAULT_LIVE_HEIGHT)} live`
 }

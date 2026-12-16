@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { BottomNav } from './BottomNav'
 import { Children, isValidElement } from 'react'
 import { pageRoutes } from '@/app/routes'
@@ -18,6 +18,15 @@ const ROUTED = Children.toArray(pageRoutes.props.children)
   .filter(isValidElement)
   .map((route) => (route.props as { path?: string }).path)
   .filter((path): path is string => Boolean(path))
+
+let filmsOffered = false
+vi.mock('@/features/films/application/queries', () => ({
+  useFilmsOffered: () => filmsOffered,
+}))
+
+afterEach(() => {
+  filmsOffered = false
+})
 
 function renderNav() {
   return render(
@@ -74,5 +83,13 @@ describe('the mobile bottom bar', () => {
       'href',
       '/subscriptions',
     )
+  })
+
+  it('puts Films after Home once Plex answers, five entries in all', () => {
+    filmsOffered = true
+    renderNav()
+    const hrefs = screen.getAllByRole('link').map((a) => a.getAttribute('href'))
+    expect(hrefs).toEqual(['/', '/films', '/subscriptions', '/history', '/settings'])
+    for (const href of hrefs) expect(ROUTED).toContain(href)
   })
 })

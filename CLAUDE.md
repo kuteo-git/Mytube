@@ -612,8 +612,9 @@ Also fetch the 720p rendition YouTube already publishes and remux `-c copy` into
 
 ### Films come from the household's Plex (2026-12-12)
 
-The phone app's Films tab (app v0.3.0) reads the household's Plex Media
-Server through the gateway; nothing else talks to Plex.
+The phone app's Films tab (app v0.3.0) and the web's Films page (2026-12-16)
+read the household's Plex Media Server through the gateway; nothing else
+talks to Plex.
 
 - **The gateway holds the token, set from the app's Settings** (2026-12-13,
   `GET|PUT|DELETE /api/films/plex`), kept in `<configDir>/plex.json` (0600);
@@ -637,6 +638,20 @@ Server through the gateway; nothing else talks to Plex.
   transcoder** (`/hls/start.m3u8?height=1080|720|480&audio=`). Plex ignores
   `audioStreamID` on a transcode, so the track is set on the part first; the
   decision call precedes the start; a profile's new transcode stops its last.
+- **The browser's stream is Plex's, declared as iOS** (2026-12-16,
+  `?quality=original&hevc=1`): the file's H.264 is copied, its HEVC too
+  when the browser says it decodes it, and the audio converted; a 4K HEVC
+  film for a browser without HEVC is converted to 1080p H.264. Measured in
+  `docs/films-web-plan.md` (Unit 0). **A session nobody reads is not
+  throttled** (a quarter of a 23 GB film onto the internal disk in
+  seconds), so the web player ends it: `POST /api/films/hls/stop?film=` on
+  closing, on leaving the page and on another video, ending it only while
+  it is still that film's.
+- **Each Plex segment is asked on its own connection** (`DisableKeepAlives`
+  on the stream client): after a player gave up on a segment, the next one
+  asked over the same kept-alive connection hung (a seek waited 241 s; 0.94
+  s on a new connection). Inferred from the experiment, not from Plex's
+  source.
 - **Artwork falls back**: Plex lists art it cannot serve (404), so a backdrop
   tries the art, then the thumb.
 - **English is fetched, not translated** (2026-12-13): `Accept-Language: en`
@@ -772,6 +787,27 @@ Every element either does something real or is dropped.
 - **Anything waiting on the import says so in its own words.** "Not read yet" becomes a lie the moment the session dies — nothing is coming on the next pass, because there will not be one. The playlists and Watch later pages say "Waiting for a YouTube session" instead.
 - **Session state stays per member.** One person's is not another's business (`accounts.go`), and the member who can fix it is the one who already sees the banner.
 - **Do not exercise a live cookie file by hand — copy it first.** Three times in one day both sessions died within minutes of manual `yt-dlp --cookies data/cookies/*.txt` runs against the jar the service was using; the third time was five minutes after measuring two playlist sizes that way. Three for three is not proof — Google also simply does this — but the cost of being wrong is a dead session for the whole household, and the cost of the precaution is `cp`.
+
+### Films on the web (2026-12-16)
+
+- **One Films entry** in the sidebar and the bottom bar, after Home, only
+  while the gateway's Plex answers (asked once per load, never taken away
+  mid-use). `/films` is a hero and shelves; a shelf's heading opens it whole
+  (`/films/shelf/:key`, filtered as typed); `/films/:id` opens a film over
+  the page as a modal backed by its route, so Back closes it and a pasted
+  link opens it.
+- **A film plays in the one global player** as a `film` tier, so subtitles,
+  narration, the keyboard, progress and resume per profile come with it.
+  Plex's stream goes through **hls.js on every browser, Safari included**:
+  Safari's own HLS refuses HEVC in MPEG-TS. hls.js sends `X-User-Id` with
+  a film's playlist, or every profile would share one stream slot.
+- **Quality and audio track are the device's, per film**
+  (`yt-film-choice-v1`, the app's `FilmChoice`), read before the first load;
+  a change reopens the stream at the same second. A film's next is the
+  server's up next (an episode's next episode, after a 10 s count), never
+  the YouTube videos that fill in for anything else.
+- A search shows matching films in a row above everything else; Settings →
+  Plex sets the address and token.
 
 ### Player behavior
 
@@ -1135,6 +1171,10 @@ Nested comments · click-to-seek transcript · history/likes/playlists · mixed 
 ### Phase 3
 
 Auto-follow channels · ~~`/tv` UI driven by D-pad~~ · mobile app · *(optional)* feed that pulls in outside videos
+
+**Films** (the household's Plex): the app's tab (2026-12-12) and the web's
+page (2026-12-16). See §4, "Films come from the household's Plex", and §5,
+"Films on the web".
 
 **`/tv` is replaced by the native app's Android TV build (2026-10-24).** The
 television at home is a Chromecast with Google TV, so it installs the same APK

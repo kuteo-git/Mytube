@@ -1,0 +1,306 @@
+import clsx from 'clsx'
+import { Check, Play, X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { useNavigate } from 'react-router-dom'
+
+import { useFilmPage, useSetFilmWatched } from '@/features/films/application/queries'
+import type { FilmEpisode, FilmId, FilmPage, FilmSeason } from '@/features/films/domain/film'
+import { FilmActions } from '@/features/films/ui/FilmActions'
+import { FilmFacts } from '@/features/films/ui/FilmFacts'
+import { filmLength } from '@/features/films/ui/text'
+import { mediaURL } from '@/shared/lib/media'
+import { navigateWithTransition } from '@/shared/ui/PageLink'
+
+/**
+ * A film opened from the browse page: a modal over it, backed by its route
+ * (`/films/:id`), so Back closes it and a pasted link opens it over Films.
+ * Escape and a click beside it close it too.
+ */
+export function FilmModal({ id, onClose }: { id: FilmId; onClose: () => void }) {
+  const { t } = useTranslation()
+  const page = useFilmPage(id)
+  const closeRef = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    closeRef.current?.focus()
+    const escape = (e: KeyboardEvent) => {
+      // A dialog opened over it (Delete, Save) answers its own Escape.
+      if (e.key === 'Escape' && document.querySelectorAll('[role="dialog"]').length === 1) onClose()
+    }
+    document.addEventListener('keydown', escape)
+    return () => document.removeEventListener('keydown', escape)
+  }, [onClose])
+
+  return (
+    <div
+      className="fixed inset-0 z-[55] overflow-y-auto overscroll-contain bg-black/70"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose()
+      }}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={page.data?.title ?? t('nav.films')}
+        className="relative mx-auto min-h-full w-full max-w-[920px] overflow-hidden bg-[#181818]
+                   min-[700px]:my-10 min-[700px]:min-h-0 min-[700px]:rounded-xl min-[700px]:shadow-2xl"
+      >
+        <button
+          ref={closeRef}
+          type="button"
+          aria-label={t('common.close')}
+          onClick={onClose}
+          className="absolute top-3 right-3 z-10 grid h-10 w-10 place-items-center rounded-full bg-black/70 text-white
+                     transition-colors duration-150 ease-out hover:bg-black focus-visible:outline-2 focus-visible:outline-white"
+        >
+          <X size={22} />
+        </button>
+        {page.isPending ? (
+          <div className="aspect-video animate-pulse bg-surface" />
+        ) : page.isError ? (
+          <p className="px-6 py-24 text-center text-text-2">{t('films.pageFailed')}</p>
+        ) : (
+          <FilmBody page={page.data} onDeleted={onClose} />
+        )}
+      </div>
+    </div>
+  )
+}
+
+function FilmBody({ page, onDeleted }: { page: FilmPage; onDeleted: () => void }) {
+  return (
+    <>
+      <div className="relative aspect-video bg-black">
+        <img src={mediaURL(page.backdropPath || page.posterPath)} alt="" className="h-full w-full object-cover" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#181818] via-[#181818]/30 to-transparent" />
+        <div className="absolute inset-x-0 bottom-0 flex flex-col gap-4 px-6 pb-6 min-[700px]:px-10">
+          <h1 className="text-2xl font-bold leading-tight text-white min-[700px]:text-4xl">{page.title}</h1>
+          <div className="flex flex-wrap items-center gap-3">
+            <PlayButton page={page} />
+            <FilmActions page={page} onDeleted={onDeleted} />
+          </div>
+        </div>
+      </div>
+      <div className="flex flex-col gap-6 px-6 pt-2 pb-10 min-[700px]:px-10">
+        <div className="flex flex-col gap-3">
+          <FilmFacts film={page} className="text-text-2" />
+          {page.tagline && <p className="font-medium italic">{page.tagline}</p>}
+          {page.summary && <p className="text-[15px] leading-6">{page.summary}</p>}
+        </div>
+        {page.seasons.length > 0 && <FilmSeasons page={page} />}
+        <Credits page={page} />
+        <Technical page={page} />
+      </div>
+    </>
+  )
+}
+
+/** Play or Resume what the page says plays next: the movie, or the show's next episode. */
+function PlayButton({ page }: { page: FilmPage }) {
+  const { t } = useTranslation()
+  const navigate = useNavigate()
+  const play = page.play
+  if (play.kind !== 'start') return null
+  const resuming = play.resumeAtSeconds > 0
+  const code = t('films.episodeCode', { season: play.season, number: play.episode })
+  const label =
+    page.kind === 'show'
+      ? resuming
+        ? t('films.resumeEpisode', { code })
+        : t('films.playEpisode', { code })
+      : resuming
+        ? t('films.resume')
+        : t('films.play')
+  return (
+    <button
+      type="button"
+      onClick={() => navigateWithTransition(navigate, `/watch/${play.videoId}`)}
+      className="inline-flex h-11 items-center gap-2 rounded-md bg-white px-6 font-semibold text-black
+                 transition-colors duration-150 ease-out hover:bg-white/80 focus-visible:outline-2 focus-visible:outline-offset-2
+                 focus-visible:outline-white"
+    >
+      <Play size={22} fill="currentColor" aria-hidden="true" />
+      {label}
+    </button>
+  )
+}
+
+/**
+ * A show's seasons as tabs over their episodes. `current` is the episode
+ * playing, when the list sits beside the player: its season opens and its row
+ * is marked.
+ */
+export function FilmSeasons({ page, current }: { page: FilmPage; current?: FilmId }) {
+  const { t } = useTranslation()
+  const playing =
+    page.seasons.find((s) => s.episodes.some((e) => e.id === current))?.number ??
+    (page.play.kind === 'start' ? page.play.season : undefined)
+  const [chosen, setChosen] = useState<number>(
+    () => page.seasons.find((s) => s.number === playing)?.number ?? page.seasons[0].number,
+  )
+  const season = page.seasons.find((s) => s.number === chosen) ?? page.seasons[0]
+  return (
+    <section className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div role="tablist" aria-label={t('films.seasons', { count: page.seasons.length })} className="flex flex-wrap gap-2">
+          {page.seasons.map((s) => (
+            <button
+              key={s.id}
+              type="button"
+              role="tab"
+              aria-selected={s.number === season.number}
+              onClick={() => setChosen(s.number)}
+              className={clsx(
+                'h-9 rounded-full px-4 text-sm font-medium transition-colors duration-150 ease-out',
+                s.number === season.number ? 'bg-white text-black' : 'bg-white/10 hover:bg-white/20',
+              )}
+            >
+              {s.number > 0 ? t('films.season', { n: s.number }) : s.title}
+            </button>
+          ))}
+        </div>
+        <SeasonWatched season={season} />
+      </div>
+      <ol className="flex flex-col">
+        {season.episodes.map((ep) => (
+          <Episode key={ep.id} episode={ep} current={ep.id === current} />
+        ))}
+      </ol>
+    </section>
+  )
+}
+
+function SeasonWatched({ season }: { season: FilmSeason }) {
+  const { t } = useTranslation()
+  const setWatched = useSetFilmWatched()
+  const all = season.episodes.length > 0 && season.episodes.every((e) => e.watched)
+  return (
+    <button
+      type="button"
+      disabled={setWatched.isPending}
+      onClick={() => setWatched.mutate({ id: season.id, watched: !all })}
+      className="inline-flex h-9 items-center gap-2 rounded-full px-3 text-sm text-text-2 transition-colors duration-150
+                 ease-out hover:bg-white/10 hover:text-text"
+    >
+      <Check size={16} aria-hidden="true" />
+      {all ? t('films.markUnwatched') : t('films.markWatched')}
+    </button>
+  )
+}
+
+function Episode({ episode, current }: { episode: FilmEpisode; current: boolean }) {
+  const { t } = useTranslation()
+  const navigate = useNavigate()
+  const setWatched = useSetFilmWatched()
+  const progress = episode.progress > 0 && episode.progress < 1 && !episode.watched ? episode.progress : 0
+  const watchedLabel = episode.watched ? t('films.markUnwatched') : t('films.markWatched')
+  return (
+    <li
+      aria-current={current || undefined}
+      className={clsx(
+        'group/ep flex items-center gap-4 border-b border-white/10 py-4 last:border-b-0',
+        current && '-mx-2 rounded-lg border-transparent bg-white/10 px-2',
+      )}
+    >
+      <span className="w-6 shrink-0 text-center text-xl text-text-2">{episode.number}</span>
+      <button
+        type="button"
+        onClick={() => navigateWithTransition(navigate, `/watch/${episode.id}`)}
+        className="flex min-w-0 flex-1 items-center gap-4 rounded-md text-left focus-visible:outline-2 focus-visible:outline-white"
+      >
+        <div className="relative aspect-video w-32 shrink-0 overflow-hidden rounded-md bg-surface min-[700px]:w-40">
+          {episode.stillPath && (
+            <img src={mediaURL(episode.stillPath)} alt="" loading="lazy" className="h-full w-full object-cover" />
+          )}
+          <div className="absolute inset-0 grid place-items-center bg-black/40 opacity-0 transition-opacity duration-150 group-hover/ep:opacity-100">
+            <Play size={28} fill="currentColor" className="text-white" aria-hidden="true" />
+          </div>
+          {progress > 0 && (
+            <div className="absolute inset-x-0 bottom-0 h-1 bg-white/30">
+              <div className="h-full bg-brand" style={{ width: `${progress * 100}%` }} />
+            </div>
+          )}
+        </div>
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <span className="clamp-2 font-medium">{episode.title}</span>
+          {episode.durationSeconds > 0 && (
+            <span className="text-xs text-text-2">{filmLength(episode.durationSeconds, t)}</span>
+          )}
+          {episode.summary && <p className="clamp-2 text-sm text-text-2 max-[1100px]:hidden">{episode.summary}</p>}
+        </div>
+      </button>
+      <button
+        type="button"
+        aria-label={watchedLabel}
+        title={watchedLabel}
+        aria-pressed={episode.watched}
+        disabled={setWatched.isPending}
+        onClick={() => setWatched.mutate({ id: episode.id, watched: !episode.watched })}
+        className={clsx(
+          'grid h-9 w-9 shrink-0 place-items-center rounded-full transition-colors duration-150 ease-out hover:bg-white/10',
+          episode.watched ? 'text-text' : 'text-text-2/60',
+        )}
+      >
+        <Check size={18} />
+      </button>
+    </li>
+  )
+}
+
+function Credits({ page }: { page: FilmPage }) {
+  const { t } = useTranslation()
+  if (page.cast.length === 0 && page.directors.length === 0) return null
+  return (
+    <section className="flex flex-col gap-3">
+      <h2 className="text-lg font-semibold">{t('films.cast')}</h2>
+      {page.directors.length > 0 && (
+        <p className="text-sm">
+          <span className="text-text-2">{t('films.directedBy')}: </span>
+          {page.directors.join(', ')}
+        </p>
+      )}
+      {page.cast.length > 0 && (
+        <ul className="grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-x-4 gap-y-3">
+          {page.cast.slice(0, 12).map((p) => (
+            <li key={`${p.name}-${p.role}`} className="flex items-center gap-3">
+              <div className="h-10 w-10 shrink-0 overflow-hidden rounded-full bg-surface">
+                {p.photoUrl && <img src={p.photoUrl} alt="" loading="lazy" className="h-full w-full object-cover" />}
+              </div>
+              <div className="min-w-0">
+                <p className="clamp-1 text-sm">{p.name}</p>
+                {p.role && <p className="clamp-1 text-xs text-text-2">{p.role}</p>}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
+
+function Technical({ page }: { page: FilmPage }) {
+  const { t } = useTranslation()
+  const { video, audio, subtitles } = page.tracks
+  if (!video && audio.length === 0 && subtitles.length === 0) return null
+  const rows: [string, string][] = [
+    [t('films.videoTrack'), video],
+    [t('films.audioTrack'), audio.join(' · ')],
+    [t('films.subtitleTracks'), subtitles.join(' · ')],
+  ]
+  return (
+    <section className="flex flex-col gap-2">
+      <h2 className="text-lg font-semibold">{t('films.technical')}</h2>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+        {rows
+          .filter(([, value]) => value)
+          .map(([label, value]) => (
+            <div key={label} className="contents">
+              <dt className="text-text-2">{label}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+      </dl>
+    </section>
+  )
+}

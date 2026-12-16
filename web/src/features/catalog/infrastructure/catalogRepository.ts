@@ -324,6 +324,16 @@ export interface StreamSources {
    * branches on it rather than reading English out of an error.
    */
   unavailable?: { reason: UnavailableReason }
+  /**
+   * A film from the household's Plex: the stream Plex makes for a browser, and
+   * the file's audio tracks. Read through `filmStreamOf`
+   * (features/films/application/film-stream.ts), never here.
+   */
+  film?: {
+    transcode?: string
+    audio?: { id?: number; language?: string; label?: string; codec?: string }[]
+    audioId?: number
+  }
 }
 
 export type UnavailableReason = 'members_only' | 'private' | 'removed' | 'unavailable'

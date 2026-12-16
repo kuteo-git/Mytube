@@ -212,3 +212,18 @@ func TestATitleIsAskedForInAnotherLanguageByItsGUID(t *testing.T) {
 		t.Fatalf("a title Plex's agent did not match was asked for: %v", err)
 	}
 }
+
+func TestACopyIsDeclaredAsIOSAndAsksForHEVCOnlyWhenTheBrowserHasIt(t *testing.T) {
+	converted := Transcode{ItemKey: "868", Session: "s", Width: 1920, Height: 1080, MaxBitrate: 8000}.query("c")
+	if converted.Get("directStream") != "0" || converted.Get("X-Plex-Platform") != "Chrome" || converted.Has("X-Plex-Client-Profile-Extra") {
+		t.Fatalf("converted = %v", converted)
+	}
+	h264 := Transcode{ItemKey: "868", Session: "s", Width: 3840, Height: 2160, MaxBitrate: 200000, CopyVideo: true}.query("c")
+	if h264.Get("directStream") != "1" || h264.Get("X-Plex-Platform") != "iOS" || h264.Has("X-Plex-Client-Profile-Extra") {
+		t.Fatalf("copied H.264 = %v", h264)
+	}
+	hevc := Transcode{ItemKey: "921", Session: "s", Width: 3840, Height: 2160, MaxBitrate: 200000, CopyVideo: true, HEVC: true}.query("c")
+	if !strings.Contains(hevc.Get("X-Plex-Client-Profile-Extra"), "videoCodec=hevc") {
+		t.Fatalf("copied HEVC = %v", hevc)
+	}
+}

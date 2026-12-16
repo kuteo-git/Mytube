@@ -4,6 +4,8 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useChannelLink, useDiscover, useSearch } from '@/features/catalog/application/queries'
 import { ExternalVideoCard } from '@/features/catalog/ui/ExternalVideoCard'
 import { VideoCard, VideoCardSkeleton } from '@/features/catalog/ui/VideoCard'
+import { useFilmSearch, useFilmsOffered } from '@/features/films/application/queries'
+import { FilmRow } from '@/features/films/ui/parts'
 import { InfiniteList } from '@/shared/ui/InfiniteList'
 import { useTranslation } from 'react-i18next'
 
@@ -104,6 +106,8 @@ export function SearchResultsPage() {
         </p>
       )}
 
+      {!isLink && <FilmMatches query={query} />}
+
       <section hidden={isLink && settled && local.length === 0}>
         <h2 className="mb-4 text-base font-medium text-text-2">{t('pages.search.inLibrary')}</h2>
         {localPending ? (
@@ -162,6 +166,24 @@ export function SearchResultsPage() {
         )}
       </section>
     </div>
+  )
+}
+
+/**
+ * The household's films that match, first, in a sideways row like the Films
+ * page's (the app's search does the same). Nothing while Plex is not offered
+ * or nothing matches: a heading over "none" would be a row that can only say no.
+ */
+function FilmMatches({ query }: { query: string }) {
+  const { t } = useTranslation()
+  const offered = useFilmsOffered()
+  const { data: films } = useFilmSearch(query, offered)
+  if (!films || films.length === 0) return null
+  return (
+    <section className="mb-12">
+      <h2 className="mb-4 text-base font-medium text-text-2">{t('nav.films')}</h2>
+      <FilmRow cards={films} />
+    </section>
   )
 }
 

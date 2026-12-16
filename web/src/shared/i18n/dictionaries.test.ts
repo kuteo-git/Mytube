@@ -62,6 +62,9 @@ describe('the dictionaries', () => {
       // rendering would be a word they then have to translate back.
       'translationSettings.baseURL',
       'translationSettings.apiKey',
+      // The household's media server, by its name; the screen under it is
+      // translated (the app's Settings → Plex says "Plex" in both too).
+      'plexSettings.title',
       // The equaliser's own vocabulary, which §4b's decision keeps in English:
       // somebody who has opened this panel knows these words, and the
       // Vietnamese renderings are longer than the controls they label.

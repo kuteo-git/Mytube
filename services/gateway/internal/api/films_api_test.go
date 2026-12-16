@@ -381,6 +381,71 @@ func TestATranscodeAsksForItsQualityAndTrack(t *testing.T) {
 	}
 }
 
+func TestOriginalCopiesWhatTheBrowserDecodesAndConvertsTheRest(t *testing.T) {
+	cases := []struct {
+		quality, codec string
+		hevc           bool
+		copy, isHEVC   bool
+		height         int
+	}{
+		{"original", "h264", false, true, false, 2160},
+		{"original", "hevc", true, true, true, 2160},
+		{"original", "hevc", false, false, false, 1080},
+		{"original", "av1", true, false, false, 1080},
+		{"720", "h264", true, false, false, 720},
+	}
+	for _, c := range cases {
+		got, ok := filmTranscode(c.quality, c.hevc, c.codec)
+		if !ok || got.CopyVideo != c.copy || got.HEVC != c.isHEVC || got.Height != c.height {
+			t.Errorf("%s %s hevc=%v: %+v", c.quality, c.codec, c.hevc, got)
+		}
+	}
+	if _, ok := filmTranscode("360", true, "h264"); ok {
+		t.Error("360 was offered")
+	}
+}
+
+func TestTheWebAsksForOriginalAndStopsItsStream(t *testing.T) {
+	g, lib, _, _ := newFilmGateway(t)
+	lib.withStreams("868", plex.Stream{ID: 5, Type: plex.StreamVideo, Codec: "hevc"}, plex.Stream{ID: 11, Type: plex.StreamAudio, Index: 1})
+	if rec := filmRequest(t, g, "GET", "/api/films/plex-868/hls/start.m3u8?quality=original&hevc=1", ""); rec.Code != http.StatusOK {
+		t.Fatalf("status %d", rec.Code)
+	}
+	if s := lib.started[0]; !s.CopyVideo || !s.HEVC || s.ItemKey != "868" {
+		t.Fatalf("transcode = %+v", s)
+	}
+	if rec := filmRequest(t, g, "GET", "/api/films/plex-868/hls/start.m3u8?quality=original", ""); rec.Code != http.StatusOK {
+		t.Fatalf("status %d", rec.Code)
+	}
+	if s := lib.started[1]; s.CopyVideo || s.Height != 1080 {
+		t.Fatalf("without HEVC = %+v", s)
+	}
+	if rec := filmRequest(t, g, "POST", "/api/films/hls/stop", ""); rec.Code != http.StatusNoContent {
+		t.Fatalf("stop status %d", rec.Code)
+	}
+	if len(lib.stopped) != 2 || lib.stopped[1] != lib.started[1].Session {
+		t.Fatalf("stopped %v, want the first replaced and the second stopped", lib.stopped)
+	}
+	if rec := filmRequest(t, g, "POST", "/api/films/hls/stop", ""); rec.Code != http.StatusNoContent || len(lib.stopped) != 2 {
+		t.Fatalf("a second stop: status %d, stopped %v", rec.Code, lib.stopped)
+	}
+}
+
+func TestAStopForTheLastFilmLeavesTheNextOnePlaying(t *testing.T) {
+	g, lib, _, _ := newFilmGateway(t)
+	if rec := filmRequest(t, g, "GET", "/api/films/plex-923/hls/start.m3u8?quality=720", ""); rec.Code != http.StatusOK {
+		t.Fatalf("status %d", rec.Code)
+	}
+	filmRequest(t, g, "POST", "/api/films/hls/stop?film=plex-868", "")
+	if len(lib.stopped) != 0 {
+		t.Fatalf("a stop for another film ended this one: %v", lib.stopped)
+	}
+	filmRequest(t, g, "POST", "/api/films/hls/stop?film=plex-923", "")
+	if len(lib.stopped) != 1 || lib.stopped[0] != lib.started[0].Session {
+		t.Fatalf("stopped %v", lib.stopped)
+	}
+}
+
 func TestUpNextAfterAnEpisodeIsTheRestOfTheShow(t *testing.T) {
 	g, _, _, _ := newFilmGateway(t)
 	out := decodeFilm[feedResponse](t, filmRequest(t, g, "GET", "/api/videos/plex-294/up-next", ""))
