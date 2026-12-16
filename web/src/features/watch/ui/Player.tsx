@@ -22,6 +22,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import type { MediaState, SubtitleTrack } from '@/features/catalog/domain/video'
 import type { UnavailableReason } from '@/features/catalog/infrastructure/catalogRepository'
 import { useStoryboard, useStream } from '@/features/catalog/application/queries'
+import { isFilmId } from '@/features/films/domain/film'
 import {
   FILM_QUALITIES,
   browserDecodesHEVC,
@@ -455,7 +456,8 @@ export function Player({
   // Fetching then would answer a gesture seconds after it finished, which is
   // what the up-next rail's own rule says about round trips nothing on screen is
   // waiting for: run it early, behind the one call the viewer is waiting on.
-  const { data: storyboard } = useStoryboard(videoId)
+  // A film has no storyboard (YouTube makes them): asking was a 404 on every film.
+  const { data: storyboard } = useStoryboard(isFilmId(videoId) ? undefined : videoId)
   const queryClient = useQueryClient()
 
   const [quality, setQuality] = useQualityPreference()

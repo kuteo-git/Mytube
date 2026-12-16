@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.1.33 — 2026-12-16
+
+- **Play from a film's page did nothing on a phone** (reported from an
+  iPhone the hour 0.1.32 went out, and found the same hour by the mobile
+  QA pass). The watch screen on a phone is a layer over the page it was
+  opened from, and the film's page was a modal drawn over everything
+  (z-55 over the layer's z-20): the film started behind it. On a phone
+  the film's page is now a page between the bars, under the watch layer,
+  the miniplayer and the bars.
+- A film no longer asks for a storyboard (YouTube makes those): a 404 on
+  every film.
+- Mobile QA (Chromium 390×844 touch, 28 steps; WebKit; Safari in the iOS
+  26.5 simulator): the modal, an episode from it, the settings sheet's
+  quality and audio, 720p reopened at the same second, the miniplayer's
+  close stopping the stream, search, the shelf page, Settings → Plex, no
+  sideways overflow. Safari on iOS plays films on its own HLS: Plex
+  copies H.264 (HEVC converted, since iOS Safari has no MediaSource to
+  ask).
+
 ## 0.1.32 — 2026-12-16
 
 **Films on the web, Unit 7: search and Settings → Plex.**

@@ -9,6 +9,8 @@ import type { FilmEpisode, FilmId, FilmPage, FilmSeason } from '@/features/films
 import { FilmActions } from '@/features/films/ui/FilmActions'
 import { FilmFacts } from '@/features/films/ui/FilmFacts'
 import { filmLength } from '@/features/films/ui/text'
+import { usePlayer } from '@/features/watch/application/player-context'
+import { BOTTOM_NAV_HEIGHT } from '@/features/watch/application/player-geometry'
 import { mediaURL } from '@/shared/lib/media'
 import { navigateWithTransition } from '@/shared/ui/PageLink'
 
@@ -16,11 +18,18 @@ import { navigateWithTransition } from '@/shared/ui/PageLink'
  * A film opened from the browse page: a modal over it, backed by its route
  * (`/films/:id`), so Back closes it and a pasted link opens it over Films.
  * Escape and a click beside it close it too.
+ *
+ * On a phone it is a page between the bars, under the watch layer: the watch
+ * screen there is a layer over the page it was opened from, which is this
+ * one, and a modal above everything stayed over the film it had just
+ * started (z-55 over the layer's z-20). The miniplayer and the bars sit over
+ * it too.
  */
 export function FilmModal({ id, onClose }: { id: FilmId; onClose: () => void }) {
   const { t } = useTranslation()
   const page = useFilmPage(id)
   const closeRef = useRef<HTMLButtonElement>(null)
+  const { isMobile, mode, miniReserve } = usePlayer()
 
   useEffect(() => {
     closeRef.current?.focus()
@@ -34,7 +43,11 @@ export function FilmModal({ id, onClose }: { id: FilmId; onClose: () => void }) 
 
   return (
     <div
-      className="fixed inset-0 z-[55] overflow-y-auto overscroll-contain bg-black/70"
+      className={clsx(
+        'fixed overflow-y-auto overscroll-contain',
+        isMobile ? 'inset-x-0 top-[var(--top-bar)] bottom-0 z-[15] bg-[#181818]' : 'inset-0 z-[55] bg-black/70',
+      )}
+      style={isMobile ? { paddingBottom: mode === 'mini' ? miniReserve : BOTTOM_NAV_HEIGHT } : undefined}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose()
       }}
