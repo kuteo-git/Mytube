@@ -167,3 +167,10 @@ export interface PlexServer {
 export function filmIdOf(video: { id: string; kind?: string }): FilmId | undefined {
   return isFilmId(video.id) && (video.kind === 'movie' || video.kind === 'episode') ? video.id : undefined
 }
+
+/**
+ * Why the gateway refused a Plex server, as it names it: an address that is
+ * not http(s), a token Plex refused or none given, or a server that did not
+ * answer. `other` for an answer this page does not know.
+ */
+export type PlexRefusal = 'address' | 'token' | 'unreachable' | 'other'

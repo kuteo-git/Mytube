@@ -20,6 +20,7 @@ import {
   ProfileSettingsPage,
   YouTubeAccountPage,
   ProxySettingsPage,
+  PlexSettingsPage,
   TranslationSettingsPage,
 } from '@/pages/SettingsSectionPage'
 import { SubscriptionsPage } from '@/pages/SubscriptionsPage'
@@ -76,6 +77,7 @@ export const pageRoutes = (
     <Route path="/settings/narration" element={<NarrationSettingsPage />} />
     <Route path="/settings/translation" element={<TranslationSettingsPage />} />
     <Route path="/settings/proxy" element={<ProxySettingsPage />} />
+    <Route path="/settings/plex" element={<PlexSettingsPage />} />
     <Route path="/settings/storage" element={<StoragePage />} />
     <Route path="/settings/activity" element={<ActivityPage />} />
     <Route path="/channel/:channelId" element={<ChannelPage />} />

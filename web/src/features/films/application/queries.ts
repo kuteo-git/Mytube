@@ -67,6 +67,18 @@ export function useFilmPage(id: FilmId) {
   })
 }
 
+/** The library's films matching a search, asked only while Films is offered. */
+export function useFilmSearch(query: string, enabled: boolean) {
+  const [me, language] = useScope()
+  const q = query.trim()
+  return useQuery({
+    queryKey: [...filmKeys.all, 'search', q, me, language],
+    queryFn: () => repo.search(q, language),
+    enabled: enabled && q.length > 0,
+    staleTime: 60_000,
+  })
+}
+
 /**
  * Everything a watched mark or a deletion changes: the films (Continue
  * watching, a page's ticks) and the catalogue's copy of the video, which the
@@ -94,5 +106,25 @@ export function useDeleteFilm() {
   return useMutation({
     mutationFn: (id: FilmId) => repo.remove(id),
     onSuccess: refresh,
+  })
+}
+
+/** Saves the household's Plex once the gateway has asked it; Films then appears or goes. */
+export function useSavePlex() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ url, token }: { url: string; token: string }) => repo.savePlex(url, token),
+    onSuccess: (server) => {
+      queryClient.setQueryData(filmKeys.plex, server)
+      void queryClient.invalidateQueries({ queryKey: filmKeys.all, predicate: (q) => q.queryKey[1] !== 'plex' })
+    },
+  })
+}
+
+export function useForgetPlex() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => repo.forgetPlex(),
+    onSuccess: () => queryClient.setQueryData(filmKeys.plex, { url: '', hasToken: false, connected: false }),
   })
 }

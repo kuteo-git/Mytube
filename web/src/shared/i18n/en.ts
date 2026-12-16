@@ -55,6 +55,23 @@ export const en = {
     films: 'Films',
   },
 
+  plexSettings: {
+    title: 'Plex',
+    description: "The household's films come from Plex. Films appears in the menu once Plex answers.",
+    address: 'Plex address',
+    addressHint: 'The address the Mytube server reaches Plex at, port 32400. Plex on the same Mac as the server: http://127.0.0.1:32400. On another machine: that machine\'s address on the house network.',
+    token: 'Plex token',
+    tokenSaved: '•••• saved',
+    tokenHint: "In Plex Web, open a film's ⋯ → Get Info → View XML: the token is the end of the address, after X-Plex-Token=",
+    connected: 'Connected',
+    notAnswering: 'Saved, but Plex is not answering',
+    notSet: 'Not set',
+    refusedAddress: 'The address must start with http:// or https://',
+    refusedToken: 'Plex refused this token',
+    unreachable: 'Plex did not answer at this address',
+    failed: 'Could not save. Try again.',
+    disconnect: 'Disconnect',
+  },
   films: {
     play: 'Play',
     resume: 'Resume',
@@ -556,6 +573,7 @@ export const en = {
   },
 
   settingsMenu: {
+    plex: 'Where the household\'s films come from',
     feed: 'Where the videos on Home come from',
     narration: 'The voice that reads subtitles aloud',
     translation: 'Subtitles in Vietnamese, on opening and ahead of time',

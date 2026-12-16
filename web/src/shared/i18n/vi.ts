@@ -66,6 +66,23 @@ export const vi: Dictionary = {
     films: 'Phim',
   },
 
+  plexSettings: {
+    title: 'Plex',
+    description: 'Phim của cả nhà lấy từ Plex. Mục Phim hiện trong menu khi Plex trả lời.',
+    address: 'Địa chỉ Plex',
+    addressHint: 'Địa chỉ mà máy chủ Mytube gọi tới Plex, cổng 32400. Plex chạy cùng máy Mac với máy chủ: http://127.0.0.1:32400. Plex ở máy khác: địa chỉ của máy đó trong mạng nhà.',
+    token: 'Token Plex',
+    tokenSaved: '•••• đã lưu',
+    tokenHint: 'Trong Plex Web, mở ⋯ của một phim → Get Info → View XML: token nằm cuối địa chỉ, sau X-Plex-Token=',
+    connected: 'Đã kết nối',
+    notAnswering: 'Đã lưu, nhưng Plex không trả lời',
+    notSet: 'Chưa cài',
+    refusedAddress: 'Địa chỉ phải bắt đầu bằng http:// hoặc https://',
+    refusedToken: 'Plex từ chối token này',
+    unreachable: 'Plex không trả lời ở địa chỉ này',
+    failed: 'Không lưu được. Thử lại.',
+    disconnect: 'Ngắt kết nối',
+  },
   films: {
     play: 'Phát',
     resume: 'Xem tiếp',
@@ -585,6 +602,7 @@ export const vi: Dictionary = {
   },
 
   settingsMenu: {
+    plex: 'Nơi lấy phim của cả nhà',
     feed: 'Video trên Trang chủ lấy từ đâu',
     narration: 'Giọng đọc phụ đề thành tiếng',
     translation: 'Phụ đề tiếng Việt, khi mở video và dịch sẵn',

@@ -6,6 +6,7 @@ import type { FilmCard } from '@/features/films/domain/film'
 import { cardLine } from '@/features/films/ui/text'
 import { mediaURL } from '@/shared/lib/media'
 import { PageLink } from '@/shared/ui/PageLink'
+import { ScrollRow } from '@/shared/ui/ScrollRow'
 
 /**
  * A poster that grows a little under the pointer or keyboard focus, with its
@@ -52,5 +53,22 @@ export function FilmsMessage({ title, detail }: { title: string; detail?: string
       <p className="text-lg font-medium">{title}</p>
       {detail && <p className="text-text-2">{detail}</p>}
     </div>
+  )
+}
+
+/** A poster's width in a sideways row. */
+export const ROW_POSTER = 'w-[150px] shrink-0 min-[1200px]:w-[170px]'
+
+/** Room for a poster to grow under the pointer without the scroller clipping it. */
+const ROW = 'flex gap-3 overflow-x-auto overscroll-x-contain no-scrollbar -mx-3 px-3 -mt-3 pt-3 pb-2'
+
+/** Posters in a sideways row, with arrows for a mouse: a shelf, or the films a search found. */
+export function FilmRow({ cards }: { cards: FilmCard[] }) {
+  return (
+    <ScrollRow className={ROW}>
+      {cards.map((card) => (
+        <FilmPoster key={card.id} card={card} className={ROW_POSTER} />
+      ))}
+    </ScrollRow>
   )
 }

@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 
 import { isFilmId } from '@/features/films/domain/film'
 import { homeSample, movieSample, showSample } from './gateway-samples.test.data'
-import { toFilmCard, toFilmPage, toFilmShelf, toFilmShelves, toPlexServer } from './filmsRepository'
+import { HttpError } from '@/shared/api/http'
+import { plexRefusalOf, toFilmCard, toFilmPage, toFilmShelf, toFilmShelves, toPlexServer } from './filmsRepository'
 
 describe('the films home, read from the gateway', () => {
   const shelves = toFilmShelves(homeSample)
@@ -154,5 +155,17 @@ describe('a film id', () => {
     expect(isFilmId('plex-1032')).toBe(true)
     expect(isFilmId('dQw4w9WgXcQ')).toBe(false)
     expect(isFilmId('plex-')).toBe(false)
+  })
+})
+
+describe('plexRefusalOf', () => {
+  it('reads the reason the gateway names, and nothing else', () => {
+    // Copied from the gateway's handlePlexSave answers.
+    expect(plexRefusalOf(new HttpError(422, '{"error":"token","detail":"plex: unauthorized"}'))).toBe('token')
+    expect(plexRefusalOf(new HttpError(422, '{"error":"unreachable","detail":"dial tcp: refused"}'))).toBe('unreachable')
+    expect(plexRefusalOf(new HttpError(422, '{"error":"address","detail":"the address must start with http:// or https://"}'))).toBe('address')
+    expect(plexRefusalOf(new HttpError(500, 'boom'))).toBe('other')
+    expect(plexRefusalOf(new HttpError(422, 'not json'))).toBe('other')
+    expect(plexRefusalOf(new Error('offline'))).toBe('other')
   })
 })

@@ -1,4 +1,4 @@
-import { apiJSON } from '@/shared/api/http'
+import { apiJSON, HttpError } from '@/shared/api/http'
 import {
   isFilmId,
   type FilmCard,
@@ -10,6 +10,7 @@ import {
   type FilmRating,
   type FilmShelf,
   type FilmShelfKind,
+  type PlexRefusal,
   type PlexServer,
   type RatingSource,
 } from '@/features/films/domain/film'
@@ -255,6 +256,17 @@ export function toFilmPage(w: FilmPageWire): FilmPage {
   }
 }
 
+/** The reason in a refused PUT /api/films/plex: `{"error":"token","detail":"…"}` with a 422. */
+export function plexRefusalOf(error: unknown): PlexRefusal {
+  if (!(error instanceof HttpError) || error.status !== 422) return 'other'
+  try {
+    const reason = (JSON.parse(error.message) as { error?: unknown }).error
+    return reason === 'address' || reason === 'token' || reason === 'unreachable' ? reason : 'other'
+  } catch {
+    return 'other'
+  }
+}
+
 export function toPlexServer(w: PlexServerWire): PlexServer {
   return { url: w.url ?? '', hasToken: w.hasToken === true, connected: w.connected === true }
 }
@@ -271,6 +283,15 @@ const inLanguage = (language: string): RequestInit => ({ headers: { 'Accept-Lang
 export const filmsRepository = {
   async plexStatus(): Promise<PlexServer> {
     return toPlexServer(await apiJSON<PlexServerWire>(`${BASE}/plex`))
+  },
+  /** Asks the server first; an empty token keeps the one saved. Throws an HttpError Plex refused. */
+  async savePlex(url: string, token: string): Promise<PlexServer> {
+    return toPlexServer(
+      await apiJSON<PlexServerWire>(`${BASE}/plex`, { method: 'PUT', body: JSON.stringify({ url, token }) }),
+    )
+  },
+  async forgetPlex(): Promise<void> {
+    await apiJSON<void>(`${BASE}/plex`, { method: 'DELETE' })
   },
   async home(language: string): Promise<FilmShelf[]> {
     return toFilmShelves(await apiJSON<{ shelves?: FilmShelfWire[] }>(BASE, inLanguage(language)))

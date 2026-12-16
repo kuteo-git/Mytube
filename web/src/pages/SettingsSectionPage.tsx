@@ -7,6 +7,7 @@ import { usePlayer } from '@/features/watch/application/player-context'
 import { ColdTranslateSettings, NarrationSettings, TranslationSettings } from './SettingsPage'
 import { ProxySettings } from '@/features/settings/ui/ProxySettings'
 import { SettingsBackButton } from '@/features/settings/ui/SettingsBackButton'
+import { PlexSettings } from '@/features/films/ui/PlexSettings'
 
 /**
  * One screen of Settings, opened from its menu.
@@ -62,6 +63,15 @@ export function ProxySettingsPage() {
   return (
     <SettingsScreen>
       <ProxySettings headless={isMobile} />
+    </SettingsScreen>
+  )
+}
+
+export function PlexSettingsPage() {
+  const { isMobile } = usePlayer()
+  return (
+    <SettingsScreen>
+      <PlexSettings headless={isMobile} />
     </SettingsScreen>
   )
 }

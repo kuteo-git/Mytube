@@ -8,10 +8,9 @@ import { useFilmHome, useFilmsOffered, usePlexStatus } from '@/features/films/ap
 import { isFilmId, type FilmShelf } from '@/features/films/domain/film'
 import { FilmModal } from '@/features/films/ui/FilmModal'
 import { FilmHero, FilmHeroSkeleton } from '@/features/films/ui/FilmHero'
-import { FilmPoster, FilmPosterSkeleton, FilmsMessage } from '@/features/films/ui/parts'
+import { FilmPosterSkeleton, FilmRow, FilmsMessage, ROW_POSTER } from '@/features/films/ui/parts'
 import { shelfPath, shelfTitle } from '@/features/films/ui/shelf'
 import { navigateBack, PageLink } from '@/shared/ui/PageLink'
-import { ScrollRow } from '@/shared/ui/ScrollRow'
 
 /**
  * The household's Plex library: one film large, then every shelf, each heading
@@ -55,9 +54,6 @@ function FilmsBrowse() {
   )
 }
 
-/** Room for a poster to grow under the pointer without the scroller clipping it. */
-const ROW = 'flex gap-3 overflow-x-auto overscroll-x-contain no-scrollbar -mx-3 px-3 -mt-3 pt-3 pb-2'
-
 function Shelf({ shelf }: { shelf: FilmShelf }) {
   const { t } = useTranslation()
   return (
@@ -72,11 +68,7 @@ function Shelf({ shelf }: { shelf: FilmShelf }) {
           <ChevronRight size={22} aria-hidden="true" />
         </PageLink>
       </h2>
-      <ScrollRow className={ROW}>
-        {shelf.cards.map((card) => (
-          <FilmPoster key={card.id} card={card} className="w-[150px] shrink-0 min-[1200px]:w-[170px]" />
-        ))}
-      </ScrollRow>
+      <FilmRow cards={shelf.cards} />
     </section>
   )
 }
@@ -90,7 +82,7 @@ function FilmsSkeleton() {
           <div className="h-6 w-40 animate-pulse rounded bg-surface" />
           <div className="flex gap-3 overflow-hidden">
             {Array.from({ length: 9 }, (_, i) => (
-              <FilmPosterSkeleton key={i} className="w-[150px] shrink-0 min-[1200px]:w-[170px]" />
+              <FilmPosterSkeleton key={i} className={ROW_POSTER} />
             ))}
           </div>
         </div>

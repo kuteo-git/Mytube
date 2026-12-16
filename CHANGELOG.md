@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+**Films on the web, Unit 7: search and Settings → Plex.**
+
+- A search shows the household's films that match in a sideways row
+  above the library's videos and YouTube's, as the app's search does;
+  nothing when none match or Plex is not set.
+- Settings → Plex on the web: the address and token, kept by the gateway,
+  which asks Plex before it saves; a refusal says why (the address, the
+  token, or no answer), and the saved setting stays. An empty token keeps
+  the one saved. Disconnect forgets it.
+
 **Films on the web, Units 4–6: a film's page, and it plays.**
 
 - A poster opens the film over the Films page, on its own address

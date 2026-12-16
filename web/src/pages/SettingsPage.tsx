@@ -1,6 +1,7 @@
 import {
   Activity,
   Bookmark,
+  Clapperboard,
   Globe,
   ChevronRight,
   Clock,
@@ -127,6 +128,7 @@ const SECTION_ICONS: Record<SettingsPath, typeof Bookmark> = {
   '/settings/narration': Headphones,
   '/settings/translation': Languages,
   '/settings/proxy': Globe,
+  '/settings/plex': Clapperboard,
   '/settings/storage': HardDrive,
   '/settings/activity': Activity,
   '/settings/advanced': SlidersHorizontal,
