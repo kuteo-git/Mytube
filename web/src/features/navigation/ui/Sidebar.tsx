@@ -7,7 +7,6 @@ import {
   ChevronDown,
   Clapperboard,
   Clock,
-  Film,
   History,
   Home,
   KeyRound,
@@ -15,7 +14,6 @@ import {
   Settings,
   Tag,
   TrendingUp,
-  Tv,
 } from 'lucide-react'
 import type { ComponentType, ReactNode } from 'react'
 import {} from 'react-router-dom'
@@ -71,15 +69,17 @@ const PRIMARY: Item[] = [
 ]
 
 /**
- * The household's Plex library, drawn only while the gateway says that Plex
- * answers: a group that can only say "none" is not drawn (the app's
- * `phoneTabs` rule). Asked once per page load, never taken away mid-visit.
+ * The household's Plex library, one entry like the app's Films tab: its shelves
+ * open their own lists from the page. Drawn only while the gateway says that
+ * Plex answers (a tab that can only say "none" is not drawn, the app's
+ * `phoneTabs` rule), after Home as on the phone's bar. Asked once per page
+ * load, never taken away mid-visit.
  */
-const FILMS: Item[] = [
-  { icon: Clapperboard, label: 'nav.films', to: '/films' },
-  { icon: Film, label: 'nav.movies', to: '/films/movies' },
-  { icon: Tv, label: 'nav.shows', to: '/films/shows' },
-]
+const FILMS: Item = { icon: Clapperboard, label: 'nav.films', to: '/films' }
+
+function primaryItems(filmsOffered: boolean): Item[] {
+  return filmsOffered ? [PRIMARY[0], FILMS, ...PRIMARY.slice(1)] : PRIMARY
+}
 
 /**
  * Everything that belongs to *this account*, kept apart from everything above.
@@ -110,7 +110,7 @@ const ACCOUNT: Item[] = [
  * exists in neither the router nor the other is a link to the not-found page,
  * and nothing about rendering it would say so.
  */
-export const SIDEBAR_ROUTES = [...PRIMARY, ...FILMS, ...ACCOUNT, { to: '/profile' }].map((i) => i.to)
+export const SIDEBAR_ROUTES = [...PRIMARY, FILMS, ...ACCOUNT, { to: '/profile' }].map((i) => i.to)
 
 function Row({ item, mini }: { item: Item; mini: boolean }) {
   const { icon: Icon, label, to } = item
@@ -121,7 +121,7 @@ function Row({ item, mini }: { item: Item; mini: boolean }) {
   return (
     <PageNavLink
       to={to}
-      end={to === '/' || to === '/films'}
+      end={to === '/'}
       className={({ isActive }) =>
         clsx(
           'flex items-center rounded-[10px] transition-colors duration-150 ease-out hover:bg-surface-hover',
@@ -156,7 +156,7 @@ export function Sidebar({ mini }: { mini: boolean }) {
         aria-label={t('ui.main')}
         className="fixed top-[var(--top-bar)] bottom-0 left-0 z-20 w-[72px] overflow-y-auto bg-bg py-1 no-scrollbar"
       >
-        {[...PRIMARY, ...(filmsOffered ? FILMS.slice(0, 1) : []), ...ACCOUNT].map((item) => (
+        {[...primaryItems(filmsOffered), ...ACCOUNT].map((item) => (
           <Row key={item.to} item={item} mini />
         ))}
       </nav>
@@ -169,22 +169,10 @@ export function Sidebar({ mini }: { mini: boolean }) {
       className="fixed top-[var(--top-bar)] bottom-0 left-0 z-20 w-60 overflow-y-auto bg-bg px-3 py-3 no-scrollbar"
     >
       <section className="flex flex-col gap-0.5">
-        {PRIMARY.map((item) => (
+        {primaryItems(filmsOffered).map((item) => (
           <Row key={item.to} item={item} mini={false} />
         ))}
       </section>
-
-      {filmsOffered && (
-        <>
-          <hr className="my-3 border-0 border-t border-line" />
-          <section className="flex flex-col gap-0.5">
-            <h2 className="px-3 py-1.5 text-base font-medium">{t('nav.films')}</h2>
-            {FILMS.map((item) => (
-              <Row key={item.to} item={item} mini={false} />
-            ))}
-          </section>
-        </>
-      )}
 
       <hr className="my-3 border-0 border-t border-line" />
       <section className="flex flex-col gap-0.5">

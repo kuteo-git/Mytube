@@ -53,8 +53,6 @@ export const en = {
     profile: 'Profile',
     charts: 'Charts',
     films: 'Films',
-    movies: 'Movies',
-    shows: 'TV shows',
   },
 
   films: {

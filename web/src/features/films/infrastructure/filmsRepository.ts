@@ -275,9 +275,10 @@ export const filmsRepository = {
   async home(language: string): Promise<FilmShelf[]> {
     return toFilmShelves(await apiJSON<{ shelves?: FilmShelfWire[] }>(BASE, inLanguage(language)))
   },
-  async shelf(key: string, language: string): Promise<FilmShelf | undefined> {
+  /** Null for a shelf of a kind this page does not draw; never undefined, which a query cannot hold. */
+  async shelf(key: string, language: string): Promise<FilmShelf | null> {
     const w = await apiJSON<FilmShelfWire>(`${BASE}/shelf?key=${encodeURIComponent(key)}`, inLanguage(language))
-    return toFilmShelf(w)
+    return toFilmShelf(w) ?? null
   },
   async search(query: string, language: string): Promise<FilmCard[]> {
     const w = await apiJSON<{ items?: FilmCardWire[] }>(

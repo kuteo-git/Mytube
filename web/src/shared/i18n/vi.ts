@@ -64,8 +64,6 @@ export const vi: Dictionary = {
     profile: 'Hồ sơ',
     charts: 'Bảng xếp hạng',
     films: 'Phim',
-    movies: 'Phim ảnh',
-    shows: 'Chương trình TV',
   },
 
   films: {

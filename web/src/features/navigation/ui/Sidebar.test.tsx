@@ -173,23 +173,24 @@ describe('Sidebar films', () => {
     expect(hrefs().filter((h) => h?.startsWith('/films'))).toEqual([])
   })
 
-  it('draws Films, Movies and TV shows under their heading once Plex answers', () => {
+  it('draws one Films entry after Home once Plex answers, as on the phone', () => {
     filmsOffered = true
     renderSidebar()
-    expect(screen.getByRole('heading', { name: 'Films' })).toBeInTheDocument()
-    expect(hrefs().filter((h) => h?.startsWith('/films'))).toEqual(['/films', '/films/movies', '/films/shows'])
+    expect(screen.queryByRole('heading', { name: 'Films' })).not.toBeInTheDocument()
+    expect(hrefs().slice(0, 3)).toEqual(['/', '/films', '/saved'])
+    expect(hrefs().filter((h) => h?.startsWith('/films'))).toEqual(['/films'])
   })
 
-  it('puts only Films on the mini rail, after the main items', () => {
+  it('puts Films after Home on the mini rail too', () => {
     filmsOffered = true
     renderSidebar(true)
     expect(hrefs()).toEqual([
       '/',
+      '/films',
       '/saved',
       '/history',
       '/charts',
       '/settings',
-      '/films',
       '/account',
       '/watch-later',
       '/playlists',

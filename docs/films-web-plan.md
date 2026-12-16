@@ -1,12 +1,12 @@
 # Films on the web — plan (2026-12-15)
 
 Status: requirements settled with the household. Unit 0 done
-(2026-12-15): **A, Plex's transcoder**, wins. Unit 1 done (2026-12-16). Next is Unit 2.
+(2026-12-15): **A, Plex's transcoder**, wins. Unit 1 done (2026-12-16), then one sidebar entry and shelf pages at the household's word. Next is Unit 2.
 
 ## Goal
 
 The household watches its Plex library (movies and TV shows) in the browser,
-browsed like Netflix's web app, from a "Films" group in the left sidebar.
+browsed like Netflix's web app, from one "Films" entry in the left sidebar.
 Every file the library holds must play, the way VLC plays it: MKV, 4K HEVC
 with Dolby Vision, EAC3 / DTS-HD MA audio, many subtitle tracks.
 
@@ -19,7 +19,7 @@ The web has no film code at all today (`web/src` has no `/api/films` caller).
 |---|---|
 | Browsers | Chrome on Mac, Safari on Mac, Chrome / Edge on Windows. Not Firefox. |
 | Playing | **Keep the original when the browser can**: the video is copied (remuxed into HLS) when the browser decodes it, audio converted when it cannot; otherwise Plex/ffmpeg converts to H.264. |
-| Left menu | A **Films group inside the existing sidebar**: Films (home), Movies, TV shows. Shown only while the server's Plex answers (the app's `phoneTabs` rule). |
+| Left menu | **One Films entry, after Home**, like the app's Films tab: a shelf's heading opens that shelf whole (`/films/shelf/:key`). Was a group of three (Films, Movies, TV shows), changed at the household's word on 2026-12-16. Shown only while the server's Plex answers (the app's `phoneTabs` rule). |
 | Player | **Netflix-like**: full window, black, large controls that hide, episode panel, next-episode button, one menu for audio + subtitles. |
 | A title opened | A **modal over the browse page**, route-backed (`/films/:id`), so a link and Back both work. Seasons and episodes in it. |
 | Browse page | **Hero banner** (the first Continue watching item, else the newest addition) + shelves; a card **grows on hover** with Play, Mark watched, open. No trailers (Plex has none). |
@@ -172,10 +172,9 @@ first load and written whole on every change (the app's rule).
 
 0. **Spike: who makes the HLS** (above). Throwaway code on a branch; the
    result decides Unit 3's server side.
-1. **Sidebar + routes + API client.** The Films group (Films, Movies, TV
-   shows) under the existing items, hidden unless `GET /api/films/plex`
-   says connected; routes `/films`, `/films/movies`, `/films/shows`,
-   `/films/:id`; typed client + mappers with tests copied from the running
+1. **Sidebar + routes + API client.** One Films entry after Home, hidden
+   unless `GET /api/films/plex` says connected; routes `/films`,
+   `/films/shelf/:key` (a shelf whole, opened from its heading), `/films/:id`; typed client + mappers with tests copied from the running
    gateway. Check: route tests, mapper tests, the group absent with Plex off.
 2. **Browse page.** Hero, shelves, hover-grown cards, See all grid,
    skeletons, empty and failed states, vi + en strings. Check: Playwright
