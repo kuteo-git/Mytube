@@ -1,10 +1,11 @@
 import clsx from 'clsx'
-import { Clock, Home, Settings, Users } from 'lucide-react'
+import { Clapperboard, Clock, Home, Settings, Users } from 'lucide-react'
 import type { ComponentType } from 'react'
 import {} from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { TranslationKey } from '@/shared/i18n/en'
 import { TabLink } from '@/shared/ui/PageLink'
+import { useFilmsOffered } from '@/features/films/application/queries'
 
 /**
  * The mobile shell's navigation, replacing the sidebar rail below the breakpoint.
@@ -30,12 +31,20 @@ import { TabLink } from '@/shared/ui/PageLink'
  * a poor way to answer "what has this channel posted", which is the question
  * following a channel is for.
  */
-const ITEMS: { icon: ComponentType<{ size?: number }>; label: TranslationKey; to: string }[] = [
+type Item = { icon: ComponentType<{ size?: number }>; label: TranslationKey; to: string }
+
+const ITEMS: Item[] = [
   { icon: Home, label: 'nav.home', to: '/' },
   { icon: Users, label: 'nav.subscriptions', to: '/subscriptions' },
   { icon: Clock, label: 'nav.history', to: '/history' },
   { icon: Settings, label: 'nav.settings', to: '/settings' },
 ]
+
+/**
+ * Films, after Home as on the phone app's bar, only while the server's Plex
+ * answers; the fifth and last entry the bar has room for.
+ */
+const FILMS: Item = { icon: Clapperboard, label: 'nav.films', to: '/films' }
 
 /**
  * @param opacity 1 normally. Below that only while the watch layer is being
@@ -47,6 +56,7 @@ const ITEMS: { icon: ComponentType<{ size?: number }>; label: TranslationKey; to
 export function BottomNav({ opacity = 1 }: { opacity?: number }) {
   const { t } = useTranslation()
   const arriving = opacity < 1
+  const items = useFilmsOffered() ? [ITEMS[0], FILMS, ...ITEMS.slice(1)] : ITEMS
   return (
     <nav
       className="fixed inset-x-0 bottom-0 z-50 flex h-14 items-stretch border-t border-white/10
@@ -71,7 +81,7 @@ export function BottomNav({ opacity = 1 }: { opacity?: number }) {
       aria-hidden={opacity === 0 ? true : undefined}
       aria-label={t('ui.main')}
     >
-      {ITEMS.map(({ icon: Icon, label, to }) => (
+      {items.map(({ icon: Icon, label, to }) => (
         <TabLink
           key={to}
           to={to}

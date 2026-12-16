@@ -56,6 +56,14 @@ export const en = {
   },
 
   films: {
+    moreInfo: 'More info',
+    searchHint: 'Search films',
+    noMatch: 'No film matches',
+    episodeCode: 'S{{season}} · E{{number}}',
+    oneSeason: '1 season',
+    seasons: '{{count}} seasons',
+    lengthHours: '{{h}}h {{m}}m',
+    lengthMinutes: '{{m}}m',
     continue: 'Continue watching',
     noLibrary: 'No film library',
     noLibraryDetail: 'The server has no Plex to read films from.',

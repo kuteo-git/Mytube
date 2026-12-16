@@ -67,6 +67,14 @@ export const vi: Dictionary = {
   },
 
   films: {
+    moreInfo: 'Thông tin',
+    searchHint: 'Tìm phim',
+    noMatch: 'Không có phim nào khớp',
+    episodeCode: 'P{{season}} · T{{number}}',
+    oneSeason: '1 phần',
+    seasons: '{{count}} phần',
+    lengthHours: '{{h}} giờ {{m}} phút',
+    lengthMinutes: '{{m}} phút',
     continue: 'Tiếp tục xem',
     noLibrary: 'Chưa có thư viện phim',
     noLibraryDetail: 'Máy chủ chưa kết nối Plex để lấy phim.',

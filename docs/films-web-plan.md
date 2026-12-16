@@ -1,7 +1,7 @@
 # Films on the web — plan (2026-12-15)
 
 Status: requirements settled with the household. Unit 0 done
-(2026-12-15): **A, Plex's transcoder**, wins. Unit 1 done (2026-12-16), then one sidebar entry and shelf pages at the household's word. Next is Unit 2.
+(2026-12-15): **A, Plex's transcoder**, wins. Unit 1 done (2026-12-16), then one sidebar entry and shelf pages at the household's word. Unit 2 done (2026-12-16): a poster and the hero's More info open `/films/:id`, which shows the browse page until Unit 4's modal. Next is Unit 3.
 
 ## Goal
 
