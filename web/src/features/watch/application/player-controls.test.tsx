@@ -281,6 +281,50 @@ describe('narration and the language a video speaks', () => {
   })
 })
 
+describe('the seek bar under a finger', () => {
+  beforeEach(() => {
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+  })
+
+  /**
+   * iOS Safari's range input does not move its thumb to a tap on the track, and
+   * takes a drag over for itself: the commit read the input's value, which was
+   * still the playhead, and a film tapped at its middle went back to where it
+   * was (reported from the household's iPhone, 2026-12-16).
+   */
+  async function seekBy(gesture: Array<['down' | 'move' | 'up', number]>) {
+    const { front } = await ready()
+    const writes: number[] = []
+    Object.defineProperty(front, 'currentTime', {
+      configurable: true,
+      get: () => writes.at(-1) ?? 0,
+      set: (v: number) => void writes.push(v),
+    })
+    Object.defineProperty(front, 'duration', { configurable: true, value: 240 })
+    fireEvent(front, new Event('durationchange'))
+    await settle()
+    const track = screen.getByLabelText('Seek').parentElement!
+    track.getBoundingClientRect = () => ({ left: 0, width: 200, top: 0, height: 16, right: 200, bottom: 16, x: 0, y: 0, toJSON: () => ({}) })
+    const opts = { pointerId: 7, pointerType: 'touch', isPrimary: true, clientY: 8 }
+    for (const [kind, x] of gesture) {
+      const target = screen.getByLabelText('Seek')
+      if (kind === 'down') fireEvent.pointerDown(target, { ...opts, clientX: x })
+      if (kind === 'move') fireEvent.pointerMove(target, { ...opts, clientX: x })
+      if (kind === 'up') fireEvent.pointerUp(target, { ...opts, clientX: x })
+    }
+    await settle()
+    return writes
+  }
+
+  it('goes where the track is tapped', async () => {
+    expect(await seekBy([['down', 100], ['up', 100]])).toEqual([120])
+  })
+
+  it('goes where a drag lets go', async () => {
+    expect(await seekBy([['down', 20], ['move', 100], ['move', 150], ['up', 150]])).toEqual([180])
+  })
+})
+
 describe('controls offered by each shape', () => {
   beforeEach(() => {
     vi.spyOn(window, 'scrollTo').mockImplementation(() => {})

@@ -3638,6 +3638,28 @@ function SeekBar({
     null,
   )
   const safeDuration = Math.max(duration, origin + 1)
+  /**
+   * Where a finger on the bar is, as a time, from its press to its lift.
+   *
+   * A finger is read here rather than through the range input: iOS Safari's
+   * input does not move its thumb to a tap on the track and takes a drag over
+   * for itself, so the value committed on release was still the playhead, and
+   * a film tapped at its middle went back to where it was. The input stays for
+   * a mouse and the keyboard.
+   */
+  const finger = useRef<number | null>(null)
+  const secondsAt = (clientX: number) => {
+    const box = track.current?.getBoundingClientRect()
+    if (!box || box.width <= 0) return null
+    const x = Math.min(Math.max(clientX - box.left, 0), box.width)
+    return origin + (x / box.width) * (safeDuration - origin)
+  }
+  const lift = () => {
+    const seconds = finger.current
+    finger.current = null
+    setHovered(null)
+    if (seconds !== null) onSeek(seconds)
+  }
   // Everything is measured from the origin, and clamped.
   //
   // The clamp is not defensive tidiness: a live stream reports no duration at
@@ -3652,9 +3674,31 @@ function SeekBar({
 
   return (
     <div
-      className="relative h-4"
+      className="relative h-4 touch-none"
       ref={track}
+      onPointerDown={(e) => {
+        if (disabled || e.pointerType === 'mouse') return
+        const seconds = secondsAt(e.clientX)
+        if (seconds === null) return
+        e.preventDefault()
+        e.currentTarget.setPointerCapture?.(e.pointerId)
+        finger.current = seconds
+        onScrub(seconds)
+      }}
+      onPointerUp={(e) => {
+        if (finger.current === null) return
+        finger.current = secondsAt(e.clientX) ?? finger.current
+        lift()
+      }}
+      onPointerCancel={lift}
       onPointerMove={(e) => {
+        if (finger.current !== null) {
+          const seconds = secondsAt(e.clientX)
+          if (seconds !== null) {
+            finger.current = seconds
+            onScrub(seconds)
+          }
+        }
         const box = track.current?.getBoundingClientRect()
         if (!box || box.width <= 0) return
         const x = Math.min(Math.max(e.clientX - box.left, 0), box.width)
@@ -3692,12 +3736,14 @@ function SeekBar({
         // range input fires change continuously while dragging; the seek itself
         // waits for the pointer or key to be released.
         onChange={(e) => onScrub(Number(e.target.value))}
-        onPointerUp={(e) => onSeek(Number(e.currentTarget.value))}
+        onPointerUp={(e) => {
+          if (e.pointerType === 'mouse') onSeek(Number(e.currentTarget.value))
+        }}
         onKeyUp={(e) => onSeek(Number(e.currentTarget.value))}
         onBlur={(e) => onSeek(Number(e.currentTarget.value))}
         disabled={disabled}
         aria-label={t('ui.seek')}
-        className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+        className="absolute inset-0 h-full w-full cursor-pointer opacity-0 pointer-coarse:pointer-events-none"
       />
     </div>
   )
