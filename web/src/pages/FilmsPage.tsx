@@ -6,6 +6,7 @@ import type { FilmShelf } from '@/features/films/domain/film'
 import { FilmPoster, FilmsMessage } from '@/features/films/ui/parts'
 import { shelfPath, shelfTitle } from '@/features/films/ui/shelf'
 import { PageLink } from '@/shared/ui/PageLink'
+import { ScrollRow } from '@/shared/ui/ScrollRow'
 
 /** The household's Plex library: every shelf, each heading opening its whole list. */
 export function FilmsPage() {
@@ -45,11 +46,11 @@ function Shelf({ shelf }: { shelf: FilmShelf }) {
           <ChevronRight size={22} aria-hidden="true" />
         </PageLink>
       </h2>
-      <div className="flex gap-3 overflow-x-auto pb-2 no-scrollbar">
+      <ScrollRow className="flex gap-3 overflow-x-auto overscroll-x-contain pb-2 no-scrollbar">
         {shelf.cards.map((card) => (
           <FilmPoster key={card.id} card={card} className="w-[150px] shrink-0" />
         ))}
-      </div>
+      </ScrollRow>
     </section>
   )
 }

@@ -536,6 +536,8 @@ export const en = {
   },
 
   ui: {
+    scrollBack: 'Scroll left',
+    scrollForward: 'Scroll right',
     percentOfBudget: '{{percent}}% of budget',
     writable: 'Writable. {{free}} free, {{count}} videos already there.',
     fits: '{{count}} videos fit this.',

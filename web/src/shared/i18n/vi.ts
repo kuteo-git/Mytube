@@ -565,6 +565,8 @@ export const vi: Dictionary = {
   },
 
   ui: {
+    scrollBack: 'Cuộn sang trái',
+    scrollForward: 'Cuộn sang phải',
     // No plural: the English version had `job${count !== 1 ? 's' : ''}`, which
     // is a rule that produces "3 côngs việc" in a language that has none.
     percentOfBudget: '{{percent}}% giới hạn',

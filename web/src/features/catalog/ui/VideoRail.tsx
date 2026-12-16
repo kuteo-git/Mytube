@@ -1,5 +1,6 @@
 import type { Video } from '@/features/catalog/domain/video'
 import { VideoCard, type VideoCardVariant } from '@/features/catalog/ui/VideoCard'
+import { ScrollRow } from '@/shared/ui/ScrollRow'
 
 /**
  * A row of videos that scrolls sideways instead of pushing the page down.
@@ -13,7 +14,7 @@ export function VideoRail({ videos, variant }: { videos: Video[]; variant?: Vide
   if (videos.length === 0) return null
 
   return (
-    <div
+    <ScrollRow
       // The padding is the page's own gutter, and the margin gives all of it
       // back. Two things fall out of that, and both were wrong before.
       //
@@ -64,6 +65,6 @@ export function VideoRail({ videos, variant }: { videos: Video[]; variant?: Vide
           <VideoCard video={video} variant={variant} />
         </div>
       ))}
-    </div>
+    </ScrollRow>
   )
 }
