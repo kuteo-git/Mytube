@@ -200,6 +200,21 @@ describe('a film in the web player', () => {
     await waitFor(() => expect(stops()).toEqual(['/api/films/hls/stop?film=plex-921']))
   })
 
+  it('reopens a copy this browser cannot decode as 1080p, there and then, and does not remember it', async () => {
+    // Plex copies a film's own video, whose segments can open on pictures
+    // that lean on the one before; Chromium refuses those where a film
+    // begins mid-way (PIPELINE_ERROR_DECODE at 7:18 of plex-1033, 2026-12-16).
+    mount()
+    await waitFor(() => expect(loadSource).toHaveBeenCalledWith(expect.stringContaining('quality=original')))
+    await settle()
+    const video = document.querySelector('video')!
+    Object.defineProperty(video, 'error', { configurable: true, value: { code: 3, message: 'PIPELINE_ERROR_DECODE' } })
+    fireEvent.error(video)
+    await waitFor(() => expect(loadSource).toHaveBeenLastCalledWith(expect.stringContaining('quality=1080')))
+    expect(stops()).toEqual([])
+    expect(localStorage.getItem('yt-film-choice-v1') ?? '').not.toContain('1080')
+  })
+
   it('goes through hls.js on an iPhone too, which has only Apple\'s ManagedMediaSource', async () => {
     // Safari on iOS left to its own HLS stalled or went black when Plex's
     // stream began mid-film (a resume, a seek, a track change), measured in

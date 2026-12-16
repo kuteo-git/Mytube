@@ -348,6 +348,9 @@ function useAttachedHLS(
   return { levels, playing }
 }
 
+/** `MediaError.MEDIA_ERR_DECODE`, which jsdom does not define. */
+const MEDIA_ERR_DECODE = 3
+
 export function Player({
   videoId,
   hue,
@@ -2466,6 +2469,14 @@ export function Player({
             e.currentTarget.error?.message,
             e.currentTarget.src,
           )
+          // A film's own video copied by Plex can open on pictures that lean
+          // on the segment before, which Chromium will not decode where a film
+          // begins mid-way (a resume, a seek). Converted, it plays: 1080p for
+          // this sitting, not written to the film's choice.
+          if (filmStream && filmChoice.quality === 'original' && e.currentTarget.error?.code === MEDIA_ERR_DECODE) {
+            setFilmChoiceState({ ...filmChoice, quality: 1080 })
+            return
+          }
           // The tier in front of the viewer has failed, and that is a
           // statement about this source, not about the video.
           // There is nothing below the streamed tier to retreat to, so a

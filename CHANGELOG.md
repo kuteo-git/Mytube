@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.36 — 2026-12-16
+
+- **A film Chromium cannot decode where it begins is converted instead.**
+  Plex copies a film's own video, and its segments can open on pictures
+  that lean on the segment before; Chromium refuses them where a film
+  begins mid-way (PIPELINE_ERROR_DECODE resuming plex-1033 at 7:18), the
+  player gave up after two tries and stopped its own stream. A decode
+  error on the original now reopens the film as 1080p at the same place,
+  for that sitting only (not written to the film's choice). Measured: the
+  resume at 7:18 plays on at 1080p within a second.
+
 ## 0.1.35 — 2026-12-16
 
 - **Films on a phone is laid out as the phone app's tab.** No top bar on
