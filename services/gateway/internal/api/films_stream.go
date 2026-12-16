@@ -188,26 +188,66 @@ func (g *Gateway) handleFilmFile(w http.ResponseWriter, r *http.Request) {
 
 // filmQualities are the converted streams offered: the frame each fits in and
 // the bitrate Plex is held to, in kilobits a second.
-var filmQualities = map[int]struct{ width, height, kbps int }{
-	1080: {1920, 1080, 8000},
-	720:  {1280, 720, 4000},
-	480:  {854, 480, 1500},
+var filmQualities = map[string]struct{ width, height, kbps int }{
+	"1080": {1920, 1080, 8000},
+	"720":  {1280, 720, 4000},
+	"480":  {854, 480, 1500},
 }
 
-// handleFilmTranscodeStart opens a converted stream: ?height=720&audio=<id>.
-// Its playlist names its parts relatively (session/<id>/base/index.m3u8), so
-// they resolve under this route's own folder and come back through
-// handleFilmTranscodeFile.
+// filmTranscode is how a film is asked of Plex for a player that wants
+// `quality` ("original", "1080", "720" or "480"), told whether that player
+// decodes HEVC.
+//
+// Original keeps the file's own video and converts only the audio, which no
+// browser decodes as the library holds it (EAC3, DTS, Opus in MKV): H.264
+// always, HEVC only for a browser that has it. A browser without HEVC gets a
+// 4K HEVC film at 1080p H.264, converted at about six times real time on the
+// M4 without Plex Pass (Unit 0 of docs/films-web-plan.md).
+func filmTranscode(quality string, hevc bool, videoCodec string) (plex.Transcode, bool) {
+	if quality == "original" {
+		switch {
+		case videoCodec == "h264":
+			return plex.Transcode{Width: 3840, Height: 2160, MaxBitrate: 200000, CopyVideo: true}, true
+		case videoCodec == "hevc" && hevc:
+			return plex.Transcode{Width: 3840, Height: 2160, MaxBitrate: 200000, CopyVideo: true, HEVC: true}, true
+		}
+		quality = "1080"
+	}
+	q, ok := filmQualities[quality]
+	if !ok {
+		return plex.Transcode{}, false
+	}
+	return plex.Transcode{Width: q.width, Height: q.height, MaxBitrate: q.kbps}, true
+}
+
+// filmVideoCodec is Plex's name for the file's video codec ("h264", "hevc").
+func filmVideoCodec(part plex.Part) string {
+	for _, s := range part.Streams {
+		if s.Type == plex.StreamVideo {
+			return s.Codec
+		}
+	}
+	return ""
+}
+
+// handleFilmTranscodeStart opens a stream for a player:
+// ?quality=original|1080|720|480&audio=<id>&hevc=1. The app's ?height= is the
+// same as a quality. Its playlist names its parts relatively
+// (session/<id>/base/index.m3u8), so they resolve under this route's own
+// folder and come back through handleFilmTranscodeFile.
 func (g *Gateway) handleFilmTranscodeStart(w http.ResponseWriter, r *http.Request) {
 	key, ok := plexKeyOf(r.PathValue("id"))
 	if !ok {
 		g.writeFilmErr(w, r, plex.ErrNotFound)
 		return
 	}
-	height, _ := strconv.Atoi(r.URL.Query().Get("height"))
-	quality, ok := filmQualities[height]
-	if !ok {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "height must be 1080, 720 or 480"})
+	query := r.URL.Query()
+	quality := query.Get("quality")
+	if quality == "" {
+		quality = query.Get("height")
+	}
+	if _, offered := filmQualities[quality]; !offered && quality != "original" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "quality must be original, 1080, 720 or 480"})
 		return
 	}
 	fs := g.films()
@@ -220,7 +260,7 @@ func (g *Gateway) handleFilmTranscodeStart(w http.ResponseWriter, r *http.Reques
 		g.writeFilmErr(w, r, err)
 		return
 	}
-	if audio, err := strconv.Atoi(r.URL.Query().Get("audio")); err == nil && audio > 0 {
+	if audio, err := strconv.Atoi(query.Get("audio")); err == nil && audio > 0 {
 		if !partHasAudio(part, audio) {
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "no such audio track"})
 			return
@@ -230,21 +270,36 @@ func (g *Gateway) handleFilmTranscodeStart(w http.ResponseWriter, r *http.Reques
 			return
 		}
 	}
-	session := newTranscodeSession()
-	if old := fs.swapTranscode(g.userID(r), session); old != "" {
+	t, _ := filmTranscode(quality, query.Get("hevc") == "1", filmVideoCodec(part))
+	t.ItemKey, t.Session = key, newTranscodeSession()
+	if old := fs.swapTranscode(g.userID(r), t.Session); old != "" {
 		fs.lib.StopTranscode(context.WithoutCancel(r.Context()), old)
 	}
-	playlist, err := fs.lib.StartTranscode(r.Context(), plex.Transcode{
-		ItemKey: key, Session: session,
-		Width: quality.width, Height: quality.height, MaxBitrate: quality.kbps,
-	})
+	playlist, err := fs.lib.StartTranscode(r.Context(), t)
 	if err != nil {
 		g.writeFilmErr(w, r, err)
 		return
 	}
+	g.logger.Info("film stream", "film", r.PathValue("id"), "quality", quality, "copy", t.CopyVideo, "hevc", t.HEVC)
 	w.Header().Set("Content-Type", "application/vnd.apple.mpegurl")
 	w.Header().Set("Cache-Control", "no-store")
 	_, _ = w.Write(playlist)
+}
+
+// handleFilmTranscodeStop ends the member's stream. A session nobody reads is
+// not throttled: Plex copied a quarter of a 23 GB film in seconds into its
+// cache on the internal disk (Unit 0), so the web player stops its stream on
+// closing, on an error and on leaving the page.
+func (g *Gateway) handleFilmTranscodeStop(w http.ResponseWriter, r *http.Request) {
+	fs := g.films()
+	if fs == nil {
+		g.writeFilmErr(w, r, plex.ErrNotConfigured)
+		return
+	}
+	if old := fs.swapTranscode(g.userID(r), ""); old != "" {
+		fs.lib.StopTranscode(context.WithoutCancel(r.Context()), old)
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func partHasAudio(part plex.Part, id int) bool {

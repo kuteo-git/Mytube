@@ -37,6 +37,7 @@ func (g *Gateway) filmRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE /api/films/{id}", g.handleFilmDelete)
 	mux.HandleFunc("GET /api/films/{id}/file", g.handleFilmFile)
 	mux.HandleFunc("GET /api/films/{id}/hls/start.m3u8", g.handleFilmTranscodeStart)
+	mux.HandleFunc("POST /api/films/hls/stop", g.handleFilmTranscodeStop)
 	mux.HandleFunc("GET /api/films/{id}/hls/session/{rest...}", g.handleFilmTranscodeFile)
 }
 
