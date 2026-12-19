@@ -247,11 +247,13 @@ func parseSegmentIndex(box []byte, boxEnd int64) ([]Segment, error) {
 
 // MediaPlaylist renders one track as an HLS media playlist.
 //
-// Every segment is a byte range of the same URL, which is what `EXT-X-BYTERANGE`
-// is for and what makes this possible without cutting the file into pieces on
-// disk. The URI is the caller's: these files are signed to the address that
-// resolved them (CLAUDE.md §4), so it has to point at something of ours that
-// proxies them.
+// Every segment is a byte range of the same file, named in its URL
+// (`?bytes=start-end`) rather than by `EXT-X-BYTERANGE`, so nothing is cut into
+// pieces on disk and no player has to write a Range header. The 32-bit libVLC
+// on the household's Chromecast wrote that header with garbage in its upper
+// 32 bits, and every segment came back 416. The URI is the caller's: these
+// files are signed to the address that resolved them (CLAUDE.md §4), so it has
+// to point at something of ours that proxies them.
 func MediaPlaylist(t Track, uri string) string {
 	var b strings.Builder
 	b.WriteString("#EXTM3U\n")
@@ -267,16 +269,21 @@ func MediaPlaylist(t Track, uri string) string {
 	// Must be at least the longest segment, rounded up, or a player is entitled
 	// to consider the playlist invalid.
 	fmt.Fprintf(&b, "#EXT-X-TARGETDURATION:%d\n", int(math.Ceil(longest)))
-	fmt.Fprintf(&b, "#EXT-X-MAP:URI=%q,BYTERANGE=\"%d@0\"\n", uri, t.InitLength)
+	fmt.Fprintf(&b, "#EXT-X-MAP:URI=%q\n", rangeURI(uri, 0, t.InitLength))
 
 	for _, s := range t.Segments {
 		fmt.Fprintf(&b, "#EXTINF:%.3f,\n", s.Duration)
-		fmt.Fprintf(&b, "#EXT-X-BYTERANGE:%d@%d\n", s.Length, s.Offset)
-		b.WriteString(uri)
+		b.WriteString(rangeURI(uri, s.Offset, s.Length))
 		b.WriteString("\n")
 	}
 	b.WriteString("#EXT-X-ENDLIST\n")
 	return b.String()
+}
+
+// rangeURI names length bytes from offset of uri, inclusive at both ends as an
+// HTTP range is.
+func rangeURI(uri string, offset, length int64) string {
+	return fmt.Sprintf("%s?bytes=%d-%d", uri, offset, offset+length-1)
 }
 
 // Rendition is one video quality offered in the master playlist.

@@ -21,7 +21,7 @@ import (
 //
 //	/hls/{id}/master.m3u8    the video rendition and the audio group
 //	/hls/{id}/{kind}.m3u8    one track, as a list of byte ranges
-//	/hls/{id}/{kind}         those bytes, proxied
+//	/hls/{id}/{kind}         those bytes, proxied (the range in `?bytes=`)
 //
 // The URIs inside the playlists are relative, so a playlist served under the
 // gateway's path keeps pointing at the gateway without knowing what that path
@@ -522,14 +522,14 @@ func (h *Handler) proxyTrackBytes(
 		return
 	}
 
-	start, end, ok := parseByteRange(r.Header.Get("Range"))
+	start, end, whole, ok := segmentRange(r)
 	if !ok {
 		http.Error(w, "a range is required", http.StatusRequestedRangeNotSatisfiable)
 		return
 	}
 
 	if head, ok := h.heads.within(r.Context(), track.URL, start, end); ok {
-		serveFromHead(w, head, start, end)
+		serveFromHead(w, head, start, end, whole)
 		return
 	}
 	body, status, header, err := openRange(r.Context(), track.URL, start, end)
@@ -577,7 +577,11 @@ func (h *Handler) proxyTrackBytes(
 	}
 	defer func() { _ = body.Close() }()
 
-	for _, name := range []string{"Content-Type", "Content-Length", "Content-Range"} {
+	copied := []string{"Content-Type", "Content-Length", "Content-Range"}
+	if whole {
+		copied, status = copied[:2], http.StatusOK
+	}
+	for _, name := range copied {
 		if v := header.Get(name); v != "" {
 			w.Header().Set(name, v)
 		}
@@ -587,18 +591,37 @@ func (h *Handler) proxyTrackBytes(
 	_, _ = io.Copy(w, body)
 }
 
-// serveFromHead answers a range the probe already read, as upstream would have.
-func serveFromHead(w http.ResponseWriter, head trackHead, start, end int64) {
+// segmentRange is the bytes a segment request asks for: the range its URL
+// names (`?bytes=`, as MediaPlaylist writes it), which is then the whole of
+// what was asked for, or else its Range header, which a playlist written
+// before the range moved into the URL still sends.
+func segmentRange(r *http.Request) (start, end int64, whole, ok bool) {
+	if q := r.URL.Query().Get("bytes"); q != "" {
+		start, end, ok = parseByteRange("bytes=" + q)
+		return start, end, true, ok
+	}
+	start, end, ok = parseByteRange(r.Header.Get("Range"))
+	return start, end, false, ok
+}
+
+// serveFromHead answers a range the probe already read, as upstream would have,
+// or as a whole resource when the range was the URL's.
+func serveFromHead(w http.ResponseWriter, head trackHead, start, end int64, whole bool) {
 	if head.contentType != "" {
 		w.Header().Set("Content-Type", head.contentType)
+	}
+	w.Header().Set("Content-Length", strconv.FormatInt(end-start+1, 10))
+	w.Header().Set("Accept-Ranges", "bytes")
+	if whole {
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write(head.bytes[start : end+1])
+		return
 	}
 	size := "*"
 	if head.size > 0 {
 		size = strconv.FormatInt(head.size, 10)
 	}
-	w.Header().Set("Content-Length", strconv.FormatInt(end-start+1, 10))
 	w.Header().Set("Content-Range", fmt.Sprintf("bytes %d-%d/%s", start, end, size))
-	w.Header().Set("Accept-Ranges", "bytes")
 	w.WriteHeader(http.StatusPartialContent)
 	_, _ = w.Write(head.bytes[start : end+1])
 }

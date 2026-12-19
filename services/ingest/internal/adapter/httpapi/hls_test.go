@@ -166,7 +166,7 @@ func TestMasterPlaylistDescribesBothTracks(t *testing.T) {
 	}
 }
 
-func TestMediaPlaylistListsEverySegmentAsAByteRange(t *testing.T) {
+func TestMediaPlaylistNamesEverySegmentsRangeInItsURL(t *testing.T) {
 	h, _, _ := newHLSHandler(t)
 
 	rec := serve(t, h, "/hls/abc/video.m3u8", "")
@@ -175,12 +175,12 @@ func TestMediaPlaylistListsEverySegmentAsAByteRange(t *testing.T) {
 		t.Fatalf("status = %d, want 200", rec.Code)
 	}
 	body := rec.Body.String()
-	if n := strings.Count(body, "#EXT-X-BYTERANGE"); n != 3 {
+	if n := strings.Count(body, "\nvideo?bytes="); n != 3 {
 		t.Errorf("got %d segments, want 3:\n%s", n, body)
 	}
 	// Relative, so the playlist keeps pointing at whatever path served it — the
 	// gateway's, which is the only address these files may be fetched through.
-	if !strings.Contains(body, `#EXT-X-MAP:URI="video"`) {
+	if !strings.Contains(body, `#EXT-X-MAP:URI="video?bytes=0-`) {
 		t.Errorf("map is not relative:\n%s", body)
 	}
 	if strings.Contains(body, "http://") {

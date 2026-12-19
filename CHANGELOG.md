@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.1.38 — 2026-12-19
+
+- **The television plays a video that is not downloaded again.** Its
+  libVLC is the 32-bit build (the Chromecast with Google TV has no 64-bit
+  userspace), and it wrote every `EXT-X-BYTERANGE` segment's Range header
+  with garbage in the upper 32 bits (`bytes=16054549406979982034-…` for
+  `0-722`): ingest answered 416, VLC said "Failed to create demuxer" and the
+  app reopened the video four times a second, a spinner for ever. A media
+  playlist now names each segment's range in its URL
+  (`video-1080?bytes=2154-558339`) and no player writes a Range header;
+  such a segment is answered 200, whole. A Range header is still read, for
+  a playlist written before. Measured on the Chromecast through a proxy
+  serving the new form: the resumed video played at 1080p, its position
+  moving, no demuxer failure.
+
 ## 0.1.37 — 2026-12-16
 
 - **A film is narrated on the web.** Its subtitles write the first hour

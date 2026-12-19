@@ -125,7 +125,7 @@ func TestIndexTrackSaysWhenTheHeadIsTooShort(t *testing.T) {
 	}
 }
 
-func TestMediaPlaylistNamesTheMapAndEveryByteRange(t *testing.T) {
+func TestMediaPlaylistNamesEveryRangeInItsURI(t *testing.T) {
 	indexed, err := IndexTrack(track([][2]uint32{{2000, 5000}, {3000, 4500}}))
 	if err != nil {
 		t.Fatalf("IndexTrack: %v", err)
@@ -133,19 +133,20 @@ func TestMediaPlaylistNamesTheMapAndEveryByteRange(t *testing.T) {
 
 	got := MediaPlaylist(indexed, "/api/videos/abc/track/137")
 
+	first, second := indexed.Segments[0], indexed.Segments[1]
 	for _, want := range []string{
 		"#EXT-X-VERSION:7",
 		"#EXT-X-PLAYLIST-TYPE:VOD",
 		// Rounded up from the longest segment, or the playlist is invalid.
 		"#EXT-X-TARGETDURATION:5",
-		`#EXT-X-MAP:URI="/api/videos/abc/track/137",BYTERANGE="132@0"`,
+		`#EXT-X-MAP:URI="/api/videos/abc/track/137?bytes=0-131"`,
 		"#EXTINF:5.000,",
 		// Offsets taken from the index rather than written out here: the point
 		// being checked is that the playlist carries what was parsed, and a
 		// second copy of the arithmetic would only test itself.
-		fmt.Sprintf("#EXT-X-BYTERANGE:2000@%d", indexed.Segments[0].Offset),
+		fmt.Sprintf("/api/videos/abc/track/137?bytes=%d-%d\n", first.Offset, first.Offset+first.Length-1),
 		"#EXTINF:4.500,",
-		fmt.Sprintf("#EXT-X-BYTERANGE:3000@%d", indexed.Segments[1].Offset),
+		fmt.Sprintf("/api/videos/abc/track/137?bytes=%d-%d\n", second.Offset, second.Offset+second.Length-1),
 		"#EXT-X-ENDLIST",
 	} {
 		if !strings.Contains(got, want) {
@@ -153,9 +154,11 @@ func TestMediaPlaylistNamesTheMapAndEveryByteRange(t *testing.T) {
 		}
 	}
 
-	// One URL, many ranges — that is the whole point: nothing is cut up on disk.
-	if n := strings.Count(got, "/api/videos/abc/track/137"); n != 3 {
-		t.Errorf("URI appears %d times, want 3 (the map and two segments)", n)
+	// No player is asked for a Range header: the 32-bit libVLC on the
+	// Chromecast writes one whose upper half is garbage, and every segment
+	// came back 416.
+	if strings.Contains(got, "BYTERANGE") {
+		t.Errorf("playlist still asks for byte ranges:\n%s", got)
 	}
 }
 

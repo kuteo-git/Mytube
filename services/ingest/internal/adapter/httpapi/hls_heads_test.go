@@ -197,6 +197,59 @@ func TestARangeInsideTheHeadIsServedWithoutAskingUpstream(t *testing.T) {
 	}
 }
 
+// A range named in the URL is the whole of that resource: answered 200, with
+// no Content-Range, and with no Range header needed. The 32-bit libVLC on the
+// Chromecast cannot write that header (its upper 32 bits were garbage).
+func TestARangeNamedInTheURLIsAnsweredWhole(t *testing.T) {
+	h, u, _ := headsRig(t)
+	serve(t, h, "/hls/abc/video-720.m3u8", "")
+	want := u.bodies["/v1"][100:600]
+
+	rec := serve(t, h, "/hls/abc/video-720?bytes=100-599", "")
+
+	if rec.Code != http.StatusOK || !bytes.Equal(rec.Body.Bytes(), want) {
+		t.Fatalf("segment = %d, %d bytes", rec.Code, rec.Body.Len())
+	}
+	if got := rec.Header().Get("Content-Range"); got != "" {
+		t.Errorf("content range = %q, want none", got)
+	}
+	if got := rec.Header().Get("Content-Length"); got != "500" {
+		t.Errorf("content length = %q", got)
+	}
+}
+
+func TestARangeNamedInTheURLPastTheHeadIsAskedOfUpstream(t *testing.T) {
+	big := make([]byte, hlsProbeBytes+4096)
+	copy(big, syntheticTrack([]uint32{1000}))
+	for i := hlsProbeBytes; i < len(big); i++ {
+		big[i] = byte(i % 251)
+	}
+	u := newUpstream(t, map[string][]byte{"/v1": big, "/a1": syntheticTrack([]uint32{500})})
+	r := &twoPaths{first: twoTrackLadder(u, "/v1", "/a1")}
+	h := NewHandler(r, fixedSource{url: "https://youtu.be/abc"}, nil, 720, discardLogger())
+	serve(t, h, "/hls/abc/video-720.m3u8", "")
+
+	start, end := int64(hlsProbeBytes-10), int64(hlsProbeBytes+9)
+	// A Range header beside it is a player probing: the URL's range wins.
+	rec := serve(t, h, fmt.Sprintf("/hls/abc/video-720?bytes=%d-%d", start, end), "bytes=0-1")
+
+	if rec.Code != http.StatusOK || !bytes.Equal(rec.Body.Bytes(), big[start:end+1]) {
+		t.Fatalf("segment = %d, %d bytes", rec.Code, rec.Body.Len())
+	}
+	if got := rec.Header().Get("Content-Range"); got != "" {
+		t.Errorf("content range = %q, want none", got)
+	}
+}
+
+func TestAURLRangeThatIsNotOneIsNotSatisfiable(t *testing.T) {
+	h, _, _ := headsRig(t)
+	serve(t, h, "/hls/abc/video-720.m3u8", "")
+
+	if rec := serve(t, h, "/hls/abc/video-720?bytes=9-1", ""); rec.Code != http.StatusRequestedRangeNotSatisfiable {
+		t.Fatalf("status = %d, want 416", rec.Code)
+	}
+}
+
 func TestARangePastTheHeadIsAskedOfUpstream(t *testing.T) {
 	big := make([]byte, hlsProbeBytes+4096)
 	copy(big, syntheticTrack([]uint32{1000}))
