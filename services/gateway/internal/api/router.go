@@ -120,6 +120,9 @@ type Gateway struct {
 	pluginHubOnce  sync.Once
 	plugins        *pluginHub
 	agentStore     *agentStore
+	// Long videos' chapters, made by the model; see agent_chapters.go.
+	chapterStoreOnce sync.Once
+	chapters         *chapterStore
 	// The agent's suggestion chips, per member; see agent_suggest.go.
 	suggestions *suggestCache
 	// Pages of YouTube's watch-next panel, and the rows they held; see up_next.go.
@@ -317,6 +320,7 @@ func (g *Gateway) Routes() http.Handler {
 	mux.HandleFunc("POST /api/videos/{id}/metadata", g.handleRefreshMetadata)
 	mux.HandleFunc("GET /api/videos/{id}/storyboard", g.handleStoryboard)
 	mux.HandleFunc("GET /api/videos/{id}/spoken-language", g.handleSpokenLanguage)
+	mux.HandleFunc("GET /api/videos/{id}/chapters", g.handleVideoChapters)
 	mux.HandleFunc("POST /api/videos/{id}/progress", g.handleProgress)
 	mux.HandleFunc("POST /api/videos/{id}/reaction", g.handleReaction)
 
@@ -1045,11 +1049,9 @@ func (g *Gateway) handleFetchComments(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Fetch from YouTube.
-	comments, err := g.ingest.FetchComments(ctx, connect.NewRequest(&ingestv1.FetchCommentsRequest{
-		VideoId: videoID,
-	}))
-	if err != nil {
+	imported, err := g.importComments(ctx, videoID)
+	var refused commentsRefused
+	if errors.As(err, &refused) {
 		// Comments are the one thing on this page nothing depends on: the video
 		// plays, the description is there, up-next is there. So a refusal is
 		// reported as a refusal and not as a fault.
@@ -1064,12 +1066,34 @@ func (g *Gateway) handleFetchComments(w http.ResponseWriter, r *http.Request) {
 		// opposite — the same video answers on the next press. Recording a
 		// temporary refusal as a permanent one is the mistake the charter
 		// already learnt once, at the cost of 83 failed jobs.
-		g.logger.Warn("fetch comments refused", "video", videoID, "error", err)
+		g.logger.Warn("fetch comments refused", "video", videoID, "error", refused.err)
 		writeJSON(w, http.StatusOK, fetchCommentsResponse{Imported: 0, Unavailable: true})
 		return
 	}
+	if err != nil {
+		g.writeErr(w, r, err)
+		return
+	}
 
-	// Map to catalog import format.
+	writeJSON(w, http.StatusOK, fetchCommentsResponse{
+		Imported: imported,
+	})
+}
+
+// commentsRefused is YouTube saying no to a video's comments, for now.
+type commentsRefused struct{ err error }
+
+func (c commentsRefused) Error() string { return "comments refused: " + c.err.Error() }
+
+// importComments reads a video's comments from YouTube into the catalog.
+func (g *Gateway) importComments(ctx context.Context, videoID string) (int32, error) {
+	comments, err := g.ingest.FetchComments(ctx, connect.NewRequest(&ingestv1.FetchCommentsRequest{
+		VideoId: videoID,
+	}))
+	if err != nil {
+		return 0, commentsRefused{err}
+	}
+
 	in := make([]*catalogv1.ImportComment, len(comments.Msg.GetComments()))
 	for i, c := range comments.Msg.GetComments() {
 		in[i] = &catalogv1.ImportComment{
@@ -1082,20 +1106,14 @@ func (g *Gateway) handleFetchComments(w http.ResponseWriter, r *http.Request) {
 			PinnedBy:        c.PinnedBy,
 		}
 	}
-
-	// Store in catalog.
 	resp, err := g.catalog.ImportComments(ctx, connect.NewRequest(&catalogv1.ImportCommentsRequest{
 		VideoId:  videoID,
 		Comments: in,
 	}))
 	if err != nil {
-		g.writeErr(w, r, err)
-		return
+		return 0, err
 	}
-
-	writeJSON(w, http.StatusOK, fetchCommentsResponse{
-		Imported: resp.Msg.GetImported(),
-	})
+	return resp.Msg.GetImported(), nil
 }
 
 // ---------------------------------------------------------------------------

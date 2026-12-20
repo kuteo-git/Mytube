@@ -401,6 +401,9 @@ func agentToolSchemas(tools []agentTool) []toolSchema {
 // toolsFor is one question's tools.
 func toolsFor(ctx context.Context, q agentQuestion, src agentTools) []agentTool {
 	tools := append(append([]agentTool(nil), agentRegistry...), pluginAgentTools(src.plugins(ctx))...)
+	if q.Video != nil {
+		tools = append(tools, videoTools...)
+	}
 	if actions, ok := pendingOf(q.Records, q.Now); ok {
 		tools = append(tools, confirmTool(actions))
 	}

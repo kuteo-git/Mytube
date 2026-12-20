@@ -26,6 +26,12 @@ type gatewayAgentTools struct {
 	cfg      translateConfig
 	pipeline agentPipelineConfig
 	chat     chatClient
+	// thread is the conversation asked in (agentThread): the profile's, or
+	// its own over one video.
+	thread string
+	// longAnswer: the question is over a video, whose answer may list its
+	// moments.
+	longAnswer bool
 }
 
 func (g *Gateway) agentTools(r *http.Request) *gatewayAgentTools {
@@ -239,11 +245,10 @@ func (t *gatewayAgentTools) films(ctx context.Context, query string) ([]agentCar
 }
 
 func (t *gatewayAgentTools) takePending() ([]agentPending, bool) {
-	profile, known := t.g.agentProfile(t.userID)
-	if !known {
+	if _, known := t.g.agentProfile(t.userID); !known || t.thread == "" {
 		return nil, false
 	}
-	return t.g.conversations().takePending(profile, time.Now())
+	return t.g.conversations().takePending(t.thread, time.Now())
 }
 
 func (t *gatewayAgentTools) filmsOfGenre(ctx context.Context, genre string) ([]agentCard, error) {
@@ -493,6 +498,8 @@ func tasteOf(vids []*catalogv1.Video) string {
 const (
 	agentChooseTokens = 700
 	agentAnswerTokens = 700
+	// agentVideoAnswerTokens is an answer over a video's captions.
+	agentVideoAnswerTokens = 1400
 )
 
 func (t *gatewayAgentTools) choose(ctx context.Context, messages []chatMessage, tools []toolSchema) (toolReply, error) {
@@ -510,7 +517,11 @@ func (t *gatewayAgentTools) choose(ctx context.Context, messages []chatMessage, 
 func (t *gatewayAgentTools) respond(ctx context.Context, messages []chatMessage, onDelta func(string)) error {
 	start := time.Now()
 	first := time.Duration(0)
-	model, err := t.chat.stream(ctx, t.cfg, messages, t.pipeline.ThinkAnswer, agentAnswerTokens, func(d string) {
+	tokens := agentAnswerTokens
+	if t.longAnswer {
+		tokens = agentVideoAnswerTokens
+	}
+	model, err := t.chat.stream(ctx, t.cfg, messages, t.pipeline.ThinkAnswer, tokens, func(d string) {
 		if first == 0 {
 			first = time.Since(start)
 		}

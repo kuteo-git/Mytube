@@ -161,6 +161,8 @@ type agentEvent struct {
 	// reply and done.
 	Intent string `json:"intent,omitempty"`
 	OpenID string `json:"openId,omitempty"`
+	// done, over a video: the second to go to.
+	Seek *int `json:"seekSeconds,omitempty"`
 	// reply and done.
 	PlaylistTitle string `json:"playlistTitle,omitempty"`
 	MoreQuery     string `json:"moreQuery,omitempty"`
@@ -1029,6 +1031,10 @@ func isExactTitle(question, title string) bool {
 // conversation also send "history", which is ignored.
 type agentRequest struct {
 	Question string `json:"question"`
+	// VideoID is the video the question is asked over, and PositionSeconds
+	// where it was then; empty for a question of its own.
+	VideoID         string  `json:"videoId"`
+	PositionSeconds float64 `json:"positionSeconds"`
 }
 
 func (g *Gateway) handleAgentSearch(w http.ResponseWriter, r *http.Request) {
@@ -1045,6 +1051,17 @@ func (g *Gateway) handleAgentSearch(w http.ResponseWriter, r *http.Request) {
 	userID := g.userID(r)
 	profile, known := g.agentProfile(userID)
 	tools := g.agentTools(r)
+	thread := agentThread(profile, body.VideoID)
+	tools.thread = thread
+	var video *watchedVideo
+	if body.VideoID != "" {
+		v, err := g.watchedVideo(r.Context(), body.VideoID, body.PositionSeconds, wantsEnglish(r))
+		if err != nil {
+			g.logger.Warn("agent search: the video asked over", "video", body.VideoID, "error", err)
+		}
+		video = v
+		tools.longAnswer = v != nil
+	}
 
 	w.Header().Set("Content-Type", "application/x-ndjson; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
@@ -1062,14 +1079,14 @@ func (g *Gateway) handleAgentSearch(w http.ResponseWriter, r *http.Request) {
 
 	var records []agentRecord
 	if known {
-		records = g.conversations().recent(profile, agentRecordsRead)
+		records = g.conversations().recent(thread, agentRecordsRead)
 	}
 	start := time.Now()
 	var rec agentRecord
-	if tools.pipeline.Pipeline == agentPipelineV1 {
+	if tools.pipeline.Pipeline == agentPipelineV1 && video == nil {
 		rec = g.runAgentV1(r, question, records, tools, emit)
 	} else {
-		q := agentQuestion{Question: question, Records: records, English: wantsEnglish(r), Now: start, Taste: tools.taste(r.Context())}
+		q := agentQuestion{Question: question, Records: records, English: wantsEnglish(r), Now: start, Taste: tools.taste(r.Context()), Video: video}
 		rec = runAgentV2(r.Context(), q, tools, tools, emit)
 	}
 	if err := r.Context().Err(); err != nil {
@@ -1079,13 +1096,13 @@ func (g *Gateway) handleAgentSearch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if known {
-		if err := g.conversations().add(profile, rec); err != nil {
+		if err := g.conversations().add(thread, rec); err != nil {
 			g.logger.Warn("agent search: keep turn", "error", err)
 		}
 	}
 	// What was asked, looked up and shown, so a poor answer reported later
 	// can be read from the log rather than guessed at.
-	g.logger.Info("agent search", "ms", time.Since(start).Milliseconds(), "question", question,
+	g.logger.Info("agent search", "ms", time.Since(start).Milliseconds(), "question", question, "video", body.VideoID,
 		"history", len(records), "calls", callsLine(rec.Calls), "tools_ms", rec.toolTimes, "status", rec.Status, "answer", rec.Answer,
 		"kind", rec.Kind, "cards", len(rec.Shown), "first", cardsLine(rec.Shown, 8))
 	// A question is a taste signal like a typed search.
@@ -1146,11 +1163,12 @@ type agentTurnDTO struct {
 }
 
 // handleAgentConversation is the asker's last turns, oldest first, for the
-// overlay to draw when it opens.
+// overlay to draw when it opens: over one video with ?video=.
 func (g *Gateway) handleAgentConversation(w http.ResponseWriter, r *http.Request) {
 	turns := []agentTurnDTO{}
 	if profile, ok := g.agentProfile(g.userID(r)); ok {
-		for _, rec := range g.conversations().recent(profile, agentRecordsShown) {
+		thread := agentThread(profile, r.URL.Query().Get("video"))
+		for _, rec := range g.conversations().recent(thread, agentRecordsShown) {
 			cards := rec.Shown
 			if cards == nil {
 				cards = []agentCard{}
