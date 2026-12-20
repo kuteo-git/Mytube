@@ -140,7 +140,9 @@ type SignalStore interface {
 	// them. Watch signals are appended on a timer during playback, so counting
 	// them measures time watched rather than times opened — which is the honest
 	// reading of "the ones I play most".
-	MostWatched(ctx context.Context, userID string, limit int32) ([]RankedVideo, error)
+	// MostWatched counts watching between since and until; a zero time leaves
+	// that side open.
+	MostWatched(ctx context.Context, userID string, limit int32, since, until time.Time) ([]RankedVideo, error)
 	// VideoRetention reports how far the average viewer gets through each
 	// video, across everyone. Unlike the rest of the profile this says nothing
 	// about who is asking — it is a property of the video, and it is what lets

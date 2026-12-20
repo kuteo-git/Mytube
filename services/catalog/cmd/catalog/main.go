@@ -22,6 +22,7 @@ import (
 	"golang.org/x/net/http2/h2c"
 
 	"github.com/lucnguyen/local-youtube/gen/go/catalog/v1/catalogv1connect"
+	"github.com/lucnguyen/local-youtube/services/catalog/internal/adapter/embed"
 	"github.com/lucnguyen/local-youtube/services/catalog/internal/adapter/postgres"
 	"github.com/lucnguyen/local-youtube/services/catalog/internal/adapter/rpc"
 	"github.com/lucnguyen/local-youtube/services/catalog/internal/usecase"
@@ -64,7 +65,16 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
-	pool, err := pgxpool.New(ctx, databaseURL)
+	poolConfig, err := pgxpool.ParseConfig(databaseURL)
+	if err != nil {
+		logger.Error("parse database url", "error", err)
+		os.Exit(1)
+	}
+	// pgvector's HNSW search looks at 40 candidates by default, which caps
+	// a nearest-100 query at about 40 rows: fusion and the best passage per
+	// video asked for more.
+	poolConfig.ConnConfig.RuntimeParams["hnsw.ef_search"] = "200"
+	pool, err := pgxpool.NewWithConfig(ctx, poolConfig)
 	if err != nil {
 		logger.Error("connect to postgres", "error", err)
 		os.Exit(1)
@@ -107,7 +117,12 @@ func main() {
 	// a few kilobytes, and YouTube rate-limiting is the only real cost.
 	go repo.DownloadMissingThumbnails(ctx)
 
-	server := rpc.NewServer(usecase.NewCatalog(repo, budgetBytes))
+	// The agent's search by meaning. The embedding service is optional: with
+	// it away, searches are words alone and the indexer waits for it.
+	semantic := usecase.NewSemantic(repo, embed.New(env("EMBED_URL", "http://127.0.0.1:8188")), mediaRoot, logger)
+	go semantic.RunIndexer(ctx)
+
+	server := rpc.NewServer(usecase.NewCatalog(repo, budgetBytes), semantic)
 
 	evictor := usecase.NewEvictor(repo, mediaRoot, highWatermark, lowWatermark, logger)
 	go evictor.Run(ctx)

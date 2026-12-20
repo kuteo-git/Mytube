@@ -325,27 +325,7 @@ func distinctChannelIDs(videos []externalVideoDTO) []string {
 // page had a library half that already showed the video; search now asks this
 // alone, so the hit is the answer, marked as in the library.
 func (g *Gateway) discoverOne(w http.ResponseWriter, r *http.Request, videoID string) {
-	empty := map[string]any{"videos": []externalVideoDTO{}}
-
-	// An address to YouTube that names no video — a channel, a playlist, the
-	// front page. Nothing to fetch, and running its text as a search would spend
-	// a counted request on a string nobody typed as a question.
-	if videoID == "" {
-		writeJSON(w, http.StatusOK, empty)
-		return
-	}
-
-	if found, err := g.catalog.GetVideo(r.Context(), connect.NewRequest(&catalogv1.GetVideoRequest{
-		VideoId: videoID,
-		UserId:  g.userID(r),
-	})); err == nil {
-		writeJSON(w, http.StatusOK, map[string]any{"videos": []externalVideoDTO{libraryDTO(found.Msg.GetVideo())}})
-		return
-	}
-
-	resp, err := g.ingest.PreviewVideo(r.Context(), connect.NewRequest(&ingestv1.PreviewVideoRequest{
-		Url: "https://www.youtube.com/watch?v=" + videoID,
-	}))
+	out, err := g.lookupAddress(r.Context(), g.userID(r), videoID)
 	if err != nil {
 		// A link to a video that is private, removed, or simply mistyped. The
 		// page already says "Could not reach YouTube" for this, which is the
@@ -353,10 +333,33 @@ func (g *Gateway) discoverOne(w http.ResponseWriter, r *http.Request, videoID st
 		g.writeErr(w, r, err)
 		return
 	}
-
-	out := []externalVideoDTO{externalDTO(resp.Msg.GetVideo())}
-	g.withChannelAvatars(r.Context(), g.userID(r), out)
 	writeJSON(w, http.StatusOK, map[string]any{"videos": out})
+}
+
+// lookupAddress is the one video a pasted address names: the library's row
+// when it has one, otherwise upstream's preview. An address that names no
+// video — a channel, a playlist, the front page — is nothing to fetch, and
+// running its text as a search would spend a counted request on a string
+// nobody typed as a question.
+func (g *Gateway) lookupAddress(ctx context.Context, userID, videoID string) ([]externalVideoDTO, error) {
+	if videoID == "" {
+		return []externalVideoDTO{}, nil
+	}
+	if found, err := g.catalog.GetVideo(ctx, connect.NewRequest(&catalogv1.GetVideoRequest{
+		VideoId: videoID,
+		UserId:  userID,
+	})); err == nil {
+		return []externalVideoDTO{libraryDTO(found.Msg.GetVideo())}, nil
+	}
+	resp, err := g.ingest.PreviewVideo(ctx, connect.NewRequest(&ingestv1.PreviewVideoRequest{
+		Url: "https://www.youtube.com/watch?v=" + videoID,
+	}))
+	if err != nil {
+		return nil, err
+	}
+	out := []externalVideoDTO{externalDTO(resp.Msg.GetVideo())}
+	g.withChannelAvatars(ctx, userID, out)
+	return out, nil
 }
 
 type ensureExternalRequest struct {

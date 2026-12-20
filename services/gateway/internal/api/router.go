@@ -9,6 +9,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -113,6 +114,14 @@ type Gateway struct {
 	audioCuts    singleflight.Group
 	// YouTube's music charts, kept under configDir; see charts.go.
 	charts *chartStore
+	// The agent's conversations, per profile, made on first use; see
+	// agent_store.go.
+	agentStoreOnce sync.Once
+	pluginHubOnce  sync.Once
+	plugins        *pluginHub
+	agentStore     *agentStore
+	// The agent's suggestion chips, per member; see agent_suggest.go.
+	suggestions *suggestCache
 	// Pages of YouTube's watch-next panel, and the rows they held; see up_next.go.
 	related *relatedCache
 	// The household's Plex library, nil when none is set in Settings;
@@ -156,6 +165,7 @@ func NewGateway(
 		mediaRoot:        mediaRoot,
 		configDir:        configDir,
 		charts:           newChartStore(configDir),
+		suggestions:      newSuggestCache(time.Now),
 		related:          newRelatedCache(time.Now),
 		filmKick:         make(chan struct{}, 1),
 		skipLocalTier:    skipLocal,
@@ -194,6 +204,14 @@ func (g *Gateway) Routes() http.Handler {
 	mux.HandleFunc("GET /api/search", g.handleSearch)
 	mux.HandleFunc("GET /api/suggest", g.handleSuggest)
 	mux.HandleFunc("GET /api/discover", g.handleDiscover)
+	mux.HandleFunc("POST /api/agent/search", g.handleAgentSearch)
+	mux.HandleFunc("GET /api/agent/conversation", g.handleAgentConversation)
+	mux.HandleFunc("POST /api/agent/hear", g.handleAgentHear)
+	mux.HandleFunc("GET /api/agent/suggestions", g.handleAgentSuggestions)
+	mux.HandleFunc("GET /api/agent/config", g.handleGetAgentConfig)
+	mux.HandleFunc("POST /api/agent/config", g.handleSaveAgentConfig)
+	mux.HandleFunc("GET /api/agent/models", g.handleAgentModels)
+	mux.HandleFunc("POST /api/agent/test", g.handleAgentTest)
 	mux.HandleFunc("POST /api/videos/external", g.handleEnsureExternal)
 	mux.HandleFunc("GET /api/topics", g.handleTopics)
 	mux.HandleFunc("POST /api/topics/refresh", g.handleRefreshTopics)

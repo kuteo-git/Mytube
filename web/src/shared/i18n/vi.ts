@@ -66,6 +66,14 @@ export const vi: Dictionary = {
     films: 'Phim',
   },
 
+  agentSettings: {
+    title: 'Trợ lý tìm kiếm',
+    description:
+      'Model mà app trên điện thoại và TV hỏi khi ai đó tìm bằng lời của mình: nó lên kế hoạch tìm và trả lời một hai câu. Tìm kiếm thường trên điện thoại không cần tới phần này.',
+    searched: 'Đã tìm: {{query}}',
+    savedNextQuestion: 'Đã lưu. Câu hỏi tới sẽ dùng cái này.',
+  },
+
   plexSettings: {
     title: 'Plex',
     description: 'Phim của cả nhà lấy từ Plex. Mục Phim hiện trong menu khi Plex trả lời.',
@@ -607,6 +615,7 @@ export const vi: Dictionary = {
     feed: 'Video trên Trang chủ lấy từ đâu',
     narration: 'Giọng đọc phụ đề thành tiếng',
     translation: 'Phụ đề tiếng Việt, khi mở video và dịch sẵn',
+    search: 'Model đứng sau trợ lý tìm kiếm của app',
     storage: 'Video lưu ở đâu và được dùng bao nhiêu ổ đĩa',
     proxy: 'Địa chỉ khác khi YouTube chặn mạng nhà',
     activity: 'Các lần quét thư viện: lấy về gì, lúc nào',

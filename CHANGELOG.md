@@ -1,5 +1,77 @@
 # Changelog
 
+## 0.1.39 — 2026-12-20: agent search v2
+
+- **The agent chooses its tools and answers from what they found.** One
+  model call picks tools from a registry (native tool calling), they run side
+  by side, and a second streamed call chooses among the numbered results and
+  writes the answer citing them (`agent_v2.go`, `agent_registry.go`). The old
+  pipeline stays behind `data/agent-pipeline.json`.
+- **The conversation is kept per profile** in `data/agent/conversations/`
+  (300 turns, the model reads 10, the app is shown 30).
+- **The library is searched by meaning too.** pgvector 0.8.1 (built from
+  source for Postgres 17; in the catalog's schema, `db/bootstrap.sql`),
+  migration `0022_vectors.sql`, and `services/embed_server.py` on :8188
+  (multilingual-e5-base, chosen by a bake-off on this library: 21 of 30
+  videos found from a description against 13 for e5-small). The catalog
+  embeds every title and one caption track per video in the background and
+  answers `HybridSearchVideos` (reciprocal rank fusion with full text) and
+  `SearchTranscripts` (the passage and its second).
+- **New tools**: what is said in videos, most watched in a period (recsys
+  `GetMostWatched` takes `since`/`until`), channels for a topic, films by
+  genre.
+- **A question about today finds today's videos.** "tin tech nóng hôm nay"
+  answered with eight videos 14 to 730 days old: `order=recent` only sorted
+  a relevance search by date, and YouTube's relevance search held nothing
+  recent. `SearchRequest.uploaded_within` asks YouTube's own upload-date
+  filter (`sp=EgQI…`, the results page through yt-dlp), and the agent's
+  `search_youtube` takes `within` (today, week, month, year); a day with
+  fewer than three videos widens to the week and says so. Measured after:
+  6/6, 10/10 and 8/8 cards from the same day on three phrasings. A short
+  correction ("hôm nay cơ mà") repeats the last search with the change
+  instead of asking back.
+- **The television asks out loud.** `POST /api/agent/hear` takes a wav
+  and returns its words from the household's speech-to-text service (the
+  R1's ChunkFormer on :8001, OpenAI's transcription shape;
+  `data/agent-hear.json` names another). The app's TV build records the
+  remote's microphone and plays the answer through `POST /api/tts` in the
+  device's narration voice. Measured: a sentence made out in 0.26 s, an
+  answer synthesised in about 2.6 s.
+- **Plugins** (`data/agent-plugins.json`, MCP): the household's weather,
+  power cuts and lunar date (`robot-esp32/services/household_mcp.py`) and
+  Home Assistant (`services/agent_plugins/http_bridge.py`: the launchd-started
+  gateway is refused the LAN by macOS, its Python child is not). A tool that
+  changes something only runs after the person's yes on the next turn.
+
+- **The agent's spoken answer goes before narration.** The TTS gate has a
+  third level, `ttsHeard`: a `/api/tts` line with no video (the agent's
+  answer) and a voice's sample queue before a watched video's lines, each in
+  arrival order. Test first, red on the order (narration went first).
+- **Home Assistant is every entity, as the R1 has it.** The `ha` plugin is
+  `services/agent_plugins/ha_entities.py` over the REST API: `find` (no
+  accents, the house's names: "đèn nhà tắm" is `light.mom_toilet_light`,
+  "đèn bàn thờ" the four `liv.light.ancestral` switches, a light search takes
+  in switches, devices before automations), `state`, and `control` (any
+  service, run only on the person's yes). Measured: 828 entities in 0.15 s;
+  three questions answered right in 2.7-3.2 s, where HA's Assist MCP had
+  found no area "nhà tắm". Tests: `test_ha_entities.py`.
+- **Devices are named as the R1 names them.** "bật quạt phòng của mẹ" ran
+  only `find`: one round of tools a question cannot find and then set. The
+  45 devices of R1 Control's list (`data/ha-devices.txt`) are in `control`'s
+  description, so the model sets one at once ("đèn nhà tắm" is
+  `switch.shower_toilet_top`, not the toilet light of mom's room the search
+  had guessed); a search ranks the words as said before the house's other
+  names for them. Measured: "đèn nhà tắm có đang bật không" went straight to
+  `ha_state(switch.shower_toilet_top)`.
+- **"Tắt đèn" turns it off.** "tắt đèn phòng khách bên trong" still ran only
+  `ha_find`, then promised the light. A turn that only read the house now
+  gets a second round to set what it found, and the `ha` plugin acts at once
+  (`actsAtOnce`): no "nhé?" first, at the household's word. The answer names
+  a device as people call it, never `switch.liv_light_1`.
+- **The answer laughs and sighs.** A cheerful friend's tone, and in
+  Vietnamese at most one of `[cười]`, `[thở dài]`, `[hắng giọng]` where it
+  fits, for VieNeu to make; the app hides them on every screen.
+
 ## 0.1.38 — 2026-12-19
 
 - **The television plays a video that is not downloaded again.** Its

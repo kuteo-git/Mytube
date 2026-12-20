@@ -13,6 +13,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -263,15 +264,10 @@ func toExternal(info *ytdlp.ExtractedInfo) domain.ExternalVideo {
 	return v
 }
 
-func (d *Downloader) Search(ctx context.Context, query string, limit int32) ([]domain.ExternalVideo, error) {
+func (d *Downloader) Search(ctx context.Context, query string, limit int32, within domain.UploadWindow) ([]domain.ExternalVideo, error) {
 	limit = searchLimit(limit)
 
-	// A flat playlist search fetches listing metadata only: no formats are
-	// resolved, which is what keeps search fast and reduces upstream load.
-	result, err := run(ctx, newCommand(purposeListing, proxycfg.Listings).
-		FlatPlaylist().
-		DumpJSON().
-		NoWarnings(), fmt.Sprintf("ytsearch%d:%s", limit, query))
+	result, err := run(ctx, searchCommand().PlaylistEnd(int(limit)), searchTarget(query, limit, within))
 	if err != nil {
 		return nil, fmt.Errorf("search %q: %w", query, err)
 	}
@@ -282,6 +278,28 @@ func (d *Downloader) Search(ctx context.Context, query string, limit int32) ([]d
 	}
 
 	return searchResults(infos), nil
+}
+
+// uploadFilter is YouTube's `sp` search parameter for videos only, uploaded
+// within the window: a protobuf whose filter field 2 holds the upload date
+// (field 1: 2 today, 3 this week, 4 this month, 5 this year) and the type
+// (field 2: 1 video).
+var uploadFilter = map[domain.UploadWindow]string{
+	domain.UploadedToday:     "EgQIAhAB",
+	domain.UploadedThisWeek:  "EgQIAxAB",
+	domain.UploadedThisMonth: "EgQIBBAB",
+	domain.UploadedThisYear:  "EgQIBRAB",
+}
+
+// searchTarget is what yt-dlp is asked to list: `ytsearchN:` for any time,
+// which has no filter, else YouTube's results page with its filter, cut to
+// limit by the command.
+func searchTarget(query string, limit int32, within domain.UploadWindow) string {
+	sp, ok := uploadFilter[within]
+	if !ok {
+		return fmt.Sprintf("ytsearch%d:%s", limit, query)
+	}
+	return "https://www.youtube.com/results?search_query=" + url.QueryEscape(query) + "&sp=" + sp
 }
 
 // searchLimit is the page size actually asked of YouTube: 20 when none is
@@ -297,6 +315,18 @@ func searchLimit(limit int32) int32 {
 // videoID is the shape of a YouTube video id; a channel's is 24 characters
 // starting UC, a playlist's longer still.
 var videoID = regexp.MustCompile(`^[A-Za-z0-9_-]{11}$`)
+
+// searchCommand is a flat playlist search: listing metadata only, no
+// formats resolved, which is what keeps search fast and reduces upstream load.
+// The listing says only "6 months ago"; approximate_date turns that into a
+// date from the same page, where a true date would be a request per video.
+func searchCommand() *ytdlp.Command {
+	return newCommand(purposeListing, proxycfg.Listings).
+		ExtractorArgs("youtubetab:approximate_date").
+		FlatPlaylist().
+		DumpJSON().
+		NoWarnings()
+}
 
 // searchResults keeps the videos a search answered with. `ytsearchN:` also
 // answers with channels and playlists — a singer's name finds the singer's

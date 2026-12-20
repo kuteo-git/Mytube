@@ -93,13 +93,13 @@ func (i *Ingest) SetScanStore(scans domain.ScanStore) {
 // bring in, and a person searching is by definition looking past that. Results
 // are annotated with whether each video is already local, because that is the
 // difference between playing in two seconds and waiting for a download.
-func (i *Ingest) Search(ctx context.Context, query string, limit int32) ([]domain.ExternalVideo, error) {
+func (i *Ingest) Search(ctx context.Context, query string, limit int32, within domain.UploadWindow) ([]domain.ExternalVideo, error) {
 	query = strings.TrimSpace(query)
 	if query == "" {
 		return nil, nil
 	}
 
-	videos, err := i.downloader.Search(ctx, query, limit)
+	videos, err := i.downloader.Search(ctx, query, limit, within)
 	if err != nil {
 		return nil, err
 	}

@@ -1,0 +1,608 @@
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+	"unicode"
+)
+
+// The agent, second version: the model answers from what was really found.
+//
+// Call 1 is given the conversation and the tools; it says one quick line and
+// calls the tools it needs. The tools run side by side under one deadline.
+// Their cards become numbered candidates (c1, c2, ...), and call 2 is shown
+// them with the conversation: it writes one JSON line choosing the cards,
+// then the answer, streamed, citing candidates as [c7]. The gateway turns the
+// line into one cards event and the citations into the shown cards' numbers.
+
+// agentQuestion is one question with everything the model is told around it.
+type agentQuestion struct {
+	Question string
+	Records  []agentRecord
+	English  bool
+	Now      time.Time
+	Taste    string
+}
+
+// agentBrain is the agent's two model calls: an interface, so the loop is
+// tested with scripted answers.
+type agentBrain interface {
+	choose(ctx context.Context, messages []chatMessage, tools []toolSchema) (toolReply, error)
+	respond(ctx context.Context, messages []chatMessage, onDelta func(string)) error
+}
+
+// Budgets for each step.
+const (
+	agentChooseBudget = 6 * time.Second
+	agentToolBudget   = 6 * time.Second
+	// The wait for call 2's choice line; past it the candidates are shown
+	// as they came.
+	agentPickBudget  = 10 * time.Second
+	agentAnswerTotal = 25 * time.Second
+	// The most candidates call 2 is shown.
+	agentCandidates = 60
+)
+
+// Status codes, worded by the app: the server keeps prose out of the server.
+const statusLooking = "looking"
+
+// The kinds of answer. The cards event and done carry the matching v1 intent
+// too, which the app already reads.
+var kindIntent = map[string]string{
+	"videos":   intentFind,
+	"playlist": intentPlaylist,
+	"films":    intentFilm,
+	"news":     intentNews,
+	"chat":     intentChat,
+}
+
+// runAgentV2 answers one question through emit and returns the turn to keep.
+func runAgentV2(ctx context.Context, q agentQuestion, src agentTools, brain agentBrain, emit func(agentEvent)) agentRecord {
+	rec := agentRecord{At: q.Now, Question: q.Question, Kind: "videos"}
+
+	if cards, kind, call, ok := exactAnswer(ctx, q.Question, src); ok {
+		rec.Kind, rec.Calls, rec.Shown = kind, []agentCallNote{call}, cards
+		if len(cards) > 0 {
+			emit(agentEvent{Type: "cards", Cards: cards, Intent: kindIntent[kind]})
+		} else {
+			emit(agentEvent{Type: "fact", Fact: factNothing})
+		}
+		emit(agentEvent{Type: "done", Intent: kindIntent[kind], MoreQuery: q.Question})
+		return rec
+	}
+
+	chooseCtx, cancel := context.WithTimeout(ctx, agentChooseBudget)
+	tools := toolsFor(ctx, q, src)
+	reply, err := brain.choose(chooseCtx, chooseMessages(q), agentToolSchemas(tools))
+	cancel()
+	fallback := false
+	switch {
+	case err != nil:
+		if ctx.Err() != nil {
+			return rec
+		}
+		fallback = true
+		reply = toolReply{Calls: plainSearch(q.Question)}
+	case len(reply.Calls) == 0 && !isPrimaryModel(reply.Model):
+		// The combo's fallback model may not call tools: it answered in
+		// words what was a search.
+		fallback = true
+		reply = toolReply{Content: reply.Content, Calls: plainSearch(q.Question)}
+	}
+	// Small talk is answered by call 2 too, with nothing looked up: call 1's
+	// own words once came with its reasoning in English before them.
+	if len(reply.Calls) > 0 {
+		rec.Status = statusLine(reply.Content, q.English)
+		emit(agentEvent{Type: "reply", Text: rec.Status, Code: statusLooking})
+	}
+
+	env := agentEnv{tools: tools, src: src, records: q.Records, q: q}
+	results := runTools(ctx, env, reply.Calls)
+	if onlyLookedAtHome(tools, reply.Calls) {
+		// One round cannot find a device and then set it.
+		roundCtx, cancel := context.WithTimeout(ctx, agentChooseBudget)
+		more, err := brain.choose(roundCtx, homeRoundMessages(q, reply.Calls, results), agentToolSchemas(tools))
+		cancel()
+		if err == nil && len(more.Calls) > 0 {
+			reply.Calls = append(reply.Calls, more.Calls...)
+			results = append(results, runTools(ctx, env, more.Calls)...)
+		}
+	}
+	for _, r := range results {
+		if r.Pending != nil {
+			rec.Actions = append(rec.Actions, *r.Pending)
+		}
+	}
+	var took []string
+	for i, c := range reply.Calls {
+		rec.Calls = append(rec.Calls, agentCallNote{Name: c.Name, Args: compactArgs(c.Args)})
+		took = append(took, fmt.Sprintf("%s %dms", c.Name, results[i].took.Milliseconds()))
+	}
+	rec.toolTimes = strings.Join(took, ", ")
+	candidates := candidatesOf(q.Question, results)
+	texts := textsOf(results)
+
+	picked := pickAndAnswer(ctx, q, rec.Calls, candidates, texts, brain, emit)
+	rec.Kind, rec.Title, rec.Shown, rec.Answer = picked.kind, picked.title, picked.cards, picked.answer
+	if len(picked.cards) == 0 && picked.answer == "" {
+		emit(agentEvent{Type: "fact", Fact: factNothing})
+	}
+	done := agentEvent{
+		Type:      "done",
+		Intent:    kindIntent[picked.kind],
+		OpenID:    picked.openID,
+		MoreQuery: moreQueryOf(reply.Calls, q.Question),
+		Fallback:  fallback || picked.fallback,
+	}
+	if picked.kind == "playlist" {
+		done.PlaylistTitle = firstNonEmpty(picked.title, q.Question)
+	}
+	emit(done)
+	return rec
+}
+
+// onlyLookedAtHome is a turn whose calls all read the house, when a tool
+// that changes it is there to call.
+func onlyLookedAtHome(tools []agentTool, calls []toolCall) bool {
+	if len(calls) == 0 || !slices.ContainsFunc(tools, func(t agentTool) bool { return t.changesHome }) {
+		return false
+	}
+	for _, c := range calls {
+		if t, ok := agentToolNamed(tools, c.Name); !ok || !t.looksAtHome {
+			return false
+		}
+	}
+	return true
+}
+
+// homeRoundMessages is call 1 again with what its home tools found.
+func homeRoundMessages(q agentQuestion, calls []toolCall, results []toolResult) []chatMessage {
+	var b strings.Builder
+	b.WriteString("What you looked up at home found:\n")
+	for i, c := range calls {
+		fmt.Fprintf(&b, "%s says:\n%s\n", c.Name, strings.TrimPrefix(results[i].Text, c.Name+" says:\n"))
+	}
+	b.WriteString("\nIf their latest message asks to change something at home, call the tool that changes it now, with the ids found. Otherwise call nothing.")
+	return append(chooseMessages(q), chatMessage{Role: "user", Content: b.String()})
+}
+
+// agentStatusRunes is the longest quick line shown: a longer one is the
+// model thinking aloud, which it did once, in English.
+const agentStatusRunes = 140
+
+// statusLine is call 1's words as the quick line, or nothing for the app to
+// word itself.
+func statusLine(content string, english bool) string {
+	if strings.ContainsAny(content, "\n") || len([]rune(content)) > agentStatusRunes {
+		return ""
+	}
+	// Vietnamese is written with marks; a line of plain letters for a
+	// Vietnamese reader is the model talking to itself.
+	if !english && len(strings.Fields(content)) > 5 && !hasMarks(content) {
+		return ""
+	}
+	return content
+}
+
+func hasMarks(s string) bool {
+	for _, r := range s {
+		if r > 0x7f && unicode.IsLetter(r) {
+			return true
+		}
+	}
+	return false
+}
+
+// exactAnswer is a question that needs no model: a video's address, a film's
+// exact title, a subscribed channel's exact name.
+func exactAnswer(ctx context.Context, question string, src agentTools) ([]agentCard, string, agentCallNote, bool) {
+	if id, ok := videoIDFromSearch(question); ok {
+		cards, _ := src.address(ctx, id)
+		return cards, "videos", agentCallNote{Name: "open_address", Args: id}, true
+	}
+	if films := src.exactFilm(ctx, question); len(films) > 0 {
+		return films, "films", agentCallNote{Name: "exact_film", Args: question}, true
+	}
+	if name, ok := src.exactChannel(ctx, question); ok {
+		cards, _, _ := src.channel(ctx, name, "recent")
+		return cards, "videos", agentCallNote{Name: "channel_videos", Args: name}, true
+	}
+	return nil, "", agentCallNote{}, false
+}
+
+// plainSearch is the question searched as typed, in the library and on
+// YouTube: what search did before there was an agent.
+func plainSearch(question string) []toolCall {
+	args, _ := json.Marshal(map[string]string{"query": question})
+	return []toolCall{{Name: "search_library", Args: string(args)}, {Name: "search_youtube", Args: string(args)}}
+}
+
+// isPrimaryModel reports whether the combo's first model answered, the one
+// known to call tools. An unnamed model is taken for it.
+func isPrimaryModel(model string) bool {
+	m := strings.ToLower(model)
+	return m == "" || strings.Contains(m, "claude") || strings.Contains(m, "haiku")
+}
+
+// runTools runs every call side by side, each under the tools' deadline, and
+// returns the results in the order the calls were made.
+func runTools(ctx context.Context, env agentEnv, calls []toolCall) []toolResult {
+	toolCtx, cancel := context.WithTimeout(ctx, agentToolBudget)
+	defer cancel()
+	results := make([]toolResult, len(calls))
+	var wg sync.WaitGroup
+	for i, c := range calls {
+		tool, ok := agentToolNamed(env.tools, c.Name)
+		if !ok {
+			results[i] = toolResult{Text: fmt.Sprintf("there is no tool %q", c.Name)}
+			continue
+		}
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			began := time.Now()
+			done := make(chan toolResult, 1)
+			go func() { done <- tool.run(toolCtx, env, json.RawMessage(c.Args)) }()
+			select {
+			case r := <-done:
+				results[i] = r
+			case <-toolCtx.Done():
+				results[i] = toolResult{Text: c.Name + " took too long"}
+			}
+			results[i].took = time.Since(began)
+		}()
+	}
+	wg.Wait()
+	return results
+}
+
+// candidatesOf is every tool's cards merged in call order, each video once,
+// what nobody asked for (karaoke, a backing track) left out.
+func candidatesOf(question string, results []toolResult) []agentCard {
+	groups := map[string][]agentCard{}
+	order := make([]string, 0, len(results))
+	for i, r := range results {
+		key := strconv.Itoa(i)
+		groups[key] = withoutUnasked(question, r.Cards)
+		order = append(order, key)
+	}
+	return withPassages(mergeCards(groups, agentCandidates, order), results)
+}
+
+// withPassages gives a video found by its title too the passage its
+// captions matched, so it still opens where the passage is said.
+func withPassages(cards []agentCard, results []toolResult) []agentCard {
+	said := map[string]agentCard{}
+	for _, r := range results {
+		for _, c := range r.Cards {
+			if c.passage != "" {
+				said[c.id()] = c
+			}
+		}
+	}
+	for i, c := range cards {
+		if p, ok := said[c.id()]; ok && c.passage == "" {
+			cards[i].passage, cards[i].StartSeconds, cards[i].Source = p.passage, p.StartSeconds, sourceTranscript
+		}
+	}
+	return cards
+}
+
+func withoutUnasked(question string, cards []agentCard) []agentCard {
+	unasked := unaskedIn(question)
+	out := make([]agentCard, 0, len(cards))
+	for _, c := range cards {
+		if v := c.Video; v != nil && unasked(v.Title) {
+			continue
+		}
+		out = append(out, c)
+	}
+	return out
+}
+
+func textsOf(results []toolResult) []string {
+	var out []string
+	for _, r := range results {
+		if r.Text != "" {
+			out = append(out, r.Text)
+		}
+	}
+	return out
+}
+
+func compactArgs(raw string) string {
+	var v any
+	if json.Unmarshal([]byte(raw), &v) != nil {
+		return raw
+	}
+	blob, _ := json.Marshal(v)
+	return string(blob)
+}
+
+// moreQueryOf is what "more like this" searches: the first query a tool was
+// given, else the question.
+func moreQueryOf(calls []toolCall, question string) string {
+	for _, c := range calls {
+		var a struct {
+			Query string `json:"query"`
+		}
+		if json.Unmarshal([]byte(c.Args), &a) == nil && a.Query != "" && (c.Name == "search_youtube" || c.Name == "search_library") {
+			return a.Query
+		}
+	}
+	return question
+}
+
+// pickResult is call 2's outcome.
+type pickResult struct {
+	kind, title, answer, openID string
+	cards                       []agentCard
+	fallback                    bool
+}
+
+// pickHeader is call 2's first line.
+type pickHeader struct {
+	Kind  string   `json:"kind"`
+	Title string   `json:"title"`
+	Picks []string `json:"picks"`
+	Open  string   `json:"open"`
+}
+
+// agentPickWait is agentPickBudget, shortened by tests.
+var agentPickWait = agentPickBudget
+
+// pickAndAnswer runs call 2: one cards event from its choice line, then its
+// answer as deltas. When the line does not come in time or cannot be read,
+// the candidates are shown as they came, and the words that did come are kept.
+func pickAndAnswer(ctx context.Context, q agentQuestion, calls []agentCallNote, candidates []agentCard, texts []string, brain agentBrain, emit func(agentEvent)) pickResult {
+	out := pickResult{kind: "videos"}
+	answerCtx, cancel := context.WithTimeout(ctx, agentAnswerTotal)
+	defer cancel()
+
+	var (
+		mu      sync.Mutex
+		raw     strings.Builder
+		decided bool
+		cite    *citer
+		words   strings.Builder
+		// lineOpen: the timer showed the candidates while the choice line
+		// was still coming; the rest of the line is skipped, not said.
+		lineOpen bool
+	)
+	show := func(h pickHeader, ok bool) {
+		decided = true
+		if !ok {
+			out.fallback = true
+			h = pickHeader{Kind: "videos"}
+		}
+		out.kind = h.Kind
+		if _, known := kindIntent[out.kind]; !known {
+			out.kind = "videos"
+		}
+		out.title = strings.TrimSpace(h.Title)
+		var display map[int]int
+		out.cards, display = picksOf(h.Picks, candidates, out.kind, ok)
+		out.openID = openOf(h.Open, candidates, out.cards)
+		cite = &citer{display: display}
+		if len(out.cards) > 0 {
+			emit(agentEvent{Type: "cards", Cards: out.cards, Intent: kindIntent[out.kind], PlaylistTitle: out.title})
+		}
+	}
+	say := func(text string) {
+		if words.Len() == 0 {
+			text = strings.TrimLeft(text, " \t\r\n")
+		}
+		if text == "" {
+			return
+		}
+		words.WriteString(text)
+		emit(agentEvent{Type: "answer", Delta: text})
+	}
+
+	timer := time.AfterFunc(agentPickWait, func() {
+		mu.Lock()
+		defer mu.Unlock()
+		if !decided {
+			show(pickHeader{}, false)
+			lineOpen = true
+			cancel()
+		}
+	})
+	defer timer.Stop()
+
+	err := brain.respond(answerCtx, answerMessages(q, calls, candidates, texts), func(delta string) {
+		mu.Lock()
+		defer mu.Unlock()
+		if decided && cite == nil {
+			return
+		}
+		if decided && !lineOpen {
+			say(cite.feed(delta))
+			return
+		}
+		raw.WriteString(delta)
+		header, rest, state := splitHeader(raw.String())
+		switch state {
+		case headerWaiting:
+			return
+		case headerFound:
+			if !lineOpen {
+				show(header, true)
+			}
+		case headerMissing:
+			if !lineOpen {
+				show(pickHeader{}, false)
+			}
+			rest = raw.String()
+		}
+		lineOpen = false
+		say(cite.feed(rest))
+	})
+	mu.Lock()
+	defer mu.Unlock()
+	if !decided {
+		// The stream ended or failed before its line was whole.
+		header, rest, state := splitHeader(raw.String() + "\n")
+		if state == headerFound {
+			show(header, true)
+			say(cite.feed(rest))
+		} else {
+			show(pickHeader{}, false)
+		}
+	}
+	if cite != nil {
+		say(cite.flush())
+	}
+	out.answer = strings.TrimSpace(words.String())
+	if err != nil && ctx.Err() == nil && out.answer == "" {
+		out.fallback = true
+	}
+	return out
+}
+
+// picksOf is the cards chosen, in the order chosen, and each chosen
+// candidate's place among them (from 1). An unreadable choice shows the
+// candidates as they came.
+func picksOf(picks []string, candidates []agentCard, kind string, ok bool) ([]agentCard, map[int]int) {
+	limit := cardLimit(kindIntent[kind])
+	display := map[int]int{}
+	var cards []agentCard
+	if !ok {
+		for i := range candidates[:min(limit, len(candidates))] {
+			cards = append(cards, candidates[i])
+			display[i+1] = len(cards)
+		}
+		return cards, display
+	}
+	for _, p := range picks {
+		n, valid := candidateNumber(p)
+		if !valid || n > len(candidates) || display[n] != 0 || len(cards) == limit {
+			continue
+		}
+		cards = append(cards, candidates[n-1])
+		display[n] = len(cards)
+	}
+	return cards, display
+}
+
+// candidateNumber reads "c7" (or a bare "7").
+func candidateNumber(s string) (int, bool) {
+	n, err := strconv.Atoi(strings.TrimPrefix(strings.ToLower(strings.TrimSpace(s)), "c"))
+	return n, err == nil && n >= 1
+}
+
+// openOf is the card to play at once: only one the model chose.
+func openOf(open string, candidates, shown []agentCard) string {
+	n, ok := candidateNumber(open)
+	if !ok || n > len(candidates) {
+		return ""
+	}
+	id := candidates[n-1].id()
+	for _, c := range shown {
+		if c.id() == id {
+			return id
+		}
+	}
+	return ""
+}
+
+type headerState int
+
+const (
+	headerWaiting headerState = iota
+	headerFound
+	headerMissing
+)
+
+// splitHeader finds call 2's choice line at the start of what has streamed:
+// the first JSON object, read to its closing brace. Text with no brace in its
+// first few hundred characters has no line.
+func splitHeader(text string) (pickHeader, string, headerState) {
+	lead := strings.TrimSpace(text)
+	if lead != "" && lead[0] != '{' && lead[0] != '`' {
+		return pickHeader{}, "", headerMissing
+	}
+	start := strings.Index(text, "{")
+	if start < 0 {
+		if len(lead) > 300 {
+			return pickHeader{}, "", headerMissing
+		}
+		return pickHeader{}, "", headerWaiting
+	}
+	if strings.TrimSpace(strings.Trim(strings.TrimSpace(text[:start]), "`json")) != "" {
+		return pickHeader{}, "", headerMissing
+	}
+	depth, inString, escaped := 0, false, false
+	for i := start; i < len(text); i++ {
+		ch := text[i]
+		switch {
+		case escaped:
+			escaped = false
+		case inString && ch == '\\':
+			escaped = true
+		case ch == '"':
+			inString = !inString
+		case inString:
+		case ch == '{':
+			depth++
+		case ch == '}':
+			depth--
+			if depth == 0 {
+				var h pickHeader
+				if json.Unmarshal([]byte(text[start:i+1]), &h) != nil {
+					return pickHeader{}, "", headerMissing
+				}
+				rest := strings.TrimLeft(text[i+1:], " \t\r\n`")
+				return h, rest, headerFound
+			}
+		}
+	}
+	return pickHeader{}, "", headerWaiting
+}
+
+// citer turns the answer's [c7] into the shown card's number, ⟦1⟧, as the
+// answer streams. A citation split between two pieces is held until whole; a
+// candidate that was not chosen is not cited.
+type citer struct {
+	display map[int]int
+	held    string
+}
+
+var (
+	citation        = regexp.MustCompile(`\[\s*c?\d+(?:\s*,\s*c?\d+)*\s*\]`)
+	citationPartial = regexp.MustCompile(`\[\s*(?:c?\d*(?:\s*,\s*c?\d*)*)?\s*$`)
+)
+
+func (c *citer) feed(text string) string {
+	text = c.held + text
+	c.held = ""
+	if loc := citationPartial.FindStringIndex(text); loc != nil && len(text)-loc[0] <= 24 {
+		c.held = text[loc[0]:]
+		text = text[:loc[0]]
+	}
+	return citation.ReplaceAllStringFunc(text, func(m string) string {
+		var b strings.Builder
+		for _, part := range strings.Split(strings.Trim(m, "[] "), ",") {
+			if n, ok := candidateNumber(part); ok && c.display[n] > 0 {
+				fmt.Fprintf(&b, "⟦%d⟧", c.display[n])
+			}
+		}
+		return b.String()
+	})
+}
+
+func (c *citer) flush() string {
+	held := c.held
+	c.held = ""
+	if citation.MatchString(held) {
+		return c.feed(held)
+	}
+	return held
+}

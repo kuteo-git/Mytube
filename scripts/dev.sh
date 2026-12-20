@@ -5,7 +5,7 @@
 #
 # Ports: gateway 8180 (the only one the browser talks to), catalog 8181,
 # recsys 8182, ingest 8183, logview 8184, transcript 8185, cast 8186,
-# castbridge 8187, TTS 8002, translate 8005, Vite 5173.
+# castbridge 8187, TTS 8002, translate 8005, embed 8188, Vite 5173.
 # Chosen off the 808x block because other projects on this machine hold 8080
 # and 8082 permanently.
 # Requires Postgres to be running:
@@ -263,6 +263,20 @@ else
   echo "no translation server: narration will not translate" >&2
 fi
 
+# --- text embeddings for the agent's search ---
+#
+# Stateless: the catalog sends texts and writes the vectors. The model loads on
+# the first request and is dropped after ten idle minutes (embed_server.py).
+EMBED_VENV="${EMBED_VENV:-$(pwd)/.venv-embed}"
+if [ -x "$EMBED_VENV/bin/python" ] && [ -f services/embed_server.py ]; then
+  lsof -ti tcp:8188 -sTCP:LISTEN 2>/dev/null | xargs -r kill -9 2>/dev/null || true
+  echo "starting embedding server (port 8188)..."
+  # niced: the backfill takes hours and the voice services must not wait on it.
+  HF_HUB_OFFLINE=1 HF_HOME="${HF_HOME:-/Volumes/Data2/dev/hf-cache}" nice -n 10 "$EMBED_VENV/bin/python" -I services/embed_server.py >>"$LOG_DIR/embed.log" 2>&1 & pids+=($!)
+else
+  echo "no embedding server: the agent searches the library by words only" >&2
+fi
+
 # --- captions helper ---
 #
 # YouTube refuses the caption endpoint by public address, for hours at a time,
@@ -395,7 +409,7 @@ fi
 # of ports as though they were all listening.
 sleep 1
 echo
-for entry in "8181:catalog" "8182:recsys" "8183:ingest" "8180:gateway" "8184:logview" "8186:cast" "8187:castbridge" "8005:translate" "8002:speech" "$TRANSCRIPT_PORT:transcript"; do
+for entry in "8181:catalog" "8182:recsys" "8183:ingest" "8180:gateway" "8184:logview" "8186:cast" "8187:castbridge" "8005:translate" "8188:embed" "8002:speech" "$TRANSCRIPT_PORT:transcript"; do
   port="${entry%%:*}"
   name="${entry##*:}"
   if lsof -ti:"$port" -sTCP:LISTEN >/dev/null 2>&1; then

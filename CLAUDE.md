@@ -674,6 +674,65 @@ talks to Plex.
 - **A WebVTT cue under an hour has no hours** (`MM:SS.mmm`); read it, or a
   film's narration starts at 1:00:00.
 
+### The search agent (2026-12-20, branch feat/agent-search)
+
+The phone app's search is an agent (`/api/agent/search`, NDJSON), built in
+the gateway; the plan, its review and what was built are in
+`docs/agent-search-v2-plan.md`.
+
+- **Two model calls.** Call 1 chooses tools from a registry with native
+  tool calling (`agent_registry.go`, plus plugin tools and `confirm_action`);
+  the tools run side by side (6 s); call 2 streams a choice line, then an
+  answer citing the numbered results. The server sends the answer's words
+  (the model's), but every fact it states as a code (`fact`, `status`) is
+  still worded by the client. The old pipeline stays behind
+  `data/agent-pipeline.json`.
+- **The conversation is the gateway's**, per known profile,
+  `data/agent/conversations/<hash>.json` (300 turns kept, 10 read, 30
+  shown), cached in memory and read again when the file changes by hand.
+- **Meaning search lives in the catalog.** pgvector in the `catalog`
+  schema (`db/bootstrap.sql`, migration 0022), `services/embed_server.py` on
+  :8188 (multilingual-e5-base, loads on use, released after 10 min idle,
+  one encode at a time), and a background indexer that embeds titles, then
+  one caption track per video, in requests of 16 passages so a person's query
+  waits under a second behind it. `hnsw.ef_search` is 200 on every catalog
+  connection: the default 40 capped nearest-100 queries at about 40 rows.
+- **Time is a filter, not a sort.** A question about today or this week
+  asks YouTube's own upload-date filter (`SearchRequest.uploaded_within`);
+  sorting a relevance search by date found videos up to two years old.
+- **The television asks out loud**: `POST /api/agent/hear` turns the
+  remote's recording (a wav, at most 2 MiB) into words through the
+  household's speech-to-text service, the R1's on :8001 unless
+  `data/agent-hear.json` names another; the app says the answer through
+  `POST /api/tts`. A phone dictates on itself.
+- **Plugins are MCP servers** listed in `data/agent-plugins.json`. A tool
+  that changes something at home is kept as an action and runs only on the
+  person's yes in the next turn, within 5 minutes, taken from the store before it
+  runs so it can never run twice. The launchd-started gateway is refused the
+  LAN by macOS ("no route to host") even after allowing it, so a plugin on
+  the LAN is a Python child, which is allowed. Home Assistant is the `ha`
+  plugin, `services/agent_plugins/ha_entities.py`: every entity through the
+  REST API (`find`, `state`, `control`), searched without accents and with
+  the house's own names (liv, kit, bal, mom, ancestral, toilet; a light is
+  often a switch), devices before automations. HA's own `/api/mcp` (through
+  `http_bridge.py`, kept disabled as `ha_assist`) saw only the entities
+  exposed to Assist, by area, and found no "nhà tắm". **The household's
+  named devices are R1 Control's list** (`data/ha-devices.txt`, one
+  `location,name,entity_id` a line, copied from the R1's `ha_devices`),
+  listed in `control`'s description: the agent has one round of tools a
+  question, so a device found first could never be set in the same turn
+  (measured: "bật quạt phòng của mẹ" ran only `find`). A turn whose calls
+  only read the house gets a second round (`onlyLookedAtHome`), so what was
+  found can be set. The `ha` plugin is `"actsAtOnce"`: "tắt đèn" turns it
+  off, as the R1 does, with no "nhé?"; a plugin without it still waits for a
+  yes. A device is named in the answer as people call it, never by its id.
+  An editor for the list in Mytube, as R1 Control has, is the next step.
+- **The TTS engine serves whoever is waiting most** (`tts_gate.go`): a line
+  somebody waits to hear now and tied to no video (the agent's answer, a
+  voice's sample) goes before a watched video's narration, which goes before
+  a video nobody watches. On the television the video is only paused while
+  the agent answers, and its pass, still polled, kept the engine.
+
 ## 4b. Code conventions
 
 - **All source code, identifiers, comments and commit messages MUST be in English.** Chat happens in Vietnamese; the artifacts do not. That rule is unchanged and the reasoning behind it is untouched.

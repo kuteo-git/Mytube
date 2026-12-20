@@ -16,6 +16,7 @@ export const SETTINGS_SECTIONS = [
   { path: '/settings/feed', label: 'settings.feedMix.title', description: 'settingsMenu.feed' },
   { path: '/settings/narration', label: 'phoneSettings.narration', description: 'settingsMenu.narration' },
   { path: '/settings/translation', label: 'phoneSettings.translation', description: 'settingsMenu.translation' },
+  { path: '/settings/search', label: 'agentSettings.title', description: 'settingsMenu.search' },
   { path: '/settings/plex', label: 'plexSettings.title', description: 'settingsMenu.plex' },
   { path: '/settings/storage', label: 'nav.storage', description: 'settingsMenu.storage' },
   { path: '/settings/proxy', label: 'proxySettings.title', description: 'settingsMenu.proxy' },

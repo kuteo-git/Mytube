@@ -15,7 +15,7 @@ type fakeDownloader struct {
 	calls []string
 }
 
-func (f *fakeDownloader) Search(context.Context, string, int32) ([]domain.ExternalVideo, error) {
+func (f *fakeDownloader) Search(context.Context, string, int32, domain.UploadWindow) ([]domain.ExternalVideo, error) {
 	return nil, nil
 }
 
