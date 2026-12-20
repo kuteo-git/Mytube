@@ -101,7 +101,7 @@ func answerMessages(q agentQuestion, calls []agentCallNote, candidates []agentCa
 	}
 	today := q.Now.In(vietnamTime).Format("Monday 2006-01-02")
 	return []chatMessage{
-		{Role: "system", Content: fmt.Sprintf(agentAnswerPromptV2, agentLanguage(q.English), today) + answerVideoRules(q.Video)},
+		{Role: "system", Content: fmt.Sprintf(agentAnswerPromptV2, agentLanguage(q.English), today) + answerVideoRules(q.Video, toldWhole(calls))},
 		{Role: "user", Content: b.String()},
 	}
 }

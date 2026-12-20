@@ -116,8 +116,13 @@ var videoTools = []agentTool{
 		name: "read_video",
 		description: "Read what is said in the video they are watching, each line with its time. from and to are times in it, " +
 			"as \"12:34\" or \"1:02:03\": leave from empty for its start, leave to empty for where they are now, " +
-			"or give to \"end\" for the rest of the video.",
-		properties: map[string]any{"from": str("where to start reading, or empty"), "to": str("where to stop, empty for where they are, or \"end\"")},
+			"or give to \"end\" for the rest of the video. whole is true when they asked to be told all of it, past where they are " +
+			"(\"kể hết\", \"kể luôn\", \"spoil\", \"tell me the whole story\", \"what happens next\", how it ends).",
+		properties: map[string]any{
+			"from":  str("where to start reading, or empty"),
+			"to":    str("where to stop, empty for where they are, or \"end\""),
+			"whole": map[string]any{"type": "boolean", "description": "they asked to be told all of it, past where they are"},
+		},
 		run: func(_ context.Context, env agentEnv, raw json.RawMessage) toolResult {
 			v := env.q.Video
 			if v == nil {
@@ -126,13 +131,17 @@ var videoTools = []agentTool{
 			if len(v.Cues) == 0 {
 				return toolResult{Text: "read_video: this video has no captions, so what is said in it cannot be read."}
 			}
-			var a struct {
-				From string `json:"from"`
-				To   string `json:"to"`
-			}
+			var a readVideoArgs
 			_ = json.Unmarshal(raw, &a)
+			if a.Whole {
+				a.To = "end"
+			}
 			from, to := readRange(a.From, a.To, v)
-			text := transcriptText(v.Cues, from, to, v.Position, agentTranscriptRunes)
+			here := v.Position
+			if a.Whole {
+				here = -1
+			}
+			text := transcriptText(v.Cues, from, to, here, agentTranscriptRunes)
 			if text == "" {
 				return toolResult{Text: fmt.Sprintf("read_video: nothing is said between %s and %s.", clock(from), clock(to))}
 			}
@@ -163,6 +172,27 @@ var videoTools = []agentTool{
 			return toolResult{Text: b.String()}
 		},
 	},
+}
+
+type readVideoArgs struct {
+	From  string `json:"from"`
+	To    string `json:"to"`
+	Whole bool   `json:"whole"`
+}
+
+// toldWhole is whether the question asked for the whole video: read_video
+// called with whole. Then nothing past the playhead is held back. Decided by
+// the call and not left to the answer's reading of the question: told only
+// "unless they ask for the whole video", it refused "Kể hết luôn" two times
+// in three.
+func toldWhole(calls []agentCallNote) bool {
+	for _, c := range calls {
+		var a readVideoArgs
+		if c.Name == "read_video" && json.Unmarshal([]byte(c.Args), &a) == nil && a.Whole {
+			return true
+		}
+	}
+	return false
 }
 
 // readRange is read_video's range: from the start to the playhead unless
@@ -342,14 +372,14 @@ func videoContext(v *watchedVideo) string {
 
 const videoChooseRules = `
 
-%sQuestions about this video (what happens, a summary, what was just said, who or what someone or something in it is, its best, scariest or funniest parts, where something happens, its chapters, what people say about it) are answered from it: call read_video for the part you need (what was just said: from two minutes before where they are, to empty; a summary so far: to empty; the whole video, its ending or a moment anywhere: to "end"), and video_comments for what people say. "Video này", "đoạn này", "vừa nói gì", "tóm tắt" are this video. Anything else is looked up as usual.`
+%sQuestions about this video (what happens, a summary, what was just said, who or what someone or something in it is, its best, scariest or funniest parts, where something happens, its chapters, what people say about it) are answered from it: call read_video for the part you need (what was just said: from two minutes before where they are, to empty; a summary so far: to empty; a moment anywhere: to "end"; the whole video, its ending or what comes next: whole true), and video_comments for what people say. "Video này", "đoạn này", "vừa nói gì", "tóm tắt" are this video. Anything else is looked up as usual.`
 
 const videoAnswerRules = `
 
 %sFor a question about this video:
 - Answer from what read_video and video_comments found: kind "chat", no picks, unless they asked for other videos. Up to 6 short sentences, or a short list of moments, one per line.
 - Every moment of the video you mention is written as its time in square brackets right after it, as [12:34] or [1:02:03], taken from the times in what you read: the app turns each into a button that jumps there. Never a time you did not read, never a range.
-- They are at %s, and have not watched what comes after. Unless they ask for the whole video, its ending or what comes next, never tell what is said or happens after there, not even who or what it is about: a moment after it gets only its time and how it feels, never who is in it or what happens ("một đoạn rất căng ở [38:12]", "tới [52:10] là rùng rợn nhất"; not "đoạn oan hồn kéo tới lán ở [44:48]").
+- %s
 - If it has no captions, say so in a few words and answer from its title, description and comments only, with no times.
 - "seek" in line 1: the time of the one moment they asked to go to or see ("tới đoạn X", "đoạn Y ở đâu"), when what you read clearly shows it; else "".
 - Square brackets also hold times of this video.`
@@ -363,11 +393,19 @@ func chooseVideoRules(v *watchedVideo) string {
 	return fmt.Sprintf(videoChooseRules, videoContext(v))
 }
 
-func answerVideoRules(v *watchedVideo) string {
+func answerVideoRules(v *watchedVideo, whole bool) string {
 	if v == nil {
 		return ""
 	}
-	return fmt.Sprintf(videoAnswerRules, videoContext(v), clock(v.Position))
+	return fmt.Sprintf(videoAnswerRules, videoContext(v), spoilerRule(v, whole))
+}
+
+// spoilerRule is how much of what they have not watched the answer tells.
+func spoilerRule(v *watchedVideo, whole bool) string {
+	if whole {
+		return fmt.Sprintf("They are at %s and asked to be told all of it: tell what happens after there too, to the end, the ending included. Hold nothing back and never tell them to watch on first.", clock(v.Position))
+	}
+	return fmt.Sprintf(`They are at %s, and have not watched what comes after. Never tell what is said or happens after there, not even who or what it is about: a moment after it gets only its time and how it feels, never who is in it or what happens ("một đoạn rất căng ở [38:12]", "tới [52:10] là rùng rợn nhất"; not "đoạn oan hồn kéo tới lán ở [44:48]").`, clock(v.Position))
 }
 
 var (

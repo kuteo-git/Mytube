@@ -200,3 +200,20 @@ func TestParseClock(t *testing.T) {
 		}
 	}
 }
+
+func TestAWholeReadLiftsWhatTheAnswerHoldsBack(t *testing.T) {
+	v := &watchedVideo{Position: 60, Duration: 600}
+	asked := []agentCallNote{{Name: "read_video", Args: `{"to":"end","whole":true}`}}
+	if !toldWhole(asked) {
+		t.Fatal("read_video with whole is a question for all of it")
+	}
+	if toldWhole([]agentCallNote{{Name: "read_video", Args: `{"to":"end"}`}}) {
+		t.Fatal("reading to the end for a moment is not a question for all of it")
+	}
+	if rules := answerVideoRules(v, true); strings.Contains(rules, "Never tell what is said") || !strings.Contains(rules, "the ending included") {
+		t.Fatalf("asked for all of it, the answer still holds back:\n%s", rules)
+	}
+	if rules := answerVideoRules(v, false); !strings.Contains(rules, "Never tell what is said") {
+		t.Fatalf("not asked, the answer must hold back:\n%s", rules)
+	}
+}
