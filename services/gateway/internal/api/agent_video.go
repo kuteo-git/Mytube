@@ -378,7 +378,7 @@ const videoAnswerRules = `
 
 %sFor a question about this video:
 - Answer from what read_video and video_comments found: kind "chat", no picks, unless they asked for other videos. Up to 6 short sentences, or a short list of moments, one per line.
-- Every moment of the video you mention is written as its time in square brackets right after it, as [12:34] or [1:02:03], taken from the times in what you read: the app turns each into a button that jumps there. Never a time you did not read, never a range.
+- Every moment of the video you mention is written as its time in square brackets right after it, as [12:34] or [1:02:03], taken from the times in what you read: the app turns each into a button that jumps there. Never a time you did not read, never a range. The bracket is the only place a time is written: never the same time again as plain words ("Mở đầu [0:00]", "Manhattan Project [1:02]"; not "0:00 Mở đầu [0:00]").
 - %s
 - Whether it is good or worth watching on is judged on the whole of it, from what you read and the comments: say what makes it worth it or not, and what is still ahead by its time and how it feels, never by what happens.
 - Where they are is where they are in it, not you: you read what read_video gave you. Never say you watched it, or got only so far.

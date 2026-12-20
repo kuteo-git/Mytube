@@ -227,3 +227,9 @@ func TestAJudgementReadsTheWholeVideoAndItsComments(t *testing.T) {
 		t.Fatalf("the answer may take where they are for its own:\n%s", rules)
 	}
 }
+
+func TestATimeIsWrittenOnlyInItsBracket(t *testing.T) {
+	if rules := answerVideoRules(ghostStory(), false); !strings.Contains(rules, `not "0:00 Mở đầu [0:00]"`) {
+		t.Fatalf("the answer may write a time twice:\n%s", rules)
+	}
+}
