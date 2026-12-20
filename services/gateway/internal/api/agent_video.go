@@ -372,7 +372,7 @@ func videoContext(v *watchedVideo) string {
 
 const videoChooseRules = `
 
-%sQuestions about this video (what happens, a summary, what was just said, who or what someone or something in it is, its best, scariest or funniest parts, where something happens, its chapters, what people say about it) are answered from it: call read_video for the part you need (what was just said: from two minutes before where they are, to empty; a summary so far: to empty; a moment anywhere: to "end"; the whole video, its ending or what comes next: whole true), and video_comments for what people say. "Video này", "đoạn này", "vừa nói gì", "tóm tắt" are this video. Anything else is looked up as usual.`
+%sQuestions about this video (what happens, a summary, what was just said, who or what someone or something in it is, its best, scariest or funniest parts, where something happens, its chapters, what people say about it, whether it is good or worth watching on) are answered from it: call read_video for the part you need (what was just said: from two minutes before where they are, to empty; a summary so far: to empty; a moment anywhere: to "end"; the whole video, its ending or what comes next: whole true), and video_comments for what people say. Whether it is good or worth watching on ("hay không", "có đáng xem", "xem tiếp không"): read_video to "end" and video_comments, both. "Video này", "đoạn này", "vừa nói gì", "tóm tắt" are this video. Anything else is looked up as usual.`
 
 const videoAnswerRules = `
 
@@ -380,6 +380,8 @@ const videoAnswerRules = `
 - Answer from what read_video and video_comments found: kind "chat", no picks, unless they asked for other videos. Up to 6 short sentences, or a short list of moments, one per line.
 - Every moment of the video you mention is written as its time in square brackets right after it, as [12:34] or [1:02:03], taken from the times in what you read: the app turns each into a button that jumps there. Never a time you did not read, never a range.
 - %s
+- Whether it is good or worth watching on is judged on the whole of it, from what you read and the comments: say what makes it worth it or not, and what is still ahead by its time and how it feels, never by what happens.
+- Where they are is where they are in it, not you: you read what read_video gave you. Never say you watched it, or got only so far.
 - If it has no captions, say so in a few words and answer from its title, description and comments only, with no times.
 - "seek" in line 1: the time of the one moment they asked to go to or see ("tới đoạn X", "đoạn Y ở đâu"), when what you read clearly shows it; else "".
 - Square brackets also hold times of this video.`

@@ -217,3 +217,13 @@ func TestAWholeReadLiftsWhatTheAnswerHoldsBack(t *testing.T) {
 		t.Fatalf("not asked, the answer must hold back:\n%s", rules)
 	}
 }
+
+func TestAJudgementReadsTheWholeVideoAndItsComments(t *testing.T) {
+	v := ghostStory()
+	if rules := chooseVideoRules(v); !strings.Contains(rules, `worth watching on ("hay không", "có đáng xem", "xem tiếp không"): read_video to "end" and video_comments, both`) {
+		t.Fatalf("a judgement is not sent to read all of it:\n%s", rules)
+	}
+	if rules := answerVideoRules(v, false); !strings.Contains(rules, "not you") {
+		t.Fatalf("the answer may take where they are for its own:\n%s", rules)
+	}
+}
