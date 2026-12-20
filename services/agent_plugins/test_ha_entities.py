@@ -3,7 +3,7 @@ import unittest
 import os
 import tempfile
 
-from ha_entities import control_help, line, load_named, plain, ranked, search_words
+from ha_entities import control_help, entity_rows, line, load_named, plain, ranked, search_words
 
 
 def entity(eid, name, state="off", **attributes):
@@ -67,6 +67,18 @@ class Find(unittest.TestCase):
 
     def test_plain_drops_accents_and_separators(self):
         self.assertEqual("den nha bep kit light 1", plain("Đèn nhà bếp kit.light_1"))
+
+
+class Picker(unittest.TestCase):
+    def test_every_entity_but_the_noise_devices_first(self):
+        rows = entity_rows(HOUSE + [entity("update.core", "Core")], AREAS)
+        self.assertNotIn("update.core", [r["entityId"] for r in rows])
+        self.assertEqual(rows[0]["domain"] in DEVICE_KINDS, True)
+        light = next(r for r in rows if r["entityId"] == "switch.shower_toilet_top")
+        self.assertEqual({"entityId", "name", "state", "area", "domain"}, set(light))
+
+
+DEVICE_KINDS = {"light", "switch", "fan", "climate", "cover", "media_player"}
 
 
 # R1 Control's list, as the R1 keeps it (ha_devices): location,name,entity_id.

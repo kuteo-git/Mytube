@@ -84,6 +84,15 @@ describe('the dictionaries', () => {
       'more.milliseconds',
       // Only a separator between two words that are themselves translated.
       'charts.queueLabel',
+      // The household's home automation, by its name, as Plex is.
+      'agentTools.homeAssistant',
+      'haSettings.title',
+      // Home Assistant's own words for these two: its profile page says
+      // "Long-lived access tokens" and every screen of it says "entity", so a
+      // Vietnamese rendering would be a word to translate back before finding
+      // the thing in Home Assistant. The sentences around them are translated.
+      'haSettings.token',
+      'haSettings.entity',
     ])
 
     const untranslated = paths(en).filter(

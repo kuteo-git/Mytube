@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import type { AgentPlugin, HaDevice, HaSettings } from '@/features/settings/domain/agent-tools'
 import type { FeedMix } from '@/features/settings/domain/feed-mix'
 import type { RankingSettings } from '@/features/settings/domain/ranking'
 import {
@@ -259,5 +260,49 @@ export function useAgentModels() {
 export function useTestAgent() {
   return useMutation<AgentTestResult, Error, { baseUrl: string; model: string; apiKey: string }>({
     mutationFn: (input) => settingsRepository.testAgent(input),
+  })
+}
+
+export function useAgentPlugins() {
+  return useQuery({
+    queryKey: ['agent-plugins'],
+    queryFn: () => settingsRepository.getAgentPlugins(),
+  })
+}
+
+export function useSaveAgentPlugin() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: ({ name, enabled, disabledTools }: { name: string; enabled: boolean; disabledTools: string[] }) =>
+      settingsRepository.saveAgentPlugin(name, { enabled, disabledTools }),
+    onSuccess: (plugins: AgentPlugin[]) => {
+      client.setQueryData(['agent-plugins'], plugins)
+    },
+  })
+}
+
+export function useHaSettings() {
+  return useQuery({
+    queryKey: ['agent-ha'],
+    queryFn: () => settingsRepository.getHaSettings(),
+  })
+}
+
+export function useSaveHaSettings() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { url: string; token: string; actsAtOnce: boolean; devices: HaDevice[] }) =>
+      settingsRepository.saveHaSettings(input),
+    onSuccess: (saved: HaSettings) => {
+      client.setQueryData(['agent-ha'], saved)
+      // The plugin starts again with its new list: its tools are asked afresh.
+      void client.invalidateQueries({ queryKey: ['agent-plugins'] })
+    },
+  })
+}
+
+export function useHaEntities() {
+  return useMutation({
+    mutationFn: (input: { url: string; token: string }) => settingsRepository.listHaEntities(input),
   })
 }

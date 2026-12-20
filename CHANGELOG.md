@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+- **The agent's tools are set on the web** (Settings → Search). Each plugin
+  and each of its tools switched on or off (`disabledTools`: a tool switched
+  off is never given to the model), with whether it answers. Home Assistant
+  is set as R1 Control sets it: the address and a token (never sent back),
+  Test and Fetch devices with what is typed, the entities searched by id,
+  name, room or the house's own name and added, the named devices edited or
+  typed by hand, and a switch to ask before controlling. The plugin's
+  `entities` tool is the page's, never the model's (`_meta {"agent": false}`).
+  Measured: 743 entities fetched in 128-195 ms; the 45 devices of R1
+  Control's list are already there.
+
 ## 0.1.39 — 2026-12-20: agent search v2
 
 - **The agent chooses its tools and answers from what they found.** One

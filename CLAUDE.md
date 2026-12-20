@@ -726,7 +726,10 @@ the gateway; the plan, its review and what was built are in
   found can be set. The `ha` plugin is `"actsAtOnce"`: "tắt đèn" turns it
   off, as the R1 does, with no "nhé?"; a plugin without it still waits for a
   yes. A device is named in the answer as people call it, never by its id.
-  An editor for the list in Mytube, as R1 Control has, is the next step.
+  The list, the address, the token and the plugins' switches are set on
+  the web (Settings → Search: `agent_plugin_settings.go`); the device picker
+  asks the plugin's `entities` tool, hidden from the model, since the
+  gateway itself cannot reach the LAN.
 - **The TTS engine serves whoever is waiting most** (`tts_gate.go`): a line
   somebody waits to hear now and tied to no video (the agent's answer, a
   voice's sample) goes before a watched video's narration, which goes before

@@ -9,6 +9,8 @@ import { ProxySettings } from '@/features/settings/ui/ProxySettings'
 import { SettingsBackButton } from '@/features/settings/ui/SettingsBackButton'
 import { PlexSettings } from '@/features/films/ui/PlexSettings'
 import { AgentSettings } from '@/features/settings/ui/AgentSettings'
+import { AgentToolsSettings } from '@/features/settings/ui/AgentToolsSettings'
+import { HaSettings } from '@/features/settings/ui/HaSettings'
 
 /**
  * One screen of Settings, opened from its menu.
@@ -119,6 +121,8 @@ export function SearchSettingsPage() {
   return (
     <SettingsScreen>
       <AgentSettings headless={isMobile} />
+      <AgentToolsSettings headless={isMobile} />
+      <HaSettings headless={isMobile} />
     </SettingsScreen>
   )
 }
