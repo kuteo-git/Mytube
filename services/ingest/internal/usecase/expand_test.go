@@ -116,7 +116,7 @@ type deepenDownloader struct {
 
 // Search still exists on the port — the viewer's own search box uses it — but
 // expansion must never reach it.
-func (d *deepenDownloader) Search(context.Context, string, int32) ([]domain.ExternalVideo, error) {
+func (d *deepenDownloader) Search(context.Context, string, int32, domain.UploadWindow) ([]domain.ExternalVideo, error) {
 	d.searched = true
 	return nil, nil
 }

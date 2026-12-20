@@ -85,6 +85,16 @@ export interface ProxyTestResult {
   tookMs: number
 }
 
+/** The search agent's answer to the fixed test question. */
+export interface AgentTestResult {
+  question?: string
+  reply?: string
+  intent?: string
+  query?: string
+  ms?: number
+  error?: string
+}
+
 export interface TranslateTestResult {
   sample?: string
   translated?: string
@@ -225,6 +235,37 @@ export const settingsRepository = {
       body: JSON.stringify(settings),
     })
     return (await json<{ settings: RankingSettings }>(r)).settings ?? {}
+  },
+
+  /** The search agent's model: the same fields as the translator's. */
+  async getAgentConfig(): Promise<TranslateConfig> {
+    return json<TranslateConfig>(await apiFetch('/api/agent/config'))
+  },
+
+  async saveAgentConfig(input: { baseUrl: string; model: string; apiKey: string }): Promise<TranslateConfig> {
+    const r = await apiFetch('/api/agent/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(input),
+    })
+    return json<TranslateConfig>(r)
+  },
+
+  async listAgentModels(baseUrl: string, apiKey: string): Promise<string[]> {
+    const q = new URLSearchParams()
+    if (baseUrl) q.set('baseUrl', baseUrl)
+    if (apiKey) q.set('apiKey', apiKey)
+    const r = await apiFetch(`/api/agent/models?${q}`)
+    return (await json<{ models: string[] }>(r)).models ?? []
+  },
+
+  async testAgent(input: { baseUrl: string; model: string; apiKey: string }): Promise<AgentTestResult> {
+    const r = await apiFetch('/api/agent/test', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(input),
+    })
+    return json<AgentTestResult>(r)
   },
 
   async getTranslateConfig(): Promise<TranslateConfig> {

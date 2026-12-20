@@ -15,6 +15,7 @@ import {
   TrendingUp,
   KeyRound,
   SlidersHorizontal,
+  Sparkles,
   Trash2,
   UserRound,
 } from 'lucide-react'
@@ -127,6 +128,7 @@ const SECTION_ICONS: Record<SettingsPath, typeof Bookmark> = {
   '/settings/feed': LayoutGrid,
   '/settings/narration': Headphones,
   '/settings/translation': Languages,
+  '/settings/search': Sparkles,
   '/settings/proxy': Globe,
   '/settings/plex': Clapperboard,
   '/settings/storage': HardDrive,

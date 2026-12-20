@@ -1,0 +1,294 @@
+"""Every Home Assistant entity, as MCP tools for the agent.
+
+Home Assistant's own MCP server (/api/mcp) offers only the entities exposed
+to Assist, by area: asked about "đèn nhà tắm" it found no such area and could
+do nothing (2026-12-20). The R1 speaker reads and sets entities by id through
+the REST API instead, and so does this. Every entity can be found; the
+household's named devices (DEVICES_FILE, R1 Control's list: one
+"location,name,entity_id" a line) are listed in control's description, so the
+model sets one in the turn it is asked, as the R1 does, with no search first:
+the agent has one round of tools a question.
+
+    ha_entities.py HA_URL TOKEN_FILE [DEVICES_FILE]
+
+TOKEN_FILE holds a long-lived token (mode 0600); it is read here and never
+printed. Started by the gateway as the "ha" plugin (data/agent-plugins.json):
+the launchd-started gateway is refused the LAN, this Python child is not.
+
+Every tool runs at once: the plugin is "actsAtOnce" in the config, so "bật
+đèn" turns the light on with no "nhé?", as the R1 does (agent_plugins.go).
+"""
+import json
+import sys
+import time
+import unicodedata
+import urllib.request
+
+from mcp.server.fastmcp import FastMCP
+from mcp.types import ToolAnnotations
+
+TIMEOUT = 8
+FOUND_AT_MOST = 25
+AREAS_FRESH = 300.0
+
+READ_ONLY = ToolAnnotations(readOnlyHint=True, openWorldHint=False)
+CHANGES = ToolAnnotations(readOnlyHint=False, destructiveHint=False, openWorldHint=False)
+
+# Domains that are never what somebody asks a house for; found only when asked by domain.
+NOISE = {"update", "event", "notify", "stt", "tts", "conversation", "zone", "sun", "device_tracker"}
+
+# What somebody asking a house means first: its devices, then what it measures
+# and its scenes, then settings and helpers, its automations last.
+DEVICES = {"light", "switch", "fan", "climate", "cover", "media_player", "lock", "vacuum",
+           "humidifier", "water_heater", "valve", "siren"}
+MEASURED = {"sensor", "binary_sensor", "scene", "remote", "camera", "weather"}
+
+
+def kind_rank(kind: str) -> int:
+    if kind in DEVICES:
+        return 0
+    if kind in MEASURED:
+        return 1
+    return 3 if kind == "automation" else 2
+
+
+# The household's words for its own short names ("liv.light.1", "kit.switch",
+# "bal.mom.plug", "liv.light.ancestral.4") and English device names.
+SYNONYMS = {
+    "den": ["light"],
+    "quat": ["fan"],
+    "may lanh": ["air conditioner"],
+    "dieu hoa": ["air conditioner"],
+    "o cam": ["plug"],
+    "loa": ["speaker", "media_player"],
+    "tivi": ["tv"],
+    "phong khach": ["liv", "living"],
+    "bep": ["kit", "kitchen"],
+    "nha bep": ["kit", "kitchen"],
+    "phong ngu": ["bed", "bedroom"],
+    "ban cong": ["bal", "balcony"],
+    "ban tho": ["ancestral"],
+    "nha tam": ["toilet", "bath"],
+    "nha ve sinh": ["toilet"],
+    "toilet": ["toilet"],
+    "me": ["mom"],
+    "phong me": ["mom"],
+    "cong": ["gate"],
+    "cong tac": ["switch"],
+    "nhiet do": ["temperature"],
+    "do am": ["humidity"],
+    "kho": ["storage"],
+    "camera": ["cam", "camera"],
+    "rem": ["curtain", "cover"],
+    "ngoai troi": ["outdoor"],
+}
+
+
+def plain(text: str) -> str:
+    """Lower case, no accents, đ as d, dots and underscores as spaces."""
+    text = unicodedata.normalize("NFD", text.lower().replace("đ", "d"))
+    text = "".join(c for c in text if unicodedata.category(c) != "Mn")
+    return " ".join(text.replace(".", " ").replace("_", " ").split())
+
+
+def search_words(query: str) -> list[list[str]]:
+    """What to look for, a group per thing said: the words as said and the
+    house's names for them (the longest phrase first, so "công tắc" is a
+    switch and not a gate), and each other word on its own."""
+    rest = f" {plain(query)} "
+    groups = []
+    for said in sorted(SYNONYMS, key=len, reverse=True):
+        while f" {said} " in rest:
+            groups.append([said, *SYNONYMS[said]])
+            rest = rest.replace(f" {said} ", " ", 1)
+    groups.extend([word] for word in rest.split())
+    return groups
+
+
+def load_named(path: str) -> dict[str, str]:
+    """entity_id -> "name (location)" from R1 Control's list, one
+    "location,name,entity_id" a line; a missing file names nothing."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            rows = f.read().splitlines()
+    except OSError:
+        return {}
+    named = {}
+    for row in rows:
+        rest, _, eid = row.strip().rpartition(",")
+        location, _, name = rest.partition(",")
+        if "." in eid and name.strip():
+            named[eid.strip()] = f"{name.strip()} ({location.strip()})" if location.strip() else name.strip()
+    return named
+
+
+def ranked(entities: list[dict], areas: dict[str, str], query: str, domain: str,
+           named: dict[str, str] | None = None) -> list[dict]:
+    """Entities matching the query, the most things said matched first, a
+    named device before an unnamed one; noise last."""
+    named = named or {}
+    groups = search_words(query)
+    # Most of the house's lights are switches (liv.light.1 is switch.liv_light_1).
+    kinds = {domain, "switch"} if domain == "light" else {domain}
+    found = []
+    for e in entities:
+        eid = e["entity_id"]
+        kind = eid.split(".", 1)[0]
+        if domain and kind not in kinds:
+            continue
+        if not domain and kind in NOISE:
+            continue
+        haystack = f" {plain(eid)} {plain(name_of(e))} {plain(named.get(eid, ''))} {plain(areas.get(eid, ''))} "
+        hits = sum(1 for g in groups if any(f" {w} " in haystack or (len(w) > 3 and w in haystack) for w in g))
+        if groups and hits == 0:
+            continue
+        # The words as said beat the house's other names for them: "nhà tắm"
+        # is the device named so, before a toilet light named for mom's room.
+        as_said = sum(1 for g in groups if f" {g[0]} " in haystack)
+        lesser = any(x in haystack for x in (" indicator ", " child lock ", " power outage memory ", " wiper "))
+        found.append((-hits, -as_said, eid not in named, lesser, kind_rank(kind), eid, e))
+    found.sort(key=lambda f: f[:6])
+    return [f[6] for f in found]
+
+
+def name_of(e: dict) -> str:
+    return e.get("attributes", {}).get("friendly_name") or e["entity_id"]
+
+
+def line(e: dict, areas: dict[str, str], named: dict[str, str] | None = None) -> str:
+    a = e.get("attributes", {})
+    extra = []
+    if "brightness" in a and a["brightness"] is not None:
+        extra.append(f"brightness {round(a['brightness'] * 100 / 255)}%")
+    for key in ("percentage", "temperature", "current_temperature", "volume_level", "media_title", "unit_of_measurement"):
+        if a.get(key) not in (None, ""):
+            value = a[key]
+            if key == "volume_level":
+                value = f"{round(value * 100)}%"
+            extra.append(f"{key} {value}")
+    area = f" [{areas[e['entity_id']]}]" if areas.get(e["entity_id"]) else ""
+    more = f" ({', '.join(extra)})" if extra else ""
+    name = (named or {}).get(e["entity_id"]) or name_of(e)
+    return f"{e['entity_id']} | {name} | {e.get('state')}{area}{more}"
+
+
+def named_list(named: dict[str, str]) -> str:
+    return "\n".join(f"{eid} | {name}" for eid, name in named.items())
+
+
+class HomeAssistant:
+    def __init__(self, url: str, token: str):
+        self.url = url.rstrip("/")
+        self.token = token
+        self._areas: dict[str, str] = {}
+        self._areas_at = 0.0
+
+    def _ask(self, method: str, path: str, body=None):
+        data = None if body is None else json.dumps(body).encode()
+        req = urllib.request.Request(f"{self.url}{path}", data=data, method=method)
+        req.add_header("Authorization", f"Bearer {self.token}")
+        req.add_header("Content-Type", "application/json")
+        with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:
+            raw = resp.read().decode("utf-8", errors="replace")
+        return json.loads(raw) if raw.strip().startswith(("{", "[")) else raw
+
+    def states(self) -> list[dict]:
+        return self._ask("GET", "/api/states")
+
+    def state(self, entity_id: str) -> dict:
+        return self._ask("GET", f"/api/states/{entity_id}")
+
+    def areas(self) -> dict[str, str]:
+        """entity_id -> area name, asked once in a while: areas seldom move."""
+        if time.monotonic() - self._areas_at > AREAS_FRESH:
+            template = "{% for s in states %}{% set a = area_name(s.entity_id) %}{% if a %}{{ s.entity_id }}={{ a }}\n{% endif %}{% endfor %}"
+            text = self._ask("POST", "/api/template", {"template": template})
+            self._areas = dict(l.split("=", 1) for l in str(text).splitlines() if "=" in l)
+            self._areas_at = time.monotonic()
+        return self._areas
+
+    def call(self, domain: str, service: str, data: dict) -> None:
+        self._ask("POST", f"/api/services/{domain}/{service}", data)
+
+
+def control_help(named: dict[str, str]) -> str:
+    """control's description: how to call it, and the named devices to call it on."""
+    help = (
+        "Change a device: Home Assistant's service on one entity, by its entity_id. "
+        "service is the entity's own domain's service (turn_on, turn_off, toggle; "
+        "set_percentage for a fan; volume_set, media_pause, media_play, media_next_track "
+        "for a speaker; open_cover, close_cover; turn_on for a scene or a script, which "
+        "is how the air conditioners are set; press for a button), or domain.service for "
+        "another domain's. data is the service's fields beyond the entity: "
+        '{"brightness_pct": 50}, {"percentage": 60}, {"volume_level": 0.3}.'
+    )
+    if not named:
+        return help + " Find the entity_id with find first."
+    return (help + " Use a named device's entity_id below at once, no find first; "
+            "find only for something not listed.\n\nThe household's devices "
+            "(entity_id | name (location)):\n" + named_list(named))
+
+
+def serve(ha: HomeAssistant, named: dict[str, str]) -> FastMCP:
+    mcp = FastMCP("ha")
+
+    @mcp.tool(annotations=READ_ONLY)
+    def find(query: str = "", domain: str = "") -> str:
+        """Find the household's devices and sensors (every Home Assistant
+        entity): lights, switches, plugs, fans, air conditioners, speakers,
+        TVs, scenes, scripts, sensors. query is what the person said, in
+        Vietnamese or English ("đèn bếp", "quạt phòng mẹ", "nhiệt độ"); domain
+        narrows to one kind (light, switch, fan, media_player, sensor, scene,
+        script...). Many lights are switches. The house names devices
+        <room>.<device>: liv = phòng khách, kit = bếp, bed = phòng ngủ,
+        bal = ban công, mom = phòng mẹ, ancestral = bàn thờ, toilet = nhà vệ
+        sinh. Each line: entity_id | name | state [area] (details)."""
+        try:
+            entities, areas = ha.states(), ha.areas()
+        except Exception as e:  # noqa: BLE001 - said to the model, not raised
+            return f"Home Assistant did not answer: {e}"
+        found = ranked(entities, areas, query, domain.strip().lower(), named)
+        if not found:
+            return "No entity matches. Try other words, English ones, or a domain."
+        shown = [line(e, areas, named) for e in found[:FOUND_AT_MOST]]
+        if len(found) > FOUND_AT_MOST:
+            shown.append(f"... and {len(found) - FOUND_AT_MOST} more: narrow the query or the domain.")
+        return "\n".join(shown)
+
+    @mcp.tool(annotations=READ_ONLY)
+    def state(entity_id: str) -> str:
+        """One entity's state and every attribute, by its entity_id: a named
+        device (listed under control) at once, or one from find."""
+        try:
+            e = ha.state(entity_id.strip())
+        except Exception as e:  # noqa: BLE001
+            return f"Home Assistant did not answer: {e}"
+        return json.dumps({"entity_id": e["entity_id"], "state": e.get("state"), "attributes": e.get("attributes", {})},
+                          ensure_ascii=False)[:3500]
+
+    @mcp.tool(annotations=CHANGES, description=control_help(named))
+    def control(entity_id: str, service: str, data: dict | None = None) -> str:
+        entity_id = entity_id.strip()
+        domain, _, name = service.strip().rpartition(".")
+        domain = domain or entity_id.split(".", 1)[0]
+        try:
+            ha.call(domain, name, {**(data or {}), "entity_id": entity_id})
+            time.sleep(0.7)
+            after = ha.state(entity_id)
+        except Exception as e:  # noqa: BLE001
+            return f"Home Assistant refused {domain}.{name} on {entity_id}: {e}"
+        return f"Done: {domain}.{name} on {entity_id}. It is now {after.get('state')}."
+
+    return mcp
+
+
+def main() -> None:
+    url, token_file = sys.argv[1], sys.argv[2]
+    with open(token_file, encoding="utf-8") as f:
+        token = f.read().strip()
+    named = load_named(sys.argv[3]) if len(sys.argv) > 3 else {}
+    serve(HomeAssistant(url, token), named).run()
+
+
+if __name__ == "__main__":
+    main()

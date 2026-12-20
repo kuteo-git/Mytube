@@ -147,6 +147,9 @@ message GetMissedResponse {
 message GetMostWatchedRequest {
   string user_id = 1;
   int32 limit = 2;
+  // Only watching between these, in Unix seconds; 0 leaves that side open.
+  int64 since = 3;
+  int64 until = 4;
 }
 
 message GetMostWatchedResponse {

@@ -36,7 +36,7 @@ func (s stubStore) ImpressionCoverage(context.Context) (map[string]int, error) {
 
 func (stubStore) AppendSignal(context.Context, domain.Signal) error         { return nil }
 func (stubStore) RecordImpressions(context.Context, string, []string) error { return nil }
-func (stubStore) MostWatched(context.Context, string, int32) ([]domain.RankedVideo, error) {
+func (stubStore) MostWatched(context.Context, string, int32, time.Time, time.Time) ([]domain.RankedVideo, error) {
 	return nil, nil
 }
 func (s stubStore) VideoRetention(context.Context) (map[string]float32, error) {

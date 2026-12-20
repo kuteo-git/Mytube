@@ -36,6 +36,15 @@ type ttsRequest struct {
 	SlotSeconds float64 `json:"slotSeconds,omitempty"`
 }
 
+// priority is who waits for the line: a line of a video is its narration, a
+// line of none is somebody waiting to hear it now (the agent's answer).
+func (r ttsRequest) priority() ttsPriority {
+	if r.VideoID == "" {
+		return ttsHeard
+	}
+	return ttsWatched
+}
+
 // headerSpeed reports the tempo a clip was actually stretched to, so the client
 // can keep its own timing honest without measuring the audio again.
 const headerSpeed = "X-TTS-Speed"
@@ -80,7 +89,7 @@ func (g *Gateway) handleTTS(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	synthBytes, err := g.synthesise(r.Context(), req.Text, req.Voice, true)
+	synthBytes, err := g.synthesise(r.Context(), req.Text, req.Voice, req.priority())
 	if err != nil {
 		g.replySynthError(w, req.Text, err)
 		return
@@ -138,10 +147,10 @@ var errNotConfigured = errors.New("tts not configured")
 // on. With pre-generation walking a whole video that matters far more than it
 // did when clips were made a few seconds ahead of the playhead.
 //
-// urgent is whether somebody is waiting for this line now; work for a video
-// nobody is watching waits behind it (tts_gate.go).
-func (g *Gateway) synthesise(ctx context.Context, text, voice string, urgent bool) ([]byte, error) {
-	release, err := g.tts.acquire(ctx, urgent)
+// priority is who waits for this line (tts_gate.go): somebody hearing it now,
+// a watched video, or a video nobody is watching.
+func (g *Gateway) synthesise(ctx context.Context, text, voice string, priority ttsPriority) ([]byte, error) {
+	release, err := g.tts.acquire(ctx, priority)
 	if err != nil {
 		return nil, err
 	}
@@ -246,7 +255,7 @@ func (g *Gateway) serveFitted(w http.ResponseWriter, r *http.Request, req ttsReq
 	natural, cached := readTTSCache(g.mediaRoot, req.VideoID, req.Text, naturalSpeed, req.Voice)
 	if !cached {
 		var err error
-		natural, err = g.synthesise(r.Context(), req.Text, req.Voice, true)
+		natural, err = g.synthesise(r.Context(), req.Text, req.Voice, req.priority())
 		if err != nil {
 			g.replySynthError(w, req.Text, err)
 			return

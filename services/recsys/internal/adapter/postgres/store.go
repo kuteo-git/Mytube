@@ -303,7 +303,7 @@ const recentWatchWindow = 3 * time.Hour
 // open, so the count is proportional to time spent. A video watched twice all
 // the way through therefore outranks one opened ten times and abandoned, which
 // is what "played the most" should mean.
-func (s *Store) MostWatched(ctx context.Context, userID string, limit int32) ([]domain.RankedVideo, error) {
+func (s *Store) MostWatched(ctx context.Context, userID string, limit int32, since, until time.Time) ([]domain.RankedVideo, error) {
 	if limit <= 0 || limit > 200 {
 		limit = 50
 	}
@@ -312,9 +312,11 @@ func (s *Store) MostWatched(ctx context.Context, userID string, limit int32) ([]
 		SELECT video_id, count(*)::float8 AS weight
 		FROM signals
 		WHERE user_id = $1 AND type = 'WATCH' AND video_id <> ''
+		  AND ($3::timestamptz IS NULL OR occurred_at >= $3)
+		  AND ($4::timestamptz IS NULL OR occurred_at < $4)
 		GROUP BY video_id
 		ORDER BY weight DESC, video_id
-		LIMIT $2`, userID, limit)
+		LIMIT $2`, userID, limit, timeOrNil(since), timeOrNil(until))
 	if err != nil {
 		return nil, err
 	}
@@ -417,4 +419,12 @@ func (s *Store) DeleteUserData(
 		return 0, 0, err
 	}
 	return signals, impressions, nil
+}
+
+// timeOrNil is NULL for the zero time: an open side of a range.
+func timeOrNil(t time.Time) any {
+	if t.IsZero() {
+		return nil
+	}
+	return t
 }

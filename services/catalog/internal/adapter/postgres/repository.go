@@ -213,9 +213,9 @@ func (r *Repository) SearchVideos(ctx context.Context, query, userID string, pag
 	// websearch_to_tsquery tolerates whatever a user types, unlike to_tsquery.
 	// Both sides are folded so "tinh tế" finds "Tinh te" and the reverse.
 	return r.queryVideos(ctx, videoSelect+`
-		WHERE v.search_tsv @@ websearch_to_tsquery('simple', catalog.immutable_unaccent($2))
-		  AND v.kind = 'youtube'
-		   OR catalog.immutable_unaccent(lower(c.name)) LIKE catalog.immutable_unaccent(lower($5))
+		WHERE v.kind = 'youtube'
+		  AND (v.search_tsv @@ websearch_to_tsquery('simple', catalog.immutable_unaccent($2))
+		       OR catalog.immutable_unaccent(lower(c.name)) LIKE catalog.immutable_unaccent(lower($5)))
 		ORDER BY
 			ts_rank(v.search_tsv, websearch_to_tsquery('simple', catalog.immutable_unaccent($2))) DESC,
 			(v.media_state = 'READY') DESC,

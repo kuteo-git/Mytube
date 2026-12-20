@@ -846,14 +846,18 @@ func (g *Gateway) spokenClip(
 	videoID, line string,
 	slot float64,
 	voice string,
-	urgent bool,
+	watched bool,
 ) (string, bool) {
 	speed := naturalSpeed
 
 	natural, cached := readTTSCache(g.mediaRoot, videoID, line, naturalSpeed, voice)
 	if !cached {
 		var err error
-		natural, err = g.synthesise(ctx, line, voice, urgent)
+		priority := ttsBackground
+		if watched {
+			priority = ttsWatched
+		}
+		natural, err = g.synthesise(ctx, line, voice, priority)
 		if err != nil {
 			g.logger.Warn("narration synthesise", "video", videoID, "error", err)
 			return "", false

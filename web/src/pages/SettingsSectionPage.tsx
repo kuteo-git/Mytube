@@ -8,6 +8,7 @@ import { ColdTranslateSettings, NarrationSettings, TranslationSettings } from '.
 import { ProxySettings } from '@/features/settings/ui/ProxySettings'
 import { SettingsBackButton } from '@/features/settings/ui/SettingsBackButton'
 import { PlexSettings } from '@/features/films/ui/PlexSettings'
+import { AgentSettings } from '@/features/settings/ui/AgentSettings'
 
 /**
  * One screen of Settings, opened from its menu.
@@ -110,5 +111,14 @@ export function YouTubeAccountPage() {
     <div className="mx-auto max-w-3xl px-4 pb-16">
       <YouTubeAccountSettings headless={isMobile} />
     </div>
+  )
+}
+
+export function SearchSettingsPage() {
+  const { isMobile } = usePlayer()
+  return (
+    <SettingsScreen>
+      <AgentSettings headless={isMobile} />
+    </SettingsScreen>
   )
 }

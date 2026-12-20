@@ -41,6 +41,12 @@ const (
 	// CatalogServiceSearchVideosProcedure is the fully-qualified name of the CatalogService's
 	// SearchVideos RPC.
 	CatalogServiceSearchVideosProcedure = "/catalog.v1.CatalogService/SearchVideos"
+	// CatalogServiceHybridSearchVideosProcedure is the fully-qualified name of the CatalogService's
+	// HybridSearchVideos RPC.
+	CatalogServiceHybridSearchVideosProcedure = "/catalog.v1.CatalogService/HybridSearchVideos"
+	// CatalogServiceSearchTranscriptsProcedure is the fully-qualified name of the CatalogService's
+	// SearchTranscripts RPC.
+	CatalogServiceSearchTranscriptsProcedure = "/catalog.v1.CatalogService/SearchTranscripts"
 	// CatalogServiceSuggestProcedure is the fully-qualified name of the CatalogService's Suggest RPC.
 	CatalogServiceSuggestProcedure = "/catalog.v1.CatalogService/Suggest"
 	// CatalogServiceListChannelVideosProcedure is the fully-qualified name of the CatalogService's
@@ -174,6 +180,12 @@ type CatalogServiceClient interface {
 	// is preserved in the response so ranking survives the round trip.
 	BatchGetVideos(context.Context, *connect.Request[v1.BatchGetVideosRequest]) (*connect.Response[v1.BatchGetVideosResponse], error)
 	SearchVideos(context.Context, *connect.Request[v1.SearchVideosRequest]) (*connect.Response[v1.SearchVideosResponse], error)
+	// The agent's library search: words and meaning together (reciprocal rank
+	// fusion of the full-text match and the nearest title vectors).
+	HybridSearchVideos(context.Context, *connect.Request[v1.HybridSearchVideosRequest]) (*connect.Response[v1.HybridSearchVideosResponse], error)
+	// Passages of the downloaded captions nearest a question, each with the
+	// second it is said at.
+	SearchTranscripts(context.Context, *connect.Request[v1.SearchTranscriptsRequest]) (*connect.Response[v1.SearchTranscriptsResponse], error)
 	// Type-ahead over the local library only. Suggesting terms the library
 	// cannot answer would lead every one of them to an empty result page.
 	Suggest(context.Context, *connect.Request[v1.SuggestRequest]) (*connect.Response[v1.SuggestResponse], error)
@@ -334,6 +346,18 @@ func NewCatalogServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			httpClient,
 			baseURL+CatalogServiceSearchVideosProcedure,
 			connect.WithSchema(catalogServiceMethods.ByName("SearchVideos")),
+			connect.WithClientOptions(opts...),
+		),
+		hybridSearchVideos: connect.NewClient[v1.HybridSearchVideosRequest, v1.HybridSearchVideosResponse](
+			httpClient,
+			baseURL+CatalogServiceHybridSearchVideosProcedure,
+			connect.WithSchema(catalogServiceMethods.ByName("HybridSearchVideos")),
+			connect.WithClientOptions(opts...),
+		),
+		searchTranscripts: connect.NewClient[v1.SearchTranscriptsRequest, v1.SearchTranscriptsResponse](
+			httpClient,
+			baseURL+CatalogServiceSearchTranscriptsProcedure,
+			connect.WithSchema(catalogServiceMethods.ByName("SearchTranscripts")),
 			connect.WithClientOptions(opts...),
 		),
 		suggest: connect.NewClient[v1.SuggestRequest, v1.SuggestResponse](
@@ -596,6 +620,8 @@ type catalogServiceClient struct {
 	getVideo                   *connect.Client[v1.GetVideoRequest, v1.GetVideoResponse]
 	batchGetVideos             *connect.Client[v1.BatchGetVideosRequest, v1.BatchGetVideosResponse]
 	searchVideos               *connect.Client[v1.SearchVideosRequest, v1.SearchVideosResponse]
+	hybridSearchVideos         *connect.Client[v1.HybridSearchVideosRequest, v1.HybridSearchVideosResponse]
+	searchTranscripts          *connect.Client[v1.SearchTranscriptsRequest, v1.SearchTranscriptsResponse]
 	suggest                    *connect.Client[v1.SuggestRequest, v1.SuggestResponse]
 	listChannelVideos          *connect.Client[v1.ListChannelVideosRequest, v1.ListChannelVideosResponse]
 	getChannel                 *connect.Client[v1.GetChannelRequest, v1.GetChannelResponse]
@@ -653,6 +679,16 @@ func (c *catalogServiceClient) BatchGetVideos(ctx context.Context, req *connect.
 // SearchVideos calls catalog.v1.CatalogService.SearchVideos.
 func (c *catalogServiceClient) SearchVideos(ctx context.Context, req *connect.Request[v1.SearchVideosRequest]) (*connect.Response[v1.SearchVideosResponse], error) {
 	return c.searchVideos.CallUnary(ctx, req)
+}
+
+// HybridSearchVideos calls catalog.v1.CatalogService.HybridSearchVideos.
+func (c *catalogServiceClient) HybridSearchVideos(ctx context.Context, req *connect.Request[v1.HybridSearchVideosRequest]) (*connect.Response[v1.HybridSearchVideosResponse], error) {
+	return c.hybridSearchVideos.CallUnary(ctx, req)
+}
+
+// SearchTranscripts calls catalog.v1.CatalogService.SearchTranscripts.
+func (c *catalogServiceClient) SearchTranscripts(ctx context.Context, req *connect.Request[v1.SearchTranscriptsRequest]) (*connect.Response[v1.SearchTranscriptsResponse], error) {
+	return c.searchTranscripts.CallUnary(ctx, req)
 }
 
 // Suggest calls catalog.v1.CatalogService.Suggest.
@@ -873,6 +909,12 @@ type CatalogServiceHandler interface {
 	// is preserved in the response so ranking survives the round trip.
 	BatchGetVideos(context.Context, *connect.Request[v1.BatchGetVideosRequest]) (*connect.Response[v1.BatchGetVideosResponse], error)
 	SearchVideos(context.Context, *connect.Request[v1.SearchVideosRequest]) (*connect.Response[v1.SearchVideosResponse], error)
+	// The agent's library search: words and meaning together (reciprocal rank
+	// fusion of the full-text match and the nearest title vectors).
+	HybridSearchVideos(context.Context, *connect.Request[v1.HybridSearchVideosRequest]) (*connect.Response[v1.HybridSearchVideosResponse], error)
+	// Passages of the downloaded captions nearest a question, each with the
+	// second it is said at.
+	SearchTranscripts(context.Context, *connect.Request[v1.SearchTranscriptsRequest]) (*connect.Response[v1.SearchTranscriptsResponse], error)
 	// Type-ahead over the local library only. Suggesting terms the library
 	// cannot answer would lead every one of them to an empty result page.
 	Suggest(context.Context, *connect.Request[v1.SuggestRequest]) (*connect.Response[v1.SuggestResponse], error)
@@ -1029,6 +1071,18 @@ func NewCatalogServiceHandler(svc CatalogServiceHandler, opts ...connect.Handler
 		CatalogServiceSearchVideosProcedure,
 		svc.SearchVideos,
 		connect.WithSchema(catalogServiceMethods.ByName("SearchVideos")),
+		connect.WithHandlerOptions(opts...),
+	)
+	catalogServiceHybridSearchVideosHandler := connect.NewUnaryHandler(
+		CatalogServiceHybridSearchVideosProcedure,
+		svc.HybridSearchVideos,
+		connect.WithSchema(catalogServiceMethods.ByName("HybridSearchVideos")),
+		connect.WithHandlerOptions(opts...),
+	)
+	catalogServiceSearchTranscriptsHandler := connect.NewUnaryHandler(
+		CatalogServiceSearchTranscriptsProcedure,
+		svc.SearchTranscripts,
+		connect.WithSchema(catalogServiceMethods.ByName("SearchTranscripts")),
 		connect.WithHandlerOptions(opts...),
 	)
 	catalogServiceSuggestHandler := connect.NewUnaryHandler(
@@ -1291,6 +1345,10 @@ func NewCatalogServiceHandler(svc CatalogServiceHandler, opts ...connect.Handler
 			catalogServiceBatchGetVideosHandler.ServeHTTP(w, r)
 		case CatalogServiceSearchVideosProcedure:
 			catalogServiceSearchVideosHandler.ServeHTTP(w, r)
+		case CatalogServiceHybridSearchVideosProcedure:
+			catalogServiceHybridSearchVideosHandler.ServeHTTP(w, r)
+		case CatalogServiceSearchTranscriptsProcedure:
+			catalogServiceSearchTranscriptsHandler.ServeHTTP(w, r)
 		case CatalogServiceSuggestProcedure:
 			catalogServiceSuggestHandler.ServeHTTP(w, r)
 		case CatalogServiceListChannelVideosProcedure:
@@ -1394,6 +1452,14 @@ func (UnimplementedCatalogServiceHandler) BatchGetVideos(context.Context, *conne
 
 func (UnimplementedCatalogServiceHandler) SearchVideos(context.Context, *connect.Request[v1.SearchVideosRequest]) (*connect.Response[v1.SearchVideosResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("catalog.v1.CatalogService.SearchVideos is not implemented"))
+}
+
+func (UnimplementedCatalogServiceHandler) HybridSearchVideos(context.Context, *connect.Request[v1.HybridSearchVideosRequest]) (*connect.Response[v1.HybridSearchVideosResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("catalog.v1.CatalogService.HybridSearchVideos is not implemented"))
+}
+
+func (UnimplementedCatalogServiceHandler) SearchTranscripts(context.Context, *connect.Request[v1.SearchTranscriptsRequest]) (*connect.Response[v1.SearchTranscriptsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("catalog.v1.CatalogService.SearchTranscripts is not implemented"))
 }
 
 func (UnimplementedCatalogServiceHandler) Suggest(context.Context, *connect.Request[v1.SuggestRequest]) (*connect.Response[v1.SuggestResponse], error) {

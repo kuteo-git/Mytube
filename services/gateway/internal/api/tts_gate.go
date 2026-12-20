@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"slices"
 	"sync"
 	"time"
 )
@@ -29,18 +30,38 @@ const ttsBackgroundPoll = 250 * time.Millisecond
 //
 // The zero value is ready to use.
 type ttsGate struct {
-	mu          sync.Mutex
-	busy        bool
-	waiting     []chan struct{}
+	mu   sync.Mutex
+	busy bool
+	// waiting is the urgent queue: heard lines first, each kind in arrival order.
+	waiting     []ttsWaiter
 	urgentUntil time.Time
 }
 
+type ttsWaiter struct {
+	turn  chan struct{}
+	heard bool
+}
+
+// ttsPriority is who is waiting for a synthesis.
+type ttsPriority int
+
+const (
+	// ttsBackground is a line of a video nobody is watching.
+	ttsBackground ttsPriority = iota
+	// ttsWatched is a line of a video somebody is watching.
+	ttsWatched
+	// ttsHeard is a line somebody is waiting to hear now, tied to no video:
+	// the agent's answer, a voice's sample.
+	ttsHeard
+)
+
 // acquire waits for the engine and answers the function that hands it back.
-// Urgent work queues in arrival order; background work waits until no urgent
-// work is waiting or has run within [ttsQuiet].
-func (q *ttsGate) acquire(ctx context.Context, urgent bool) (func(), error) {
-	if urgent {
-		return q.acquireUrgent(ctx)
+// A heard line queues before every watched one, each in arrival order;
+// background work waits until no urgent work is waiting or has run within
+// [ttsQuiet].
+func (q *ttsGate) acquire(ctx context.Context, priority ttsPriority) (func(), error) {
+	if priority != ttsBackground {
+		return q.acquireUrgent(ctx, priority == ttsHeard)
 	}
 	for {
 		q.mu.Lock()
@@ -56,7 +77,7 @@ func (q *ttsGate) acquire(ctx context.Context, urgent bool) (func(), error) {
 	}
 }
 
-func (q *ttsGate) acquireUrgent(ctx context.Context) (func(), error) {
+func (q *ttsGate) acquireUrgent(ctx context.Context, heard bool) (func(), error) {
 	q.mu.Lock()
 	q.urgentUntil = time.Now().Add(ttsQuiet)
 	if !q.busy {
@@ -65,7 +86,14 @@ func (q *ttsGate) acquireUrgent(ctx context.Context) (func(), error) {
 		return q.release, nil
 	}
 	turn := make(chan struct{})
-	q.waiting = append(q.waiting, turn)
+	at := len(q.waiting)
+	if heard {
+		at = 0
+		for at < len(q.waiting) && q.waiting[at].heard {
+			at++
+		}
+	}
+	q.waiting = slices.Insert(q.waiting, at, ttsWaiter{turn, heard})
 	q.mu.Unlock()
 
 	select {
@@ -74,7 +102,7 @@ func (q *ttsGate) acquireUrgent(ctx context.Context) (func(), error) {
 	case <-ctx.Done():
 		q.mu.Lock()
 		for i, w := range q.waiting {
-			if w == turn {
+			if w.turn == turn {
 				q.waiting = append(q.waiting[:i], q.waiting[i+1:]...)
 				q.mu.Unlock()
 				return nil, ctx.Err()
@@ -97,7 +125,7 @@ func (q *ttsGate) release() {
 		// The engine passes straight to it, never free in between, so
 		// background work polling cannot take it first.
 		q.urgentUntil = time.Now().Add(ttsQuiet)
-		close(next)
+		close(next.turn)
 		return
 	}
 	q.busy = false

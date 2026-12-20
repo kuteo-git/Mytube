@@ -582,8 +582,8 @@ func (r *Ranker) rankAll(
 }
 
 // MostWatched is the "played the most" collection, ordered by time spent.
-func (r *Ranker) MostWatched(ctx context.Context, userID string, limit int32) ([]domain.RankedVideo, error) {
-	return r.store.MostWatched(ctx, userID, limit)
+func (r *Ranker) MostWatched(ctx context.Context, userID string, limit int32, since, until time.Time) ([]domain.RankedVideo, error) {
+	return r.store.MostWatched(ctx, userID, limit, since, until)
 }
 
 func (r *Ranker) GetUpNext(ctx context.Context, userID, currentVideoID, channelFilter string, pageSize, pageToken int32) ([]domain.RankedVideo, int32, error) {

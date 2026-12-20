@@ -17,11 +17,12 @@ import (
 )
 
 type Server struct {
-	catalog *usecase.Catalog
+	catalog  *usecase.Catalog
+	semantic *usecase.Semantic
 }
 
-func NewServer(catalog *usecase.Catalog) *Server {
-	return &Server{catalog: catalog}
+func NewServer(catalog *usecase.Catalog, semantic *usecase.Semantic) *Server {
+	return &Server{catalog: catalog, semantic: semantic}
 }
 
 // toConnectErr maps domain errors onto Connect codes so HTTP status codes are
@@ -34,6 +35,8 @@ func toConnectErr(err error) error {
 		return connect.NewError(connect.CodeNotFound, err)
 	case errors.Is(err, domain.ErrInvalid):
 		return connect.NewError(connect.CodeInvalidArgument, err)
+	case errors.Is(err, domain.ErrUnavailable):
+		return connect.NewError(connect.CodeUnavailable, err)
 	default:
 		return connect.NewError(connect.CodeInternal, err)
 	}
@@ -219,6 +222,32 @@ func (s *Server) SearchVideos(ctx context.Context, req *connect.Request[catalogv
 		Videos:        videosToProto(vs),
 		NextPageToken: nextPageToken(offset, req.Msg.GetPageSize(), len(vs)),
 	}), nil
+}
+
+func (s *Server) HybridSearchVideos(ctx context.Context, req *connect.Request[catalogv1.HybridSearchVideosRequest]) (*connect.Response[catalogv1.HybridSearchVideosResponse], error) {
+	vs, semantic, err := s.semantic.HybridSearchVideos(ctx, req.Msg.GetQuery(), req.Msg.GetUserId(), req.Msg.GetLimit())
+	if err != nil {
+		return nil, toConnectErr(err)
+	}
+	return connect.NewResponse(&catalogv1.HybridSearchVideosResponse{Videos: videosToProto(vs), Semantic: semantic}), nil
+}
+
+func (s *Server) SearchTranscripts(ctx context.Context, req *connect.Request[catalogv1.SearchTranscriptsRequest]) (*connect.Response[catalogv1.SearchTranscriptsResponse], error) {
+	hits, err := s.semantic.SearchTranscripts(ctx, req.Msg.GetQuery(), req.Msg.GetUserId(), req.Msg.GetLimit())
+	if err != nil {
+		return nil, toConnectErr(err)
+	}
+	out := make([]*catalogv1.TranscriptMatch, 0, len(hits))
+	for _, h := range hits {
+		out = append(out, &catalogv1.TranscriptMatch{
+			Video:        videoToProto(h.Video),
+			StartSeconds: int32(h.StartSeconds),
+			Text:         h.Text,
+			Language:     h.Language,
+			Score:        h.Score,
+		})
+	}
+	return connect.NewResponse(&catalogv1.SearchTranscriptsResponse{Matches: out}), nil
 }
 
 var suggestionKinds = map[domain.SuggestionKind]catalogv1.SuggestionKind{

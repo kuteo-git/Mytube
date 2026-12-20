@@ -198,7 +198,7 @@ func videoFromProto(v *ingestv1.ExternalVideo) domain.ExternalVideo {
 }
 
 func (s *Server) Search(ctx context.Context, req *connect.Request[ingestv1.SearchRequest]) (*connect.Response[ingestv1.SearchResponse], error) {
-	videos, err := s.ingest.Search(ctx, req.Msg.GetQuery(), req.Msg.GetLimit())
+	videos, err := s.ingest.Search(ctx, req.Msg.GetQuery(), req.Msg.GetLimit(), uploadWindow(req.Msg.GetUploadedWithin()))
 	if err != nil {
 		return nil, toConnectErr(err)
 	}
@@ -208,6 +208,20 @@ func (s *Server) Search(ctx context.Context, req *connect.Request[ingestv1.Searc
 		out = append(out, videoToProto(v))
 	}
 	return connect.NewResponse(&ingestv1.SearchResponse{Videos: out}), nil
+}
+
+func uploadWindow(w ingestv1.UploadedWithin) domain.UploadWindow {
+	switch w {
+	case ingestv1.UploadedWithin_UPLOADED_WITHIN_TODAY:
+		return domain.UploadedToday
+	case ingestv1.UploadedWithin_UPLOADED_WITHIN_WEEK:
+		return domain.UploadedThisWeek
+	case ingestv1.UploadedWithin_UPLOADED_WITHIN_MONTH:
+		return domain.UploadedThisMonth
+	case ingestv1.UploadedWithin_UPLOADED_WITHIN_YEAR:
+		return domain.UploadedThisYear
+	}
+	return domain.AnyTime
 }
 
 // PreviewVideo reads one video upstream and writes nothing. See the proto for

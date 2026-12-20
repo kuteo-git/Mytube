@@ -490,6 +490,18 @@ message ExternalVideo {
 message SearchRequest {
   string query = 1;
   int32 limit = 2;
+  // Only videos uploaded this recently, by YouTube's own filter. Unspecified
+  // is any time: sorting a relevance search by date cannot find today's
+  // videos, since a relevance search rarely holds any.
+  UploadedWithin uploaded_within = 3;
+}
+
+enum UploadedWithin {
+  UPLOADED_WITHIN_UNSPECIFIED = 0;
+  UPLOADED_WITHIN_TODAY = 1;
+  UPLOADED_WITHIN_WEEK = 2;
+  UPLOADED_WITHIN_MONTH = 3;
+  UPLOADED_WITHIN_YEAR = 4;
 }
 
 message SearchResponse {

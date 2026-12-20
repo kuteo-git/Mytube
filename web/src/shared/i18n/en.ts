@@ -55,6 +55,14 @@ export const en = {
     films: 'Films',
   },
 
+  agentSettings: {
+    title: 'Search agent',
+    description:
+      "The model the phone and TV apps ask when somebody searches in their own words: it plans the search and answers in a line or two. Plain search on the phone needs none of this.",
+    searched: 'Searched: {{query}}',
+    savedNextQuestion: 'Saved. The next question uses it.',
+  },
+
   plexSettings: {
     title: 'Plex',
     description: "The household's films come from Plex. Films appears in the menu once Plex answers.",
@@ -578,6 +586,7 @@ export const en = {
     feed: 'Where the videos on Home come from',
     narration: 'The voice that reads subtitles aloud',
     translation: 'Subtitles in Vietnamese, on opening and ahead of time',
+    search: 'The model behind the apps\' search agent',
     storage: 'Where videos are kept and how much disk they may use',
     proxy: 'Another address for when YouTube refuses this house',
     activity: 'Library scans: what came in, and when',

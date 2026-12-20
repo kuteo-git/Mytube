@@ -204,10 +204,21 @@ type Storyboard struct {
 	Sprites []string
 }
 
+// UploadWindow is how recently a searched video must have been uploaded.
+type UploadWindow int
+
+const (
+	AnyTime UploadWindow = iota
+	UploadedToday
+	UploadedThisWeek
+	UploadedThisMonth
+	UploadedThisYear
+)
+
 // Downloader is the port over the external tool. Keeping it an interface is
 // what lets the use cases be exercised without touching the network.
 type Downloader interface {
-	Search(ctx context.Context, query string, limit int32) ([]ExternalVideo, error)
+	Search(ctx context.Context, query string, limit int32, within UploadWindow) ([]ExternalVideo, error)
 	Preview(ctx context.Context, url string) (ExternalVideo, error)
 	// Storyboard copies a video's scrub-preview sheets into the media root, or
 	// answers with the ones already copied.

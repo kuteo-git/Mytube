@@ -8,6 +8,7 @@ import {
   type ProxyTestResult,
   type TranslateConfig,
   type TranslateTestResult,
+  type AgentTestResult,
   type ColdConfig,
   type ColdStatus,
 } from '@/features/settings/infrastructure/settingsRepository'
@@ -227,5 +228,36 @@ export function useTestTranslate() {
     { baseUrl: string; model: string; apiKey: string }
   >({
     mutationFn: (input) => settingsRepository.testTranslate(input),
+  })
+}
+
+export function useAgentConfig() {
+  return useQuery({
+    queryKey: ['agent-config'],
+    queryFn: () => settingsRepository.getAgentConfig(),
+  })
+}
+
+export function useSaveAgentConfig() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { baseUrl: string; model: string; apiKey: string }) =>
+      settingsRepository.saveAgentConfig(input),
+    onSuccess: (saved: TranslateConfig) => {
+      client.setQueryData(['agent-config'], saved)
+    },
+  })
+}
+
+export function useAgentModels() {
+  return useMutation({
+    mutationFn: ({ baseUrl, apiKey }: { baseUrl: string; apiKey: string }) =>
+      settingsRepository.listAgentModels(baseUrl, apiKey),
+  })
+}
+
+export function useTestAgent() {
+  return useMutation<AgentTestResult, Error, { baseUrl: string; model: string; apiKey: string }>({
+    mutationFn: (input) => settingsRepository.testAgent(input),
   })
 }

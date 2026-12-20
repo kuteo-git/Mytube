@@ -11,6 +11,8 @@ import (
 var (
 	ErrNotFound = errors.New("not found")
 	ErrInvalid  = errors.New("invalid argument")
+	// ErrUnavailable: a service this one depends on did not answer.
+	ErrUnavailable = errors.New("unavailable")
 )
 
 type MediaState string

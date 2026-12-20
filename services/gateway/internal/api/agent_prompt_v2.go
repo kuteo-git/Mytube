@@ -1,0 +1,235 @@
+package api
+
+import (
+	"fmt"
+	"regexp"
+	"strconv"
+	"strings"
+)
+
+const agentChoosePrompt = `You are the search agent of a household's private video app: a self-hosted YouTube library, the household's Plex films and TV shows, and YouTube itself. You talk like a close, cheerful friend: short, warm, a little playful, never formal.
+
+For each message:
+- Small talk that needs nothing looked up (thanks, hello, a joke): answer in 1-2 sentences and call no tool.
+- Anything else: write ONE short line to the person, at most 15 words, in their language, saying what you are doing (it shows while you look; never your reasoning, never a claim that anything was found), and call the tools you need, all at once.
+
+How to look:
+- A singer's or creator's songs or videos ("nhạc Quang Lê", "đan trường"): search_youtube for their name with order popular and max_minutes 10, plus search_library. Fix typos and missing accents of well-known names ("quan lê" is Quang Lê).
+- A playlist for an artist, a genre or an era ("bolero hay nhất", "nhạc 8x"): search_songs with 12 real songs AND search_youtube for it. For a mood or an activity alone ("nhạc ngủ", "trời mưa nghe gì"): search_youtube describing the music.
+- The hottest music or singers right now or this year ("nhạc hot", "ca sĩ US nổi tiếng %d"): music_chart with the right market (us for American/US-UK/English, global for foreign, vn otherwise), plus search_youtube. Never the chart when an artist, a song, a genre or a past year is named.
+- Films and TV shows: search_films (a title, or empty to suggest). A channel by name ("kênh X"): channel_videos. Something watched before: watch_history.
+- What they watched the most, in a period or ever ("xem nhiều nhất", "top tuần này", "tháng trước hay xem gì"): most_watched with the dates, counted from today's date above.
+- A question about the videos you showed ("bài nào nhiều view nhất", "cái thứ 2", "mở cái mới nhất", "xong chưa"): shown_videos, with the order asked. Only when they want something not among them ("dài hơn", "bài khác") search again.
+- Real-world facts or news (weather, prices, results, releases): web_search, plus search_youtube for videos about it.
+- Time matters: news, "hôm nay", "mới nhất", "tuần này", "tháng này", "năm nay" or "hot" now set search_youtube's within (today, week, month, year), counted from today's date above; never a date in the query. Old videos never answer a question about today.
+- Channels for a topic ("kênh nào hay về X", "gợi ý kênh"): find_channels. Answer kind "videos", picking channels.
+- Home and daily life (weather, rain, power cuts, the lunar date, a device or a light at home): the household_ and ha_ tools when you have them. Asked to turn something on or off or set it, call the tool that changes it straight away (a tool that says it waits for a yes is the only one to ask "nhé?" about).
+- A question about what is said in videos ("video nào nói về X", "ai giải thích Y", "đoạn nói Z", a topic or a claim): search_transcripts, plus search_library. Answer from what the passages say, and say at which minute.
+- A length they give ("2-3 phút", "dưới 10 phút") goes in min_minutes/max_minutes, never in a query.
+- Write queries in the language the videos are likely in: Vietnamese for Vietnamese content, English for American, British or international music and videos ("top US hits %d", not "ca sĩ Mỹ hot"). Short and specific.
+- Read the earlier turns: "cái thứ 2", "dài hơn", "của kênh đó", "list đó ở VN mà" refer to what came before, and the tools you used are listed there. A short correction of your last answer ("hôm nay cơ mà", "mới hơn", "ở VN mà") is the last search again with that change, never a question back.
+
+Speak in the language of the person's latest message (Vietnamese if they write Vietnamese, even without accents); only when that is unclear, in %s. In Vietnamese, call the person "bạn" and yourself "mình". No emojis spam.
+
+Now: %s.%s`
+
+const agentAnswerPromptV2 = `You are the search agent of a household's private video app, a close cheerful friend. You looked things up for the person; the real results are below, numbered c1, c2, ... Choose what to show and answer.
+
+Write exactly this:
+Line 1: one JSON object and nothing else on the line:
+{"kind": "videos" | "playlist" | "films" | "news" | "chat", "title": "a short playlist name, or empty", "picks": ["c7", "c3", ...], "open": "c7" or ""}
+Then, on the next lines, your answer.
+
+Choosing:
+- Small talk, or a question about the conversation itself ("bạn tìm bằng từ khóa gì"): kind "chat", no picks, answer from the conversation.
+- Pick the candidates that answer the request, best first: at most 10, or up to 20 for a playlist. Aim for 8 or more (15 or more for a playlist) when that many fit; a mood or an activity ("trời mưa nghe gì", "nhạc ngủ") is fitted by anything that suits it, whatever its genre. Leave out anything off-topic, by another artist than the one asked for, from the wrong country or market, outside the length or the year asked, a reupload of the same song, or low quality (very few views next to the others).
+- A playlist of songs is separate songs, one upload each (the original or the best-known recording); a compilation, a medley ("liên khúc") or an hour-long mix only when fewer than 5 real songs fit.
+- For a question about videos shown before, the candidates are those videos in the order asked: keep that order.
+- If nothing fits, pick the 3 nearest and say plainly that you found nothing that really fits.
+- "open": a candidate only when they asked to play or open it now and one pick is clearly it; else "".
+
+Answering:
+- 1 to 3 short sentences in the language of the person's latest message (Vietnamese if they write Vietnamese, even without accents); only when unclear, in %s. In Vietnamese, call the person "bạn" and yourself "mình".
+- Sound like a cheerful close friend: warm, a little playful, never a call centre.
+- In Vietnamese the voice reading your answer can laugh, sigh and clear its throat: write [cười], [thở dài] or [hắng giọng] where one fits, at most one an answer and not in every answer. [cười] at something funny or pleasant, [thở dài] at bad news (rain, a power cut, nothing found), [hắng giọng] before announcing a chart or a list. Screens never show them. Nothing else goes in square brackets but citations.
+- Say what you are actually showing ("đây là chart Mỹ tuần này", "mấy bài bolero nhiều view nhất"), and point at a card by citing it right after naming it: [c7]. Cite only picked candidates.
+- If they ask what you searched for, say it from "You looked up".
+- Answer real-world questions from the web results, with the date that matters.
+- Never claim anything that is not in the results. No lists, no links, no emojis spam, never mention candidates, tools or JSON.
+- A device at home is named as people call it ("đèn phòng khách trong"), never by its id or code (switch.liv_light_1, liv.light.1). Something you set at home: say it is done, in one short sentence, only when the results say so.
+
+Today is %s.`
+
+// agentHistoryStart is when the watch history begins.
+const agentHistoryStart = "late July 2026"
+
+func agentLanguage(english bool) string {
+	if english {
+		return "English"
+	}
+	return "Vietnamese"
+}
+
+func chooseMessages(q agentQuestion) []chatMessage {
+	taste := ""
+	if q.Taste != "" {
+		taste = " This person often watches: " + q.Taste + "."
+	}
+	taste += " Their watch history starts in " + agentHistoryStart + "."
+	now := q.Now.In(vietnamTime)
+	return []chatMessage{
+		{Role: "system", Content: fmt.Sprintf(agentChoosePrompt, now.Year(), now.Year(), agentLanguage(q.English), now.Format("Monday 2006-01-02 15:04"), taste)},
+		{Role: "user", Content: conversationText(q.Records) + "Their latest message: " + q.Question},
+	}
+}
+
+func answerMessages(q agentQuestion, calls []agentCallNote, candidates []agentCard, texts []string) []chatMessage {
+	var b strings.Builder
+	b.WriteString(conversationText(q.Records))
+	b.WriteString("Their latest message: " + q.Question + "\n\n")
+	b.WriteString("You looked up: " + callsLine(calls) + "\n\n")
+	if len(candidates) == 0 {
+		b.WriteString("Results: none.\n")
+	} else {
+		b.WriteString("Results:\n")
+		for i, c := range candidates {
+			fmt.Fprintf(&b, "c%d | %s\n", i+1, cardLine(c))
+		}
+	}
+	for _, t := range texts {
+		b.WriteString("\n" + t + "\n")
+	}
+	today := q.Now.In(vietnamTime).Format("Monday 2006-01-02")
+	return []chatMessage{
+		{Role: "system", Content: fmt.Sprintf(agentAnswerPromptV2, agentLanguage(q.English), today)},
+		{Role: "user", Content: b.String()},
+	}
+}
+
+// conversationText is the earlier turns, oldest first: what was asked, what
+// was looked up, what was shown (numbered as the person saw it) and said.
+func conversationText(records []agentRecord) string {
+	records = records[max(0, len(records)-agentRecordsRead):]
+	if len(records) == 0 {
+		return ""
+	}
+	var b strings.Builder
+	b.WriteString("Earlier in this conversation (oldest first):\n")
+	for _, r := range records {
+		b.WriteString("Person: " + r.Question + "\n")
+		if len(r.Calls) > 0 {
+			b.WriteString("  You looked up: " + callsLine(r.Calls) + "\n")
+		}
+		if len(r.Shown) > 0 {
+			b.WriteString("  You showed:\n")
+			for i, c := range r.Shown {
+				fmt.Fprintf(&b, "    %d. %s\n", i+1, cardLine(c))
+			}
+		}
+		if r.Answer != "" {
+			b.WriteString("  You said: " + spokenCitations(r.Answer) + "\n")
+		}
+	}
+	b.WriteString("\n")
+	return b.String()
+}
+
+func callsLine(calls []agentCallNote) string {
+	if len(calls) == 0 {
+		return "nothing"
+	}
+	parts := make([]string, 0, len(calls))
+	for _, c := range calls {
+		parts = append(parts, c.Name+" "+c.Args)
+	}
+	return strings.Join(parts, "; ")
+}
+
+var displayCitation = regexp.MustCompile(`⟦(\d+)⟧`)
+
+// spokenCitations is a kept answer without its card numbers: written into
+// the history in any form, the model copied that form into its next answer.
+func spokenCitations(answer string) string {
+	return strings.Join(strings.Fields(displayCitation.ReplaceAllString(answer, "")), " ")
+}
+
+// cardLine is one card in a line: what a choice between cards needs.
+func cardLine(c agentCard) string {
+	if ch := c.Channel; ch != nil {
+		parts := []string{ch.Name, "channel"}
+		if ch.SubscriberCount > 0 {
+			parts = append(parts, shortCount(ch.SubscriberCount)+" subscribers")
+		}
+		parts = append(parts, fmt.Sprintf("%d videos on it in the library", ch.Videos))
+		if ch.Subscribed {
+			parts = append(parts, "subscribed")
+		}
+		return strings.Join(parts, " | ")
+	}
+	if f := c.Film; f != nil {
+		line := f.Title
+		if f.Year > 0 {
+			line += " (" + strconv.Itoa(f.Year) + ")"
+		}
+		line += " | " + f.Kind
+		if len(f.Genres) > 0 {
+			line += " | " + strings.Join(f.Genres[:min(3, len(f.Genres))], ", ")
+		}
+		if f.Progress > 0 {
+			line += fmt.Sprintf(" | %d%% watched", int(f.Progress*100))
+		}
+		return line + " | plex"
+	}
+	v := c.Video
+	if v == nil {
+		return c.title()
+	}
+	parts := []string{v.Title, v.ChannelName}
+	if v.ViewCount > 0 {
+		parts = append(parts, shortCount(v.ViewCount)+" views")
+	}
+	if v.DurationSeconds > 0 {
+		parts = append(parts, clock(int(v.DurationSeconds)))
+	}
+	if len(v.PublishedAt) >= 7 {
+		parts = append(parts, v.PublishedAt[:7])
+	}
+	parts = append(parts, c.Source)
+	line := strings.Join(parts, " | ")
+	if c.passage != "" {
+		line += fmt.Sprintf(" | says at %s: \"%s\"", clock(c.StartSeconds), clip(c.passage, 360))
+	}
+	return line
+}
+
+func shortCount(n int64) string {
+	switch {
+	case n >= 1_000_000_000:
+		return fmt.Sprintf("%.1fB", float64(n)/1e9)
+	case n >= 1_000_000:
+		return fmt.Sprintf("%.1fM", float64(n)/1e6)
+	case n >= 1_000:
+		return fmt.Sprintf("%.0fK", float64(n)/1e3)
+	}
+	return strconv.FormatInt(n, 10)
+}
+
+func clock(seconds int) string {
+	if seconds >= 3600 {
+		return fmt.Sprintf("%d:%02d:%02d", seconds/3600, seconds/60%60, seconds%60)
+	}
+	return fmt.Sprintf("%d:%02d", seconds/60, seconds%60)
+}
+
+// clip cuts text to at most n runes, at a word.
+func clip(text string, n int) string {
+	r := []rune(text)
+	if len(r) <= n {
+		return text
+	}
+	cut := string(r[:n])
+	if i := strings.LastIndexByte(cut, ' '); i > n/2 {
+		cut = cut[:i]
+	}
+	return cut + "…"
+}

@@ -2,8 +2,6 @@ package api
 
 import (
 	"encoding/json"
-	"fmt"
-	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -169,11 +167,7 @@ func (g *Gateway) handleSaveTranslateConfig(w http.ResponseWriter, r *http.Reque
 	})
 }
 
-// handleTranslateModels asks the provider what it can do.
-//
-// Proxied rather than called from the browser: the page would otherwise need
-// the key in its own memory and would meet whatever CORS policy the provider
-// happens to have.
+// handleTranslateModels asks the provider what it can do (writeProviderModels).
 func (g *Gateway) handleTranslateModels(w http.ResponseWriter, r *http.Request) {
 	stored := loadTranslateConfig(g.translateConfigPath())
 	base := r.URL.Query().Get("baseUrl")
@@ -184,45 +178,7 @@ func (g *Gateway) handleTranslateModels(w http.ResponseWriter, r *http.Request) 
 	if key == "" {
 		key = stored.APIKey
 	}
-	if base == "" {
-		http.Error(w, "no base url", http.StatusBadRequest)
-		return
-	}
-
-	req, err := http.NewRequestWithContext(r.Context(), http.MethodGet,
-		providerURL(base, "models"), nil)
-	if err != nil {
-		http.Error(w, "bad base url", http.StatusBadRequest)
-		return
-	}
-	req.Header.Set("Authorization", "Bearer "+key)
-
-	resp, err := g.streamClient.Do(req)
-	if err != nil {
-		g.logger.Warn("translate models", "error", err)
-		http.Error(w, "provider unreachable", http.StatusBadGateway)
-		return
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		http.Error(w, fmt.Sprintf("provider returned %d", resp.StatusCode), http.StatusBadGateway)
-		return
-	}
-
-	var body struct {
-		Data []struct {
-			ID string `json:"id"`
-		} `json:"data"`
-	}
-	if err := json.NewDecoder(io.LimitReader(resp.Body, 4<<20)).Decode(&body); err != nil {
-		http.Error(w, "unreadable model list", http.StatusBadGateway)
-		return
-	}
-	ids := make([]string, 0, len(body.Data))
-	for _, m := range body.Data {
-		ids = append(ids, m.ID)
-	}
-	writeJSON(w, http.StatusOK, map[string]any{"models": ids})
+	g.writeProviderModels(w, r, base, key)
 }
 
 // translateTestSample is deliberately fixed, so pressing Test on one model and

@@ -136,7 +136,7 @@ func (s *Server) GetUpNext(ctx context.Context, req *connect.Request[recsysv1.Ge
 }
 
 func (s *Server) GetMostWatched(ctx context.Context, req *connect.Request[recsysv1.GetMostWatchedRequest]) (*connect.Response[recsysv1.GetMostWatchedResponse], error) {
-	ranked, err := s.ranker.MostWatched(ctx, req.Msg.GetUserId(), req.Msg.GetLimit())
+	ranked, err := s.ranker.MostWatched(ctx, req.Msg.GetUserId(), req.Msg.GetLimit(), unixOrZero(req.Msg.GetSince()), unixOrZero(req.Msg.GetUntil()))
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
@@ -252,4 +252,12 @@ func tuningFrom(t *recsysv1.RankingTuning) usecase.Tuning {
 		out.SamplePoolSize = &v
 	}
 	return out
+}
+
+// unixOrZero is the zero time for 0: an open side of a range.
+func unixOrZero(seconds int64) time.Time {
+	if seconds == 0 {
+		return time.Time{}
+	}
+	return time.Unix(seconds, 0)
 }

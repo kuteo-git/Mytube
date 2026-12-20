@@ -21,6 +21,15 @@ WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'localyoutube') \gexec
 -- 0005 and the instructions could not say why.
 CREATE EXTENSION IF NOT EXISTS unaccent;
 
+-- Vectors for the agent's search by meaning (pgvector), needed by catalog
+-- migration 0022. In the catalog's own schema, the one role that uses it:
+-- the service roles have no access to public (below), so a type created
+-- there would be out of their reach. pgvector is built from source for this
+-- Postgres (Homebrew's bottle supports only newer majors):
+--   git clone --branch v0.8.1 https://github.com/pgvector/pgvector && cd pgvector
+--   make PG_CONFIG=$(brew --prefix postgresql@17)/bin/pg_config && make install PG_CONFIG=...
+-- After the schema exists, so this runs again at the end of the file.
+
 DO $$
 DECLARE
   svc text;
@@ -38,3 +47,7 @@ BEGIN
   END LOOP;
 END
 $$;
+
+-- pgvector, in the catalog's schema (see the note at the top). IF NOT EXISTS:
+-- this file runs again on an existing database.
+CREATE EXTENSION IF NOT EXISTS vector SCHEMA catalog;

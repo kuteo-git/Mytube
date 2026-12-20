@@ -80,6 +80,61 @@ func (JobState) EnumDescriptor() ([]byte, []int) {
 	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{0}
 }
 
+type UploadedWithin int32
+
+const (
+	UploadedWithin_UPLOADED_WITHIN_UNSPECIFIED UploadedWithin = 0
+	UploadedWithin_UPLOADED_WITHIN_TODAY       UploadedWithin = 1
+	UploadedWithin_UPLOADED_WITHIN_WEEK        UploadedWithin = 2
+	UploadedWithin_UPLOADED_WITHIN_MONTH       UploadedWithin = 3
+	UploadedWithin_UPLOADED_WITHIN_YEAR        UploadedWithin = 4
+)
+
+// Enum value maps for UploadedWithin.
+var (
+	UploadedWithin_name = map[int32]string{
+		0: "UPLOADED_WITHIN_UNSPECIFIED",
+		1: "UPLOADED_WITHIN_TODAY",
+		2: "UPLOADED_WITHIN_WEEK",
+		3: "UPLOADED_WITHIN_MONTH",
+		4: "UPLOADED_WITHIN_YEAR",
+	}
+	UploadedWithin_value = map[string]int32{
+		"UPLOADED_WITHIN_UNSPECIFIED": 0,
+		"UPLOADED_WITHIN_TODAY":       1,
+		"UPLOADED_WITHIN_WEEK":        2,
+		"UPLOADED_WITHIN_MONTH":       3,
+		"UPLOADED_WITHIN_YEAR":        4,
+	}
+)
+
+func (x UploadedWithin) Enum() *UploadedWithin {
+	p := new(UploadedWithin)
+	*p = x
+	return p
+}
+
+func (x UploadedWithin) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (UploadedWithin) Descriptor() protoreflect.EnumDescriptor {
+	return file_ingest_v1_ingest_proto_enumTypes[1].Descriptor()
+}
+
+func (UploadedWithin) Type() protoreflect.EnumType {
+	return &file_ingest_v1_ingest_proto_enumTypes[1]
+}
+
+func (x UploadedWithin) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use UploadedWithin.Descriptor instead.
+func (UploadedWithin) EnumDescriptor() ([]byte, []int) {
+	return file_ingest_v1_ingest_proto_rawDescGZIP(), []int{1}
+}
+
 type ListChannelUploadsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Channel handle ("@mkbhd") or bare channel id ("UC...").
@@ -2225,11 +2280,15 @@ func (x *ExternalVideo) GetInLibrary() bool {
 }
 
 type SearchRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Query         string                 `protobuf:"bytes,1,opt,name=query,proto3" json:"query,omitempty"`
-	Limit         int32                  `protobuf:"varint,2,opt,name=limit,proto3" json:"limit,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Query string                 `protobuf:"bytes,1,opt,name=query,proto3" json:"query,omitempty"`
+	Limit int32                  `protobuf:"varint,2,opt,name=limit,proto3" json:"limit,omitempty"`
+	// Only videos uploaded this recently, by YouTube's own filter. Unspecified
+	// is any time: sorting a relevance search by date cannot find today's
+	// videos, since a relevance search rarely holds any.
+	UploadedWithin UploadedWithin `protobuf:"varint,3,opt,name=uploaded_within,json=uploadedWithin,proto3,enum=ingest.v1.UploadedWithin" json:"uploaded_within,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *SearchRequest) Reset() {
@@ -2274,6 +2333,13 @@ func (x *SearchRequest) GetLimit() int32 {
 		return x.Limit
 	}
 	return 0
+}
+
+func (x *SearchRequest) GetUploadedWithin() UploadedWithin {
+	if x != nil {
+		return x.UploadedWithin
+	}
+	return UploadedWithin_UPLOADED_WITHIN_UNSPECIFIED
 }
 
 type SearchResponse struct {
@@ -4793,10 +4859,11 @@ const file_ingest_v1_ingest_proto_rawDesc = "" +
 	"\x06topics\x18\v \x03(\tR\x06topics\x12\x1a\n" +
 	"\bhashtags\x18\f \x03(\tR\bhashtags\x12\x1d\n" +
 	"\n" +
-	"in_library\x18\r \x01(\bR\tinLibrary\";\n" +
+	"in_library\x18\r \x01(\bR\tinLibrary\"\x7f\n" +
 	"\rSearchRequest\x12\x14\n" +
 	"\x05query\x18\x01 \x01(\tR\x05query\x12\x14\n" +
-	"\x05limit\x18\x02 \x01(\x05R\x05limit\"B\n" +
+	"\x05limit\x18\x02 \x01(\x05R\x05limit\x12B\n" +
+	"\x0fuploaded_within\x18\x03 \x01(\x0e2\x19.ingest.v1.UploadedWithinR\x0euploadedWithin\"B\n" +
 	"\x0eSearchResponse\x120\n" +
 	"\x06videos\x18\x01 \x03(\v2\x18.ingest.v1.ExternalVideoR\x06videos\"'\n" +
 	"\x13PreviewVideoRequest\x12\x10\n" +
@@ -4950,7 +5017,13 @@ const file_ingest_v1_ingest_proto_rawDesc = "" +
 	"\x11JOB_STATE_RUNNING\x10\x02\x12\x17\n" +
 	"\x13JOB_STATE_SUCCEEDED\x10\x03\x12\x14\n" +
 	"\x10JOB_STATE_FAILED\x10\x04\x12\x17\n" +
-	"\x13JOB_STATE_CANCELLED\x10\x052\xcd\x17\n" +
+	"\x13JOB_STATE_CANCELLED\x10\x05*\x9b\x01\n" +
+	"\x0eUploadedWithin\x12\x1f\n" +
+	"\x1bUPLOADED_WITHIN_UNSPECIFIED\x10\x00\x12\x19\n" +
+	"\x15UPLOADED_WITHIN_TODAY\x10\x01\x12\x18\n" +
+	"\x14UPLOADED_WITHIN_WEEK\x10\x02\x12\x19\n" +
+	"\x15UPLOADED_WITHIN_MONTH\x10\x03\x12\x18\n" +
+	"\x14UPLOADED_WITHIN_YEAR\x10\x042\xcd\x17\n" +
 	"\rIngestService\x12=\n" +
 	"\x06Search\x12\x18.ingest.v1.SearchRequest\x1a\x19.ingest.v1.SearchResponse\x12L\n" +
 	"\vEnsureVideo\x12\x1d.ingest.v1.EnsureVideoRequest\x1a\x1e.ingest.v1.EnsureVideoResponse\x12O\n" +
@@ -5005,204 +5078,206 @@ func file_ingest_v1_ingest_proto_rawDescGZIP() []byte {
 	return file_ingest_v1_ingest_proto_rawDescData
 }
 
-var file_ingest_v1_ingest_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
+var file_ingest_v1_ingest_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
 var file_ingest_v1_ingest_proto_msgTypes = make([]protoimpl.MessageInfo, 82)
 var file_ingest_v1_ingest_proto_goTypes = []any{
 	(JobState)(0),                        // 0: ingest.v1.JobState
-	(*ListChannelUploadsRequest)(nil),    // 1: ingest.v1.ListChannelUploadsRequest
-	(*SortOption)(nil),                   // 2: ingest.v1.SortOption
-	(*ListChannelUploadsResponse)(nil),   // 3: ingest.v1.ListChannelUploadsResponse
-	(*ListChannelPlaylistsRequest)(nil),  // 4: ingest.v1.ListChannelPlaylistsRequest
-	(*ChannelPlaylist)(nil),              // 5: ingest.v1.ChannelPlaylist
-	(*ListChannelPlaylistsResponse)(nil), // 6: ingest.v1.ListChannelPlaylistsResponse
-	(*ListPlaylistVideosRequest)(nil),    // 7: ingest.v1.ListPlaylistVideosRequest
-	(*ListPlaylistVideosResponse)(nil),   // 8: ingest.v1.ListPlaylistVideosResponse
-	(*FetchSubtitlesRequest)(nil),        // 9: ingest.v1.FetchSubtitlesRequest
-	(*FetchSubtitlesResponse)(nil),       // 10: ingest.v1.FetchSubtitlesResponse
-	(*SpokenLanguageRequest)(nil),        // 11: ingest.v1.SpokenLanguageRequest
-	(*SpokenLanguageResponse)(nil),       // 12: ingest.v1.SpokenLanguageResponse
-	(*ResolveLiveRequest)(nil),           // 13: ingest.v1.ResolveLiveRequest
-	(*LiveRendition)(nil),                // 14: ingest.v1.LiveRendition
-	(*ResolveLiveResponse)(nil),          // 15: ingest.v1.ResolveLiveResponse
-	(*ResolveChannelRequest)(nil),        // 16: ingest.v1.ResolveChannelRequest
-	(*ResolveChannelResponse)(nil),       // 17: ingest.v1.ResolveChannelResponse
-	(*SetAccountCookiesRequest)(nil),     // 18: ingest.v1.SetAccountCookiesRequest
-	(*SetAccountCookiesResponse)(nil),    // 19: ingest.v1.SetAccountCookiesResponse
-	(*ListAccountsRequest)(nil),          // 20: ingest.v1.ListAccountsRequest
-	(*ListAccountsResponse)(nil),         // 21: ingest.v1.ListAccountsResponse
-	(*Account)(nil),                      // 22: ingest.v1.Account
-	(*RemoveAccountRequest)(nil),         // 23: ingest.v1.RemoveAccountRequest
-	(*RemoveAccountResponse)(nil),        // 24: ingest.v1.RemoveAccountResponse
-	(*ScanAccountsRequest)(nil),          // 25: ingest.v1.ScanAccountsRequest
-	(*GetAccountScanStatusRequest)(nil),  // 26: ingest.v1.GetAccountScanStatusRequest
-	(*GetAccountScanStatusResponse)(nil), // 27: ingest.v1.GetAccountScanStatusResponse
-	(*AccountScanStatus)(nil),            // 28: ingest.v1.AccountScanStatus
-	(*ScanAccountsResponse)(nil),         // 29: ingest.v1.ScanAccountsResponse
-	(*ExpandLibraryRequest)(nil),         // 30: ingest.v1.ExpandLibraryRequest
-	(*ExpandLibraryResponse)(nil),        // 31: ingest.v1.ExpandLibraryResponse
-	(*RelatedVideosRequest)(nil),         // 32: ingest.v1.RelatedVideosRequest
-	(*RelatedVideosResponse)(nil),        // 33: ingest.v1.RelatedVideosResponse
-	(*AddRelatedVideosRequest)(nil),      // 34: ingest.v1.AddRelatedVideosRequest
-	(*AddRelatedVideosResponse)(nil),     // 35: ingest.v1.AddRelatedVideosResponse
-	(*ExternalVideo)(nil),                // 36: ingest.v1.ExternalVideo
-	(*SearchRequest)(nil),                // 37: ingest.v1.SearchRequest
-	(*SearchResponse)(nil),               // 38: ingest.v1.SearchResponse
-	(*PreviewVideoRequest)(nil),          // 39: ingest.v1.PreviewVideoRequest
-	(*PreviewVideoResponse)(nil),         // 40: ingest.v1.PreviewVideoResponse
-	(*EnsureVideoRequest)(nil),           // 41: ingest.v1.EnsureVideoRequest
-	(*EnsureVideoResponse)(nil),          // 42: ingest.v1.EnsureVideoResponse
-	(*RefreshVideoMetadataRequest)(nil),  // 43: ingest.v1.RefreshVideoMetadataRequest
-	(*RefreshVideoMetadataResponse)(nil), // 44: ingest.v1.RefreshVideoMetadataResponse
-	(*VideoStoryboardRequest)(nil),       // 45: ingest.v1.VideoStoryboardRequest
-	(*VideoStoryboardResponse)(nil),      // 46: ingest.v1.VideoStoryboardResponse
-	(*BackfillTopicsRequest)(nil),        // 47: ingest.v1.BackfillTopicsRequest
-	(*GetBackfillStatusRequest)(nil),     // 48: ingest.v1.GetBackfillStatusRequest
-	(*BackfillStatus)(nil),               // 49: ingest.v1.BackfillStatus
-	(*BackfillTopicsResponse)(nil),       // 50: ingest.v1.BackfillTopicsResponse
-	(*GetBackfillStatusResponse)(nil),    // 51: ingest.v1.GetBackfillStatusResponse
-	(*RefreshRequest)(nil),               // 52: ingest.v1.RefreshRequest
-	(*RefreshResponse)(nil),              // 53: ingest.v1.RefreshResponse
-	(*GetScanStatusRequest)(nil),         // 54: ingest.v1.GetScanStatusRequest
-	(*GetScanStatusResponse)(nil),        // 55: ingest.v1.GetScanStatusResponse
-	(*ScanStatus)(nil),                   // 56: ingest.v1.ScanStatus
-	(*ResolveStreamRequest)(nil),         // 57: ingest.v1.ResolveStreamRequest
-	(*ResolveStreamResponse)(nil),        // 58: ingest.v1.ResolveStreamResponse
-	(*SubmitRequest)(nil),                // 59: ingest.v1.SubmitRequest
-	(*SubmitResponse)(nil),               // 60: ingest.v1.SubmitResponse
-	(*Job)(nil),                          // 61: ingest.v1.Job
-	(*GetJobRequest)(nil),                // 62: ingest.v1.GetJobRequest
-	(*GetJobResponse)(nil),               // 63: ingest.v1.GetJobResponse
-	(*ListJobsRequest)(nil),              // 64: ingest.v1.ListJobsRequest
-	(*ListJobsResponse)(nil),             // 65: ingest.v1.ListJobsResponse
-	(*CancelJobRequest)(nil),             // 66: ingest.v1.CancelJobRequest
-	(*CancelJobResponse)(nil),            // 67: ingest.v1.CancelJobResponse
-	(*DismissJobRequest)(nil),            // 68: ingest.v1.DismissJobRequest
-	(*DismissJobResponse)(nil),           // 69: ingest.v1.DismissJobResponse
-	(*DismissJobsRequest)(nil),           // 70: ingest.v1.DismissJobsRequest
-	(*DismissJobsResponse)(nil),          // 71: ingest.v1.DismissJobsResponse
-	(*RetryJobRequest)(nil),              // 72: ingest.v1.RetryJobRequest
-	(*RetryJobResponse)(nil),             // 73: ingest.v1.RetryJobResponse
-	(*ListScansRequest)(nil),             // 74: ingest.v1.ListScansRequest
-	(*ListScansResponse)(nil),            // 75: ingest.v1.ListScansResponse
-	(*ClearScansRequest)(nil),            // 76: ingest.v1.ClearScansRequest
-	(*ClearScansResponse)(nil),           // 77: ingest.v1.ClearScansResponse
-	(*CancelVideoDownloadRequest)(nil),   // 78: ingest.v1.CancelVideoDownloadRequest
-	(*CancelVideoDownloadResponse)(nil),  // 79: ingest.v1.CancelVideoDownloadResponse
-	(*YouTubeComment)(nil),               // 80: ingest.v1.YouTubeComment
-	(*FetchCommentsRequest)(nil),         // 81: ingest.v1.FetchCommentsRequest
-	(*FetchCommentsResponse)(nil),        // 82: ingest.v1.FetchCommentsResponse
-	(*timestamppb.Timestamp)(nil),        // 83: google.protobuf.Timestamp
+	(UploadedWithin)(0),                  // 1: ingest.v1.UploadedWithin
+	(*ListChannelUploadsRequest)(nil),    // 2: ingest.v1.ListChannelUploadsRequest
+	(*SortOption)(nil),                   // 3: ingest.v1.SortOption
+	(*ListChannelUploadsResponse)(nil),   // 4: ingest.v1.ListChannelUploadsResponse
+	(*ListChannelPlaylistsRequest)(nil),  // 5: ingest.v1.ListChannelPlaylistsRequest
+	(*ChannelPlaylist)(nil),              // 6: ingest.v1.ChannelPlaylist
+	(*ListChannelPlaylistsResponse)(nil), // 7: ingest.v1.ListChannelPlaylistsResponse
+	(*ListPlaylistVideosRequest)(nil),    // 8: ingest.v1.ListPlaylistVideosRequest
+	(*ListPlaylistVideosResponse)(nil),   // 9: ingest.v1.ListPlaylistVideosResponse
+	(*FetchSubtitlesRequest)(nil),        // 10: ingest.v1.FetchSubtitlesRequest
+	(*FetchSubtitlesResponse)(nil),       // 11: ingest.v1.FetchSubtitlesResponse
+	(*SpokenLanguageRequest)(nil),        // 12: ingest.v1.SpokenLanguageRequest
+	(*SpokenLanguageResponse)(nil),       // 13: ingest.v1.SpokenLanguageResponse
+	(*ResolveLiveRequest)(nil),           // 14: ingest.v1.ResolveLiveRequest
+	(*LiveRendition)(nil),                // 15: ingest.v1.LiveRendition
+	(*ResolveLiveResponse)(nil),          // 16: ingest.v1.ResolveLiveResponse
+	(*ResolveChannelRequest)(nil),        // 17: ingest.v1.ResolveChannelRequest
+	(*ResolveChannelResponse)(nil),       // 18: ingest.v1.ResolveChannelResponse
+	(*SetAccountCookiesRequest)(nil),     // 19: ingest.v1.SetAccountCookiesRequest
+	(*SetAccountCookiesResponse)(nil),    // 20: ingest.v1.SetAccountCookiesResponse
+	(*ListAccountsRequest)(nil),          // 21: ingest.v1.ListAccountsRequest
+	(*ListAccountsResponse)(nil),         // 22: ingest.v1.ListAccountsResponse
+	(*Account)(nil),                      // 23: ingest.v1.Account
+	(*RemoveAccountRequest)(nil),         // 24: ingest.v1.RemoveAccountRequest
+	(*RemoveAccountResponse)(nil),        // 25: ingest.v1.RemoveAccountResponse
+	(*ScanAccountsRequest)(nil),          // 26: ingest.v1.ScanAccountsRequest
+	(*GetAccountScanStatusRequest)(nil),  // 27: ingest.v1.GetAccountScanStatusRequest
+	(*GetAccountScanStatusResponse)(nil), // 28: ingest.v1.GetAccountScanStatusResponse
+	(*AccountScanStatus)(nil),            // 29: ingest.v1.AccountScanStatus
+	(*ScanAccountsResponse)(nil),         // 30: ingest.v1.ScanAccountsResponse
+	(*ExpandLibraryRequest)(nil),         // 31: ingest.v1.ExpandLibraryRequest
+	(*ExpandLibraryResponse)(nil),        // 32: ingest.v1.ExpandLibraryResponse
+	(*RelatedVideosRequest)(nil),         // 33: ingest.v1.RelatedVideosRequest
+	(*RelatedVideosResponse)(nil),        // 34: ingest.v1.RelatedVideosResponse
+	(*AddRelatedVideosRequest)(nil),      // 35: ingest.v1.AddRelatedVideosRequest
+	(*AddRelatedVideosResponse)(nil),     // 36: ingest.v1.AddRelatedVideosResponse
+	(*ExternalVideo)(nil),                // 37: ingest.v1.ExternalVideo
+	(*SearchRequest)(nil),                // 38: ingest.v1.SearchRequest
+	(*SearchResponse)(nil),               // 39: ingest.v1.SearchResponse
+	(*PreviewVideoRequest)(nil),          // 40: ingest.v1.PreviewVideoRequest
+	(*PreviewVideoResponse)(nil),         // 41: ingest.v1.PreviewVideoResponse
+	(*EnsureVideoRequest)(nil),           // 42: ingest.v1.EnsureVideoRequest
+	(*EnsureVideoResponse)(nil),          // 43: ingest.v1.EnsureVideoResponse
+	(*RefreshVideoMetadataRequest)(nil),  // 44: ingest.v1.RefreshVideoMetadataRequest
+	(*RefreshVideoMetadataResponse)(nil), // 45: ingest.v1.RefreshVideoMetadataResponse
+	(*VideoStoryboardRequest)(nil),       // 46: ingest.v1.VideoStoryboardRequest
+	(*VideoStoryboardResponse)(nil),      // 47: ingest.v1.VideoStoryboardResponse
+	(*BackfillTopicsRequest)(nil),        // 48: ingest.v1.BackfillTopicsRequest
+	(*GetBackfillStatusRequest)(nil),     // 49: ingest.v1.GetBackfillStatusRequest
+	(*BackfillStatus)(nil),               // 50: ingest.v1.BackfillStatus
+	(*BackfillTopicsResponse)(nil),       // 51: ingest.v1.BackfillTopicsResponse
+	(*GetBackfillStatusResponse)(nil),    // 52: ingest.v1.GetBackfillStatusResponse
+	(*RefreshRequest)(nil),               // 53: ingest.v1.RefreshRequest
+	(*RefreshResponse)(nil),              // 54: ingest.v1.RefreshResponse
+	(*GetScanStatusRequest)(nil),         // 55: ingest.v1.GetScanStatusRequest
+	(*GetScanStatusResponse)(nil),        // 56: ingest.v1.GetScanStatusResponse
+	(*ScanStatus)(nil),                   // 57: ingest.v1.ScanStatus
+	(*ResolveStreamRequest)(nil),         // 58: ingest.v1.ResolveStreamRequest
+	(*ResolveStreamResponse)(nil),        // 59: ingest.v1.ResolveStreamResponse
+	(*SubmitRequest)(nil),                // 60: ingest.v1.SubmitRequest
+	(*SubmitResponse)(nil),               // 61: ingest.v1.SubmitResponse
+	(*Job)(nil),                          // 62: ingest.v1.Job
+	(*GetJobRequest)(nil),                // 63: ingest.v1.GetJobRequest
+	(*GetJobResponse)(nil),               // 64: ingest.v1.GetJobResponse
+	(*ListJobsRequest)(nil),              // 65: ingest.v1.ListJobsRequest
+	(*ListJobsResponse)(nil),             // 66: ingest.v1.ListJobsResponse
+	(*CancelJobRequest)(nil),             // 67: ingest.v1.CancelJobRequest
+	(*CancelJobResponse)(nil),            // 68: ingest.v1.CancelJobResponse
+	(*DismissJobRequest)(nil),            // 69: ingest.v1.DismissJobRequest
+	(*DismissJobResponse)(nil),           // 70: ingest.v1.DismissJobResponse
+	(*DismissJobsRequest)(nil),           // 71: ingest.v1.DismissJobsRequest
+	(*DismissJobsResponse)(nil),          // 72: ingest.v1.DismissJobsResponse
+	(*RetryJobRequest)(nil),              // 73: ingest.v1.RetryJobRequest
+	(*RetryJobResponse)(nil),             // 74: ingest.v1.RetryJobResponse
+	(*ListScansRequest)(nil),             // 75: ingest.v1.ListScansRequest
+	(*ListScansResponse)(nil),            // 76: ingest.v1.ListScansResponse
+	(*ClearScansRequest)(nil),            // 77: ingest.v1.ClearScansRequest
+	(*ClearScansResponse)(nil),           // 78: ingest.v1.ClearScansResponse
+	(*CancelVideoDownloadRequest)(nil),   // 79: ingest.v1.CancelVideoDownloadRequest
+	(*CancelVideoDownloadResponse)(nil),  // 80: ingest.v1.CancelVideoDownloadResponse
+	(*YouTubeComment)(nil),               // 81: ingest.v1.YouTubeComment
+	(*FetchCommentsRequest)(nil),         // 82: ingest.v1.FetchCommentsRequest
+	(*FetchCommentsResponse)(nil),        // 83: ingest.v1.FetchCommentsResponse
+	(*timestamppb.Timestamp)(nil),        // 84: google.protobuf.Timestamp
 }
 var file_ingest_v1_ingest_proto_depIdxs = []int32{
-	36, // 0: ingest.v1.ListChannelUploadsResponse.videos:type_name -> ingest.v1.ExternalVideo
-	2,  // 1: ingest.v1.ListChannelUploadsResponse.sort_options:type_name -> ingest.v1.SortOption
-	5,  // 2: ingest.v1.ListChannelPlaylistsResponse.playlists:type_name -> ingest.v1.ChannelPlaylist
-	36, // 3: ingest.v1.ListPlaylistVideosResponse.videos:type_name -> ingest.v1.ExternalVideo
-	14, // 4: ingest.v1.ResolveLiveResponse.renditions:type_name -> ingest.v1.LiveRendition
-	22, // 5: ingest.v1.ListAccountsResponse.accounts:type_name -> ingest.v1.Account
-	83, // 6: ingest.v1.Account.added_at:type_name -> google.protobuf.Timestamp
-	83, // 7: ingest.v1.Account.last_scan_at:type_name -> google.protobuf.Timestamp
-	28, // 8: ingest.v1.GetAccountScanStatusResponse.status:type_name -> ingest.v1.AccountScanStatus
-	83, // 9: ingest.v1.AccountScanStatus.started_at:type_name -> google.protobuf.Timestamp
-	36, // 10: ingest.v1.RelatedVideosResponse.videos:type_name -> ingest.v1.ExternalVideo
-	36, // 11: ingest.v1.AddRelatedVideosRequest.videos:type_name -> ingest.v1.ExternalVideo
-	83, // 12: ingest.v1.ExternalVideo.published_at:type_name -> google.protobuf.Timestamp
-	36, // 13: ingest.v1.SearchResponse.videos:type_name -> ingest.v1.ExternalVideo
-	36, // 14: ingest.v1.PreviewVideoResponse.video:type_name -> ingest.v1.ExternalVideo
-	83, // 15: ingest.v1.BackfillStatus.started_at:type_name -> google.protobuf.Timestamp
-	83, // 16: ingest.v1.BackfillStatus.finished_at:type_name -> google.protobuf.Timestamp
-	49, // 17: ingest.v1.BackfillTopicsResponse.status:type_name -> ingest.v1.BackfillStatus
-	49, // 18: ingest.v1.GetBackfillStatusResponse.status:type_name -> ingest.v1.BackfillStatus
-	56, // 19: ingest.v1.RefreshResponse.status:type_name -> ingest.v1.ScanStatus
-	56, // 20: ingest.v1.GetScanStatusResponse.status:type_name -> ingest.v1.ScanStatus
-	83, // 21: ingest.v1.ScanStatus.started_at:type_name -> google.protobuf.Timestamp
-	83, // 22: ingest.v1.ResolveStreamResponse.expires_at:type_name -> google.protobuf.Timestamp
-	61, // 23: ingest.v1.SubmitResponse.job:type_name -> ingest.v1.Job
-	0,  // 24: ingest.v1.Job.state:type_name -> ingest.v1.JobState
-	83, // 25: ingest.v1.Job.created_at:type_name -> google.protobuf.Timestamp
-	83, // 26: ingest.v1.Job.finished_at:type_name -> google.protobuf.Timestamp
-	61, // 27: ingest.v1.GetJobResponse.job:type_name -> ingest.v1.Job
-	61, // 28: ingest.v1.ListJobsResponse.jobs:type_name -> ingest.v1.Job
-	61, // 29: ingest.v1.RetryJobResponse.job:type_name -> ingest.v1.Job
-	56, // 30: ingest.v1.ListScansResponse.scans:type_name -> ingest.v1.ScanStatus
-	80, // 31: ingest.v1.FetchCommentsResponse.comments:type_name -> ingest.v1.YouTubeComment
-	37, // 32: ingest.v1.IngestService.Search:input_type -> ingest.v1.SearchRequest
-	41, // 33: ingest.v1.IngestService.EnsureVideo:input_type -> ingest.v1.EnsureVideoRequest
-	39, // 34: ingest.v1.IngestService.PreviewVideo:input_type -> ingest.v1.PreviewVideoRequest
-	43, // 35: ingest.v1.IngestService.RefreshVideoMetadata:input_type -> ingest.v1.RefreshVideoMetadataRequest
-	45, // 36: ingest.v1.IngestService.VideoStoryboard:input_type -> ingest.v1.VideoStoryboardRequest
-	52, // 37: ingest.v1.IngestService.Refresh:input_type -> ingest.v1.RefreshRequest
-	47, // 38: ingest.v1.IngestService.BackfillTopics:input_type -> ingest.v1.BackfillTopicsRequest
-	48, // 39: ingest.v1.IngestService.GetBackfillStatus:input_type -> ingest.v1.GetBackfillStatusRequest
-	54, // 40: ingest.v1.IngestService.GetScanStatus:input_type -> ingest.v1.GetScanStatusRequest
-	57, // 41: ingest.v1.IngestService.ResolveStream:input_type -> ingest.v1.ResolveStreamRequest
-	59, // 42: ingest.v1.IngestService.Submit:input_type -> ingest.v1.SubmitRequest
-	62, // 43: ingest.v1.IngestService.GetJob:input_type -> ingest.v1.GetJobRequest
-	64, // 44: ingest.v1.IngestService.ListJobs:input_type -> ingest.v1.ListJobsRequest
-	66, // 45: ingest.v1.IngestService.CancelJob:input_type -> ingest.v1.CancelJobRequest
-	68, // 46: ingest.v1.IngestService.DismissJob:input_type -> ingest.v1.DismissJobRequest
-	70, // 47: ingest.v1.IngestService.DismissJobs:input_type -> ingest.v1.DismissJobsRequest
-	72, // 48: ingest.v1.IngestService.RetryJob:input_type -> ingest.v1.RetryJobRequest
-	74, // 49: ingest.v1.IngestService.ListScans:input_type -> ingest.v1.ListScansRequest
-	76, // 50: ingest.v1.IngestService.ClearScans:input_type -> ingest.v1.ClearScansRequest
-	78, // 51: ingest.v1.IngestService.CancelVideoDownload:input_type -> ingest.v1.CancelVideoDownloadRequest
-	30, // 52: ingest.v1.IngestService.ExpandLibrary:input_type -> ingest.v1.ExpandLibraryRequest
-	32, // 53: ingest.v1.IngestService.RelatedVideos:input_type -> ingest.v1.RelatedVideosRequest
-	34, // 54: ingest.v1.IngestService.AddRelatedVideos:input_type -> ingest.v1.AddRelatedVideosRequest
-	18, // 55: ingest.v1.IngestService.SetAccountCookies:input_type -> ingest.v1.SetAccountCookiesRequest
-	20, // 56: ingest.v1.IngestService.ListAccounts:input_type -> ingest.v1.ListAccountsRequest
-	23, // 57: ingest.v1.IngestService.RemoveAccount:input_type -> ingest.v1.RemoveAccountRequest
-	25, // 58: ingest.v1.IngestService.ScanAccounts:input_type -> ingest.v1.ScanAccountsRequest
-	26, // 59: ingest.v1.IngestService.GetAccountScanStatus:input_type -> ingest.v1.GetAccountScanStatusRequest
-	1,  // 60: ingest.v1.IngestService.ListChannelUploads:input_type -> ingest.v1.ListChannelUploadsRequest
-	4,  // 61: ingest.v1.IngestService.ListChannelPlaylists:input_type -> ingest.v1.ListChannelPlaylistsRequest
-	7,  // 62: ingest.v1.IngestService.ListPlaylistVideos:input_type -> ingest.v1.ListPlaylistVideosRequest
-	16, // 63: ingest.v1.IngestService.ResolveChannel:input_type -> ingest.v1.ResolveChannelRequest
-	9,  // 64: ingest.v1.IngestService.FetchSubtitles:input_type -> ingest.v1.FetchSubtitlesRequest
-	11, // 65: ingest.v1.IngestService.SpokenLanguage:input_type -> ingest.v1.SpokenLanguageRequest
-	13, // 66: ingest.v1.IngestService.ResolveLive:input_type -> ingest.v1.ResolveLiveRequest
-	81, // 67: ingest.v1.IngestService.FetchComments:input_type -> ingest.v1.FetchCommentsRequest
-	38, // 68: ingest.v1.IngestService.Search:output_type -> ingest.v1.SearchResponse
-	42, // 69: ingest.v1.IngestService.EnsureVideo:output_type -> ingest.v1.EnsureVideoResponse
-	40, // 70: ingest.v1.IngestService.PreviewVideo:output_type -> ingest.v1.PreviewVideoResponse
-	44, // 71: ingest.v1.IngestService.RefreshVideoMetadata:output_type -> ingest.v1.RefreshVideoMetadataResponse
-	46, // 72: ingest.v1.IngestService.VideoStoryboard:output_type -> ingest.v1.VideoStoryboardResponse
-	53, // 73: ingest.v1.IngestService.Refresh:output_type -> ingest.v1.RefreshResponse
-	50, // 74: ingest.v1.IngestService.BackfillTopics:output_type -> ingest.v1.BackfillTopicsResponse
-	51, // 75: ingest.v1.IngestService.GetBackfillStatus:output_type -> ingest.v1.GetBackfillStatusResponse
-	55, // 76: ingest.v1.IngestService.GetScanStatus:output_type -> ingest.v1.GetScanStatusResponse
-	58, // 77: ingest.v1.IngestService.ResolveStream:output_type -> ingest.v1.ResolveStreamResponse
-	60, // 78: ingest.v1.IngestService.Submit:output_type -> ingest.v1.SubmitResponse
-	63, // 79: ingest.v1.IngestService.GetJob:output_type -> ingest.v1.GetJobResponse
-	65, // 80: ingest.v1.IngestService.ListJobs:output_type -> ingest.v1.ListJobsResponse
-	67, // 81: ingest.v1.IngestService.CancelJob:output_type -> ingest.v1.CancelJobResponse
-	69, // 82: ingest.v1.IngestService.DismissJob:output_type -> ingest.v1.DismissJobResponse
-	71, // 83: ingest.v1.IngestService.DismissJobs:output_type -> ingest.v1.DismissJobsResponse
-	73, // 84: ingest.v1.IngestService.RetryJob:output_type -> ingest.v1.RetryJobResponse
-	75, // 85: ingest.v1.IngestService.ListScans:output_type -> ingest.v1.ListScansResponse
-	77, // 86: ingest.v1.IngestService.ClearScans:output_type -> ingest.v1.ClearScansResponse
-	79, // 87: ingest.v1.IngestService.CancelVideoDownload:output_type -> ingest.v1.CancelVideoDownloadResponse
-	31, // 88: ingest.v1.IngestService.ExpandLibrary:output_type -> ingest.v1.ExpandLibraryResponse
-	33, // 89: ingest.v1.IngestService.RelatedVideos:output_type -> ingest.v1.RelatedVideosResponse
-	35, // 90: ingest.v1.IngestService.AddRelatedVideos:output_type -> ingest.v1.AddRelatedVideosResponse
-	19, // 91: ingest.v1.IngestService.SetAccountCookies:output_type -> ingest.v1.SetAccountCookiesResponse
-	21, // 92: ingest.v1.IngestService.ListAccounts:output_type -> ingest.v1.ListAccountsResponse
-	24, // 93: ingest.v1.IngestService.RemoveAccount:output_type -> ingest.v1.RemoveAccountResponse
-	29, // 94: ingest.v1.IngestService.ScanAccounts:output_type -> ingest.v1.ScanAccountsResponse
-	27, // 95: ingest.v1.IngestService.GetAccountScanStatus:output_type -> ingest.v1.GetAccountScanStatusResponse
-	3,  // 96: ingest.v1.IngestService.ListChannelUploads:output_type -> ingest.v1.ListChannelUploadsResponse
-	6,  // 97: ingest.v1.IngestService.ListChannelPlaylists:output_type -> ingest.v1.ListChannelPlaylistsResponse
-	8,  // 98: ingest.v1.IngestService.ListPlaylistVideos:output_type -> ingest.v1.ListPlaylistVideosResponse
-	17, // 99: ingest.v1.IngestService.ResolveChannel:output_type -> ingest.v1.ResolveChannelResponse
-	10, // 100: ingest.v1.IngestService.FetchSubtitles:output_type -> ingest.v1.FetchSubtitlesResponse
-	12, // 101: ingest.v1.IngestService.SpokenLanguage:output_type -> ingest.v1.SpokenLanguageResponse
-	15, // 102: ingest.v1.IngestService.ResolveLive:output_type -> ingest.v1.ResolveLiveResponse
-	82, // 103: ingest.v1.IngestService.FetchComments:output_type -> ingest.v1.FetchCommentsResponse
-	68, // [68:104] is the sub-list for method output_type
-	32, // [32:68] is the sub-list for method input_type
-	32, // [32:32] is the sub-list for extension type_name
-	32, // [32:32] is the sub-list for extension extendee
-	0,  // [0:32] is the sub-list for field type_name
+	37, // 0: ingest.v1.ListChannelUploadsResponse.videos:type_name -> ingest.v1.ExternalVideo
+	3,  // 1: ingest.v1.ListChannelUploadsResponse.sort_options:type_name -> ingest.v1.SortOption
+	6,  // 2: ingest.v1.ListChannelPlaylistsResponse.playlists:type_name -> ingest.v1.ChannelPlaylist
+	37, // 3: ingest.v1.ListPlaylistVideosResponse.videos:type_name -> ingest.v1.ExternalVideo
+	15, // 4: ingest.v1.ResolveLiveResponse.renditions:type_name -> ingest.v1.LiveRendition
+	23, // 5: ingest.v1.ListAccountsResponse.accounts:type_name -> ingest.v1.Account
+	84, // 6: ingest.v1.Account.added_at:type_name -> google.protobuf.Timestamp
+	84, // 7: ingest.v1.Account.last_scan_at:type_name -> google.protobuf.Timestamp
+	29, // 8: ingest.v1.GetAccountScanStatusResponse.status:type_name -> ingest.v1.AccountScanStatus
+	84, // 9: ingest.v1.AccountScanStatus.started_at:type_name -> google.protobuf.Timestamp
+	37, // 10: ingest.v1.RelatedVideosResponse.videos:type_name -> ingest.v1.ExternalVideo
+	37, // 11: ingest.v1.AddRelatedVideosRequest.videos:type_name -> ingest.v1.ExternalVideo
+	84, // 12: ingest.v1.ExternalVideo.published_at:type_name -> google.protobuf.Timestamp
+	1,  // 13: ingest.v1.SearchRequest.uploaded_within:type_name -> ingest.v1.UploadedWithin
+	37, // 14: ingest.v1.SearchResponse.videos:type_name -> ingest.v1.ExternalVideo
+	37, // 15: ingest.v1.PreviewVideoResponse.video:type_name -> ingest.v1.ExternalVideo
+	84, // 16: ingest.v1.BackfillStatus.started_at:type_name -> google.protobuf.Timestamp
+	84, // 17: ingest.v1.BackfillStatus.finished_at:type_name -> google.protobuf.Timestamp
+	50, // 18: ingest.v1.BackfillTopicsResponse.status:type_name -> ingest.v1.BackfillStatus
+	50, // 19: ingest.v1.GetBackfillStatusResponse.status:type_name -> ingest.v1.BackfillStatus
+	57, // 20: ingest.v1.RefreshResponse.status:type_name -> ingest.v1.ScanStatus
+	57, // 21: ingest.v1.GetScanStatusResponse.status:type_name -> ingest.v1.ScanStatus
+	84, // 22: ingest.v1.ScanStatus.started_at:type_name -> google.protobuf.Timestamp
+	84, // 23: ingest.v1.ResolveStreamResponse.expires_at:type_name -> google.protobuf.Timestamp
+	62, // 24: ingest.v1.SubmitResponse.job:type_name -> ingest.v1.Job
+	0,  // 25: ingest.v1.Job.state:type_name -> ingest.v1.JobState
+	84, // 26: ingest.v1.Job.created_at:type_name -> google.protobuf.Timestamp
+	84, // 27: ingest.v1.Job.finished_at:type_name -> google.protobuf.Timestamp
+	62, // 28: ingest.v1.GetJobResponse.job:type_name -> ingest.v1.Job
+	62, // 29: ingest.v1.ListJobsResponse.jobs:type_name -> ingest.v1.Job
+	62, // 30: ingest.v1.RetryJobResponse.job:type_name -> ingest.v1.Job
+	57, // 31: ingest.v1.ListScansResponse.scans:type_name -> ingest.v1.ScanStatus
+	81, // 32: ingest.v1.FetchCommentsResponse.comments:type_name -> ingest.v1.YouTubeComment
+	38, // 33: ingest.v1.IngestService.Search:input_type -> ingest.v1.SearchRequest
+	42, // 34: ingest.v1.IngestService.EnsureVideo:input_type -> ingest.v1.EnsureVideoRequest
+	40, // 35: ingest.v1.IngestService.PreviewVideo:input_type -> ingest.v1.PreviewVideoRequest
+	44, // 36: ingest.v1.IngestService.RefreshVideoMetadata:input_type -> ingest.v1.RefreshVideoMetadataRequest
+	46, // 37: ingest.v1.IngestService.VideoStoryboard:input_type -> ingest.v1.VideoStoryboardRequest
+	53, // 38: ingest.v1.IngestService.Refresh:input_type -> ingest.v1.RefreshRequest
+	48, // 39: ingest.v1.IngestService.BackfillTopics:input_type -> ingest.v1.BackfillTopicsRequest
+	49, // 40: ingest.v1.IngestService.GetBackfillStatus:input_type -> ingest.v1.GetBackfillStatusRequest
+	55, // 41: ingest.v1.IngestService.GetScanStatus:input_type -> ingest.v1.GetScanStatusRequest
+	58, // 42: ingest.v1.IngestService.ResolveStream:input_type -> ingest.v1.ResolveStreamRequest
+	60, // 43: ingest.v1.IngestService.Submit:input_type -> ingest.v1.SubmitRequest
+	63, // 44: ingest.v1.IngestService.GetJob:input_type -> ingest.v1.GetJobRequest
+	65, // 45: ingest.v1.IngestService.ListJobs:input_type -> ingest.v1.ListJobsRequest
+	67, // 46: ingest.v1.IngestService.CancelJob:input_type -> ingest.v1.CancelJobRequest
+	69, // 47: ingest.v1.IngestService.DismissJob:input_type -> ingest.v1.DismissJobRequest
+	71, // 48: ingest.v1.IngestService.DismissJobs:input_type -> ingest.v1.DismissJobsRequest
+	73, // 49: ingest.v1.IngestService.RetryJob:input_type -> ingest.v1.RetryJobRequest
+	75, // 50: ingest.v1.IngestService.ListScans:input_type -> ingest.v1.ListScansRequest
+	77, // 51: ingest.v1.IngestService.ClearScans:input_type -> ingest.v1.ClearScansRequest
+	79, // 52: ingest.v1.IngestService.CancelVideoDownload:input_type -> ingest.v1.CancelVideoDownloadRequest
+	31, // 53: ingest.v1.IngestService.ExpandLibrary:input_type -> ingest.v1.ExpandLibraryRequest
+	33, // 54: ingest.v1.IngestService.RelatedVideos:input_type -> ingest.v1.RelatedVideosRequest
+	35, // 55: ingest.v1.IngestService.AddRelatedVideos:input_type -> ingest.v1.AddRelatedVideosRequest
+	19, // 56: ingest.v1.IngestService.SetAccountCookies:input_type -> ingest.v1.SetAccountCookiesRequest
+	21, // 57: ingest.v1.IngestService.ListAccounts:input_type -> ingest.v1.ListAccountsRequest
+	24, // 58: ingest.v1.IngestService.RemoveAccount:input_type -> ingest.v1.RemoveAccountRequest
+	26, // 59: ingest.v1.IngestService.ScanAccounts:input_type -> ingest.v1.ScanAccountsRequest
+	27, // 60: ingest.v1.IngestService.GetAccountScanStatus:input_type -> ingest.v1.GetAccountScanStatusRequest
+	2,  // 61: ingest.v1.IngestService.ListChannelUploads:input_type -> ingest.v1.ListChannelUploadsRequest
+	5,  // 62: ingest.v1.IngestService.ListChannelPlaylists:input_type -> ingest.v1.ListChannelPlaylistsRequest
+	8,  // 63: ingest.v1.IngestService.ListPlaylistVideos:input_type -> ingest.v1.ListPlaylistVideosRequest
+	17, // 64: ingest.v1.IngestService.ResolveChannel:input_type -> ingest.v1.ResolveChannelRequest
+	10, // 65: ingest.v1.IngestService.FetchSubtitles:input_type -> ingest.v1.FetchSubtitlesRequest
+	12, // 66: ingest.v1.IngestService.SpokenLanguage:input_type -> ingest.v1.SpokenLanguageRequest
+	14, // 67: ingest.v1.IngestService.ResolveLive:input_type -> ingest.v1.ResolveLiveRequest
+	82, // 68: ingest.v1.IngestService.FetchComments:input_type -> ingest.v1.FetchCommentsRequest
+	39, // 69: ingest.v1.IngestService.Search:output_type -> ingest.v1.SearchResponse
+	43, // 70: ingest.v1.IngestService.EnsureVideo:output_type -> ingest.v1.EnsureVideoResponse
+	41, // 71: ingest.v1.IngestService.PreviewVideo:output_type -> ingest.v1.PreviewVideoResponse
+	45, // 72: ingest.v1.IngestService.RefreshVideoMetadata:output_type -> ingest.v1.RefreshVideoMetadataResponse
+	47, // 73: ingest.v1.IngestService.VideoStoryboard:output_type -> ingest.v1.VideoStoryboardResponse
+	54, // 74: ingest.v1.IngestService.Refresh:output_type -> ingest.v1.RefreshResponse
+	51, // 75: ingest.v1.IngestService.BackfillTopics:output_type -> ingest.v1.BackfillTopicsResponse
+	52, // 76: ingest.v1.IngestService.GetBackfillStatus:output_type -> ingest.v1.GetBackfillStatusResponse
+	56, // 77: ingest.v1.IngestService.GetScanStatus:output_type -> ingest.v1.GetScanStatusResponse
+	59, // 78: ingest.v1.IngestService.ResolveStream:output_type -> ingest.v1.ResolveStreamResponse
+	61, // 79: ingest.v1.IngestService.Submit:output_type -> ingest.v1.SubmitResponse
+	64, // 80: ingest.v1.IngestService.GetJob:output_type -> ingest.v1.GetJobResponse
+	66, // 81: ingest.v1.IngestService.ListJobs:output_type -> ingest.v1.ListJobsResponse
+	68, // 82: ingest.v1.IngestService.CancelJob:output_type -> ingest.v1.CancelJobResponse
+	70, // 83: ingest.v1.IngestService.DismissJob:output_type -> ingest.v1.DismissJobResponse
+	72, // 84: ingest.v1.IngestService.DismissJobs:output_type -> ingest.v1.DismissJobsResponse
+	74, // 85: ingest.v1.IngestService.RetryJob:output_type -> ingest.v1.RetryJobResponse
+	76, // 86: ingest.v1.IngestService.ListScans:output_type -> ingest.v1.ListScansResponse
+	78, // 87: ingest.v1.IngestService.ClearScans:output_type -> ingest.v1.ClearScansResponse
+	80, // 88: ingest.v1.IngestService.CancelVideoDownload:output_type -> ingest.v1.CancelVideoDownloadResponse
+	32, // 89: ingest.v1.IngestService.ExpandLibrary:output_type -> ingest.v1.ExpandLibraryResponse
+	34, // 90: ingest.v1.IngestService.RelatedVideos:output_type -> ingest.v1.RelatedVideosResponse
+	36, // 91: ingest.v1.IngestService.AddRelatedVideos:output_type -> ingest.v1.AddRelatedVideosResponse
+	20, // 92: ingest.v1.IngestService.SetAccountCookies:output_type -> ingest.v1.SetAccountCookiesResponse
+	22, // 93: ingest.v1.IngestService.ListAccounts:output_type -> ingest.v1.ListAccountsResponse
+	25, // 94: ingest.v1.IngestService.RemoveAccount:output_type -> ingest.v1.RemoveAccountResponse
+	30, // 95: ingest.v1.IngestService.ScanAccounts:output_type -> ingest.v1.ScanAccountsResponse
+	28, // 96: ingest.v1.IngestService.GetAccountScanStatus:output_type -> ingest.v1.GetAccountScanStatusResponse
+	4,  // 97: ingest.v1.IngestService.ListChannelUploads:output_type -> ingest.v1.ListChannelUploadsResponse
+	7,  // 98: ingest.v1.IngestService.ListChannelPlaylists:output_type -> ingest.v1.ListChannelPlaylistsResponse
+	9,  // 99: ingest.v1.IngestService.ListPlaylistVideos:output_type -> ingest.v1.ListPlaylistVideosResponse
+	18, // 100: ingest.v1.IngestService.ResolveChannel:output_type -> ingest.v1.ResolveChannelResponse
+	11, // 101: ingest.v1.IngestService.FetchSubtitles:output_type -> ingest.v1.FetchSubtitlesResponse
+	13, // 102: ingest.v1.IngestService.SpokenLanguage:output_type -> ingest.v1.SpokenLanguageResponse
+	16, // 103: ingest.v1.IngestService.ResolveLive:output_type -> ingest.v1.ResolveLiveResponse
+	83, // 104: ingest.v1.IngestService.FetchComments:output_type -> ingest.v1.FetchCommentsResponse
+	69, // [69:105] is the sub-list for method output_type
+	33, // [33:69] is the sub-list for method input_type
+	33, // [33:33] is the sub-list for extension type_name
+	33, // [33:33] is the sub-list for extension extendee
+	0,  // [0:33] is the sub-list for field type_name
 }
 
 func init() { file_ingest_v1_ingest_proto_init() }
@@ -5216,7 +5291,7 @@ func file_ingest_v1_ingest_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_ingest_v1_ingest_proto_rawDesc), len(file_ingest_v1_ingest_proto_rawDesc)),
-			NumEnums:      1,
+			NumEnums:      2,
 			NumMessages:   82,
 			NumExtensions: 0,
 			NumServices:   1,

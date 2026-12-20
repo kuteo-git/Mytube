@@ -91,12 +91,12 @@ func (g *Gateway) voiceSamplePath(cfg ttsConfig, voice string) string {
 // voiceSample answers the voice's sample, synthesising it once. Urgent is a
 // person waiting on the play button; the preparation below is not, and lets a
 // watched narration go first.
-func (g *Gateway) voiceSample(ctx context.Context, cfg ttsConfig, voice string, urgent bool) ([]byte, error) {
+func (g *Gateway) voiceSample(ctx context.Context, cfg ttsConfig, voice string, priority ttsPriority) ([]byte, error) {
 	path := g.voiceSamplePath(cfg, voice)
 	if wav, err := os.ReadFile(path); err == nil {
 		return wav, nil
 	}
-	release, err := g.tts.acquire(ctx, urgent)
+	release, err := g.tts.acquire(ctx, priority)
 	if err != nil {
 		return nil, err
 	}
@@ -120,7 +120,7 @@ func (g *Gateway) prepareVoiceSamples(ctx context.Context, cfg ttsConfig, voices
 		if ctx.Err() != nil {
 			return
 		}
-		if _, err := g.voiceSample(ctx, cfg, voice, false); err != nil {
+		if _, err := g.voiceSample(ctx, cfg, voice, ttsBackground); err != nil {
 			g.logger.Warn("voice sample", "voice", voice, "error", err)
 		}
 	}
@@ -132,7 +132,7 @@ func (g *Gateway) handleVoiceSample(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "voice required", http.StatusBadRequest)
 		return
 	}
-	wav, err := g.voiceSample(r.Context(), loadTTSConfig(g.ttsConfigPath()), voice, true)
+	wav, err := g.voiceSample(r.Context(), loadTTSConfig(g.ttsConfigPath()), voice, ttsHeard)
 	if err != nil {
 		g.replySynthError(w, voice, err)
 		return

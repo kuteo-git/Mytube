@@ -20,6 +20,12 @@ service CatalogService {
   // is preserved in the response so ranking survives the round trip.
   rpc BatchGetVideos(BatchGetVideosRequest) returns (BatchGetVideosResponse);
   rpc SearchVideos(SearchVideosRequest) returns (SearchVideosResponse);
+  // The agent's library search: words and meaning together (reciprocal rank
+  // fusion of the full-text match and the nearest title vectors).
+  rpc HybridSearchVideos(HybridSearchVideosRequest) returns (HybridSearchVideosResponse);
+  // Passages of the downloaded captions nearest a question, each with the
+  // second it is said at.
+  rpc SearchTranscripts(SearchTranscriptsRequest) returns (SearchTranscriptsResponse);
   // Type-ahead over the local library only. Suggesting terms the library
   // cannot answer would lead every one of them to an empty result page.
   rpc Suggest(SuggestRequest) returns (SuggestResponse);
@@ -367,6 +373,36 @@ message SearchVideosRequest {
 message SearchVideosResponse {
   repeated Video videos = 1;
   string next_page_token = 2;
+}
+
+message HybridSearchVideosRequest {
+  string query = 1;
+  string user_id = 2;
+  int32 limit = 3;
+}
+
+message HybridSearchVideosResponse {
+  repeated Video videos = 1;
+  // False when the embedding service did not answer and only words matched.
+  bool semantic = 2;
+}
+
+message SearchTranscriptsRequest {
+  string query = 1;
+  string user_id = 2;
+  int32 limit = 3;
+}
+
+message TranscriptMatch {
+  Video video = 1;
+  int32 start_seconds = 2;
+  string text = 3;
+  string language = 4;
+  float score = 5;
+}
+
+message SearchTranscriptsResponse {
+  repeated TranscriptMatch matches = 1;
 }
 
 message SuggestRequest {

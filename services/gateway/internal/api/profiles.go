@@ -267,6 +267,12 @@ func (g *Gateway) handleDeleteProfile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if err := g.conversations().forget(target); err != nil {
+		g.logger.Warn("delete profile: agent conversation", "profile", target, "error", err)
+		g.writeErr(w, r, err)
+		return
+	}
+
 	profilesMu.Lock()
 	remaining := make([]profile, 0, len(list))
 	for _, p := range g.loadProfiles() {
