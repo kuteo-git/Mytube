@@ -680,6 +680,15 @@ The phone app's search is an agent (`/api/agent/search`, NDJSON), built in
 the gateway; the plan, its review and what was built are in
 `docs/agent-search-v2-plan.md`.
 
+- **On the web too** (`/ask`, `features/agent/`): a question typed in the
+  search box and sent with Enter goes to the agent while this browser's
+  switch is on (Settings → Search, localStorage, on by default); a title
+  picked from the suggestions still searches its words. The conversation is
+  the profile's kept one, then what is asked on the page; the URL forgets
+  `?q=` once it is asked. The answer's ①② open its cards; a passage opens at
+  its second (`/watch/<id>?t=`, `openingSecond`); its sound cues are never
+  shown (`answerParts`, the app's rule).
+
 - **Two model calls.** Call 1 chooses tools from a registry with native
   tool calling (`agent_registry.go`, plus plugin tools and `confirm_action`);
   the tools run side by side (6 s); call 2 streams a choice line, then an

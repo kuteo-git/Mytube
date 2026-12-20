@@ -13,6 +13,7 @@ import { SearchResultsPage } from '@/pages/SearchResultsPage'
 import { SettingsPage } from '@/pages/SettingsPage'
 import { StoragePage } from '@/pages/StoragePage'
 import { ActivityPage } from '@/pages/ActivityPage'
+import { AgentPage } from '@/pages/AgentPage'
 import {
   AdvancedSettingsPage,
   FeedSettingsPage,
@@ -46,6 +47,7 @@ export const pageRoutes = (
     <Route path="/" element={<HomePage />} />
     <Route path="/topic/:topicName" element={<HomePage />} />
     <Route path="/results" element={<SearchResultsPage />} />
+    <Route path="/ask" element={<AgentPage />} />
     <Route path="/activity" element={<Navigate to="/settings/activity" replace />} />
     <Route path="/history" element={<HistoryPage />} />
     <Route path="/charts" element={<ChartsPage />} />

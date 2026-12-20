@@ -1,0 +1,171 @@
+/**
+ * The search agent: a question asked in somebody's own words, answered by the
+ * gateway as a stream of events (`POST /api/agent/search`, one JSON per line).
+ *
+ * The same rules as the phone's (mytube-app `domain/model/Agent.kt`): a quick
+ * line, the chosen cards, the answer as it is written citing the cards ⟦n⟧,
+ * and an end that says what kind of question it was. The gateway keeps the
+ * conversation, per profile.
+ */
+import type { Channel } from '@/features/catalog/domain/video'
+import type { ExternalVideo } from '@/features/catalog/infrastructure/catalogRepository'
+import type { FilmCard } from '@/features/films/domain/film'
+
+export type AgentSource = 'films' | 'library' | 'channel' | 'history' | 'chart' | 'youtube' | 'transcript'
+
+export type AgentIntent = 'find' | 'channel' | 'film' | 'playlist' | 'news' | 'chat'
+
+export type AgentCard =
+  | {
+      kind: 'video'
+      id: string
+      video: ExternalVideo
+      source: AgentSource
+      /** A passage found in the captions opens at the second it is said. */
+      startSeconds?: number
+    }
+  | { kind: 'film'; id: string; film: FilmCard }
+  | {
+      kind: 'channel'
+      id: string
+      channel: Pick<Channel, 'id' | 'name' | 'handle' | 'avatarPath' | 'subscriberCount' | 'subscribed'>
+      /** How many of the library's videos are this channel's. */
+      videos: number
+    }
+
+/** What the cards cannot say on their own, worded on this side. */
+export type AgentFact =
+  | { code: 'film_found'; name: string }
+  | { code: 'film_missing'; name: string }
+  | { code: 'channel_missing'; name: string }
+  | { code: 'nothing' }
+
+export type AgentEvent =
+  | { type: 'reply'; text: string; intent: AgentIntent; playlistTitle: string }
+  | { type: 'cards'; cards: AgentCard[]; intent?: AgentIntent; playlistTitle: string }
+  | { type: 'answer'; text: string }
+  | { type: 'answerPiece'; text: string }
+  | { type: 'fact'; fact: AgentFact }
+  | {
+      type: 'done'
+      intent: AgentIntent
+      /** The card to open without being chosen; empty when nothing is that sure. */
+      openId: string
+      playlistTitle: string
+      /** What the plain search page is asked for. */
+      moreQuery: string
+      /** The model did not answer in time, so the question was searched as typed. */
+      fallback: boolean
+    }
+
+export type ExchangeStatus = 'asking' | 'answered' | 'failed'
+
+/** One question and everything that answered it. */
+export interface AgentExchange {
+  /** Counts up from 1 for the conversation: the key its row is drawn under. */
+  number: number
+  question: string
+  reply: string
+  answer: string
+  cards: AgentCard[]
+  facts: AgentFact[]
+  intent: AgentIntent
+  playlistTitle: string
+  moreQuery: string
+  fallback: boolean
+  status: ExchangeStatus
+}
+
+export function newExchange(number: number, question: string): AgentExchange {
+  return {
+    number,
+    question,
+    reply: '',
+    answer: '',
+    cards: [],
+    facts: [],
+    intent: 'find',
+    playlistTitle: '',
+    moreQuery: '',
+    fallback: false,
+    status: 'asking',
+  }
+}
+
+const sameFact = (a: AgentFact, b: AgentFact) =>
+  a.code === b.code && ('name' in a ? a.name : '') === ('name' in b ? b.name : '')
+
+/** An exchange with one more event of its answer folded in. */
+export function exchangeAfter(exchange: AgentExchange, event: AgentEvent): AgentExchange {
+  switch (event.type) {
+    case 'reply':
+      return { ...exchange, reply: event.text, intent: event.intent, playlistTitle: event.playlistTitle }
+    case 'cards':
+      return event.intent
+        ? { ...exchange, cards: event.cards, intent: event.intent, playlistTitle: event.playlistTitle }
+        : { ...exchange, cards: event.cards }
+    case 'answer':
+      return { ...exchange, answer: event.text }
+    case 'answerPiece':
+      return { ...exchange, answer: exchange.answer + event.text }
+    case 'fact':
+      return exchange.facts.some((f) => sameFact(f, event.fact))
+        ? exchange
+        : { ...exchange, facts: [...exchange.facts, event.fact] }
+    case 'done':
+      return {
+        ...exchange,
+        intent: event.intent,
+        // The cards already named it; an end that does not keeps that name.
+        playlistTitle: event.playlistTitle || exchange.playlistTitle,
+        moreQuery: event.moreQuery,
+        fallback: event.fallback,
+        status: 'answered',
+      }
+  }
+}
+
+/** The card the agent said to open, when it is among the cards. */
+export function autoOpened(cards: AgentCard[], openId: string): AgentCard | undefined {
+  return openId ? cards.find((c) => c.id === openId) : undefined
+}
+
+/** A piece of an answer: words, or a pointer at the [number]th card (from 1). */
+export type AnswerPart = { kind: 'words'; text: string } | { kind: 'cite'; number: number }
+
+// ⟦n⟧ cites a card; a cue ([cười], [thở dài]) is letters and spaces in square
+// brackets, heard on the TV and never shown, with the spaces after it.
+const MARK = /⟦(\d+)⟧|\[\s*[\p{L} ]{1,20}?\s*\]\s*/gu
+const CUE_ARRIVING = /\[[\p{L} ]{0,20}$/u
+
+/**
+ * An answer cut into words and pointers at cards, its sound cues left out. A
+ * pointer at a card the answer does not have is left out; a marker still
+ * arriving (half of it at the end) is held back rather than shown as a stray
+ * bracket.
+ */
+export function answerParts(text: string, cards: number): AnswerPart[] {
+  const open = text.lastIndexOf('⟦')
+  const cited = open > text.lastIndexOf('⟧') ? text.slice(0, open) : text
+  const arriving = CUE_ARRIVING.exec(cited)
+  const whole = arriving ? cited.slice(0, arriving.index) : cited
+  const parts: AnswerPart[] = []
+  let at = 0
+  for (const match of whole.matchAll(MARK)) {
+    const start = match.index ?? 0
+    if (start > at) parts.push({ kind: 'words', text: whole.slice(at, start) })
+    const number = Number(match[1])
+    if (match[1] && number >= 1 && number <= cards) parts.push({ kind: 'cite', number })
+    at = start + match[0].length
+  }
+  if (at < whole.length) parts.push({ kind: 'words', text: whole.slice(at) })
+  return parts
+}
+
+/** Whether the answer points at its cards by number, so the cards wear theirs. */
+export const cites = (exchange: AgentExchange) => exchange.answer.includes('⟦')
+
+/** The circled number a card wears: ① to ⑳, then the plain number. */
+export function circled(number: number): string {
+  return number >= 1 && number <= 20 ? String.fromCodePoint(0x2460 + number - 1) : String(number)
+}

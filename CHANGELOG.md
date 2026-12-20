@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **The search agent on the web** (`/ask`). Enter in the search box asks
+  the agent, as the phone's search does (Settings → Search switches it off
+  per browser); the answer streams in with its cards numbered as it cites
+  them, films as posters, channels as rows, videos as the search page's
+  cards, a caption passage opening at its second (`?t=` on a watch link),
+  and "Search the words" leading to the plain page. Measured on the built
+  bundle through the gateway: one request per question (the first build
+  asked it again on every render, caught by counting requests), "kênh nào
+  nói về công nghệ" answered with six channel rows.
+
 - **The agent's tools are set on the web** (Settings → Search). Each plugin
   and each of its tools switched on or off (`disabledTools`: a tool switched
   off is never given to the model), with whether it answers. Home Assistant
