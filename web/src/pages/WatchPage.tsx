@@ -3,10 +3,10 @@ import clsx from 'clsx'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { usePopular, useUpNext, useVideo } from '@/features/catalog/application/queries'
-import { useFollowSpeaker, useOpenedOnSpeaker, useSpeakerPlaying } from '@/features/cast/application/queries'
+import { useFilmEndsCast, useFollowSpeaker, useOpenedOnSpeaker, useSpeakerPlaying } from '@/features/cast/application/queries'
 import { QueueList } from '@/features/cast/ui/SpeakerControls'
 import { recordAutoplayHop } from '@/features/watch/application/autoplay'
-import { useQueue } from '@/features/watch/application/queue'
+import { listQuery, useQueue } from '@/features/watch/application/queue'
 import { arrivedByAdvancing, markAdvancedTo, useWatchTrail } from '@/features/watch/application/trail'
 import { usePlayer } from '@/features/watch/application/player-context'
 import { useSearchesByAgent } from '@/features/agent/application/search-mode'
@@ -45,6 +45,7 @@ export function WatchPage() {
   // A passage the agent found in the captions opens where it is said (?t=83).
   const [params] = useSearchParams()
   const openAt = openingSecond(params.get('t'))
+  const query = listQuery(params.toString())
 
   // "Next" must always have an answer.
   //
@@ -78,9 +79,6 @@ export function WatchPage() {
     fallback?.find((video) => video.id !== videoId)
   const nextInQueue = Boolean(queue.next)
   const castUpcoming = queue.currentIndex >= 0 ? queue.items.slice(queue.currentIndex + 1).map((it) => it.id) : []
-  // A string, so the effect below re-runs when the list changes and not on
-  // every render that builds a new array with the same ids.
-  const castUpcomingKey = castUpcoming.join(',')
 
   // Whether this video was arrived at by advancing rather than by being chosen.
   //
@@ -105,6 +103,11 @@ export function WatchPage() {
     : resumeFrom(video?.userState?.watchPositionSeconds ?? 0, video?.durationSeconds ?? 0)
   const speakerUpcoming =
     castUpcoming.length > 0 ? castUpcoming : upNextPending ? undefined : (upNext ?? []).filter(unseen).map((v) => v.id)
+  // The cast button sends the same: a video opened alone goes with its up
+  // next, as on the phone, or a speaker plays the one song and stops. A
+  // string, so the activation re-runs when the list changes and not on every
+  // render that builds a new array with the same ids.
+  const speakerUpcomingKey = (speakerUpcoming ?? []).join(',')
   const onSpeaker = useOpenedOnSpeaker(
     video && { id: video.id, castable: !filmId && !video.isLiveNow },
     speakerUpcoming,
@@ -114,6 +117,7 @@ export function WatchPage() {
   // host draws it), up next is its queue, and the page follows its song.
   const stage = useSpeakerPlaying(videoId)
   useFollowSpeaker(videoId ?? '')
+  useFilmEndsCast(filmId)
 
   const [suggestionsHidden] = useSuggestionsHidden()
   // The agent beside the picture when there is a column there, so the video
@@ -148,9 +152,10 @@ export function WatchPage() {
       thumbnailURL: mediaURL(video.thumbnailPath) || undefined,
       nextVideoTitle: next?.title,
       onPlayNext,
-      castUpcoming: castUpcomingKey ? castUpcomingKey.split(',') : [],
+      castUpcoming: speakerUpcomingKey ? speakerUpcomingKey.split(',') : [],
+      listQuery: query,
     })
-  }, [video, isPending, isError, resumeAt, onSpeaker, openAt, next?.title, activate, castUpcomingKey])
+  }, [video, isPending, isError, resumeAt, onSpeaker, openAt, next?.title, activate, speakerUpcomingKey, query])
 
   // Leaving the watch page needs no teardown. The player host lives in AppShell
   // and works out its own shape from the route, so unmounting this page simply

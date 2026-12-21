@@ -36,6 +36,8 @@ export function resumeFrom(positionSeconds: number, durationSeconds: number): nu
 export interface LastWatched {
   videoId: string
   positionSeconds: number
+  /** The list it was opened from (`listQuery`), '' for a video opened alone. */
+  listQuery: string
   /** Milliseconds since the epoch, for deciding whether this is still recent. */
   savedAt: number
 }
@@ -44,6 +46,7 @@ export function rememberLastWatched(
   videoId: string,
   positionSeconds: number,
   durationSeconds: number,
+  listQuery: string,
   now = Date.now(),
 ): void {
   if (!videoId) return
@@ -55,7 +58,7 @@ export function rememberLastWatched(
     return
   }
 
-  write({ videoId, positionSeconds: Math.max(0, Math.floor(positionSeconds)), savedAt: now })
+  write({ videoId, positionSeconds: Math.max(0, Math.floor(positionSeconds)), listQuery, savedAt: now })
 }
 
 export function forgetLastWatched(): void {
@@ -103,6 +106,7 @@ export function readLastWatched(now = Date.now()): LastWatched | null {
   return {
     videoId: entry.videoId,
     positionSeconds: typeof entry.positionSeconds === 'number' ? entry.positionSeconds : 0,
+    listQuery: typeof entry.listQuery === 'string' ? entry.listQuery : '',
     savedAt: entry.savedAt,
   }
 }

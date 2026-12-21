@@ -148,7 +148,7 @@ export function VideoAgentConversation({
           e.preventDefault()
           send(input)
         }}
-        className="flex h-11 items-center rounded-full border border-line bg-surface-input pr-1 focus-within:border-ring"
+        className="flex h-11 items-center rounded-full field bg-surface-input pr-1"
       >
         <input
           ref={field}

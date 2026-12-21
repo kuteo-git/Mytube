@@ -82,7 +82,11 @@ type filmIndex struct {
 	items map[string]plex.Item
 	// The library a movie or show was listed under.
 	sectionOf map[string]plex.Section
-	syncedAt  time.Time
+	// Movies and shows whose genres were read whole, by key. Plex's listing
+	// gives the first two only; the rest are asked for one by one, and asked
+	// again only when the film changes (UpdatedAt).
+	wholeGenres map[string]bool
+	syncedAt    time.Time
 }
 
 func (ix *filmIndex) item(key string) (plex.Item, bool) {
@@ -113,19 +117,21 @@ func (ix *filmIndex) roots() []string {
 
 // buildFilmIndex reads the whole library from Plex. Shows are put in the order
 // their newest episode arrived, which is what "recently added" means for a
-// show: a new season moves it to the front.
-func buildFilmIndex(ctx context.Context, lib filmLibrary, now time.Time) (*filmIndex, error) {
+// show: a new season moves it to the front. prev is the index it replaces
+// (nil at first), whose whole genres are kept for films that did not change.
+func buildFilmIndex(ctx context.Context, lib filmLibrary, now time.Time, prev *filmIndex) (*filmIndex, error) {
 	sections, err := lib.Sections(ctx)
 	if err != nil {
 		return nil, err
 	}
 	ix := &filmIndex{
-		sections:  sections,
-		episodes:  map[string][]plex.Item{},
-		seasons:   map[string][]plex.Item{},
-		items:     map[string]plex.Item{},
-		sectionOf: map[string]plex.Section{},
-		syncedAt:  now,
+		sections:    sections,
+		episodes:    map[string][]plex.Item{},
+		seasons:     map[string][]plex.Item{},
+		items:       map[string]plex.Item{},
+		sectionOf:   map[string]plex.Section{},
+		wholeGenres: map[string]bool{},
+		syncedAt:    now,
 	}
 	latest := map[string]time.Time{}
 	for _, s := range sections {
@@ -134,6 +140,9 @@ func buildFilmIndex(ctx context.Context, lib filmLibrary, now time.Time) (*filmI
 			return nil, err
 		}
 		for _, it := range listed {
+			if it.Kind == plex.KindMovie || it.Kind == plex.KindShow {
+				it.Genres, ix.wholeGenres[it.Key] = wholeGenres(ctx, lib, it, prev)
+			}
 			ix.items[it.Key] = it
 			ix.sectionOf[it.Key] = s
 			switch it.Kind {
@@ -164,6 +173,22 @@ func buildFilmIndex(ctx context.Context, lib filmLibrary, now time.Time) (*filmI
 	sort.SliceStable(ix.movies, func(i, j int) bool { return ix.movies[i].AddedAt.After(ix.movies[j].AddedAt) })
 	sort.SliceStable(ix.shows, func(i, j int) bool { return latest[ix.shows[i].Key].After(latest[ix.shows[j].Key]) })
 	return ix, nil
+}
+
+// wholeGenres is a movie's or show's every genre, and whether they are whole.
+// Kept from prev while the film is unchanged; a film Plex will not give is
+// left with the listing's two, and asked for again at the next sync.
+func wholeGenres(ctx context.Context, lib filmLibrary, it plex.Item, prev *filmIndex) ([]string, bool) {
+	if prev != nil && prev.wholeGenres[it.Key] {
+		if was, ok := prev.item(it.Key); ok && was.UpdatedAt.Equal(it.UpdatedAt) {
+			return was.Genres, true
+		}
+	}
+	full, err := lib.Item(ctx, it.Key)
+	if err != nil || len(full.Genres) == 0 {
+		return it.Genres, false
+	}
+	return full.Genres, true
 }
 
 // filmStore holds the index and runs the syncs.
@@ -263,7 +288,7 @@ func (g *Gateway) syncFilms(ctx context.Context) (*filmIndex, error) {
 		// leave the catalog half written.
 		syncCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Minute)
 		defer cancel()
-		ix, err := buildFilmIndex(syncCtx, fs.lib, time.Now())
+		ix, err := buildFilmIndex(syncCtx, fs.lib, time.Now(), fs.index())
 		if err != nil {
 			return nil, err
 		}

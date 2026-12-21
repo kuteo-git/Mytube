@@ -109,3 +109,20 @@ export function canReach(
 ): boolean {
   return scrollHeight - viewportHeight >= target
 }
+
+/**
+ * The page a film's overlay is drawn over: `/films/plex-1` is over `/films`,
+ * `/films/shelf/movies/plex-1` over that shelf. Any other path is its own.
+ */
+export function pageUnder(pathname: string): string {
+  return pathname.replace(/^(\/films(?:\/shelf\/[^/]+)?)\/plex-[^/]+$/, '$1')
+}
+
+/**
+ * Whether going from one path to the other only opened or closed a film's
+ * overlay, the page under it unchanged: nothing scrolls then, or the page
+ * behind the blur was not the one the film was opened from.
+ */
+export function onlyOverlayMoved(previous: string | null, next: string): boolean {
+  return previous !== null && previous !== next && pageUnder(previous) === pageUnder(next)
+}

@@ -374,6 +374,7 @@ export function Player({
   pauseToken = 0,
   seekRequest = null,
   registerPlayhead,
+  listQuery = '',
   autoplay = true,
 }: {
   videoId: string
@@ -433,6 +434,8 @@ export function Player({
   seekRequest?: SeekRequest | null
   /** Hands the shell a way to read the playhead, for a question asked over the video. */
   registerPlayhead?: (read: (() => number) | null) => void
+  /** The watch page's list query (`listQuery`), kept with the position for the next visit. */
+  listQuery?: string
   /**
    * Whether to start on arrival. False when the player is being put back after
    * a restart: something offered back should wait to be accepted.
@@ -697,6 +700,9 @@ export function Player({
   // dependency; assigned during render, which runs before that effect.
   const initialPositionRef = useRef(initialPositionSeconds)
   initialPositionRef.current = initialPositionSeconds
+  // Read by the progress report, so the list goes with what is offered back after a reload.
+  const listQueryRef = useRef(listQuery)
+  listQueryRef.current = listQuery
   const swappingRef = useRef(true)
   // One re-resolve is allowed per mounted player. An expired upstream URL is
   // the common failure and it fixes itself; anything that survives a fresh URL
@@ -1837,7 +1843,7 @@ export function Player({
       // was watched, on any device, ever. This one is narrower and answers a
       // different question: what this browser was in the middle of, so that
       // opening the app again can offer it back rather than starting blank.
-      rememberLastWatched(videoId, element.currentTime, total)
+      rememberLastWatched(videoId, element.currentTime, total, listQueryRef.current)
 
       void repo
         .recordProgress(

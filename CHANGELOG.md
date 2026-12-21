@@ -1,5 +1,83 @@
 # Changelog
 
+## Unreleased
+
+- **Every item answers the pointer the same way**: a poster and a playlist
+  wear the grey ground a video card wears (`videoItemHover`); a poster no
+  longer grows.
+- **A film opens over the page it was chosen on**: from a shelf's page it is
+  `/films/shelf/:key/:filmId`, the shelf under the blur, and opening or
+  closing a film scrolls nothing under it (it had sent Films back to its
+  top, and a shelf's film was drawn over Films).
+- **The agent's overlay is as wide as a film's page** (920px).
+- **The agent's overlay has no title**: the conversation runs to the box's
+  top edge. Opened to read, it sits on its end, the last answer just over the
+  field, and stays there while its pictures arrive; only a question asked
+  there rests at the top with room for its answer (it had opened scrolled up
+  past the last answer into the one before).
+- **The agent's conversation runs under its field** to the box's bottom
+  edge; the field floats over it with its room kept, on a ground fading in
+  as a film's banner does.
+- **The player's menus and the blurred overlays blur the picture again** in
+  Chrome on a Mac: it gives a playing video to the system as its own layer,
+  which no backdrop-filter sees, so on the screen the glass was clear over a
+  sharp frame while Chrome's own captures showed it blurred. While a panel or
+  overlay is open the video wears a filter that keeps it in the page
+  (measured on the screen against Chrome's capture: 1.06 → 0.07 under the
+  menu, 1.94 → 0.24 under the agent; an opacity or a transform changed
+  nothing).
+- **An answer's end is never under the agent's field** (a question's room
+  had let its answer overflow past the list's foot).
+- **The watch page keeps the rail, and the rail is kept as it was left**:
+  [III] narrows or widens it there as on Home, the page reflowing (it had
+  opened a drawer over the picture); whole or narrow is remembered across
+  visits (`yt-sidebar-expanded-v1`).
+- **A film's up next is never empty, and every film has all its genres**:
+  Plex's library listing gives a film's first two genres only, so Predator
+  (listed as sci-fi and animation, five genres on its page) shared none with
+  the library and its rail, All and From Phim ảnh alike, was empty. The index
+  reads each movie's and show's whole genres, asked again only when Plex says
+  the film changed; a movie sharing no genre is followed by the rest of the
+  movies, newest first. The genre shelves and the phone's genre chips read
+  the same index, so a film now sits in every genre it has (measured on the
+  household's Plex: Predator 2 → 5 genres, up next 0 → 8 films). Live once the
+  gateway is restarted.
+- **Films keeps the search and the avatar on a computer**, as Home does; a
+  phone still draws no top bar there.
+- **A films row and a shelf's grid keep Home's gaps** (16px across, 40px
+  down).
+- **A film's page on a computer is the agent's overlay**: Films blurred
+  under a grey box that scrolls, fading in and out, closed by a press beside
+  it or Escape, no X; Escape with Delete asking closes only the question.
+  The phone keeps its page.
+- **Films opens on its shelves**: the large film above them is gone.
+- **Every text field is one field** (`.field`): a grey hairline, red as
+  the slider when pointed at or typed in. They had drifted to red, the focus
+  ring's blue and grey. A guard refuses a field drawing its own focus line.
+- **The search button is its own disc beside the field**, as on the phone.
+- **Home's chip strip covers the page's gutter**: a card pointed at just
+  under it showed its tint beside the strip.
+- **Scroll bars wear the app's greys**, thin, the thumb lighter under the
+  pointer.
+- **A film opened while casting ends the cast and plays here**, as on the
+  phone: the speaker went on singing under the film.
+- **The miniplayer's X stops the speaker**: it opened the watch page, the
+  picture's button lying over it. The watch page's stop is the same X now,
+  and stops the player here too, rather than putting it away.
+- **The miniplayer's clock moves**: only the watch page asked the speaker
+  every second, and the corner read the answer it had last seen.
+- **Following the speaker keeps the list the song came from** (the agent's
+  answer, a playlist): after the cast, up next was the recommendations, and
+  casting again sent the one song.
+- **The cast button sends a video opened alone with its up next**, as
+  choosing a video while casting does, and as the phone does.
+- **The miniplayer opens the watch page with the list the video came
+  from** (a playlist, the agent's answer, a channel): expanded, up next was
+  the recommendations. It always was, cast or not.
+- **A video offered back after the tab was closed keeps its list**: the
+  list goes with the position kept for the next visit, and the agent's
+  lists are kept in this browser (the newest thirty), not in the tab.
+
 ## 0.1.44 — 2026-12-21: the agent as an overlay, the watch page as the speaker's remote
 
 - **The agent's conversation is an overlay over everything**, the page under

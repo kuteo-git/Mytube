@@ -8,10 +8,11 @@ beforeEach(() => forgetLastWatched())
 
 describe('rememberLastWatched', () => {
   it('keeps what was playing and where it had got to', () => {
-    rememberLastWatched('abc', 42.7, 300, 1000)
+    rememberLastWatched('abc', 42.7, 300, '?list=PL1', 1000)
     expect(readLastWatched(1000)).toEqual({
       videoId: 'abc',
       positionSeconds: 42,
+      listQuery: '?list=PL1',
       savedAt: 1000,
     })
   })
@@ -19,37 +20,37 @@ describe('rememberLastWatched', () => {
   it('forgets a video watched to the end', () => {
     // Offering it back would mean a corner window that plays two seconds of
     // credits and stops.
-    rememberLastWatched('abc', 10, 300, 1000)
-    rememberLastWatched('abc', 299, 300, 2000)
+    rememberLastWatched('abc', 10, 300, '', 1000)
+    rememberLastWatched('abc', 299, 300, '', 2000)
     expect(readLastWatched(2000)).toBeNull()
   })
 
   it('keeps one that is merely well advanced', () => {
-    rememberLastWatched('abc', 200, 300, 1000)
+    rememberLastWatched('abc', 200, 300, '', 1000)
     expect(readLastWatched(1000)?.videoId).toBe('abc')
   })
 
   it('ignores an empty id', () => {
-    rememberLastWatched('', 10, 300, 1000)
+    rememberLastWatched('', 10, 300, '', 1000)
     expect(readLastWatched(1000)).toBeNull()
   })
 
   it('does not mind an unknown duration', () => {
-    rememberLastWatched('abc', 10, 0, 1000)
+    rememberLastWatched('abc', 10, 0, '', 1000)
     expect(readLastWatched(1000)?.videoId).toBe('abc')
   })
 })
 
 describe('readLastWatched', () => {
   it('offers back something from an hour ago', () => {
-    rememberLastWatched('abc', 42, 300, 0)
+    rememberLastWatched('abc', 42, 300, '', 0)
     expect(readLastWatched(HOUR)?.videoId).toBe('abc')
   })
 
   it('lets go of something from a fortnight ago', () => {
     // Coming back after a holiday to whatever was on before it is not a
     // courtesy; the intent this records has expired.
-    rememberLastWatched('abc', 42, 300, 0)
+    rememberLastWatched('abc', 42, 300, '', 0)
     expect(readLastWatched(14 * DAY)).toBeNull()
   })
 
@@ -72,7 +73,7 @@ describe('readLastWatched', () => {
 
 describe('forgetLastWatched', () => {
   it('leaves nothing to offer', () => {
-    rememberLastWatched('abc', 42, 300, 1000)
+    rememberLastWatched('abc', 42, 300, '', 1000)
     forgetLastWatched()
     expect(readLastWatched(1000)).toBeNull()
   })

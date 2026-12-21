@@ -6,11 +6,12 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { filmsMatching, genreRows, withGenre } from '@/features/films/application/browse'
 import { useFilmShelf, useFilmsOffered, usePlexStatus } from '@/features/films/application/queries'
 import type { FilmCard, FilmShelf } from '@/features/films/domain/film'
-import { FilmPoster, FilmPosterSkeleton, FilmRow, FilmsMessage } from '@/features/films/ui/parts'
+import { FilmOverlay } from '@/features/films/ui/FilmModal'
+import { FilmPoster, FilmPosterSkeleton, FilmRow, FilmsMessage, FilmsUnder } from '@/features/films/ui/parts'
 import { shelfPath, shelfTitle } from '@/features/films/ui/shelf'
 import { navigateBack, PageLink } from '@/shared/ui/PageLink'
 
-const GRID = 'grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-x-3 gap-y-6 min-[1200px]:grid-cols-[repeat(auto-fill,minmax(170px,1fr))]'
+const GRID = 'grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-x-4 gap-y-10 min-[1200px]:grid-cols-[repeat(auto-fill,minmax(170px,1fr))]'
 
 /**
  * What a shelf's heading on the Films page opens. A library (Movies, TV shows)
@@ -18,6 +19,21 @@ const GRID = 'grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-x-3 gap-y
  * anything else, and a genre, is one grid with a filter.
  */
 export function FilmShelfPage() {
+  const { shelfKey = '' } = useParams()
+  const [params] = useSearchParams()
+  const genre = params.get('genre')
+  // A film opens over this page (`/films/shelf/:key/:filmId`), the page
+  // left where it was under the blur.
+  const here = `/films/shelf/${encodeURIComponent(shelfKey)}${genre !== null ? `?genre=${encodeURIComponent(genre)}` : ''}`
+  return (
+    <FilmsUnder.Provider value={`/films/shelf/${encodeURIComponent(shelfKey)}`}>
+      <ShelfBody />
+      <FilmOverlay closeTo={here} />
+    </FilmsUnder.Provider>
+  )
+}
+
+function ShelfBody() {
   const { t } = useTranslation()
   const { shelfKey = '' } = useParams()
   const [params] = useSearchParams()
@@ -131,8 +147,7 @@ function ShelfHeader({
         <h1 className="clamp-1 text-2xl font-bold">{title}</h1>
       </div>
       {filter && (
-        <label className="flex h-10 w-full items-center gap-2 rounded-full bg-surface-input px-4 ring-1 ring-line
-                          focus-within:ring-2 focus-within:ring-ring min-[700px]:w-72">
+        <label className="flex h-10 w-full items-center gap-2 rounded-full bg-surface-input px-4 field min-[700px]:w-72">
           <Search size={18} className="shrink-0 text-text-2" aria-hidden="true" />
           <input
             type="search"

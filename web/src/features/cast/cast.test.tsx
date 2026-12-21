@@ -8,6 +8,7 @@ import {
   IDLE_POLL_MS,
   REMOTE_POLL_MS,
   useCastSessions,
+  useFilmEndsCast,
   useMySpeaker,
   useSayWhyCastEnded,
   useStartCast,
@@ -116,6 +117,31 @@ describe('starting a cast', () => {
     act(() => result.current.mutate({ device: R1, videoIds: ['a', 'b'], startPositionSeconds: 89.6 }))
     await waitFor(() => expect(result.current.isSuccess).toBe(true))
     expect(repo.start).toHaveBeenCalledWith({ deviceId: 'r1-living', videoIds: ['a', 'b'], startIndex: 0, startPositionSeconds: 90 })
+  })
+})
+
+describe('a film opened while casting', () => {
+  it("ends this profile's cast once, so the film plays here", async () => {
+    repo.sessions.mockResolvedValue([session()])
+    repo.session.mockResolvedValue(session())
+    repo.stop.mockResolvedValue(session({ state: 'ended', endedReason: 'stopped' }))
+    const { rerender } = renderHook(({ id }) => useFilmEndsCast(id), {
+      wrapper: Providers,
+      initialProps: { id: 'plex-922' as string | undefined },
+    })
+    await waitFor(() => expect(repo.stop).toHaveBeenCalledTimes(1))
+    rerender({ id: 'plex-922' })
+    await act(() => Promise.resolve())
+    expect(repo.stop).toHaveBeenCalledTimes(1)
+  })
+
+  it('leaves the speaker alone for a video', async () => {
+    repo.sessions.mockResolvedValue([session()])
+    repo.session.mockResolvedValue(session())
+    renderHook(() => useFilmEndsCast(undefined), { wrapper: Providers })
+    await waitFor(() => expect(repo.sessions).toHaveBeenCalled())
+    await act(() => Promise.resolve())
+    expect(repo.stop).not.toHaveBeenCalled()
   })
 })
 

@@ -48,8 +48,7 @@ export function SubscriptionsPage() {
           onChange={(e) => setQuery(e.target.value)}
           placeholder={t('nav.searchChannels')}
           aria-label={t('nav.searchChannels')}
-          className="mb-2 h-11 w-full rounded-lg bg-surface-input px-3 text-sm outline-none ring-1 ring-line
-                     focus:ring-2 focus:ring-ring"
+          className="mb-2 h-11 w-full rounded-lg bg-surface-input px-3 text-sm field"
         />
       )}
 

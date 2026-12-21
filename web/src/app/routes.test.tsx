@@ -38,6 +38,7 @@ describe('routes', () => {
     ['/films', 'films page'],
     ['/films/plex-923', 'films page'],
     ['/films/shelf/section-1', 'shelf page'],
+    ['/films/shelf/section-1/plex-923', 'shelf page'],
     ['/films/shelf/genre-Phim%20H%C3%A0nh%20%C4%90%E1%BB%99ng', 'shelf page'],
   ])('opens %s on the %s, not the catch-all', (path, page) => {
     vi.stubGlobal('matchMedia', () => ({

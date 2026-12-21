@@ -66,7 +66,7 @@ export function ProxySettings({ headless = false }: { headless?: boolean } = {})
     >
       <SettingRow label={t('proxySettings.url')} hint={t('proxySettings.urlHint')}>
         <input
-          className="min-w-0 flex-1 rounded-lg bg-surface-input px-3 py-2 font-mono text-sm outline-none ring-1 ring-line focus:ring-2 focus:ring-ring"
+          className="min-w-0 flex-1 rounded-lg bg-surface-input px-3 py-2 font-mono text-sm field"
           // Hidden by default because it carries a password and this screen is
           // opened on a television in a living room as readily as on a laptop.
           // The stored value arrives already masked, so revealing it shows the

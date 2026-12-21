@@ -43,7 +43,7 @@ export function ModelPicker({
     return (
       <>
         <input
-          className="min-w-0 flex-1 rounded-lg bg-surface-input px-3 py-2 text-sm outline-none ring-1 ring-line focus:ring-2 focus:ring-ring"
+          className="min-w-0 flex-1 rounded-lg bg-surface-input px-3 py-2 text-sm field"
           value={value}
           placeholder={t('settings.model.name')}
           aria-label={t('ui.model')}
@@ -60,7 +60,7 @@ export function ModelPicker({
     <>
       <div className="relative min-w-0 flex-1">
         <input
-          className="w-full rounded-lg bg-surface-input px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-ring"
+          className="w-full rounded-lg bg-surface-input px-3 py-2 text-sm field"
           value={open ? filter : value}
           placeholder={models.length ? 'type to filter…' : 'refresh to load models'}
           aria-label={t('ui.model')}

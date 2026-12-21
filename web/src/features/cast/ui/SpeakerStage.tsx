@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { Cast, Maximize2, Pause, Play, SkipForward, Square, Volume2, VolumeX, X } from 'lucide-react'
+import { Cast, Maximize2, Pause, Play, SkipForward, Volume2, VolumeX, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { formatDuration } from '@/shared/lib/format'
 import { BAR_THUMB_WIDTH } from '@/features/watch/application/player-geometry'
@@ -14,7 +14,7 @@ const button = 'grid size-9 shrink-0 place-items-center rounded-full hover:bg-wh
  * Where the picture is on the watch page while this profile's speaker plays
  * it: the song's cover under the remote's dark fade, laid out as the player
  * is (the position along the foot, play, next, volume and the time under it
- * on the left), stop at the top, and the speaker named in the middle. The
+ * on the left), the X at the top, and the speaker named in the middle. The
  * player's own menu (quality, settings, picture-in-picture) has nothing to do
  * with a speaker and is not drawn.
  *
@@ -105,7 +105,9 @@ export function SpeakerStage({
             className="absolute inset-x-0 top-0 bottom-14"
             aria-label={t('player.expand')}
           />
-          <div className="pointer-events-none flex justify-between p-2 opacity-0 transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100">
+          {/* Above the picture's button: a row left in the flow is painted
+              under anything positioned, and the X opened the watch page. */}
+          <div className="pointer-events-none relative z-10 flex justify-between p-2 opacity-0 transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100">
             <button
               type="button"
               onClick={onExpand}
@@ -126,13 +128,15 @@ export function SpeakerStage({
         </>
       ) : (
         <div className="flex justify-end p-3">
+          {/* The miniplayer's X, larger: the speaker stops, and so does the
+              player here. */}
           <button
             type="button"
-            aria-label={t('cast.stop')}
+            aria-label={t('player.closePlayer')}
             className="grid size-11 place-items-center rounded-full bg-black/45 hover:bg-black/60"
-            onClick={() => controls.stop.mutate(undefined, { onError })}
+            onClick={close}
           >
-            <Square size={18} fill="currentColor" />
+            <X size={22} />
           </button>
         </div>
       )}

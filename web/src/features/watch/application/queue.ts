@@ -99,6 +99,18 @@ export interface Queue {
 
 /** Builds the `?list=…` search string for a channel's videos. */
 /**
+ * The watch page's query without the second a link named: the list a video
+ * was opened from, carried wherever the same sitting is opened again (the
+ * miniplayer expanded, the page following a speaker), so up next stays it.
+ */
+export function listQuery(search: string): string {
+  const kept = new URLSearchParams(search)
+  kept.delete('t')
+  const query = kept.toString()
+  return query ? `?${query}` : ''
+}
+
+/**
  * A list that exists only on the page that showed it (an agent's answer):
  * kept in this tab under a name made from its contents, so the watch page,
  * a reload and the next video all read the same queue.
@@ -117,11 +129,24 @@ export function keptListToken(list: KeptList): string {
   return hash.toString(36)
 }
 
-/** Keeps the list in this tab and gives the search that plays through it. */
+/**
+ * Kept lists in this browser, oldest first: the newest few outlive the tab,
+ * so the video offered back after a reload still plays through its list.
+ */
+const KEPT_INDEX_KEY = 'yt-kept-lists'
+const KEPT_LISTS_HELD = 30
+
+/** Keeps the list in this browser and gives the search that plays through it. */
 export function keepList(list: KeptList): string {
   const token = keptListToken(list)
   try {
-    window.sessionStorage.setItem(KEPT_KEY + token, JSON.stringify(list))
+    const held: string[] = JSON.parse(window.localStorage.getItem(KEPT_INDEX_KEY) ?? '[]')
+    const order = [...held.filter((t) => t !== token), token]
+    for (const old of order.splice(0, Math.max(0, order.length - KEPT_LISTS_HELD))) {
+      window.localStorage.removeItem(KEPT_KEY + old)
+    }
+    window.localStorage.setItem(KEPT_KEY + token, JSON.stringify(list))
+    window.localStorage.setItem(KEPT_INDEX_KEY, JSON.stringify(order))
   } catch {
     // Storage refused (a private window): the video still opens, alone.
   }
@@ -130,7 +155,7 @@ export function keepList(list: KeptList): string {
 
 function readKeptList(token: string): KeptList | undefined {
   try {
-    const raw = window.sessionStorage.getItem(KEPT_KEY + token)
+    const raw = window.localStorage.getItem(KEPT_KEY + token)
     return raw ? (JSON.parse(raw) as KeptList) : undefined
   } catch {
     return undefined

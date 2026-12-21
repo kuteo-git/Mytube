@@ -92,7 +92,7 @@ export function VoicePicker({ value, onChange }: { value: string; onChange: (voi
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-label={t('ui.voice')}
-        className="flex w-full items-center justify-between rounded-lg bg-surface-input px-3 py-2 text-left text-sm ring-1 ring-line focus:outline-none focus:ring-2 focus:ring-ring"
+        className="flex w-full items-center justify-between rounded-lg bg-surface-input px-3 py-2 text-left text-sm field"
         onClick={() => setOpen((o) => !o)}
       >
         <span className="truncate">{label(value)}</span>
@@ -141,7 +141,7 @@ export function VoicePicker({ value, onChange }: { value: string; onChange: (voi
           {typing || voices.length === 0 ? (
             <input
               autoFocus={typing}
-              className="mx-1 mt-1 w-[calc(100%-0.5rem)] rounded-md bg-surface-input px-3 py-2 text-sm outline-none ring-1 ring-line focus:ring-2 focus:ring-ring"
+              className="mx-1 mt-1 w-[calc(100%-0.5rem)] rounded-md bg-surface-input px-3 py-2 text-sm field"
               placeholder={t('narration.voiceTyped')}
               aria-label={t('narration.voiceTyped')}
               onKeyDown={(e) => {

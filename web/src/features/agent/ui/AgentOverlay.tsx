@@ -1,4 +1,4 @@
-import { ArrowUp, Sparkles } from 'lucide-react'
+import { ArrowUp } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLocation } from 'react-router-dom'
@@ -51,46 +51,99 @@ function Conversation() {
   const [input, setInput] = useState('')
   const list = useRef<HTMLDivElement>(null)
   const field = useRef<HTMLInputElement>(null)
+  const foot = useRef<HTMLDivElement>(null)
+  const [footHeight, setFootHeight] = useState(0)
+  useEffect(() => {
+    const el = foot.current
+    if (!el) return
+    const measure = () => setFootHeight(el.offsetHeight)
+    measure()
+    const watching = new ResizeObserver(measure)
+    watching.observe(el)
+    return () => watching.disconnect()
+  }, [])
+
+  // Whether a question was asked since the overlay opened. Its answer then
+  // needs room to grow under it, the question resting at the top; a
+  // conversation only opened to be read sits on its end, over the field.
+  const [askedHere, setAskedHere] = useState(false)
+  const [wasOpen, setWasOpen] = useState(open)
+  if (open !== wasOpen) {
+    setWasOpen(open)
+    if (open) setAskedHere(false)
+  }
+  const askHere = useCallback(
+    (text: string) => {
+      setAskedHere(true)
+      ask(text)
+    },
+    [ask],
+  )
 
   // Asked once per opening that brought a question.
   const asked = useRef(0)
   useEffect(() => {
     if (!ready || !question || asked.current === n) return
     asked.current = n
-    ask(question)
-  }, [ready, question, n, ask])
+    askHere(question)
+  }, [ready, question, n, askHere])
 
   useEffect(() => {
     if (open && !question) field.current?.focus()
   }, [open, question, n])
 
-  // The newest question rests at the top, its answer written in under it,
+  // A question just asked rests at the top, its answer written in under it,
   // reached at once: a glide down the whole conversation is not reading.
+  // Opened to read, the conversation is at its end, and stays there while
+  // its pictures arrive and lengthen it, until it is scrolled by hand.
   const newest = exchanges.length
   useEffect(() => {
     const box = list.current
-    const last = box?.lastElementChild as HTMLElement | null
-    if (box && last) box.scrollTo({ top: last.offsetTop })
-  }, [newest, open])
+    if (!box || !open) return
+    if (askedHere) {
+      const last = box.lastElementChild as HTMLElement | null
+      // Under the list's own top room, not against the box's edge.
+      if (last) box.scrollTo({ top: last.offsetTop - parseFloat(getComputedStyle(box).paddingTop) })
+      return
+    }
+    const toEnd = () => {
+      box.scrollTop = box.scrollHeight
+    }
+    toEnd()
+    const growing = new ResizeObserver(toEnd)
+    for (const child of box.children) growing.observe(child)
+    const stop = () => growing.disconnect()
+    box.addEventListener('wheel', stop, { once: true })
+    box.addEventListener('touchstart', stop, { once: true })
+    return () => {
+      growing.disconnect()
+      box.removeEventListener('wheel', stop)
+      box.removeEventListener('touchstart', stop)
+    }
+  }, [newest, open, askedHere])
 
   const send = (text: string) => {
     if (!text.trim()) return
-    ask(text)
+    askHere(text)
     setInput('')
   }
 
   return (
     // The sides' room is inside the list, so a row that bleeds into it (the
-    // films' posters) never makes the list scroll sideways.
-    <div className="flex h-full min-h-0 flex-col py-4">
-      <header className="flex h-10 shrink-0 items-center gap-2 px-4 pb-2">
-        <Sparkles size={18} className="text-text-2" />
-        <h2 className="min-w-0 flex-1 truncate text-base font-medium">{t('agent.title')}</h2>
-      </header>
-
+    // films' posters) never makes the list scroll sideways. No title: the
+    // conversation runs to the box's top edge, its room inside the list. The
+    // list runs to the bottom edge too, under the field, which floats over it
+    // on a ground fading in as a film's banner does; the list's foot is as
+    // tall as the field's, so its end still rests over the field. No child
+    // shrinks: the room under a question just asked is a min-height, and a
+    // flex child shrinks to its min-height, its answer overflowing past the
+    // foot's padding and under the field.
+    <div className="relative flex h-full min-h-0 flex-col">
       <div
         ref={list}
-        className="no-scrollbar relative flex min-h-0 flex-1 flex-col gap-10 overflow-x-hidden overflow-y-auto overscroll-contain px-4 pb-6"
+        // At rest the end clears the field by 32px, as it did under it.
+        style={{ paddingBottom: footHeight - 8 }}
+        className="no-scrollbar relative flex min-h-0 flex-1 flex-col gap-10 overflow-x-hidden *:shrink-0 overflow-y-auto overscroll-contain px-4 pt-4"
       >
         {ready && exchanges.length === 0 && !question && (
           <div className="flex flex-col gap-3 py-6">
@@ -103,14 +156,17 @@ function Conversation() {
             key={exchange.number}
             exchange={exchange}
             onRetry={send}
-            // Room under the last question for it to rest at the top before its answer does.
-            last={i === exchanges.length - 1}
+            // Room under a question just asked, for it to rest at the top before its answer does.
+            last={askedHere && i === exchanges.length - 1}
             room="min-h-full"
           />
         ))}
       </div>
 
-      <div className="shrink-0 px-4 pt-2">
+      <div
+        ref={foot}
+        className="pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-surface from-40% via-surface/70 to-transparent px-4 pt-10 pb-4 *:pointer-events-auto"
+      >
         {(suggestions?.length ?? 0) > 0 && exchanges.length === 0 && (
           <div className="no-scrollbar -mx-4 mb-3 flex gap-2 overflow-x-auto px-4">
             {suggestions?.map((chip) => (
@@ -130,7 +186,7 @@ function Conversation() {
             e.preventDefault()
             send(input)
           }}
-          className="flex h-12 items-center rounded-full border border-line bg-surface-input pr-1.5 focus-within:border-ring"
+          className="flex h-12 items-center rounded-full field bg-surface-input pr-1.5"
         >
           <input
             ref={field}

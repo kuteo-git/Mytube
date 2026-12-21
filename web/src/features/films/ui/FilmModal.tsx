@@ -1,24 +1,44 @@
 import clsx from 'clsx'
 import { Check, Play, X } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 
 import { useFilmPage, useSetFilmWatched } from '@/features/films/application/queries'
-import type { FilmEpisode, FilmId, FilmPage, FilmSeason } from '@/features/films/domain/film'
+import { isFilmId, type FilmEpisode, type FilmId, type FilmPage, type FilmSeason } from '@/features/films/domain/film'
 import { FilmActions } from '@/features/films/ui/FilmActions'
 import { FilmFacts } from '@/features/films/ui/FilmFacts'
 import { filmLength } from '@/features/films/ui/text'
 import { usePlayer } from '@/features/watch/application/player-context'
 import { BOTTOM_NAV_HEIGHT } from '@/features/watch/application/player-geometry'
 import { mediaURL } from '@/shared/lib/media'
-import { navigateWithTransition } from '@/shared/ui/PageLink'
+import { BlurOverlay } from '@/shared/ui/BlurOverlay'
+import { navigateBack, navigateWithTransition } from '@/shared/ui/PageLink'
 import { ScrollRow } from '@/shared/ui/ScrollRow'
 
 /**
- * A film opened from the browse page: a modal over it, backed by its route
- * (`/films/:id`), so Back closes it and a pasted link opens it over Films.
- * Escape and a click beside it close it too.
+ * The film named by the route's `:filmId`, over the page the route draws
+ * (Films, or a shelf's page), kept while its overlay fades out. Closing goes
+ * back, or to `closeTo` when there is nothing to go back to.
+ */
+export function FilmOverlay({ closeTo }: { closeTo: string }) {
+  const { filmId = '' } = useParams()
+  const navigate = useNavigate()
+  const close = useCallback(() => navigateBack(navigate, closeTo), [navigate, closeTo])
+  const open = isFilmId(filmId)
+  const [shown, setShown] = useState<FilmId | null>(open ? filmId : null)
+  if (open && filmId !== shown) setShown(filmId)
+  return shown ? <FilmModal key={shown} id={shown} open={open} onClose={close} /> : null
+}
+
+/**
+ * A film opened from Films or a shelf's page, backed by its route
+ * (`/films/:id`, `/films/shelf/:key/:id`), so Back closes it and a pasted link
+ * opens it over the same page.
+ *
+ * On a computer it is the agent's overlay: the browse page blurred under a
+ * grey box that scrolls, fading in and out, closed by a press on the blur
+ * beside it or Escape, with no X. `open` false fades out the film last shown.
  *
  * On a phone it is a page between the bars, under the watch layer: the watch
  * screen there is a layer over the page it was opened from, which is this
@@ -26,11 +46,32 @@ import { ScrollRow } from '@/shared/ui/ScrollRow'
  * started (z-55 over the layer's z-20). The miniplayer and the bars sit over
  * it too.
  */
-export function FilmModal({ id, onClose }: { id: FilmId; onClose: () => void }) {
+export function FilmModal({ id, open, onClose }: { id: FilmId; open: boolean; onClose: () => void }) {
   const { t } = useTranslation()
   const page = useFilmPage(id)
+  const { isMobile } = usePlayer()
+  const label = page.data?.title ?? t('nav.films')
+  const content = page.isPending ? (
+    <div className="aspect-video animate-pulse bg-surface-hover" />
+  ) : page.isError ? (
+    <p className="px-6 py-24 text-center text-text-2">{t('films.pageFailed')}</p>
+  ) : (
+    <FilmBody page={page.data} onDeleted={onClose} />
+  )
+  if (!isMobile) {
+    return (
+      <BlurOverlay open={open} onClose={onClose} label={label} scrolls>
+        {content}
+      </BlurOverlay>
+    )
+  }
+  return open ? <FilmPhonePage label={label} onClose={onClose}>{content}</FilmPhonePage> : null
+}
+
+function FilmPhonePage({ label, onClose, children }: { label: string; onClose: () => void; children: ReactNode }) {
+  const { t } = useTranslation()
   const closeRef = useRef<HTMLButtonElement>(null)
-  const { isMobile, mode, miniReserve } = usePlayer()
+  const { mode, miniReserve } = usePlayer()
 
   useEffect(() => {
     closeRef.current?.focus()
@@ -44,26 +85,10 @@ export function FilmModal({ id, onClose }: { id: FilmId; onClose: () => void }) 
 
   return (
     <div
-      className={clsx(
-        'fixed overflow-y-auto overscroll-contain',
-        isMobile ? 'inset-0 z-[15] bg-[#181818]' : 'inset-0 z-[55] bg-black/70',
-      )}
-      style={
-        isMobile
-          ? { paddingTop: 'var(--safe-top)', paddingBottom: mode === 'mini' ? miniReserve : BOTTOM_NAV_HEIGHT }
-          : undefined
-      }
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose()
-      }}
+      className="fixed inset-0 z-[15] overflow-y-auto overscroll-contain bg-surface"
+      style={{ paddingTop: 'var(--safe-top)', paddingBottom: mode === 'mini' ? miniReserve : BOTTOM_NAV_HEIGHT }}
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={page.data?.title ?? t('nav.films')}
-        className="relative mx-auto min-h-full w-full max-w-[920px] overflow-hidden bg-[#181818]
-                   min-[700px]:my-10 min-[700px]:min-h-0 min-[700px]:rounded-xl min-[700px]:shadow-2xl"
-      >
+      <div role="dialog" aria-modal="true" aria-label={label} className="relative min-h-full w-full overflow-hidden bg-surface">
         <button
           ref={closeRef}
           type="button"
@@ -74,13 +99,7 @@ export function FilmModal({ id, onClose }: { id: FilmId; onClose: () => void }) 
         >
           <X size={22} />
         </button>
-        {page.isPending ? (
-          <div className="aspect-video animate-pulse bg-surface" />
-        ) : page.isError ? (
-          <p className="px-6 py-24 text-center text-text-2">{t('films.pageFailed')}</p>
-        ) : (
-          <FilmBody page={page.data} onDeleted={onClose} />
-        )}
+        {children}
       </div>
     </div>
   )
@@ -91,7 +110,7 @@ function FilmBody({ page, onDeleted }: { page: FilmPage; onDeleted: () => void }
     <>
       <div className="relative aspect-video bg-black">
         <img src={mediaURL(page.backdropPath || page.posterPath)} alt="" className="h-full w-full object-cover" />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#181818] via-[#181818]/30 to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-t from-surface via-surface/30 to-transparent" />
         <div className="absolute inset-x-0 bottom-0 flex flex-col gap-4 px-6 pb-6 min-[700px]:px-10">
           <h1 className="text-2xl font-bold leading-tight text-white min-[700px]:text-4xl">{page.title}</h1>
           <div className="flex flex-wrap items-center gap-3">

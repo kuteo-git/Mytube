@@ -64,6 +64,8 @@ export interface PlayerState {
    * stops, never a recommendation nobody chose.
    */
   castUpcoming?: string[]
+  /** The watch page's list query (`listQuery`), so expanding the miniplayer opens the same list. */
+  listQuery?: string
 }
 
 export type PlayerMode = 'hidden' | 'full' | 'mini'

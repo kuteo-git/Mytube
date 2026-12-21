@@ -51,3 +51,14 @@ describe('backdrop blur survives the build', () => {
     expect(body).toMatch(/backdrop-filter:\s*blur\(/)
   })
 })
+
+// Chrome on a Mac gives a playing video to the system as a layer of its own,
+// which no backdrop-filter sees: on the screen a menu or overlay over the
+// picture was clear glass over a sharp frame, while every capture Chrome takes
+// of itself showed the blur. A filter on the video keeps it in the page's
+// drawing; an opacity under 1 and a transform did not (measured on the screen).
+describe('a blur over a playing video has a picture to blur', () => {
+  it('keeps the video in the page while a panel or a blurred overlay is open', () => {
+    expect(minified()).toMatch(/body:has\(\.panel-blur,\s?\[data-blurs-video\]\) video\{filter:saturate\(1\.001\)\}/)
+  })
+})

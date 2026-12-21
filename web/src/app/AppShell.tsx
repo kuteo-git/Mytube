@@ -3,6 +3,7 @@ import { type CSSProperties, useEffect, useState } from 'react'
 import { Routes, useLocation, useNavigate } from 'react-router-dom'
 import { pageRoutes } from './routes'
 import { useScrollRestoration } from '@/features/navigation/application/use-scroll-restoration'
+import { readSidebarExpanded, writeSidebarExpanded } from '@/features/navigation/application/sidebar-expanded'
 import { backFallback, bareTitle, drawsNoTopBar, isWatchScreen } from '@/features/navigation/application/bare-screens'
 import { observeDirection } from '@/features/navigation/application/page-transition'
 import { BackBar } from '@/features/catalog/ui/BackBar'
@@ -60,8 +61,7 @@ function AppShellInner() {
     }
     observeDirection()
   }, [pathname])
-  const [expanded, setExpanded] = useState(true)
-  const [drawerOpen, setDrawerOpen] = useState(false)
+  const [expanded, setExpanded] = useState(readSidebarExpanded)
   const {
     isMobile,
     mode,
@@ -80,7 +80,7 @@ function AppShellInner() {
   // is /watch while the page is still Films, and its bar must not fade in
   // with the drag. On a computer the watch page is a page of its own and keeps
   // its bar.
-  const noTopBar = drawsNoTopBar(watchIsALayer ? background.pathname : pathname)
+  const noTopBar = isMobile && drawsNoTopBar(watchIsALayer ? background.pathname : pathname)
 
   // Whether the bars are drawn at all — read from the provider rather than
   // worked out again here. The player's own geometry depends on the same fact
@@ -143,13 +143,12 @@ function AppShellInner() {
   const navReserve = isMobile && !chromeHidden ? BOTTOM_NAV_HEIGHT : 0
   const reservedBottom = mode === 'mini' || resuming ? miniReserve : navReserve || undefined
 
-  // youtube.com hides the rail on the watch page to give the player room, and
-  // reaches it through a drawer instead. The drawer overlays rather than pushes:
-  // narrowing the picture mid-playback to make room for navigation is a worse
-  // trade than covering it for the second the viewer is actually navigating.
-  // Below the mobile breakpoint there is no rail at all — the bottom bar has it.
-  const showFullSidebar = expanded && !isWatch && !isMobile
-  const showMiniSidebar = !showFullSidebar && !isWatch && !isMobile
+  // The watch page keeps the rail as every page does, whole or narrow as it
+  // was left: a drawer over the picture was a different gesture for the same
+  // button. Below the mobile breakpoint there is no rail at all — the bottom
+  // bar has it.
+  const showFullSidebar = expanded && !isMobile
+  const showMiniSidebar = !expanded && !isMobile
 
   // The rail's width slides when the viewer collapses it, and does not when the
   // route changes.
@@ -165,20 +164,10 @@ function AppShellInner() {
   // anything is measured.
   const [slideMargin, setSlideMargin] = useState(false)
 
-  // Leaving the watch page must not leave a drawer hanging over the grid.
+  // A route change does not slide the margin; only the button does.
   useEffect(() => {
-    setDrawerOpen(false)
     setSlideMargin(false)
   }, [pathname])
-
-  useEffect(() => {
-    if (!drawerOpen) return
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setDrawerOpen(false)
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [drawerOpen])
 
   return (
     // A frame that exactly fills the screen, with the scrolling confined to the
@@ -230,33 +219,17 @@ function AppShellInner() {
         <TopBar
           opacity={chromeHidden ? fade : 1}
           onToggleSidebar={() => {
-            if (isWatch) {
-              setDrawerOpen((o) => !o)
-              return
-            }
             setSlideMargin(true)
-            setExpanded((e) => !e)
+            setExpanded((e) => {
+              writeSidebarExpanded(!e)
+              return !e
+            })
           }}
         />
       )}
 
       {showFullSidebar && <Sidebar mini={false} />}
       {showMiniSidebar && <Sidebar mini />}
-
-      {isWatch && drawerOpen && !isMobile && (
-        <>
-          {/* Above the player, scrim included. Navigation that opens *behind*
-              the thing it is meant to navigate away from is not navigation. */}
-          <div
-            className="fixed inset-0 top-[var(--top-bar)] z-40 bg-black/50"
-            onClick={() => setDrawerOpen(false)}
-            aria-hidden
-          />
-          <div className="fixed top-[var(--top-bar)] bottom-0 left-0 z-50">
-            <Sidebar mini={false} />
-          </div>
-        </>
-      )}
 
       <main
         ref={scrollerRef}
@@ -395,8 +368,10 @@ function PlayerHost({ canGoBack }: { canGoBack: boolean }) {
   // While this profile's speaker plays the video, the picture is the
   // speaker's card, as on the phone, and nothing plays here. While it casts
   // anything, there is no corner player: the cast bar is the miniplayer.
-  const playing = useSpeakerPlaying(state?.videoId, mode === 'full')
-  const mine = useMySpeaker()
+  // Asked every second: while this profile casts, the speaker is on screen
+  // (the watch page or the miniplayer), and its clock moves.
+  const mine = useMySpeaker(true)
+  const playing = useSpeakerPlaying(state?.videoId)
   const speaker = playing ?? (mode !== 'full' ? mine : undefined)
   useSayWhyCastEnded()
 
@@ -435,7 +410,8 @@ function PlayerHost({ canGoBack }: { canGoBack: boolean }) {
   const onExpand = () => {
     // The speaker's song, which is what the miniplayer shows while it plays.
     const shownId = (speaker && currentItem(speaker)?.videoId) || state.videoId
-    if (!isWatch) navigate(`/watch/${encodeURIComponent(shownId)}`)
+    // With the list it was opened from, or up next is the recommendations.
+    if (!isWatch) navigate(`/watch/${encodeURIComponent(shownId)}${state.listQuery ?? ''}`)
     restore()
     // Desktop only, and that qualifier is the whole of it.
     //
@@ -518,7 +494,7 @@ function PlayerHost({ canGoBack }: { canGoBack: boolean }) {
           component mounted". The key made that forty lines of dead code while
           two files held opposite beliefs about the same question. */}
       {speaker ? (
-        <SpeakerStage session={speaker} variant={variant} onExpand={onExpand} onClose={deactivate} />
+        <SpeakerStage session={speaker} variant={variant} onExpand={onExpand} onClose={onClose} />
       ) : (
         <Player
           videoId={state.videoId}
@@ -569,6 +545,7 @@ function PlayerHost({ canGoBack }: { canGoBack: boolean }) {
           pauseToken={pauseToken}
           seekRequest={seekRequest}
           registerPlayhead={registerPlayhead}
+          listQuery={state.listQuery}
           autoplay={state.autoplay !== false}
         />
       )}
