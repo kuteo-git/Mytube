@@ -58,7 +58,7 @@ export const en = {
   agentSettings: {
     title: 'Search agent',
     description:
-      "The model the phone and TV apps ask when somebody searches in their own words: it plans the search and answers in a line or two. Plain search on the phone needs none of this.",
+      "The model the apps and this site ask when somebody searches in their own words, or asks about the video playing: it plans the search and answers in a line or two. Plain search needs none of this.",
     searched: 'Searched: {{query}}',
     savedNextQuestion: 'Saved. The next question uses it.',
     searchByAgent: 'Search with the agent',

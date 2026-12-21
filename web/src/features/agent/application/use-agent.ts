@@ -14,6 +14,9 @@ import { useProfileScope } from '@/features/identity/application/use-profile-sco
 
 export const agentKeys = { all: ['agent'] as const }
 
+const nothingArrived = (e: AgentExchange) =>
+  !e.reply && !e.answer && e.cards.length === 0 && e.facts.length === 0
+
 /** The questions offered before anything is asked, per profile and language. */
 export function useAgentSuggestions() {
   const me = useProfileScope()
@@ -111,8 +114,14 @@ export function useAgentConversation(onOpen: (card: AgentCard) => void, video?: 
       const update = (change: (e: AgentExchange) => AgentExchange) =>
         setAsked((all) => all.map((e) => (e.number === number ? change(e) : e)))
 
+      // Asked again, a question that failed is replaced, not repeated under
+      // its error; one left before anything of its answer came is dropped.
       setAsked((all) => [
-        ...all.map((e): AgentExchange => (e.status === 'asking' ? { ...e, status: 'answered' } : e)),
+        ...all.flatMap((e): AgentExchange[] => {
+          if (e.status === 'failed' && e.question === text) return []
+          if (e.status !== 'asking') return [e]
+          return nothingArrived(e) ? [] : [{ ...e, status: 'answered' }]
+        }),
         newExchange(number, text),
       ])
 

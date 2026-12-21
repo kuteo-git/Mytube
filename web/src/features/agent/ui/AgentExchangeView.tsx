@@ -76,7 +76,7 @@ export function AgentExchangeView({
   const showsLine = asking && parts.length === 0
 
   return (
-    <section className={clsx('flex scroll-mt-20 flex-col gap-4', last && room)} aria-busy={asking}>
+    <section className={clsx('flex min-w-0 scroll-mt-20 flex-col gap-4 [overflow-wrap:anywhere]', last && room)} aria-busy={asking}>
       <p className="ml-auto max-w-[80%] rounded-2xl rounded-br-md bg-surface-hover px-4 py-2.5 text-base whitespace-pre-line">
         {exchange.question}
       </p>
@@ -151,7 +151,8 @@ export function AgentExchangeView({
         </div>
       )}
 
-      {exchange.moreQuery && exchange.status === 'answered' && (
+      {/* Over a video (moments go somewhere) the question is about it, never words for YouTube's search. */}
+      {exchange.moreQuery && exchange.status === 'answered' && !onMoment && (
         <PageLink
           to={`/results?q=${encodeURIComponent(exchange.moreQuery)}`}
           className="flex w-fit items-center gap-2 rounded-full bg-surface px-3 py-1.5 text-sm transition-colors duration-150 ease-out hover:bg-surface-hover"

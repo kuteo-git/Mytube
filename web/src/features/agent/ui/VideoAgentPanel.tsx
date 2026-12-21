@@ -65,7 +65,8 @@ function OpenPanel({ video, onClose }: { video: AgentVideo; onClose: () => void 
   useEffect(() => {
     const box = list.current
     const newest = box?.lastElementChild as HTMLElement | null | undefined
-    if (box && newest) box.scrollTo({ top: newest.offsetTop - box.offsetTop, behavior: 'smooth' })
+    // The box is positioned, so a row's offsetTop is already from its top.
+    if (box && newest) box.scrollTo({ top: newest.offsetTop, behavior: 'smooth' })
   }, [exchanges.length])
 
   const send = (question: string) => {
@@ -172,7 +173,8 @@ export function VideoChapters({ videoId, onSeek }: { videoId: string; onSeek: (s
   return (
     <section aria-label={t('agent.chapters')} className="flex flex-col gap-2">
       <h2 className="text-base font-medium">{t('agent.chapters')}</h2>
-      <ScrollRow className="no-scrollbar -mx-3 flex gap-2 overflow-x-auto px-3 py-1">
+      {/* To the page's edges, as the page's own padding is wide. */}
+      <ScrollRow className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 py-1 min-[700px]:-mx-6 min-[700px]:px-6">
         {chapters.map((chapter) => (
           <ChapterButton key={`${chapter.startSeconds}-${chapter.title}`} chapter={chapter} onSeek={onSeek} />
         ))}

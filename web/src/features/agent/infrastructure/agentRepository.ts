@@ -18,6 +18,7 @@ import type {
 import type { ExternalVideo } from '@/features/catalog/infrastructure/catalogRepository'
 import { toFilmCard, type FilmCardWire } from '@/features/films/infrastructure/filmsRepository'
 import { apiFetch, apiJSON, HttpError } from '@/shared/api/http'
+import { mediaURL } from '@/shared/lib/media'
 
 const BASE = '/api/agent'
 
@@ -92,7 +93,8 @@ function toVideo(w: ExternalVideoWire): ExternalVideo | undefined {
     channelName: w.channelName ?? '',
     durationSeconds: w.durationSeconds ?? 0,
     viewCount: w.viewCount ?? 0,
-    thumbnailUrl: w.thumbnailUrl ?? '',
+    // A library video's is a path under the media root ("thumbnails/…jpg").
+    thumbnailUrl: mediaURL(w.thumbnailUrl) ?? '',
     sourceUrl: w.sourceUrl ?? '',
     publishedAt: w.publishedAt || undefined,
     inLibrary: w.inLibrary ?? false,

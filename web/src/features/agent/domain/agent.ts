@@ -141,11 +141,17 @@ export type AnswerPart =
   | { kind: 'cite'; number: number }
   | { kind: 'moment'; seconds: number }
 
-// ⟦n⟧ cites a card, ⟦@754⟧ names a moment; a cue ([cười], [thở dài]) is
-// letters and spaces in square brackets, heard on the TV and never shown, with
-// the spaces after it.
-const MARK = /⟦(@?)(\d+)⟧|\[\s*[\p{L} ]{1,20}?\s*\]\s*/gu
-const CUE_ARRIVING = /\[[\p{L} ]{0,20}$/u
+// ⟦n⟧ cites a card, ⟦@754⟧ names a moment; a cue is one of the sounds the
+// voice can make in square brackets, heard on the TV and never shown, with the
+// spaces after it. Any other bracket is the answer's own words ("[Official MV]").
+const MARK = /⟦(@?)(\d+)⟧|\[\s*([\p{L}\p{M} ]{1,20}?)\s*\]\s*/gu
+/** What the TV's voice can do when it reads "[cười]": the gateway writes no other. */
+const SOUND_CUES = ['cười', 'thở dài', 'hắng giọng']
+const isCue = (inside: string) =>
+  SOUND_CUES.includes(inside.normalize('NFC').trim().toLowerCase().replace(/\s+/g, ' '))
+// A cue taken out before a sentence's punctuation takes the space before it too.
+const PUNCTUATION = /^[.,!?…;:]/
+const CUE_ARRIVING = /\[[\p{L}\p{M} ]{0,20}$/u
 
 /**
  * A line as it is shown: its sound cues are for the voice that reads it on
@@ -174,11 +180,17 @@ export function answerParts(text: string, cards: number): AnswerPart[] {
   let at = 0
   for (const match of whole.matchAll(MARK)) {
     const start = match.index ?? 0
-    if (start > at) parts.push({ kind: 'words', text: whole.slice(at, start) })
+    if (match[3] !== undefined && !isCue(match[3])) continue
+    const end = start + match[0].length
+    if (start > at) {
+      const words = whole.slice(at, start)
+      const beforePunctuation = match[3] !== undefined && PUNCTUATION.test(whole.slice(end))
+      parts.push({ kind: 'words', text: beforePunctuation ? words.trimEnd() : words })
+    }
     const number = Number(match[2])
     if (match[2] && match[1] === '@') parts.push({ kind: 'moment', seconds: number })
     else if (match[2] && number >= 1 && number <= cards) parts.push({ kind: 'cite', number })
-    at = start + match[0].length
+    at = end
   }
   if (at < whole.length) parts.push({ kind: 'words', text: whole.slice(at) })
   return parts

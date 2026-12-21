@@ -181,3 +181,23 @@ describe('an answer over a video', () => {
     expect(toVideoGuide({ status: 'later' })).toEqual({ status: 'none', chapters: [], questions: [] })
   })
 })
+
+describe('square brackets in an answer', () => {
+  it("keep a title's own, and only the voice's sounds are taken out", () => {
+    expect(withoutCues('Nơi Này Có Anh [Official MV] và Lạc Trôi [Lyrics Video]')).toBe(
+      'Nơi Này Có Anh [Official MV] và Lạc Trôi [Lyrics Video]',
+    )
+    expect(withoutCues('[ Thở Dài ] Mưa rồi.')).toBe('Mưa rồi.')
+  })
+
+  it("take the space before a sentence's end with a sound", () => {
+    expect(withoutCues('Ba triệu view [cười]. Có cả bản live.')).toBe('Ba triệu view. Có cả bản live.')
+  })
+})
+
+describe('a library card', () => {
+  it('loads its thumbnail from the media root', () => {
+    const card = toAgentCard({ source: 'library', video: { id: 'v', thumbnailUrl: 'thumbnails/v.jpg' } })
+    expect(card?.kind === 'video' && card.video.thumbnailUrl).toBe('/media/thumbnails/v.jpg')
+  })
+})

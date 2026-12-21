@@ -1,7 +1,7 @@
 import { ArrowUp, Sparkles } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useSearchParams } from 'react-router-dom'
+import { useLocation, useSearchParams } from 'react-router-dom'
 
 import { useAgentConversation, useAgentSuggestions } from '@/features/agent/application/use-agent'
 import { AgentExchangeView, useOpenAgentCard } from '@/features/agent/ui/AgentExchangeView'
@@ -21,14 +21,16 @@ export function AgentPage() {
   const end = useRef<HTMLDivElement>(null)
 
   const arriving = params.get('q') ?? ''
-  // Asked once per arrival, whatever renders before the URL forgets it.
+  // Asked once per arrival (the same question searched again is a new one),
+  // whatever renders before the URL forgets it.
+  const arrival = useLocation().key
   const handled = useRef('')
   useEffect(() => {
-    if (!ready || !arriving || handled.current === arriving) return
-    handled.current = arriving
+    if (!ready || !arriving || handled.current === arrival) return
+    handled.current = arrival
     ask(arriving)
     setParams({}, { replace: true })
-  }, [ready, arriving, ask, setParams])
+  }, [ready, arriving, arrival, ask, setParams])
 
   // A new question is brought to the top, and its answer read from there:
   // following the end would push the words off the page for the cards.

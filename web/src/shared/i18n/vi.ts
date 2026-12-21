@@ -69,7 +69,7 @@ export const vi: Dictionary = {
   agentSettings: {
     title: 'Trợ lý tìm kiếm',
     description:
-      'Model mà app trên điện thoại và TV hỏi khi ai đó tìm bằng lời của mình: nó lên kế hoạch tìm và trả lời một hai câu. Tìm kiếm thường trên điện thoại không cần tới phần này.',
+      'Model mà app và trang web này hỏi khi ai đó tìm bằng lời của mình, hay hỏi về video đang xem: nó lên kế hoạch tìm và trả lời một hai câu. Tìm kiếm thường không cần tới phần này.',
     searched: 'Đã tìm: {{query}}',
     savedNextQuestion: 'Đã lưu. Câu hỏi tới sẽ dùng cái này.',
     searchByAgent: 'Tìm bằng trợ lý',
