@@ -1,5 +1,44 @@
 # Changelog
 
+## Unreleased
+
+- **The agent is asked about the video being watched** (the app's Ask
+  panel, the TV's microphone over a playing video). A question may name its
+  video and playhead: it gets a conversation of its own per profile and
+  video, the video's title, description, chapters and place in the prompts,
+  and two tools, `read_video` (its captions with their times, to the
+  playhead unless the whole video is asked for) and `video_comments` (read
+  from YouTube when nobody has yet). A moment the answer names as `[12:34]`
+  streams as `⟦@754⟧` for the app to seek to, written once, after what it
+  names; the one moment asked for comes as done's `seekSeconds`.
+  `GET /api/videos/{id}/chapters` is a long video's chapters and two
+  questions worth asking, made by the model from its captions the first time
+  and kept for the household; the description's own chapters win. Measured:
+  "Kể hết luôn" told the ending five in five (refused two in three before),
+  "is this video good" read the video to its end and its comments three in
+  three.
+
+- **The search agent on the web** (`/ask`). Enter in the search box asks
+  the agent, as the phone's search does (Settings → Search switches it off
+  per browser); the answer streams in with its cards numbered as it cites
+  them, films as posters, channels as rows, videos as the search page's
+  cards, a caption passage opening at its second (`?t=` on a watch link),
+  and "Search the words" leading to the plain page. Measured on the built
+  bundle through the gateway: one request per question (the first build
+  asked it again on every render, caught by counting requests), "kênh nào
+  nói về công nghệ" answered with six channel rows.
+
+- **The agent's tools are set on the web** (Settings → Search). Each plugin
+  and each of its tools switched on or off (`disabledTools`: a tool switched
+  off is never given to the model), with whether it answers. Home Assistant
+  is set as R1 Control sets it: the address and a token (never sent back),
+  Test and Fetch devices with what is typed, the entities searched by id,
+  name, room or the house's own name and added, the named devices edited or
+  typed by hand, and a switch to ask before controlling. The plugin's
+  `entities` tool is the page's, never the model's (`_meta {"agent": false}`).
+  Measured: 743 entities fetched in 128-195 ms; the 45 devices of R1
+  Control's list are already there.
+
 ## 0.1.39 — 2026-12-20: agent search v2
 
 - **The agent chooses its tools and answers from what they found.** One

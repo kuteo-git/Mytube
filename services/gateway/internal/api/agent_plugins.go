@@ -65,6 +65,8 @@ type pluginConfig struct {
 	// ActsAtOnce runs a tool that changes something without asking first.
 	ActsAtOnce bool `json:"actsAtOnce,omitempty"`
 	Disabled   bool `json:"disabled,omitempty"`
+	// DisabledTools are tools the agent is not given (Settings → Search).
+	DisabledTools []string `json:"disabledTools,omitempty"`
 }
 
 type pluginsFile struct {
@@ -80,7 +82,15 @@ type pluginTool struct {
 	schema      map[string]any
 	readOnly    bool
 	actsAtOnce  bool
+	// hidden is a tool for the settings page, never the model's: the
+	// plugin says so with _meta {"agent": false}.
+	hidden bool
+	// off is a tool switched off in Settings.
+	off bool
 }
+
+// forAgent is a tool the model is given.
+func (t pluginTool) forAgent() bool { return !t.hidden && !t.off }
 
 // asks is a tool that changes something and waits for a yes first.
 func (t pluginTool) asks() bool { return !t.readOnly && !t.actsAtOnce }
@@ -91,39 +101,100 @@ type pluginHub struct {
 
 	mu       sync.Mutex
 	sessions map[string]*mcp.ClientSession
-	tools    []pluginTool
+	// tools is every connected plugin's tools, hidden and switched off
+	// included; list hands the agent the rest.
+	tools []pluginTool
+	// failed is why a plugin did not answer when last asked.
+	failed map[string]string
 	// freshUntil is when the tools are listed again: sooner when a plugin
 	// did not answer. Zero until the first listing and after a drop.
 	freshUntil time.Time
 }
 
 func newPluginHub(configDir string, logger *slog.Logger) *pluginHub {
-	return &pluginHub{configDir: configDir, logger: logger, sessions: map[string]*mcp.ClientSession{}}
+	return &pluginHub{configDir: configDir, logger: logger,
+		sessions: map[string]*mcp.ClientSession{}, failed: map[string]string{}}
 }
 
-func (h *pluginHub) config() []pluginConfig {
-	raw, err := os.ReadFile(filepath.Join(h.configDir, "agent-plugins.json"))
-	if err != nil {
-		return nil
-	}
+func (h *pluginHub) configPath() string { return filepath.Join(h.configDir, "agent-plugins.json") }
+
+func (h *pluginHub) readConfig() pluginsFile {
 	var f pluginsFile
+	raw, err := os.ReadFile(h.configPath())
+	if err != nil {
+		return f
+	}
 	if err := json.Unmarshal(raw, &f); err != nil {
 		h.logger.Warn("agent plugins: unreadable config", "err", err)
-		return nil
 	}
-	out := f.Plugins[:0]
-	for _, p := range f.Plugins {
-		if !p.Disabled && p.Name != "" && (len(p.Command) > 0 || p.URL != "") {
+	return f
+}
+
+// allConfig is every plugin that can be started, switched on or not.
+func (h *pluginHub) allConfig() []pluginConfig {
+	var out []pluginConfig
+	for _, p := range h.readConfig().Plugins {
+		if p.Name != "" && (len(p.Command) > 0 || p.URL != "") {
 			out = append(out, p)
 		}
 	}
 	return out
 }
 
+// config is the plugins switched on.
+func (h *pluginHub) config() []pluginConfig {
+	var out []pluginConfig
+	for _, p := range h.allConfig() {
+		if !p.Disabled {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// update changes the config file and starts the named plugin again, so it
+// reads its new arguments and the tools are listed afresh.
+func (h *pluginHub) update(name string, change func(*pluginsFile) error) error {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	f := h.readConfig()
+	if err := change(&f); err != nil {
+		return err
+	}
+	raw, err := json.MarshalIndent(f, "", "  ")
+	if err != nil {
+		return err
+	}
+	tmp := h.configPath() + ".tmp"
+	if err := os.WriteFile(tmp, append(raw, '\n'), 0o600); err != nil {
+		return err
+	}
+	if err := os.Rename(tmp, h.configPath()); err != nil {
+		return err
+	}
+	if s, ok := h.sessions[name]; ok {
+		_ = s.Close()
+		delete(h.sessions, name)
+	}
+	h.freshUntil = time.Time{}
+	return nil
+}
+
 // list is every plugin's tools, connecting to any not yet connected. A plugin
 // that does not answer is left out of this question and tried again on the
 // next.
 func (h *pluginHub) list(ctx context.Context) []pluginTool {
+	var out []pluginTool
+	for _, t := range h.listAll(ctx) {
+		if t.forAgent() {
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
+// listAll is every connected plugin's tools, and why the others did not answer.
+func (h *pluginHub) listAll(ctx context.Context) []pluginTool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if time.Now().Before(h.freshUntil) {
@@ -135,6 +206,7 @@ func (h *pluginHub) list(ctx context.Context) []pluginTool {
 		session, err := h.sessionLocked(ctx, cfg)
 		if err != nil {
 			h.logger.Warn("agent plugin unavailable", "plugin", cfg.Name, "err", err)
+			h.failed[cfg.Name] = clip(err.Error(), 200)
 			fresh = pluginRetry
 			continue
 		}
@@ -143,10 +215,12 @@ func (h *pluginHub) list(ctx context.Context) []pluginTool {
 		cancel()
 		if err != nil {
 			h.logger.Warn("agent plugin tools", "plugin", cfg.Name, "err", err)
+			h.failed[cfg.Name] = clip(err.Error(), 200)
 			h.dropLocked(cfg.Name, session)
 			fresh = pluginRetry
 			continue
 		}
+		delete(h.failed, cfg.Name)
 		for _, t := range res.Tools {
 			tools = append(tools, pluginToolOf(cfg, t))
 		}
@@ -168,6 +242,8 @@ func pluginToolOf(cfg pluginConfig, t *mcp.Tool) pluginTool {
 		plugin: cfg.Name, tool: t.Name, wire: pluginWireName(cfg.Name, t.Name),
 		description: t.Description, schema: schema, readOnly: readOnly,
 		actsAtOnce: cfg.ActsAtOnce,
+		hidden:     t.Meta["agent"] == false,
+		off:        slices.Contains(cfg.DisabledTools, t.Name),
 	}
 }
 
@@ -224,8 +300,18 @@ func (h *pluginHub) dropLocked(name string, failed *mcp.ClientSession) {
 	h.freshUntil = time.Time{}
 }
 
-// call runs one plugin tool and returns its words.
+// call runs one plugin tool and returns its words, cut to what the model reads.
 func (h *pluginHub) call(ctx context.Context, t pluginTool, args json.RawMessage) (string, error) {
+	text, err := h.callWhole(ctx, t, args)
+	if err != nil {
+		return "", err
+	}
+	return clip(text, pluginTextLimit), nil
+}
+
+// callWhole runs one plugin tool and returns all its words: the settings
+// page reads a list longer than the model would.
+func (h *pluginHub) callWhole(ctx context.Context, t pluginTool, args json.RawMessage) (string, error) {
 	h.mu.Lock()
 	cfg, ok := h.configNamed(t.plugin)
 	var session *mcp.ClientSession
@@ -258,9 +344,9 @@ func (h *pluginHub) call(ctx context.Context, t pluginTool, args json.RawMessage
 			b.WriteByte('\n')
 		}
 	}
-	out := clip(strings.TrimSpace(b.String()), pluginTextLimit)
+	out := strings.TrimSpace(b.String())
 	if res.IsError {
-		return "", fmt.Errorf("%s", out)
+		return "", fmt.Errorf("%s", clip(out, pluginTextLimit))
 	}
 	return out, nil
 }

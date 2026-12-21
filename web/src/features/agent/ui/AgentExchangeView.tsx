@@ -1,0 +1,250 @@
+import clsx from 'clsx'
+import { AlertCircle, Loader2, RotateCw, Search } from 'lucide-react'
+import { useCallback } from 'react'
+import type { TFunction } from 'i18next'
+import { useTranslation } from 'react-i18next'
+import { useNavigate } from 'react-router-dom'
+
+import {
+  answerParts,
+  circled,
+  cites,
+  type AgentCard,
+  type AgentExchange,
+  type AgentFact,
+} from '@/features/agent/domain/agent'
+import { useOpenExternal } from '@/features/catalog/application/queries'
+import { ExternalVideoCard } from '@/features/catalog/ui/ExternalVideoCard'
+import { cardPageId } from '@/features/films/application/browse'
+import { FilmPoster, ROW_POSTER } from '@/features/films/ui/parts'
+import { hueFromId } from '@/shared/lib/hue'
+import { mediaURL } from '@/shared/lib/media'
+import { useFormat } from '@/shared/lib/useFormat'
+import { PageLink } from '@/shared/ui/PageLink'
+import { Avatar } from '@/shared/ui/primitives'
+import { ScrollRow } from '@/shared/ui/ScrollRow'
+
+/** Where a card opens: a passage at its second, a film at its page, a channel at its own. */
+export function useOpenAgentCard() {
+  const navigate = useNavigate()
+  const open = useOpenExternal()
+  return useCallback(
+    (card: AgentCard) => {
+      switch (card.kind) {
+        case 'film':
+          navigate(`/films/${cardPageId(card.film)}`)
+          return
+        case 'channel':
+          navigate(`/channel/${card.channel.id}`)
+          return
+        case 'video':
+          open.mutate(card.video.sourceUrl, {
+            onSuccess: (videoId) => navigate(`/watch/${videoId}${startSearch(card)}`),
+          })
+      }
+    },
+    [navigate, open],
+  )
+}
+
+const startSearch = (card: AgentCard) =>
+  card.kind === 'video' && card.startSeconds !== undefined ? `?t=${card.startSeconds}` : ''
+
+/** One question and its answer: the question, a grey line while it looks, the words, the cards. */
+export function AgentExchangeView({
+  exchange,
+  onRetry,
+  last = false,
+}: {
+  exchange: AgentExchange
+  onRetry: (question: string) => void
+  last?: boolean
+}) {
+  const { t } = useTranslation()
+  const openCard = useOpenAgentCard()
+  const numbered = cites(exchange)
+  const parts = answerParts(exchange.answer, exchange.cards.length)
+  const asking = exchange.status === 'asking'
+  const showsLine = asking && parts.length === 0
+
+  return (
+    <section className={clsx('flex scroll-mt-20 flex-col gap-4', last && 'min-h-[65dvh]')} aria-busy={asking}>
+      <p className="ml-auto max-w-[80%] rounded-2xl rounded-br-md bg-surface-hover px-4 py-2.5 text-base whitespace-pre-line">
+        {exchange.question}
+      </p>
+
+      {showsLine && (
+        <p className="flex items-center gap-2 text-sm text-text-2">
+          <Loader2 size={16} className="shrink-0 animate-spin" />
+          {exchange.reply || t('agent.looking')}
+        </p>
+      )}
+
+      {parts.length > 0 && (
+        <p className="text-base leading-7 whitespace-pre-line">
+          {parts.map((part, i) =>
+            part.kind === 'words' ? (
+              <span key={i}>{part.text}</span>
+            ) : (
+              <button
+                key={i}
+                type="button"
+                aria-label={t('agent.openCard', { number: part.number })}
+                onClick={() => openCard(exchange.cards[part.number - 1])}
+                className="mx-0.5 rounded px-0.5 text-[1.15em] leading-none font-medium text-brand transition-colors duration-150 ease-out hover:bg-surface-hover"
+              >
+                {circled(part.number)}
+              </button>
+            ),
+          )}
+          {asking && <span className="ml-1 inline-block h-4 w-1.5 animate-pulse bg-text-2 align-middle" />}
+        </p>
+      )}
+
+      {exchange.facts.map((fact, i) => (
+        <p key={i} className="text-sm text-text-2">
+          {factText(fact, t)}
+        </p>
+      ))}
+      {exchange.fallback && <p className="text-sm text-text-2">{t('agent.fallback')}</p>}
+
+      <AgentCards cards={exchange.cards} numbered={numbered} />
+
+      {exchange.status === 'failed' && (
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          <span className="flex items-center gap-2 text-brand">
+            <AlertCircle size={16} />
+            {t('agent.failed')}
+          </span>
+          <button
+            type="button"
+            onClick={() => onRetry(exchange.question)}
+            className="flex items-center gap-1.5 rounded-full bg-surface px-3 py-1.5 transition-colors duration-150 ease-out hover:bg-surface-hover"
+          >
+            <RotateCw size={14} />
+            {t('agent.retry')}
+          </button>
+        </div>
+      )}
+
+      {exchange.moreQuery && exchange.status === 'answered' && (
+        <PageLink
+          to={`/results?q=${encodeURIComponent(exchange.moreQuery)}`}
+          className="flex w-fit items-center gap-2 rounded-full bg-surface px-3 py-1.5 text-sm transition-colors duration-150 ease-out hover:bg-surface-hover"
+        >
+          <Search size={14} />
+          {t('agent.byKeyword', { query: exchange.moreQuery })}
+        </PageLink>
+      )}
+    </section>
+  )
+}
+
+function factText(fact: AgentFact, t: TFunction): string {
+  switch (fact.code) {
+    case 'film_found':
+      return t('agent.filmFound', { name: fact.name })
+    case 'film_missing':
+      return t('agent.filmMissing', { name: fact.name })
+    case 'channel_missing':
+      return t('agent.channelMissing', { name: fact.name })
+    case 'nothing':
+      return t('agent.nothing')
+  }
+}
+
+/**
+ * The answer's cards by kind, each wearing its number when the answer cites
+ * them: films as posters, channels as rows, videos as the search page's cards.
+ */
+function AgentCards({ cards, numbered }: { cards: AgentCard[]; numbered: boolean }) {
+  const indexed = cards.map((card, i) => ({ card, number: i + 1 }))
+  const films = indexed.filter((c) => c.card.kind === 'film')
+  const channels = indexed.filter((c) => c.card.kind === 'channel')
+  const videos = indexed.filter((c) => c.card.kind === 'video')
+  return (
+    <>
+      {films.length > 0 && (
+        <ScrollRow className="no-scrollbar -mx-3 -mt-3 flex gap-3 overflow-x-auto overscroll-x-contain px-3 pt-3 pb-2">
+          {films.map(({ card, number }) =>
+            card.kind === 'film' ? (
+              <Numbered key={card.id} number={numbered ? number : 0} className={ROW_POSTER}>
+                <FilmPoster card={card.film} />
+              </Numbered>
+            ) : null,
+          )}
+        </ScrollRow>
+      )}
+      {channels.map(({ card, number }) =>
+        card.kind === 'channel' ? <ChannelRow key={card.id} card={card} number={numbered ? number : 0} /> : null,
+      )}
+      {videos.length > 0 && (
+        <div className="grid grid-cols-1 gap-x-4 gap-y-8 min-[700px]:grid-cols-2 min-[1200px]:grid-cols-3">
+          {videos.map(({ card, number }) =>
+            card.kind === 'video' ? (
+              <Numbered key={card.id} number={numbered ? number : 0}>
+                <ExternalVideoCard video={card.video} queueSearch={startSearch(card)} />
+                {card.startSeconds !== undefined && <SaysAt seconds={card.startSeconds} />}
+              </Numbered>
+            ) : null,
+          )}
+        </div>
+      )}
+    </>
+  )
+}
+
+function SaysAt({ seconds }: { seconds: number }) {
+  const { t } = useTranslation()
+  const fmt = useFormat()
+  return <p className="mt-1 text-xs text-text-2">{t('agent.saysAt', { time: fmt.duration(seconds) })}</p>
+}
+
+/** A card with its number over its top left corner; [number] 0 wears none. */
+function Numbered({
+  number,
+  className,
+  children,
+}: {
+  number: number
+  className?: string
+  children: React.ReactNode
+}) {
+  return (
+    <div className={clsx('relative', className)}>
+      {children}
+      {number > 0 && (
+        <span
+          aria-hidden
+          className="pointer-events-none absolute top-1.5 left-1.5 z-10 grid h-6 min-w-6 place-items-center rounded-full bg-black/75 px-1 text-sm font-medium text-white"
+        >
+          {number}
+        </span>
+      )}
+    </div>
+  )
+}
+
+function ChannelRow({ card, number }: { card: Extract<AgentCard, { kind: 'channel' }>; number: number }) {
+  const { t } = useTranslation()
+  const fmt = useFormat()
+  const { channel } = card
+  const lines = [
+    channel.handle,
+    channel.subscriberCount > 0 ? fmt.subscribers(channel.subscriberCount) : '',
+    card.videos > 0 ? t('agent.channelVideos', { count: card.videos }) : '',
+  ].filter(Boolean)
+  return (
+    <PageLink
+      to={`/channel/${channel.id}`}
+      className="flex items-center gap-4 rounded-xl p-2 transition-colors duration-150 ease-out hover:bg-surface-hover"
+    >
+      {number > 0 && <span className="w-5 shrink-0 text-center text-sm font-medium text-text-2">{number}</span>}
+      <Avatar hue={hueFromId(channel.id)} name={channel.name} size={48} src={mediaURL(channel.avatarPath)} />
+      <span className="min-w-0">
+        <span className="clamp-1 block text-base font-medium">{channel.name}</span>
+        {lines.length > 0 && <span className="clamp-1 block text-xs text-text-2">{lines.join(' • ')}</span>}
+      </span>
+    </PageLink>
+  )
+}

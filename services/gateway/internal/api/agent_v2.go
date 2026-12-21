@@ -29,6 +29,8 @@ type agentQuestion struct {
 	English  bool
 	Now      time.Time
 	Taste    string
+	// Video is the video the question is asked over, or nil.
+	Video *watchedVideo
 }
 
 // agentBrain is the agent's two model calls: an interface, so the loop is
@@ -46,6 +48,8 @@ const (
 	// as they came.
 	agentPickBudget  = 10 * time.Second
 	agentAnswerTotal = 25 * time.Second
+	// agentVideoAnswerTotal is the answer's budget over a video's captions.
+	agentVideoAnswerTotal = 45 * time.Second
 	// The most candidates call 2 is shown.
 	agentCandidates = 60
 )
@@ -138,6 +142,7 @@ func runAgentV2(ctx context.Context, q agentQuestion, src agentTools, brain agen
 		Type:      "done",
 		Intent:    kindIntent[picked.kind],
 		OpenID:    picked.openID,
+		Seek:      picked.seek,
 		MoreQuery: moreQueryOf(reply.Calls, q.Question),
 		Fallback:  fallback || picked.fallback,
 	}
@@ -345,6 +350,8 @@ type pickResult struct {
 	kind, title, answer, openID string
 	cards                       []agentCard
 	fallback                    bool
+	// seek is the moment of the video to go to, or nil.
+	seek *int
 }
 
 // pickHeader is call 2's first line.
@@ -353,6 +360,8 @@ type pickHeader struct {
 	Title string   `json:"title"`
 	Picks []string `json:"picks"`
 	Open  string   `json:"open"`
+	// Seek is a moment of the video asked over to go to.
+	Seek string `json:"seek"`
 }
 
 // agentPickWait is agentPickBudget, shortened by tests.
@@ -363,7 +372,12 @@ var agentPickWait = agentPickBudget
 // the candidates are shown as they came, and the words that did come are kept.
 func pickAndAnswer(ctx context.Context, q agentQuestion, calls []agentCallNote, candidates []agentCard, texts []string, brain agentBrain, emit func(agentEvent)) pickResult {
 	out := pickResult{kind: "videos"}
-	answerCtx, cancel := context.WithTimeout(ctx, agentAnswerTotal)
+	total, pickWait := agentAnswerTotal, agentPickWait
+	if q.Video != nil {
+		// A video's captions are a long prompt, and its answer is longer.
+		total, pickWait = agentVideoAnswerTotal, 2*agentPickWait
+	}
+	answerCtx, cancel := context.WithTimeout(ctx, total)
 	defer cancel()
 
 	var (
@@ -390,7 +404,10 @@ func pickAndAnswer(ctx context.Context, q agentQuestion, calls []agentCallNote, 
 		var display map[int]int
 		out.cards, display = picksOf(h.Picks, candidates, out.kind, ok)
 		out.openID = openOf(h.Open, candidates, out.cards)
-		cite = &citer{display: display}
+		if s, ok := seekOf(h.Seek, q.Video); ok {
+			out.seek = &s
+		}
+		cite = &citer{display: display, video: q.Video}
 		if len(out.cards) > 0 {
 			emit(agentEvent{Type: "cards", Cards: out.cards, Intent: kindIntent[out.kind], PlaylistTitle: out.title})
 		}
@@ -406,7 +423,7 @@ func pickAndAnswer(ctx context.Context, q agentQuestion, calls []agentCallNote, 
 		emit(agentEvent{Type: "answer", Delta: text})
 	}
 
-	timer := time.AfterFunc(agentPickWait, func() {
+	timer := time.AfterFunc(pickWait, func() {
 		mu.Lock()
 		defer mu.Unlock()
 		if !decided {
@@ -573,6 +590,9 @@ func splitHeader(text string) (pickHeader, string, headerState) {
 type citer struct {
 	display map[int]int
 	held    string
+	// video, when the question is over one, also turns its times into
+	// ⟦@seconds⟧.
+	video *watchedVideo
 }
 
 var (
@@ -583,9 +603,16 @@ var (
 func (c *citer) feed(text string) string {
 	text = c.held + text
 	c.held = ""
-	if loc := citationPartial.FindStringIndex(text); loc != nil && len(text)-loc[0] <= 24 {
+	partial := citationPartial
+	if c.video != nil {
+		partial = videoTimePartial
+	}
+	if loc := partial.FindStringIndex(text); loc != nil && len(text)-loc[0] <= 24 {
 		c.held = text[loc[0]:]
 		text = text[:loc[0]]
+	}
+	if c.video != nil {
+		text = timesFor(text, c.video.Duration)
 	}
 	return citation.ReplaceAllStringFunc(text, func(m string) string {
 		var b strings.Builder
@@ -601,7 +628,7 @@ func (c *citer) feed(text string) string {
 func (c *citer) flush() string {
 	held := c.held
 	c.held = ""
-	if citation.MatchString(held) {
+	if citation.MatchString(held) || (c.video != nil && videoTime.MatchString(held)) {
 		return c.feed(held)
 	}
 	return held

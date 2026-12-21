@@ -7,6 +7,7 @@ import { apiFetch } from '@/shared/api/http'
  * last four characters, which is enough to recognise and not enough to use.
  */
 
+import type { AgentPlugin, HaDevice, HaEntity, HaSettings } from '@/features/settings/domain/agent-tools'
 import type { FeedMix, FixedShares } from '@/features/settings/domain/feed-mix'
 import type { RankingSettings } from '@/features/settings/domain/ranking'
 
@@ -257,6 +258,44 @@ export const settingsRepository = {
     if (apiKey) q.set('apiKey', apiKey)
     const r = await apiFetch(`/api/agent/models?${q}`)
     return (await json<{ models: string[] }>(r)).models ?? []
+  },
+
+  async getAgentPlugins(): Promise<AgentPlugin[]> {
+    return (await json<{ plugins: AgentPlugin[] }>(await apiFetch('/api/agent/plugins'))).plugins
+  },
+
+  async saveAgentPlugin(name: string, input: { enabled: boolean; disabledTools: string[] }): Promise<AgentPlugin[]> {
+    const r = await apiFetch(`/api/agent/plugins/${encodeURIComponent(name)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(input),
+    })
+    return (await json<{ plugins: AgentPlugin[] }>(r)).plugins
+  },
+
+  async getHaSettings(): Promise<HaSettings> {
+    return json<HaSettings>(await apiFetch('/api/agent/ha'))
+  },
+
+  /** The token travels one way: empty keeps the stored one. */
+  async saveHaSettings(input: { url: string; token: string; actsAtOnce: boolean; devices: HaDevice[] }): Promise<HaSettings> {
+    const r = await apiFetch('/api/agent/ha', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(input),
+    })
+    return json<HaSettings>(r)
+  },
+
+  /** Every entity, asked with the address and token typed, or the stored ones. */
+  async listHaEntities(input: { url: string; token: string }): Promise<{ entities: HaEntity[]; ms: number }> {
+    const r = await apiFetch('/api/agent/ha/entities', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(input),
+    })
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error ?? r.statusText)
+    return (await r.json()) as { entities: HaEntity[]; ms: number }
   },
 
   async testAgent(input: { baseUrl: string; model: string; apiKey: string }): Promise<AgentTestResult> {

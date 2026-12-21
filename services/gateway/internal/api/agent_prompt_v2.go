@@ -78,7 +78,7 @@ func chooseMessages(q agentQuestion) []chatMessage {
 	taste += " Their watch history starts in " + agentHistoryStart + "."
 	now := q.Now.In(vietnamTime)
 	return []chatMessage{
-		{Role: "system", Content: fmt.Sprintf(agentChoosePrompt, now.Year(), now.Year(), agentLanguage(q.English), now.Format("Monday 2006-01-02 15:04"), taste)},
+		{Role: "system", Content: fmt.Sprintf(agentChoosePrompt, now.Year(), now.Year(), agentLanguage(q.English), now.Format("Monday 2006-01-02 15:04"), taste) + chooseVideoRules(q.Video)},
 		{Role: "user", Content: conversationText(q.Records) + "Their latest message: " + q.Question},
 	}
 }
@@ -101,7 +101,7 @@ func answerMessages(q agentQuestion, calls []agentCallNote, candidates []agentCa
 	}
 	today := q.Now.In(vietnamTime).Format("Monday 2006-01-02")
 	return []chatMessage{
-		{Role: "system", Content: fmt.Sprintf(agentAnswerPromptV2, agentLanguage(q.English), today)},
+		{Role: "system", Content: fmt.Sprintf(agentAnswerPromptV2, agentLanguage(q.English), today) + answerVideoRules(q.Video, toldWhole(calls))},
 		{Role: "user", Content: b.String()},
 	}
 }
@@ -150,6 +150,10 @@ var displayCitation = regexp.MustCompile(`⟦(\d+)⟧`)
 // spokenCitations is a kept answer without its card numbers: written into
 // the history in any form, the model copied that form into its next answer.
 func spokenCitations(answer string) string {
+	answer = displayTime.ReplaceAllStringFunc(answer, func(m string) string {
+		s, _ := strconv.Atoi(displayTime.FindStringSubmatch(m)[1])
+		return "[" + clock(s) + "]"
+	})
 	return strings.Join(strings.Fields(displayCitation.ReplaceAllString(answer, "")), " ")
 }
 

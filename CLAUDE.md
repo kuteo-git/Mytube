@@ -680,6 +680,15 @@ The phone app's search is an agent (`/api/agent/search`, NDJSON), built in
 the gateway; the plan, its review and what was built are in
 `docs/agent-search-v2-plan.md`.
 
+- **On the web too** (`/ask`, `features/agent/`): a question typed in the
+  search box and sent with Enter goes to the agent while this browser's
+  switch is on (Settings → Search, localStorage, on by default); a title
+  picked from the suggestions still searches its words. The conversation is
+  the profile's kept one, then what is asked on the page; the URL forgets
+  `?q=` once it is asked. The answer's ①② open its cards; a passage opens at
+  its second (`/watch/<id>?t=`, `openingSecond`); its sound cues are never
+  shown (`answerParts`, the app's rule).
+
 - **Two model calls.** Call 1 chooses tools from a registry with native
   tool calling (`agent_registry.go`, plus plugin tools and `confirm_action`);
   the tools run side by side (6 s); call 2 streams a choice line, then an
@@ -726,7 +735,10 @@ the gateway; the plan, its review and what was built are in
   found can be set. The `ha` plugin is `"actsAtOnce"`: "tắt đèn" turns it
   off, as the R1 does, with no "nhé?"; a plugin without it still waits for a
   yes. A device is named in the answer as people call it, never by its id.
-  An editor for the list in Mytube, as R1 Control has, is the next step.
+  The list, the address, the token and the plugins' switches are set on
+  the web (Settings → Search: `agent_plugin_settings.go`); the device picker
+  asks the plugin's `entities` tool, hidden from the model, since the
+  gateway itself cannot reach the LAN.
 - **The TTS engine serves whoever is waiting most** (`tts_gate.go`): a line
   somebody waits to hear now and tied to no video (the agent's answer, a
   voice's sample) goes before a watched video's narration, which goes before

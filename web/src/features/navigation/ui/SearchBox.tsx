@@ -2,6 +2,7 @@ import clsx from 'clsx'
 import { Hash, Search, Tv, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { searchPath, useSearchesByAgent } from '@/features/agent/application/search-mode'
 import { useSuggestions } from '@/features/catalog/application/queries'
 import type { Suggestion } from '@/features/catalog/infrastructure/catalogRepository'
 import { useTranslation } from 'react-i18next'
@@ -25,6 +26,7 @@ export function SearchBox() {
   const navigate = useNavigate()
   const containerRef = useRef<HTMLDivElement>(null)
   const { data: suggestions } = useSuggestions(query)
+  const [byAgent] = useSearchesByAgent()
 
   const items = open ? (suggestions ?? []) : []
 
@@ -49,7 +51,9 @@ export function SearchBox() {
       navigate(`/topic/${encodeURIComponent(term)}`)
       return
     }
-    navigate(`/results?q=${encodeURIComponent(term)}`)
+    // A title picked from the list is the library's words, searched as such;
+    // a sentence typed is a question for the agent, when this browser asks it.
+    navigate(searchPath(term, byAgent && !suggestion))
   }
 
   const onKeyDown = (event: React.KeyboardEvent) => {

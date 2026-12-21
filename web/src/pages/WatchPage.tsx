@@ -1,6 +1,6 @@
 import clsx from 'clsx'
 import { useEffect } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { usePopular, useUpNext, useVideo } from '@/features/catalog/application/queries'
 import { recordAutoplayHop } from '@/features/watch/application/autoplay'
 import { useQueue } from '@/features/watch/application/queue'
@@ -30,6 +30,9 @@ export function WatchPage() {
   const trail = useWatchTrail(videoId)
   const navigate = useNavigate()
   const { slotRef, activate } = usePlayer()
+  // A passage the agent found in the captions opens where it is said (?t=83).
+  const [params] = useSearchParams()
+  const openAt = openingSecond(params.get('t'))
 
   // "Next" must always have an answer.
   //
@@ -104,7 +107,7 @@ export function WatchPage() {
       channelTitle: video.channel.name,
       hue: hueFromId(video.id),
       durationSeconds: video.durationSeconds,
-      initialPositionSeconds: startAtBeginning ? 0 : (video.userState?.watchPositionSeconds ?? 0),
+      initialPositionSeconds: openAt ?? (startAtBeginning ? 0 : (video.userState?.watchPositionSeconds ?? 0)),
       mediaState: video.mediaState,
       subtitles: video.subtitles,
       thumbnailURL: mediaURL(video.thumbnailPath) || undefined,
@@ -112,7 +115,7 @@ export function WatchPage() {
       onPlayNext,
       castUpcoming: castUpcomingKey ? castUpcomingKey.split(',') : [],
     })
-  }, [video, isPending, isError, startAtBeginning, next?.title, activate, castUpcomingKey])
+  }, [video, isPending, isError, startAtBeginning, openAt, next?.title, activate, castUpcomingKey])
 
   // Leaving the watch page needs no teardown. The player host lives in AppShell
   // and works out its own shape from the route, so unmounting this page simply
@@ -226,4 +229,11 @@ export function WatchPage() {
       </div>
     </div>
   )
+}
+
+/** The second a link names (`?t=`), or none when it names none or nonsense. */
+export function openingSecond(raw: string | null): number | undefined {
+  if (raw === null || raw.trim() === '') return undefined
+  const n = Number(raw)
+  return Number.isFinite(n) && n >= 0 ? Math.floor(n) : undefined
 }

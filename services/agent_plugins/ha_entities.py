@@ -229,8 +229,31 @@ def control_help(named: dict[str, str]) -> str:
             "(entity_id | name (location)):\n" + named_list(named))
 
 
+def entity_rows(entities: list[dict], areas: dict[str, str]) -> list[dict]:
+    """Every entity, for the settings page's device picker, noise left out."""
+    rows = []
+    for e in entities:
+        eid = e["entity_id"]
+        domain = eid.split(".", 1)[0]
+        if domain in NOISE:
+            continue
+        rows.append({"entityId": eid, "name": name_of(e), "state": str(e.get("state", "")),
+                     "area": areas.get(eid, ""), "domain": domain})
+    rows.sort(key=lambda r: (kind_rank(r["domain"]), r["entityId"]))
+    return rows
+
+
 def serve(ha: HomeAssistant, named: dict[str, str]) -> FastMCP:
     mcp = FastMCP("ha")
+
+    # The settings page's, never the model's: the gateway hides a tool whose
+    # _meta says "agent": false. url and token are what is typed on the page,
+    # so Test works before Save; empty, the plugin's own.
+    @mcp.tool(annotations=READ_ONLY, meta={"agent": False})
+    def entities(url: str = "", token: str = "") -> str:
+        """Every entity of Home Assistant as JSON, for the settings page."""
+        source = HomeAssistant(url, token or ha.token) if url.strip() else ha
+        return json.dumps(entity_rows(source.states(), source.areas()), ensure_ascii=False)
 
     @mcp.tool(annotations=READ_ONLY)
     def find(query: str = "", domain: str = "") -> str:
