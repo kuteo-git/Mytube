@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.47 — 2026-12-21: comments open on a press, Films keeps the top bar on a phone, the agent closes on a phone
 
 - **Films keeps the top bar on a phone too** (search and the avatar), as Home
   does: the phone dropped it while Films had a hero to run under the status
