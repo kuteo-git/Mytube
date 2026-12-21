@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+- **Films keeps the top bar on a phone too** (search and the avatar), as Home
+  does: the phone dropped it while Films had a hero to run under the status
+  bar, and the hero is gone.
+- **The agent can be closed on a phone**: a round X floats in its top-right
+  corner, a film's page's own. The overlay covers a phone's page, leaving no
+  blur around it to press; on a computer the blur still closes it.
+- **A video's comments are asked for when their heading is pressed**, as on
+  the phone: the web no longer asks YouTube for them on every open, the
+  request YouTube refused every time on 2026-12-21. A new video starts
+  folded, and YouTube is asked once per video however often it is unfolded.
+
 ## 0.1.46 — 2026-12-21: a refused comment thread no longer stops every video
 
 - **A refused comment thread no longer stops every video for two minutes**:

@@ -1,10 +1,10 @@
 import clsx from 'clsx'
-import { type CSSProperties, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Routes, useLocation, useNavigate } from 'react-router-dom'
 import { pageRoutes } from './routes'
 import { useScrollRestoration } from '@/features/navigation/application/use-scroll-restoration'
 import { readSidebarExpanded, writeSidebarExpanded } from '@/features/navigation/application/sidebar-expanded'
-import { backFallback, bareTitle, drawsNoTopBar, isWatchScreen } from '@/features/navigation/application/bare-screens'
+import { backFallback, bareTitle, isWatchScreen } from '@/features/navigation/application/bare-screens'
 import { observeDirection } from '@/features/navigation/application/page-transition'
 import { BackBar } from '@/features/catalog/ui/BackBar'
 import { BottomNav } from '@/features/navigation/ui/BottomNav'
@@ -76,11 +76,6 @@ function AppShellInner() {
 
 
   const watchIsALayer = isWatch && isMobile
-  // Read from the page, not the location: under the watch layer the location
-  // is /watch while the page is still Films, and its bar must not fade in
-  // with the drag. On a computer the watch page is a page of its own and keeps
-  // its bar.
-  const noTopBar = isMobile && drawsNoTopBar(watchIsALayer ? background.pathname : pathname)
 
   // Whether the bars are drawn at all — read from the provider rather than
   // worked out again here. The player's own geometry depends on the same fact
@@ -183,12 +178,7 @@ function AppShellInner() {
     // it needs is `--top-bar` on the scroller — its own height plus the status
     // bar it bleeds up under, added in one place rather than in each of the
     // half-dozen things that begin beneath it.
-    // With no bar, the bar's room is the status bar's alone, for everything
-    // laid out beneath it: the scroller and the sidebars.
-    <div
-      className="relative h-dvh overflow-hidden bg-bg"
-      style={noTopBar ? ({ '--top-bar': 'var(--safe-top)' } as CSSProperties) : undefined}
-    >
+    <div className="relative h-dvh overflow-hidden bg-bg">
       {/* No header on the phone's watch screen — it is a screen of its own
           rather than a page inside the app's chrome, and the way out is the
           drag with the browser's own back button behind it.
@@ -211,22 +201,16 @@ function AppShellInner() {
         />
       )}
 
-      {noTopBar ? (
-        // Only the status bar's strip, so a list scrolled up does not run
-        // under the clock.
-        <div className="chrome-blur absolute inset-x-0 top-0 z-40" style={{ height: 'var(--safe-top)' }} />
-      ) : (
-        <TopBar
-          opacity={chromeHidden ? fade : 1}
-          onToggleSidebar={() => {
-            setSlideMargin(true)
-            setExpanded((e) => {
-              writeSidebarExpanded(!e)
-              return !e
-            })
-          }}
-        />
-      )}
+      <TopBar
+        opacity={chromeHidden ? fade : 1}
+        onToggleSidebar={() => {
+          setSlideMargin(true)
+          setExpanded((e) => {
+            writeSidebarExpanded(!e)
+            return !e
+          })
+        }}
+      />
 
       {showFullSidebar && <Sidebar mini={false} />}
       {showMiniSidebar && <Sidebar mini />}

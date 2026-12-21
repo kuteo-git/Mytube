@@ -9,9 +9,21 @@ import { hueFromId } from '@/shared/lib/hue'
 import { useFormat } from '@/shared/lib/useFormat'
 import { useTranslation } from 'react-i18next'
 
+/**
+ * Folded until its heading is pressed, as on the phone: nothing is asked for
+ * before then. Opening a video used to ask YouTube for its comments at once,
+ * and on 2026-12-21 that request was the one YouTube refused, four times in
+ * twenty minutes, each refusal holding back every yt-dlp call for two.
+ *
+ * Keyed by video at the call site, so a new video starts folded.
+ */
 export function CommentSection({ videoId }: { videoId: string }) {
   const { t } = useTranslation()
-  const { data, isPending, fetchNextPage, hasNextPage, isFetchingNextPage } = useComments(videoId)
+  const [open, setOpen] = useState(false)
+  const { data, isPending, fetchNextPage, hasNextPage, isFetchingNextPage } = useComments(
+    videoId,
+    open,
+  )
   const fetchComments = useFetchComments(videoId)
   const [autoFetched, setAutoFetched] = useState(false)
 
@@ -19,20 +31,64 @@ export function CommentSection({ videoId }: { videoId: string }) {
     void fetchNextPage()
   }, [fetchNextPage])
 
-  // Auto-fetch YouTube comments when a video has none.
+  // YouTube's comments, asked for once per video, when the catalogue has none.
   useEffect(() => {
-    if (isPending || autoFetched || fetchComments.isPending) return
+    if (!open || isPending || autoFetched || fetchComments.isPending) return
     if (data && data.totalCount === 0) {
       setAutoFetched(true)
       fetchComments.mutate()
     }
-  }, [data?.totalCount, isPending, autoFetched])
+  }, [open, data?.totalCount, isPending, autoFetched])
 
   return (
     <section className="mt-6" aria-label={t('ui.comments')}>
       {/* No "Sort by". It was a button with no handler — §5's one prohibition,
           and it had been sitting here long enough to look like a feature. */}
-      <h2 className="text-xl font-bold">{t('comments.count', { count: data?.totalCount ?? 0 })}</h2>
+      <h2>
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpen((o) => !o)}
+          className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xl font-bold transition-colors hover:bg-surface-hover"
+        >
+          {open && data?.totalCount ? t('comments.count', { count: data.totalCount }) : t('ui.comments')}
+          <ChevronDown
+            size={20}
+            className="transition-transform duration-150 ease-out"
+            style={{ transform: open ? 'rotate(180deg)' : undefined }}
+          />
+        </button>
+      </h2>
+
+      {open && (
+        <CommentBody
+          data={data}
+          fetchComments={fetchComments}
+          hasMore={Boolean(hasNextPage)}
+          loadingMore={isFetchingNextPage}
+          onLoadMore={handleLoadMore}
+        />
+      )}
+    </section>
+  )
+}
+
+function CommentBody({
+  data,
+  fetchComments,
+  hasMore,
+  loadingMore,
+  onLoadMore,
+}: {
+  data: { comments: Comment[] } | undefined
+  fetchComments: ReturnType<typeof useFetchComments>
+  hasMore: boolean
+  loadingMore: boolean
+  onLoadMore: () => void
+}) {
+  const { t } = useTranslation()
+  return (
+    <>
 
       {/* No box to write in, and that is a decision rather than an omission.
           The gateway accepts a comment and writes it into this household's own
@@ -40,8 +96,7 @@ export function CommentSection({ videoId }: { videoId: string }) {
           comments that reads as a reply to them, and it would be a reply nobody
           outside this house will ever see. */}
 
-      {/* Skeleton shimmer while fetching YouTube comments */}
-      {fetchComments.isPending && (
+      {(fetchComments.isPending || !data) && (
         <div className="mt-6 flex flex-col gap-5">
           {Array.from({ length: 3 }).map((_, i) => (
             <div key={i} className="flex gap-3">
@@ -83,9 +138,9 @@ export function CommentSection({ videoId }: { videoId: string }) {
         </div>
       )}
 
-      {!fetchComments.isPending && (
+      {!fetchComments.isPending && data && (
         <ul className="mt-6 flex flex-col gap-5">
-          {data?.comments.map((comment) => (
+          {data.comments.map((comment) => (
             <li key={comment.id}>
               <CommentThread comment={comment} />
             </li>
@@ -93,12 +148,8 @@ export function CommentSection({ videoId }: { videoId: string }) {
         </ul>
       )}
 
-      <InfiniteList
-        hasMore={Boolean(hasNextPage)}
-        isLoading={isFetchingNextPage}
-        onLoadMore={handleLoadMore}
-      />
-    </section>
+      <InfiniteList hasMore={hasMore} isLoading={loadingMore} onLoadMore={onLoadMore} />
+    </>
   )
 }
 

@@ -263,11 +263,13 @@ export function WatchPage() {
           </>
         )}
 
-        {/* Not for a video YouTube will not hand over. The section fetches
-            comments the moment it has none, so leaving it there is a request
-            per visit to an endpoint that can only answer "no" — which is how
-            this was found: a 500 on /comments/fetch. */}
-        {video.mediaState !== 'UNAVAILABLE' && !filmId && <CommentSection videoId={video.id} />}
+        {/* Not for a video YouTube will not hand over: opened, the section
+            asks YouTube for comments when it has none, a request to an
+            endpoint that can only answer "no" — which is how this was found:
+            a 500 on /comments/fetch. */}
+        {video.mediaState !== 'UNAVAILABLE' && !filmId && (
+          <CommentSection key={video.id} videoId={video.id} />
+        )}
       </div>
 
       {/* Hidden from the player's own control row. The column simply goes, and

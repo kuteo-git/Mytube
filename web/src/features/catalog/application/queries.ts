@@ -197,13 +197,13 @@ export function useUpNext(videoId: string | undefined, channelFilter?: string) {
 
 const COMMENT_PAGE_SIZE = 20
 
-export function useComments(videoId: string | undefined) {
+export function useComments(videoId: string | undefined, open: boolean) {
   return useInfiniteQuery({
     queryKey: ['comments', videoId],
     queryFn: ({ pageParam }) => repo.listComments(videoId!, pageParam, COMMENT_PAGE_SIZE),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (lastPage) => lastPage.nextPageToken || undefined,
-    enabled: Boolean(videoId),
+    enabled: Boolean(videoId) && open,
     select: (data) => ({
       comments: data.pages.flatMap((p) => p.comments),
       totalCount: data.pages[0]?.totalCount ?? 0,
