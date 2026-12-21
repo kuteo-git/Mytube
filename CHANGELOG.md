@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **The search button opens the agent's conversation** with nothing typed,
+  as the phone's does, so the questions asked before are one press away;
+  with something typed it is asked, as before. With the search box set to
+  search words, an empty press puts the caret in the box.
 - **An answer's videos play through in order**: a card opened from the
   agent's answer is followed by the answer's next video, not by YouTube's
   suggestion, the queue named by the question ("Playing from nhạc J97 hay

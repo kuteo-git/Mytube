@@ -2,7 +2,7 @@ import clsx from 'clsx'
 import { Hash, Search, Tv, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { searchPath, useSearchesByAgent } from '@/features/agent/application/search-mode'
+import { searchButtonPath, searchPath, useSearchesByAgent } from '@/features/agent/application/search-mode'
 import { useSuggestions } from '@/features/catalog/application/queries'
 import type { Suggestion } from '@/features/catalog/infrastructure/catalogRepository'
 import { useTranslation } from 'react-i18next'
@@ -25,6 +25,7 @@ export function SearchBox() {
 
   const navigate = useNavigate()
   const containerRef = useRef<HTMLDivElement>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
   const { data: suggestions } = useSuggestions(query)
   const [byAgent] = useSearchesByAgent()
 
@@ -82,6 +83,7 @@ export function SearchBox() {
       <div className="relative flex-1 min-w-0">
         <div className="flex h-10 items-center rounded-full border border-line bg-surface-input focus-within:border-ring">
           <input
+            ref={inputRef}
             value={query}
             onChange={(e) => {
               setQuery(e.target.value)
@@ -115,7 +117,15 @@ export function SearchBox() {
           <button
             type="button"
             aria-label={t('ui.search')}
-            onClick={() => query.trim() && go(query.trim())}
+            onClick={() => {
+              const path = searchButtonPath(query, byAgent)
+              if (!path) inputRef.current?.focus()
+              else if (query.trim()) go(query.trim())
+              else {
+                setOpen(false)
+                navigate(path)
+              }
+            }}
             className="grid h-full w-16 place-items-center rounded-r-full border-l border-line bg-surface transition-colors duration-150 ease-out hover:bg-surface-hover"
           >
             <Search size={20} />
