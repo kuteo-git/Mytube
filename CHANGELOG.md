@@ -12,11 +12,6 @@
   casting again sent the one song.
 - **The cast button sends a video opened alone with its up next**, as
   choosing a video while casting does, and as the phone does.
-- **A list is the same list before, during and after a cast.** A video
-  opened alone goes to the speaker with its up next, and that queue becomes
-  the page's list (as the agent's answer is), so after the cast up next is
-  what the speaker was playing through, not the recommendations of the song
-  it had reached.
 
 ## 0.1.44 — 2026-12-21: the agent as an overlay, the watch page as the speaker's remote
 

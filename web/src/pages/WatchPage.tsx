@@ -6,7 +6,7 @@ import { usePopular, useUpNext, useVideo } from '@/features/catalog/application/
 import { useFollowSpeaker, useOpenedOnSpeaker, useSpeakerPlaying } from '@/features/cast/application/queries'
 import { QueueList } from '@/features/cast/ui/SpeakerControls'
 import { recordAutoplayHop } from '@/features/watch/application/autoplay'
-import { keepList, useQueue } from '@/features/watch/application/queue'
+import { useQueue } from '@/features/watch/application/queue'
 import { arrivedByAdvancing, markAdvancedTo, useWatchTrail } from '@/features/watch/application/trail'
 import { usePlayer } from '@/features/watch/application/player-context'
 import { useSearchesByAgent } from '@/features/agent/application/search-mode'
@@ -116,26 +116,6 @@ export function WatchPage() {
   // host draws it), up next is its queue, and the page follows its song.
   const stage = useSpeakerPlaying(videoId)
   useFollowSpeaker(videoId ?? '')
-  // A video opened alone goes to the speaker with its up next, and that list
-  // becomes the page's, as the agent's answer is: up next stays what the
-  // speaker plays through, during the cast and after it, wherever it got to.
-  const castingAlone = Boolean(stage) && queue.items.length === 0
-  const speakerQueue = castingAlone && stage ? stage.queue : undefined
-  useEffect(() => {
-    if (!speakerQueue || !videoId) return
-    const search = keepList({
-      label: '',
-      items: speakerQueue.map((it) => ({
-        id: it.videoId,
-        title: it.title,
-        channelName: it.channel,
-        thumbnailUrl: it.thumbnailUrl,
-        durationSeconds: it.durationSeconds,
-        publishedAt: '',
-      })),
-    })
-    navigate(`/watch/${encodeURIComponent(videoId)}${search}`, { replace: true })
-  }, [speakerQueue, videoId, navigate])
 
   const [suggestionsHidden] = useSuggestionsHidden()
   // The agent beside the picture when there is a column there, so the video
