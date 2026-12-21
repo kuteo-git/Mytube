@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.48 — 2026-12-21: a tap that starts the sound on an iPhone no longer throws it away
 
 - **A tap that starts the sound on an iPhone no longer throws it away**: the
   watch on the audio clock judged a stretch that began while the context was
