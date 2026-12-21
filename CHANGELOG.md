@@ -22,11 +22,12 @@
   position along the foot; play, next, volume and the time on the left),
   stop at the top and the speaker named in the middle, no player menu; the
   speaker's queue as up next, the
-  page following the speaker's song, nothing playing in this browser. The
-  cast bar opens it (another profile's cast still opens the remote), is lit
-  in a breathing red glow, and is gone on that page; no corner player while
-  casting. Handing back opens the video playing here at the speaker's
-  second.
+  page following the speaker's song, nothing playing in this browser.
+  Away from it the miniplayer (the corner, or the phone's bar) is the
+  speaker's, in the same shape, opening the watch page as the player's does;
+  its X ends the speaker. It is there whenever this profile casts, the page
+  opened mid-song or the cast started on the phone. The cast bar is gone.
+  Handing back opens the video playing here at the speaker's second.
 
 ## 0.1.43 — 2026-12-21: the agent's answer as a list, the search button opens the conversation
 

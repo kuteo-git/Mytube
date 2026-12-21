@@ -17,11 +17,12 @@ import { useResumeLastWatched } from '@/features/watch/application/use-resume'
 import { dismissFade, layerOpacity } from '@/features/watch/application/watch-overlay'
 import { ToastProvider } from '@/shared/ui/toast'
 import { CastProvider, useCast } from '@/features/cast/application/cast-context'
-import { CastMiniBar } from '@/features/cast/ui/CastMiniBar'
-import { castBarBottomOffset } from '@/features/cast/ui/mini-bar-offset'
 import { CastRemote } from '@/features/cast/ui/CastRemote'
 import { SpeakerStage } from '@/features/cast/ui/SpeakerStage'
 import { useMySpeaker, useSpeakerPlaying } from '@/features/cast/application/queries'
+import { currentItem } from '@/features/cast/domain/cast'
+import { hueFromId } from '@/shared/lib/hue'
+import { mediaURL } from '@/shared/lib/media'
 import { AgentOverlay } from '@/features/agent/ui/AgentOverlay'
 import { useTranslation } from 'react-i18next'
 import type { TranslationKey } from '@/shared/i18n/en'
@@ -362,7 +363,6 @@ function AppShellInner() {
           phone it sits above the tab bar and the full-width miniplayer; on a
           wider screen the miniplayer is a corner window, so it stays at the
           bottom rather than being lifted into the middle of the page. */}
-      <CastMiniBar bottomOffset={castBarBottomOffset(isMobile, reservedBottom)} />
       <CastRemote />
       <AgentOverlay />
 
@@ -383,6 +383,7 @@ function PlayerHost({ canGoBack }: { canGoBack: boolean }) {
     state,
     mode,
     placement,
+    activate,
     deactivate,
     dismiss,
     restore,
@@ -400,16 +401,36 @@ function PlayerHost({ canGoBack }: { canGoBack: boolean }) {
   // speaker's card, as on the phone, and nothing plays here. While it casts
   // anything, there is no corner player: the cast bar is the miniplayer.
   const playing = useSpeakerPlaying(state?.videoId, mode === 'full')
-  const casting = useMySpeaker() !== undefined
+  const mine = useMySpeaker()
   // Held while a hand-back is answered: the session ends before the answer
   // comes, and a player mounted then would open before the speaker's second.
   const { handingBack } = useCast()
   const last = useRef(playing)
   if (playing) last.current = playing
-  const speaker = playing ?? (handingBack ? last.current : undefined)
+  // In the corner the miniplayer is the speaker's whatever was left here: a
+  // song picked here plays there, so the corner never shows anything else.
+  const speaker = playing ?? (handingBack ? last.current : mode !== 'full' ? mine : undefined)
+
+  // Casting with nothing here yet (the page opened while the speaker played,
+  // or a cast started on the phone): the miniplayer is the speaker's song.
+  useEffect(() => {
+    const item = mine && currentItem(mine)
+    if (state || !item) return
+    activate({
+      videoId: item.videoId,
+      title: item.title,
+      channelTitle: item.channel,
+      hue: hueFromId(item.videoId),
+      durationSeconds: item.durationSeconds,
+      initialPositionSeconds: 0,
+      mediaState: 'READY',
+      subtitles: [],
+      thumbnailURL: mediaURL(item.thumbnailUrl) || undefined,
+      autoplay: false,
+    })
+  }, [state, mine, activate])
 
   if (!state || !placement) return null
-  if (casting && mode !== 'full') return null
 
   const variant = mode === 'full' ? 'full' : isMobile ? 'bar' : 'mini'
 
@@ -423,7 +444,9 @@ function PlayerHost({ canGoBack }: { canGoBack: boolean }) {
   // where an observer notices the slot and unpins; on mobile there is no
   // observer at all, so nothing would ever undo a pin the gesture made.
   const onExpand = () => {
-    if (!isWatch) navigate(`/watch/${state.videoId}`)
+    // The speaker's song, which is what the miniplayer shows while it plays.
+    const shownId = (speaker && currentItem(speaker)?.videoId) || state.videoId
+    if (!isWatch) navigate(`/watch/${encodeURIComponent(shownId)}`)
     restore()
     // Desktop only, and that qualifier is the whole of it.
     //
@@ -506,7 +529,7 @@ function PlayerHost({ canGoBack }: { canGoBack: boolean }) {
           component mounted". The key made that forty lines of dead code while
           two files held opposite beliefs about the same question. */}
       {speaker ? (
-        <SpeakerStage session={speaker} />
+        <SpeakerStage session={speaker} variant={variant} onExpand={onExpand} onClose={deactivate} />
       ) : (
         <Player
           videoId={state.videoId}

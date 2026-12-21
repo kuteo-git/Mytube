@@ -277,21 +277,6 @@
   .no-scrollbar::-webkit-scrollbar {
     display: none;
   }
-
-  /* The cast bar: a red glow that breathes while the speaker plays. */
-  .cast-glow {
-    animation: cast-glow 2.4s ease-in-out infinite;
-  }
-}
-
-@keyframes cast-glow {
-  0%,
-  100% {
-    box-shadow: 0 4px 18px -2px color-mix(in srgb, var(--color-brand) 35%, transparent);
-  }
-  50% {
-    box-shadow: 0 4px 28px 2px color-mix(in srgb, var(--color-brand) 55%, transparent);
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

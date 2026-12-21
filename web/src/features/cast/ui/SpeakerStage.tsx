@@ -1,7 +1,8 @@
 import clsx from 'clsx'
-import { Cast, Pause, Play, SkipForward, Square, Volume2, VolumeX } from 'lucide-react'
+import { Cast, Maximize2, Pause, Play, SkipForward, Square, Volume2, VolumeX, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { formatDuration } from '@/shared/lib/format'
+import { BAR_THUMB_WIDTH } from '@/features/watch/application/player-geometry'
 import { mediaURL } from '@/shared/lib/media'
 import { currentItem, type CastSession } from '../domain/cast'
 import { useCastControls } from '../application/queries'
@@ -16,8 +17,23 @@ const button = 'grid size-9 shrink-0 place-items-center rounded-full hover:bg-wh
  * on the left), stop at the top, and the speaker named in the middle. The
  * player's own menu (quality, settings, picture-in-picture) has nothing to do
  * with a speaker and is not drawn.
+ *
+ * Away from the watch page it is the miniplayer, and behaves as the player's
+ * does: the corner one opens the watch page from its picture or its expand
+ * button, the phone's bar from anywhere on it; X ends the speaker, as the
+ * phone's capsule does, and puts the miniplayer away.
  */
-export function SpeakerStage({ session }: { session: CastSession }) {
+export function SpeakerStage({
+  session,
+  variant,
+  onExpand,
+  onClose,
+}: {
+  session: CastSession
+  variant: 'full' | 'mini' | 'bar'
+  onExpand: () => void
+  onClose: () => void
+}) {
   const { t } = useTranslation()
   const controls = useCastControls(session.id)
   const onError = useCommandError()
@@ -31,31 +47,109 @@ export function SpeakerStage({ session }: { session: CastSession }) {
     seek.release()
   }
   const duration = Math.max(session.durationSeconds, 1)
+  const togglePlay = () =>
+    playing ? controls.pause.mutate(undefined, { onError }) : controls.resume.mutate(undefined, { onError })
+  // Put away once the speaker has stopped, or the shell would bring it back.
+  const close = () => controls.stop.mutate(undefined, { onError, onSuccess: onClose })
 
+  if (variant === 'bar') {
+    return (
+      <section className="relative flex size-full items-center text-white" aria-label={status}>
+        <button type="button" onClick={onExpand} className="absolute inset-0" aria-label={t('player.expand')} />
+        <div className="h-full shrink-0 bg-black" style={{ width: BAR_THUMB_WIDTH }}>
+          {cover && <img src={cover} alt="" className="size-full object-cover" />}
+        </div>
+        <div className="pointer-events-none min-w-0 flex-1 px-3">
+          <p className="clamp-1 text-xs font-medium">{item?.title}</p>
+          <p className="clamp-1 flex items-center gap-1 text-[11px] text-text-2">
+            <Cast size={12} className="shrink-0 text-brand" />
+            {status}
+          </p>
+        </div>
+        <div className="relative z-10 flex items-center gap-1 pr-2">
+          <button
+            type="button"
+            onClick={togglePlay}
+            disabled={session.state === 'loading'}
+            className="grid size-10 place-items-center rounded-full"
+            aria-label={playing ? t('cast.pause') : t('cast.play')}
+          >
+            {playing ? <Pause size={20} /> : <Play size={20} />}
+          </button>
+          <button
+            type="button"
+            onClick={close}
+            className="grid size-10 place-items-center rounded-full"
+            aria-label={t('player.closePlayer')}
+          >
+            <X size={20} />
+          </button>
+        </div>
+      </section>
+    )
+  }
+
+  const mini = variant === 'mini'
   return (
-    <section className="relative isolate flex size-full flex-col bg-black text-white" aria-label={status}>
+    <section className="group relative isolate flex size-full flex-col bg-black text-white" aria-label={status}>
       {cover && <img src={cover} alt="" className="absolute inset-0 -z-10 size-full object-cover" />}
       <div className="absolute inset-0 -z-10 bg-gradient-to-b from-black/35 to-black/80" />
 
-      <div className="flex justify-end p-3">
-        <button
-          type="button"
-          aria-label={t('cast.stop')}
-          className="grid size-11 place-items-center rounded-full bg-black/45 hover:bg-black/60"
-          onClick={() => controls.stop.mutate(undefined, { onError })}
-        >
-          <Square size={18} fill="currentColor" />
-        </button>
-      </div>
+      {mini ? (
+        <>
+          {/* The picture opens the watch page, as the player's corner does;
+              the row of controls along the foot does not. */}
+          <button
+            type="button"
+            onClick={onExpand}
+            className="absolute inset-x-0 top-0 bottom-14"
+            aria-label={t('player.expand')}
+          />
+          <div className="pointer-events-none flex justify-between p-2 opacity-0 transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100">
+            <button
+              type="button"
+              onClick={onExpand}
+              className="pointer-events-auto grid size-8 place-items-center rounded-full bg-black/70"
+              aria-label={t('player.expand')}
+            >
+              <Maximize2 size={16} />
+            </button>
+            <button
+              type="button"
+              onClick={close}
+              className="pointer-events-auto grid size-8 place-items-center rounded-full bg-black/70"
+              aria-label={t('player.closePlayer')}
+            >
+              <X size={18} />
+            </button>
+          </div>
+        </>
+      ) : (
+        <div className="flex justify-end p-3">
+          <button
+            type="button"
+            aria-label={t('cast.stop')}
+            className="grid size-11 place-items-center rounded-full bg-black/45 hover:bg-black/60"
+            onClick={() => controls.stop.mutate(undefined, { onError })}
+          >
+            <Square size={18} fill="currentColor" />
+          </button>
+        </div>
+      )}
 
-      <div className="grid flex-1 place-items-center px-4">
-        <p className="flex max-w-full items-center gap-2 rounded-full bg-black/55 px-4 py-2 text-base font-medium backdrop-blur-sm">
-          <Cast size={18} className="shrink-0 text-brand" />
+      <div className="pointer-events-none grid flex-1 place-items-center px-4">
+        <p
+          className={clsx(
+            'flex max-w-full items-center gap-2 rounded-full bg-black/55 font-medium backdrop-blur-sm',
+            mini ? 'px-3 py-1 text-xs' : 'px-4 py-2 text-base',
+          )}
+        >
+          <Cast size={mini ? 14 : 18} className="shrink-0 text-brand" />
           <span className="truncate">{status}</span>
         </p>
       </div>
 
-      <div className="px-3 pb-1">
+      <div className="relative z-10 px-3 pb-1">
         <Bar
           label={t('cast.seek')}
           value={seek.shown}
@@ -77,9 +171,7 @@ export function SpeakerStage({ session }: { session: CastSession }) {
             aria-label={playing ? t('cast.pause') : t('cast.play')}
             className={button}
             disabled={session.state === 'loading'}
-            onClick={() =>
-              playing ? controls.pause.mutate(undefined, { onError }) : controls.resume.mutate(undefined, { onError })
-            }
+            onClick={togglePlay}
           >
             {playing ? <Pause size={24} /> : <Play size={24} />}
           </button>
@@ -92,8 +184,8 @@ export function SpeakerStage({ session }: { session: CastSession }) {
           >
             <SkipForward size={24} />
           </button>
-          <StageVolume session={session} onVolume={(v) => controls.volume.mutate(v, { onError })} />
-          <span className="ml-1 text-xs tabular-nums">
+          {!mini && <StageVolume session={session} onVolume={(v) => controls.volume.mutate(v, { onError })} />}
+          <span className="ml-1 truncate text-xs tabular-nums">
             {formatDuration(seek.shown)} / {formatDuration(session.durationSeconds)}
           </span>
         </div>
