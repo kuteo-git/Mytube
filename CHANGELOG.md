@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- **The agent is asked about the video being watched** (the app's Ask
+  panel, the TV's microphone over a playing video). A question may name its
+  video and playhead: it gets a conversation of its own per profile and
+  video, the video's title, description, chapters and place in the prompts,
+  and two tools, `read_video` (its captions with their times, to the
+  playhead unless the whole video is asked for) and `video_comments` (read
+  from YouTube when nobody has yet). A moment the answer names as `[12:34]`
+  streams as `⟦@754⟧` for the app to seek to, written once, after what it
+  names; the one moment asked for comes as done's `seekSeconds`.
+  `GET /api/videos/{id}/chapters` is a long video's chapters and two
+  questions worth asking, made by the model from its captions the first time
+  and kept for the household; the description's own chapters win. Measured:
+  "Kể hết luôn" told the ending five in five (refused two in three before),
+  "is this video good" read the video to its end and its comments three in
+  three.
+
 - **The search agent on the web** (`/ask`). Enter in the search box asks
   the agent, as the phone's search does (Settings → Search switches it off
   per browser); the answer streams in with its cards numbered as it cites
