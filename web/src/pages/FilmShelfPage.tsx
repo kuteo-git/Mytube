@@ -11,7 +11,7 @@ import { FilmPoster, FilmPosterSkeleton, FilmRow, FilmsMessage, FilmsUnder } fro
 import { shelfPath, shelfTitle } from '@/features/films/ui/shelf'
 import { navigateBack, PageLink } from '@/shared/ui/PageLink'
 
-const GRID = 'grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-x-3 gap-y-6 min-[1200px]:grid-cols-[repeat(auto-fill,minmax(170px,1fr))]'
+const GRID = 'grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-x-4 gap-y-10 min-[1200px]:grid-cols-[repeat(auto-fill,minmax(170px,1fr))]'
 
 /**
  * What a shelf's heading on the Films page opens. A library (Movies, TV shows)

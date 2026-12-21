@@ -80,7 +80,7 @@ function AppShellInner() {
   // is /watch while the page is still Films, and its bar must not fade in
   // with the drag. On a computer the watch page is a page of its own and keeps
   // its bar.
-  const noTopBar = drawsNoTopBar(watchIsALayer ? background.pathname : pathname)
+  const noTopBar = isMobile && drawsNoTopBar(watchIsALayer ? background.pathname : pathname)
 
   // Whether the bars are drawn at all — read from the provider rather than
   // worked out again here. The player's own geometry depends on the same fact

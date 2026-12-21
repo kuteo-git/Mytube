@@ -10,6 +10,15 @@
   closing a film scrolls nothing under it (it had sent Films back to its
   top, and a shelf's film was drawn over Films).
 - **The agent's overlay is as wide as a film's page** (920px).
+- **The agent's overlay has no title**: the conversation runs to the box's
+  top edge. Opened to read, it sits on its end, the last answer just over the
+  field, and stays there while its pictures arrive; only a question asked
+  there rests at the top with room for its answer (it had opened scrolled up
+  past the last answer into the one before).
+- **Films keeps the search and the avatar on a computer**, as Home does; a
+  phone still draws no top bar there.
+- **A films row and a shelf's grid keep Home's gaps** (16px across, 40px
+  down).
 - **A film's page on a computer is the agent's overlay**: Films blurred
   under a grey box that scrolls, fading in and out, closed by a press beside
   it or Escape, no X; Escape with Delete asking closes only the question.

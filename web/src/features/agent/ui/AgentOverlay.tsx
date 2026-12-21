@@ -1,4 +1,4 @@
-import { ArrowUp, Sparkles } from 'lucide-react'
+import { ArrowUp } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLocation } from 'react-router-dom'
@@ -52,45 +52,79 @@ function Conversation() {
   const list = useRef<HTMLDivElement>(null)
   const field = useRef<HTMLInputElement>(null)
 
+  // Whether a question was asked since the overlay opened. Its answer then
+  // needs room to grow under it, the question resting at the top; a
+  // conversation only opened to be read sits on its end, over the field.
+  const [askedHere, setAskedHere] = useState(false)
+  const [wasOpen, setWasOpen] = useState(open)
+  if (open !== wasOpen) {
+    setWasOpen(open)
+    if (open) setAskedHere(false)
+  }
+  const askHere = useCallback(
+    (text: string) => {
+      setAskedHere(true)
+      ask(text)
+    },
+    [ask],
+  )
+
   // Asked once per opening that brought a question.
   const asked = useRef(0)
   useEffect(() => {
     if (!ready || !question || asked.current === n) return
     asked.current = n
-    ask(question)
-  }, [ready, question, n, ask])
+    askHere(question)
+  }, [ready, question, n, askHere])
 
   useEffect(() => {
     if (open && !question) field.current?.focus()
   }, [open, question, n])
 
-  // The newest question rests at the top, its answer written in under it,
+  // A question just asked rests at the top, its answer written in under it,
   // reached at once: a glide down the whole conversation is not reading.
+  // Opened to read, the conversation is at its end, and stays there while
+  // its pictures arrive and lengthen it, until it is scrolled by hand.
   const newest = exchanges.length
   useEffect(() => {
     const box = list.current
-    const last = box?.lastElementChild as HTMLElement | null
-    if (box && last) box.scrollTo({ top: last.offsetTop })
-  }, [newest, open])
+    if (!box || !open) return
+    if (askedHere) {
+      const last = box.lastElementChild as HTMLElement | null
+      // Under the list's own top room, not against the box's edge.
+      if (last) box.scrollTo({ top: last.offsetTop - parseFloat(getComputedStyle(box).paddingTop) })
+      return
+    }
+    const toEnd = () => {
+      box.scrollTop = box.scrollHeight
+    }
+    toEnd()
+    const growing = new ResizeObserver(toEnd)
+    for (const child of box.children) growing.observe(child)
+    const stop = () => growing.disconnect()
+    box.addEventListener('wheel', stop, { once: true })
+    box.addEventListener('touchstart', stop, { once: true })
+    return () => {
+      growing.disconnect()
+      box.removeEventListener('wheel', stop)
+      box.removeEventListener('touchstart', stop)
+    }
+  }, [newest, open, askedHere])
 
   const send = (text: string) => {
     if (!text.trim()) return
-    ask(text)
+    askHere(text)
     setInput('')
   }
 
   return (
     // The sides' room is inside the list, so a row that bleeds into it (the
-    // films' posters) never makes the list scroll sideways.
-    <div className="flex h-full min-h-0 flex-col py-4">
-      <header className="flex h-10 shrink-0 items-center gap-2 px-4 pb-2">
-        <Sparkles size={18} className="text-text-2" />
-        <h2 className="min-w-0 flex-1 truncate text-base font-medium">{t('agent.title')}</h2>
-      </header>
-
+    // films' posters) never makes the list scroll sideways. No title: the
+    // conversation runs to the box's top edge, its room inside the list.
+    <div className="flex h-full min-h-0 flex-col pb-4">
       <div
         ref={list}
-        className="no-scrollbar relative flex min-h-0 flex-1 flex-col gap-10 overflow-x-hidden overflow-y-auto overscroll-contain px-4 pb-6"
+        className="no-scrollbar relative flex min-h-0 flex-1 flex-col gap-10 overflow-x-hidden overflow-y-auto overscroll-contain px-4 pt-4 pb-6"
       >
         {ready && exchanges.length === 0 && !question && (
           <div className="flex flex-col gap-3 py-6">
@@ -103,8 +137,8 @@ function Conversation() {
             key={exchange.number}
             exchange={exchange}
             onRetry={send}
-            // Room under the last question for it to rest at the top before its answer does.
-            last={i === exchanges.length - 1}
+            // Room under a question just asked, for it to rest at the top before its answer does.
+            last={askedHere && i === exchanges.length - 1}
             room="min-h-full"
           />
         ))}

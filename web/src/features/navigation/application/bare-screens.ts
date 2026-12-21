@@ -106,7 +106,8 @@ export function backFallback(pathname: string): string {
 /**
  * A tab whose pages draw no top bar on a phone, but keep the tabs at the foot:
  * Films, laid out as the phone app's tab is, its own pages carrying their own
- * way back. Not a bare screen, which loses the tabs too.
+ * way back. Not a bare screen, which loses the tabs too. A phone's question
+ * only: on a computer Films keeps the search and the avatar, as Home does.
  */
 export function drawsNoTopBar(pathname: string): boolean {
   return pathname === '/films' || pathname.startsWith('/films/')
