@@ -561,7 +561,7 @@ export function Player({
   }, [pauseToken, front])
   // The URL the element is playing.
   const [frontSrc, setFrontSrc] = useState<string | undefined>(undefined)
-  const pictureLoading = usePictureLoading(front, frontSrc)
+  const pictureLoading = usePictureLoading(front, frontSrc, autoplay)
   // The source whose metadata has loaded. Caption tracks wait for it: an iPhone
   // hands the tracks present at load to the system player, which refused the
   // whole source over an English one (NotSupportedError, the player at 0:00).
