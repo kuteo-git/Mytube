@@ -104,12 +104,14 @@ describe('the cast button', () => {
 })
 
 describe('starting a cast', () => {
-  it('sends the whole seconds the viewer was at and the items in order, then opens the remote', async () => {
+  it('sends the whole seconds the viewer was at and the items in order, and opens no remote', async () => {
+    // The watch page becomes the speaker's card, so a remote over it would hide it.
     repo.start.mockResolvedValue(session())
     const { result } = renderHook(() => ({ start: useStartCast(), cast: useCast() }), { wrapper: Providers })
     act(() => result.current.start.mutate({ device: R1, videoIds: ['a', 'b'], startPositionSeconds: 89.6 }))
-    await waitFor(() => expect(result.current.cast.remoteSessionId).toBe('s1'))
+    await waitFor(() => expect(result.current.start.isSuccess).toBe(true))
     expect(repo.start).toHaveBeenCalledWith({ deviceId: 'r1-living', videoIds: ['a', 'b'], startIndex: 0, startPositionSeconds: 90 })
+    expect(result.current.cast.remoteSessionId).toBeNull()
   })
 })
 

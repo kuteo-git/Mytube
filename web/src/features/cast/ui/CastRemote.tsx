@@ -8,7 +8,6 @@ import {
   Pause,
   Play,
   SkipForward,
-  Smartphone,
   Square,
   Volume2,
   VolumeX,
@@ -68,24 +67,7 @@ function useCommandError() {
 }
 
 export function RemotePanel({ session }: { session: CastSession }) {
-  const { t } = useTranslation()
-  const controls = useCastControls(session.id)
-  const handoff = useHandoff(session.id)
-  const onError = useCommandError()
-  const item = currentItem(session)
-
-  const status =
-    session.state === 'loading'
-      ? t('cast.loadingOn', { device: session.device.name })
-      : session.state === 'paused'
-        ? t('cast.pausedOn', { device: session.device.name })
-        : t('cast.playingOn', { device: session.device.name })
-
-  const cover = mediaURL(item?.thumbnailUrl)
-  const playing = session.state !== 'paused'
-  const disc =
-    'grid shrink-0 place-items-center rounded-full bg-black/45 text-white hover:bg-black/60 disabled:opacity-40'
-
+  const status = useStatusLine(session)
   return (
     // Closed by a press on the blur around it, never from inside. Titled as
     // the agent's box is, the title held while what is under it scrolls.
@@ -98,71 +80,103 @@ export function RemotePanel({ session }: { session: CastSession }) {
           children, and the card's cover shrank to nothing. */}
       <div className="no-scrollbar min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-4">
         <div className="flex flex-col gap-4">
-          {/* The R1 app's player card: the song's cover under a dark fade,
-              stop at the top, the title beside play, the position at the foot. */}
-          <section className="relative isolate flex min-h-56 flex-col justify-between overflow-hidden rounded-2xl bg-bg px-5 py-3 text-white">
-            {cover && <img src={cover} alt="" className="absolute inset-0 -z-10 size-full object-cover" />}
-            <div className="absolute inset-0 -z-10 bg-gradient-to-b from-black/35 to-black/80" />
-            <div className="flex h-12 items-center justify-between">
-              <Music size={24} />
-              <button
-                type="button"
-                aria-label={t('cast.stop')}
-                className={clsx(disc, 'size-11')}
-                onClick={() => controls.stop.mutate(undefined, { onError })}
-              >
-                <Square size={18} fill="currentColor" />
-              </button>
-            </div>
-            <div className="flex items-center gap-3 py-2">
-              <div className="min-w-0 flex-1">
-                <h3 className="line-clamp-2 text-2xl leading-tight font-medium">{item?.title}</h3>
-                <p className="mt-1 truncate text-sm text-white/80">{item?.channel}</p>
-              </div>
-              <button
-                type="button"
-                aria-label={playing ? t('cast.pause') : t('cast.play')}
-                className={clsx(disc, 'size-15')}
-                disabled={session.state === 'loading'}
-                onClick={() =>
-                  playing
-                    ? controls.pause.mutate(undefined, { onError })
-                    : controls.resume.mutate(undefined, { onError })
-                }
-              >
-                {playing ? <Pause size={28} fill="currentColor" /> : <Play size={28} fill="currentColor" />}
-              </button>
-            </div>
-            <div className="flex items-center gap-2">
-              <Seek session={session} onSeek={(sec) => controls.seek.mutate(sec, { onError })} />
-              {session.currentIndex < session.queue.length - 1 && (
-                <button
-                  type="button"
-                  aria-label={t('cast.next')}
-                  className="-mt-5 grid size-11 shrink-0 place-items-center rounded-full text-white hover:bg-white/10"
-                  onClick={() => controls.next.mutate(undefined, { onError })}
-                >
-                  <SkipForward size={22} fill="currentColor" />
-                </button>
-              )}
-            </div>
-          </section>
-
-          <Volume session={session} onVolume={(v) => controls.volume.mutate(v, { onError })} />
-
-          <button
-            type="button"
-            onClick={() => handoff.mutate(undefined, { onError })}
-            className="flex min-h-12 items-center justify-center gap-2 rounded-full bg-surface px-4 text-sm text-text hover:bg-surface-hover"
-          >
-            <Smartphone size={18} />
-            {t('cast.handoff')}
-          </button>
-
+          <SpeakerCard session={session} className="min-h-56 rounded-2xl" />
           <QueueList session={session} />
         </div>
       </div>
     </div>
+  )
+}
+
+/** "Playing on …", "Paused on …", "Starting on …". */
+export function useStatusLine(session: CastSession) {
+  const { t } = useTranslation()
+  return session.state === 'loading'
+    ? t('cast.loadingOn', { device: session.device.name })
+    : session.state === 'paused'
+      ? t('cast.pausedOn', { device: session.device.name })
+      : t('cast.playingOn', { device: session.device.name })
+}
+
+/**
+ * The R1 app's player card: the song's cover under a dark fade, stop at the
+ * top, the title beside play, the position and next at the foot. In the
+ * remote, and where the picture is on the watch page while the speaker plays.
+ */
+export function SpeakerCard({ session, className }: { session: CastSession; className?: string }) {
+  const { t } = useTranslation()
+  const controls = useCastControls(session.id)
+  const onError = useCommandError()
+  const item = currentItem(session)
+  const cover = mediaURL(item?.thumbnailUrl)
+  const playing = session.state !== 'paused'
+  const handoff = useHandoff(session.id)
+  const disc =
+    'grid shrink-0 place-items-center rounded-full bg-black/45 text-white hover:bg-black/60 disabled:opacity-40'
+  return (
+    <section
+      className={clsx(
+        'relative isolate flex flex-col justify-between overflow-hidden bg-bg px-5 py-3 text-white',
+        className,
+      )}
+    >
+      {cover && <img src={cover} alt="" className="absolute inset-0 -z-10 size-full object-cover" />}
+      <div className="absolute inset-0 -z-10 bg-gradient-to-b from-black/35 to-black/80" />
+      <div className="flex h-12 items-center gap-2">
+        <Music size={24} className="shrink-0" />
+        <div className="flex-1" />
+        {/* As the player's own row has them: the volume, and the cast button
+            lit, which hands the song back to this browser. */}
+        <Volume session={session} onVolume={(v) => controls.volume.mutate(v, { onError })} />
+        <button
+          type="button"
+          aria-label={t('cast.handoff')}
+          title={t('cast.handoff')}
+          className="grid size-11 shrink-0 place-items-center rounded-full text-brand hover:bg-white/10"
+          onClick={() => handoff.mutate(undefined, { onError })}
+        >
+          <Cast size={22} />
+        </button>
+        <button
+          type="button"
+          aria-label={t('cast.stop')}
+          className={clsx(disc, 'size-11')}
+          onClick={() => controls.stop.mutate(undefined, { onError })}
+        >
+          <Square size={18} fill="currentColor" />
+        </button>
+      </div>
+      <div className="flex items-center gap-3 py-2">
+        <div className="min-w-0 flex-1">
+          <h3 className="line-clamp-2 text-2xl leading-tight font-medium">{item?.title}</h3>
+          <p className="mt-1 truncate text-sm text-white/80">{item?.channel}</p>
+        </div>
+        <button
+          type="button"
+          aria-label={playing ? t('cast.pause') : t('cast.play')}
+          className={clsx(disc, 'size-15')}
+          disabled={session.state === 'loading'}
+          onClick={() =>
+            playing ? controls.pause.mutate(undefined, { onError }) : controls.resume.mutate(undefined, { onError })
+          }
+        >
+          {playing ? <Pause size={28} fill="currentColor" /> : <Play size={28} fill="currentColor" />}
+        </button>
+      </div>
+      <div className="flex items-center gap-2">
+        <Seek session={session} onSeek={(sec) => controls.seek.mutate(sec, { onError })} />
+        {session.currentIndex < session.queue.length - 1 && (
+          <button
+            type="button"
+            aria-label={t('cast.next')}
+            className="-mt-5 grid size-11 shrink-0 place-items-center rounded-full text-white hover:bg-white/10"
+            onClick={() => controls.next.mutate(undefined, { onError })}
+          >
+            <SkipForward size={22} fill="currentColor" />
+          </button>
+        )}
+      </div>
+    </section>
   )
 }
 
@@ -255,7 +269,7 @@ function Seek({ session, onSeek }: { session: CastSession; onSeek: (seconds: num
   )
 }
 
-/** The R1 app's volume: a pill filled to the level, dragged anywhere along it. */
+/** The speaker's volume as a player's: its glyph and a short bar beside it. */
 function Volume({ session, onVolume }: { session: CastSession; onVolume: (percent: number) => void }) {
   const { t } = useTranslation()
   const { shown, hold, release, held } = useHeld(session.volume)
@@ -265,28 +279,24 @@ function Volume({ session, onVolume }: { session: CastSession; onVolume: (percen
   }
   const Glyph = shown === 0 ? VolumeX : Volume2
   return (
-    <Bar
-      label={t('cast.volume')}
-      value={shown}
-      max={100}
-      onHold={hold}
-      onLetGo={commit}
-      className="h-18 overflow-hidden rounded-full bg-bg"
-    >
-      {(f) => (
-        <>
-          <div className="absolute inset-y-0 left-0 bg-link/25" style={{ width: `${f * 100}%` }} />
-          <div className="absolute inset-0 flex items-center gap-4 px-7 text-link">
-            <Glyph size={24} />
-            <span className="text-lg tabular-nums">{shown}%</span>
+    <div className="flex shrink-0 items-center gap-2" title={`${shown}%`}>
+      <Glyph size={22} />
+      <Bar label={t('cast.volume')} value={shown} max={100} onHold={hold} onLetGo={commit} className="h-6 w-24">
+        {(f) => (
+          <div className="absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 rounded-full bg-white/30">
+            <div className="h-full rounded-full bg-white" style={{ width: `${f * 100}%` }} />
+            <div
+              className="absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white"
+              style={{ left: `${f * 100}%` }}
+            />
           </div>
-        </>
-      )}
-    </Bar>
+        )}
+      </Bar>
+    </div>
   )
 }
 
-function QueueList({ session }: { session: CastSession }) {
+export function QueueList({ session }: { session: CastSession }) {
   const { t } = useTranslation()
   const toast = useToast()
   const queryClient = useQueryClient()

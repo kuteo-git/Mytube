@@ -3,7 +3,9 @@ import clsx from 'clsx'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { usePopular, useUpNext, useVideo } from '@/features/catalog/application/queries'
-import { useOpenedOnSpeaker } from '@/features/cast/application/queries'
+import { useFollowSpeaker, useOpenedOnSpeaker, useSpeakerPlaying } from '@/features/cast/application/queries'
+import { useCast } from '@/features/cast/application/cast-context'
+import { QueueList } from '@/features/cast/ui/CastRemote'
 import { recordAutoplayHop } from '@/features/watch/application/autoplay'
 import { useQueue } from '@/features/watch/application/queue'
 import { arrivedByAdvancing, markAdvancedTo, useWatchTrail } from '@/features/watch/application/trail'
@@ -109,6 +111,16 @@ export function WatchPage() {
     speakerUpcoming,
     openAt ?? resumeAt,
   )
+  // While the speaker plays this video, the picture is its card (AppShell's
+  // host draws it), up next is its queue, and the page follows its song.
+  const stage = useSpeakerPlaying(videoId)
+  useFollowSpeaker(videoId ?? '')
+  // Handed back with no player here to take it: it opens playing, from there.
+  const { handback, forgetHandback } = useCast()
+  // Taken at once, while the card still shows (AppShell holds it until the
+  // hand-back answers), so the player that replaces it opens at this second.
+  const handedBack = handback && handback.videoId === videoId ? handback : undefined
+  useEffect(() => forgetHandback, [videoId, forgetHandback])
 
   const [suggestionsHidden] = useSuggestionsHidden()
   // The agent beside the picture when there is a column there, so the video
@@ -136,8 +148,8 @@ export function WatchPage() {
       channelTitle: video.channel.name,
       hue: hueFromId(video.id),
       durationSeconds: video.durationSeconds,
-      initialPositionSeconds: openAt ?? resumeAt,
-      autoplay: !onSpeaker,
+      initialPositionSeconds: handedBack?.positionSeconds ?? openAt ?? resumeAt,
+      autoplay: handedBack !== undefined || !onSpeaker,
       mediaState: video.mediaState,
       subtitles: video.subtitles,
       thumbnailURL: mediaURL(video.thumbnailPath) || undefined,
@@ -145,7 +157,7 @@ export function WatchPage() {
       onPlayNext,
       castUpcoming: castUpcomingKey ? castUpcomingKey.split(',') : [],
     })
-  }, [video, isPending, isError, resumeAt, onSpeaker, openAt, next?.title, activate, castUpcomingKey])
+  }, [video, isPending, isError, resumeAt, onSpeaker, handedBack, openAt, next?.title, activate, castUpcomingKey])
 
   // Leaving the watch page needs no teardown. The player host lives in AppShell
   // and works out its own shape from the route, so unmounting this page simply
@@ -268,7 +280,11 @@ export function WatchPage() {
         {/* The queue replaces the recommendation rail rather than sitting
             beside it: while playing through a list, what comes next is already
             decided, and offering a competing list would just be noise. */}
-        {queue.items.length > 0 ? (
+        {stage ? (
+          <section className="rounded-xl bg-surface p-3">
+            <QueueList session={stage} />
+          </section>
+        ) : queue.items.length > 0 ? (
           <RailBesideAsk ask={railAsk}>
             <QueueRail
               items={queue.items}

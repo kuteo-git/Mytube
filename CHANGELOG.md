@@ -14,9 +14,16 @@
   left paused and the remote opened. Another profile's cast is its own; a
   film or a broadcast still plays here.
 - **The remote's player is the R1 app's card**: the song's cover under a dark
-  fade, stop at the top, the title beside a play disc, the position bar and
-  next at its foot, and the volume a pill filled to its level. The cover had
-  shrunk to nothing in the remote's scrolling column.
+  fade, the volume, the lit cast button (back to this browser) and stop at
+  the top, the title beside a play disc, the position bar and next at its
+  foot. The cover had shrunk to nothing in the remote's scrolling column.
+- **While this profile casts, the watch page is the remote**, as on the
+  phone: the card where the picture is, the speaker's queue as up next, the
+  page following the speaker's song, nothing playing in this browser. The
+  cast bar opens it (another profile's cast still opens the remote), is lit
+  in a breathing red glow, and is gone on that page; no corner player while
+  casting. Handing back opens the video playing here at the speaker's
+  second.
 
 ## 0.1.43 — 2026-12-21: the agent's answer as a list, the search button opens the conversation
 
