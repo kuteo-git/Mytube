@@ -68,11 +68,13 @@ export function RemotePanel({ session }: { session: CastSession }) {
         : t('cast.playingOn', { device: session.device.name })
 
   const cover = mediaURL(item?.thumbnailUrl)
-  const button =
-    'grid size-12 place-items-center rounded-full text-text hover:bg-surface-hover disabled:opacity-40'
+  const button = 'grid size-12 place-items-center rounded-full text-text hover:bg-surface-hover disabled:opacity-40'
 
   return (
-    <div className="flex h-full flex-col overflow-y-auto overscroll-contain" aria-label={status}>
+    <div
+      className="no-scrollbar flex h-full flex-col overflow-x-hidden overflow-y-auto overscroll-contain"
+      aria-label={status}
+    >
       <div className="flex w-full flex-col gap-4 p-4">
         {/* Closed by a press on the blur around it, never from inside. */}
         <header className="flex h-10 items-center gap-2">
@@ -92,24 +94,40 @@ export function RemotePanel({ session }: { session: CastSession }) {
 
         <div className="flex items-center justify-center gap-3">
           {session.state === 'paused' ? (
-            <button type="button" aria-label={t('cast.play')} className={button}
-              onClick={() => controls.resume.mutate(undefined, { onError })}>
+            <button
+              type="button"
+              aria-label={t('cast.play')}
+              className={button}
+              onClick={() => controls.resume.mutate(undefined, { onError })}
+            >
               <Play size={26} />
             </button>
           ) : (
-            <button type="button" aria-label={t('cast.pause')} className={button}
+            <button
+              type="button"
+              aria-label={t('cast.pause')}
+              className={button}
               disabled={session.state === 'loading'}
-              onClick={() => controls.pause.mutate(undefined, { onError })}>
+              onClick={() => controls.pause.mutate(undefined, { onError })}
+            >
               <Pause size={26} />
             </button>
           )}
-          <button type="button" aria-label={t('cast.next')} className={button}
+          <button
+            type="button"
+            aria-label={t('cast.next')}
+            className={button}
             disabled={session.currentIndex >= session.queue.length - 1}
-            onClick={() => controls.next.mutate(undefined, { onError })}>
+            onClick={() => controls.next.mutate(undefined, { onError })}
+          >
             <SkipForward size={24} />
           </button>
-          <button type="button" aria-label={t('cast.stop')} className={button}
-            onClick={() => controls.stop.mutate(undefined, { onError })}>
+          <button
+            type="button"
+            aria-label={t('cast.stop')}
+            className={button}
+            onClick={() => controls.stop.mutate(undefined, { onError })}
+          >
             <Square size={22} />
           </button>
         </div>
@@ -208,7 +226,11 @@ function QueueList({ session }: { session: CastSession }) {
 
   const edit = (items: CastSession['queue']) =>
     controls.replaceQueue.mutate(
-      { version: session.version, videoIds: items.map((it) => it.videoId), currentIndex: indexAfterEdit(session, items) },
+      {
+        version: session.version,
+        videoIds: items.map((it) => it.videoId),
+        currentIndex: indexAfterEdit(session, items),
+      },
       {
         onError: (err) => {
           if (err instanceof CastError && err.code === 'stale_version') {
@@ -252,7 +274,11 @@ function QueueList({ session }: { session: CastSession }) {
                 className="flex min-h-12 min-w-0 flex-1 items-center gap-3 py-1 text-left"
               >
                 {mediaURL(item.thumbnailUrl) ? (
-                  <img src={mediaURL(item.thumbnailUrl)} alt="" className="aspect-video w-20 shrink-0 rounded-md bg-surface object-cover" />
+                  <img
+                    src={mediaURL(item.thumbnailUrl)}
+                    alt=""
+                    className="aspect-video w-20 shrink-0 rounded-md bg-surface object-cover"
+                  />
                 ) : (
                   <span className="aspect-video w-20 shrink-0 rounded-md bg-surface" />
                 )}
@@ -265,18 +291,31 @@ function QueueList({ session }: { session: CastSession }) {
                   </span>
                 </span>
               </button>
-              <button type="button" aria-label={t('cast.moveUp', { title: item.title })} className={small}
-                disabled={index === 0} onClick={() => edit(moveItem(session.queue, index, index - 1))}>
+              <button
+                type="button"
+                aria-label={t('cast.moveUp', { title: item.title })}
+                className={small}
+                disabled={index === 0}
+                onClick={() => edit(moveItem(session.queue, index, index - 1))}
+              >
                 <ChevronUp size={18} />
               </button>
-              <button type="button" aria-label={t('cast.moveDown', { title: item.title })} className={small}
+              <button
+                type="button"
+                aria-label={t('cast.moveDown', { title: item.title })}
+                className={small}
                 disabled={index === session.queue.length - 1}
-                onClick={() => edit(moveItem(session.queue, index, index + 1))}>
+                onClick={() => edit(moveItem(session.queue, index, index + 1))}
+              >
                 <ChevronDown size={18} />
               </button>
-              <button type="button" aria-label={t('cast.remove', { title: item.title })} className={small}
+              <button
+                type="button"
+                aria-label={t('cast.remove', { title: item.title })}
+                className={small}
                 disabled={session.queue.length === 1}
-                onClick={() => edit(session.queue.filter((_, i) => i !== index))}>
+                onClick={() => edit(session.queue.filter((_, i) => i !== index))}
+              >
                 <X size={18} />
               </button>
             </li>

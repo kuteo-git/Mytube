@@ -80,13 +80,18 @@ function Conversation() {
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col p-4">
-      <header className="flex h-10 shrink-0 items-center gap-2 pb-2">
+    // The sides' room is inside the list, so a row that bleeds into it (the
+    // films' posters) never makes the list scroll sideways.
+    <div className="flex h-full min-h-0 flex-col py-4">
+      <header className="flex h-10 shrink-0 items-center gap-2 px-4 pb-2">
         <Sparkles size={18} className="text-text-2" />
         <h2 className="min-w-0 flex-1 truncate text-base font-medium">{t('agent.title')}</h2>
       </header>
 
-      <div ref={list} className="relative flex min-h-0 flex-1 flex-col gap-10 overflow-y-auto overscroll-contain pb-6">
+      <div
+        ref={list}
+        className="no-scrollbar relative flex min-h-0 flex-1 flex-col gap-10 overflow-x-hidden overflow-y-auto overscroll-contain px-4 pb-6"
+      >
         {ready && exchanges.length === 0 && !question && (
           <div className="flex flex-col gap-3 py-6">
             <p className="text-xl font-medium">{t('agent.hint')}</p>
@@ -105,7 +110,7 @@ function Conversation() {
         ))}
       </div>
 
-      <div className="shrink-0 pt-2">
+      <div className="shrink-0 px-4 pt-2">
         {(suggestions?.length ?? 0) > 0 && exchanges.length === 0 && (
           <div className="no-scrollbar -mx-4 mb-3 flex gap-2 overflow-x-auto px-4">
             {suggestions?.map((chip) => (
