@@ -139,6 +139,18 @@ const MARK = /⟦(\d+)⟧|\[\s*[\p{L} ]{1,20}?\s*\]\s*/gu
 const CUE_ARRIVING = /\[[\p{L} ]{0,20}$/u
 
 /**
+ * A line as it is shown: its sound cues are for the voice that reads it on
+ * the TV, never read on screen (the quick line before an answer, "[cười]
+ * Mình tìm…").
+ */
+export function withoutCues(text: string): string {
+  return answerParts(text, 0)
+    .map((part) => (part.kind === 'words' ? part.text : ''))
+    .join('')
+    .trim()
+}
+
+/**
  * An answer cut into words and pointers at cards, its sound cues left out. A
  * pointer at a card the answer does not have is left out; a marker still
  * arriving (half of it at the end) is held back rather than shown as a stray

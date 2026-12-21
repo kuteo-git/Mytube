@@ -8,6 +8,7 @@ import {
   useTestAgent,
 } from '@/features/settings/application/queries'
 import { useSearchesByAgent } from '@/features/agent/application/search-mode'
+import { withoutCues } from '@/features/agent/domain/agent'
 import { ActionBar } from '@/features/settings/ui/ActionBar'
 import { ToggleRow } from '@/features/settings/ui/ToggleRow'
 import { ModelPicker } from '@/features/settings/ui/ModelPicker'
@@ -136,7 +137,7 @@ export function AgentSettings({ headless = false }: { headless?: boolean } = {})
           ) : (
             <>
               <p className="text-xs text-text-2">{result.question}</p>
-              <p className="mt-1">{result.reply}</p>
+              <p className="mt-1">{withoutCues(result.reply ?? '')}</p>
               <p className="mt-1 text-xs text-text-2">
                 {t('agentSettings.searched', { query: result.query ?? '' })} ·{' '}
                 {t('more.milliseconds', { ms: result.ms ?? 0 })}

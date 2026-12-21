@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { searchPath } from '@/features/agent/application/search-mode'
-import { answerParts, circled, exchangeAfter, newExchange, type AgentEvent } from '@/features/agent/domain/agent'
+import { answerParts, circled, exchangeAfter, newExchange, withoutCues, type AgentEvent } from '@/features/agent/domain/agent'
 import {
   ndjsonLines,
   toAgentCard,
@@ -112,5 +112,15 @@ describe('the way in and out', () => {
     expect(circled(1)).toBe('①')
     expect(circled(20)).toBe('⑳')
     expect(circled(21)).toBe('21')
+  })
+})
+
+describe('the quick line', () => {
+  it('is shown without its sound cues', () => {
+    // Seen on the TV, the same line the web shows while the agent looks.
+    expect(withoutCues('[cười] Mình tìm lại nhạc Sơn Tùng M-TP cho bạn nha!')).toBe(
+      'Mình tìm lại nhạc Sơn Tùng M-TP cho bạn nha!',
+    )
+    expect(withoutCues('Ừ, [hắng giọng] để mình xem. [thở dài]')).toBe('Ừ, để mình xem.')
   })
 })

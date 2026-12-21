@@ -12,6 +12,7 @@ import {
   type AgentCard,
   type AgentExchange,
   type AgentFact,
+  withoutCues,
 } from '@/features/agent/domain/agent'
 import { useOpenExternal } from '@/features/catalog/application/queries'
 import { ExternalVideoCard } from '@/features/catalog/ui/ExternalVideoCard'
@@ -76,7 +77,7 @@ export function AgentExchangeView({
       {showsLine && (
         <p className="flex items-center gap-2 text-sm text-text-2">
           <Loader2 size={16} className="shrink-0 animate-spin" />
-          {exchange.reply || t('agent.looking')}
+          {withoutCues(exchange.reply) || t('agent.looking')}
         </p>
       )}
 

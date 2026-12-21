@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **The quick line is shown without its sound cues** on the web (`/ask`'s
+  spinner line, Settings → Search's test result): "[cười] Mình tìm…" was
+  shown as written. The line keeps its cues for the TV's voice.
+
 ## 0.1.40 — 2026-12-21: the agent asked about the video being watched
 
 - **The agent is asked about the video being watched** (the app's Ask
