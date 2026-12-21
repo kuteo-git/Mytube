@@ -6,7 +6,7 @@ import { usePopular, useUpNext, useVideo } from '@/features/catalog/application/
 import { useFollowSpeaker, useOpenedOnSpeaker, useSpeakerPlaying } from '@/features/cast/application/queries'
 import { QueueList } from '@/features/cast/ui/SpeakerControls'
 import { recordAutoplayHop } from '@/features/watch/application/autoplay'
-import { useQueue } from '@/features/watch/application/queue'
+import { listQuery, useQueue } from '@/features/watch/application/queue'
 import { arrivedByAdvancing, markAdvancedTo, useWatchTrail } from '@/features/watch/application/trail'
 import { usePlayer } from '@/features/watch/application/player-context'
 import { useSearchesByAgent } from '@/features/agent/application/search-mode'
@@ -45,6 +45,7 @@ export function WatchPage() {
   // A passage the agent found in the captions opens where it is said (?t=83).
   const [params] = useSearchParams()
   const openAt = openingSecond(params.get('t'))
+  const query = listQuery(params.toString())
 
   // "Next" must always have an answer.
   //
@@ -151,8 +152,9 @@ export function WatchPage() {
       nextVideoTitle: next?.title,
       onPlayNext,
       castUpcoming: speakerUpcomingKey ? speakerUpcomingKey.split(',') : [],
+      listQuery: query,
     })
-  }, [video, isPending, isError, resumeAt, onSpeaker, openAt, next?.title, activate, speakerUpcomingKey])
+  }, [video, isPending, isError, resumeAt, onSpeaker, openAt, next?.title, activate, speakerUpcomingKey, query])
 
   // Leaving the watch page needs no teardown. The player host lives in AppShell
   // and works out its own shape from the route, so unmounting this page simply

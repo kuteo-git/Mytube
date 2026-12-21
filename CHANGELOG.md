@@ -12,6 +12,12 @@
   casting again sent the one song.
 - **The cast button sends a video opened alone with its up next**, as
   choosing a video while casting does, and as the phone does.
+- **The miniplayer opens the watch page with the list the video came
+  from** (a playlist, the agent's answer, a channel): expanded, up next was
+  the recommendations. It always was, cast or not.
+- **A video offered back after the tab was closed keeps its list**: the
+  list goes with the position kept for the next visit, and the agent's
+  lists are kept in this browser (the newest thirty), not in the tab.
 
 ## 0.1.44 — 2026-12-21: the agent as an overlay, the watch page as the speaker's remote
 

@@ -437,7 +437,8 @@ function PlayerHost({ canGoBack }: { canGoBack: boolean }) {
   const onExpand = () => {
     // The speaker's song, which is what the miniplayer shows while it plays.
     const shownId = (speaker && currentItem(speaker)?.videoId) || state.videoId
-    if (!isWatch) navigate(`/watch/${encodeURIComponent(shownId)}`)
+    // With the list it was opened from, or up next is the recommendations.
+    if (!isWatch) navigate(`/watch/${encodeURIComponent(shownId)}${state.listQuery ?? ''}`)
     restore()
     // Desktop only, and that qualifier is the whole of it.
     //
@@ -571,6 +572,7 @@ function PlayerHost({ canGoBack }: { canGoBack: boolean }) {
           pauseToken={pauseToken}
           seekRequest={seekRequest}
           registerPlayhead={registerPlayhead}
+          listQuery={state.listQuery}
           autoplay={state.autoplay !== false}
         />
       )}

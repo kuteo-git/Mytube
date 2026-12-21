@@ -77,6 +77,7 @@ export function useResumeLastWatched(isWatch: boolean): boolean {
       subtitles: video.subtitles,
       thumbnailURL: mediaURL(video.thumbnailPath) || undefined,
       autoplay: false,
+      listQuery: entry.listQuery,
     })
   }, [video, entry, state, activate])
 

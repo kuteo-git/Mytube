@@ -1160,7 +1160,7 @@ describe('picking up where the tab left off', () => {
   afterEach(() => forgetLastWatched())
 
   it('offers the video back in the corner, stopped', async () => {
-    rememberLastWatched('abc', 42, 240)
+    rememberLastWatched('abc', 42, 240, '')
     const play = vi.spyOn(HTMLMediaElement.prototype, 'play')
 
     renderHome()
@@ -1196,7 +1196,7 @@ describe('picking up where the tab left off', () => {
     // state, which is precisely the condition the resume waits for, and the
     // entry it reads is a snapshot taken at mount — so clearing storage did not
     // stop it either. The close button worked and was undone in the same tick.
-    rememberLastWatched('abc', 42, 240)
+    rememberLastWatched('abc', 42, 240, '')
     renderHome()
     await waitFor(() => expect(document.querySelector('video')).not.toBeNull())
 
@@ -1213,7 +1213,7 @@ describe('picking up where the tab left off', () => {
   it('leaves room for the corner window before it arrives', async () => {
     // Otherwise the page is drawn, and then three hundred pixels of layout move
     // underneath the viewer as the player turns up.
-    rememberLastWatched('abc', 42, 240)
+    rememberLastWatched('abc', 42, 240, '')
     renderHome()
 
     const main = document.querySelector('main')!
@@ -1225,7 +1225,7 @@ describe('picking up where the tab left off', () => {
   })
 
   it('stops offering once the viewer closes it', async () => {
-    rememberLastWatched('abc', 42, 240)
+    rememberLastWatched('abc', 42, 240, '')
     renderHome()
     await waitFor(() => expect(document.querySelector('video')).not.toBeNull())
 
