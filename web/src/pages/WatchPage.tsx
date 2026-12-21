@@ -78,9 +78,6 @@ export function WatchPage() {
     fallback?.find((video) => video.id !== videoId)
   const nextInQueue = Boolean(queue.next)
   const castUpcoming = queue.currentIndex >= 0 ? queue.items.slice(queue.currentIndex + 1).map((it) => it.id) : []
-  // A string, so the effect below re-runs when the list changes and not on
-  // every render that builds a new array with the same ids.
-  const castUpcomingKey = castUpcoming.join(',')
 
   // Whether this video was arrived at by advancing rather than by being chosen.
   //
@@ -105,6 +102,11 @@ export function WatchPage() {
     : resumeFrom(video?.userState?.watchPositionSeconds ?? 0, video?.durationSeconds ?? 0)
   const speakerUpcoming =
     castUpcoming.length > 0 ? castUpcoming : upNextPending ? undefined : (upNext ?? []).filter(unseen).map((v) => v.id)
+  // The cast button sends the same: a video opened alone goes with its up
+  // next, as on the phone, or a speaker plays the one song and stops. A
+  // string, so the activation re-runs when the list changes and not on every
+  // render that builds a new array with the same ids.
+  const speakerUpcomingKey = (speakerUpcoming ?? []).join(',')
   const onSpeaker = useOpenedOnSpeaker(
     video && { id: video.id, castable: !filmId && !video.isLiveNow },
     speakerUpcoming,
@@ -148,9 +150,9 @@ export function WatchPage() {
       thumbnailURL: mediaURL(video.thumbnailPath) || undefined,
       nextVideoTitle: next?.title,
       onPlayNext,
-      castUpcoming: castUpcomingKey ? castUpcomingKey.split(',') : [],
+      castUpcoming: speakerUpcomingKey ? speakerUpcomingKey.split(',') : [],
     })
-  }, [video, isPending, isError, resumeAt, onSpeaker, openAt, next?.title, activate, castUpcomingKey])
+  }, [video, isPending, isError, resumeAt, onSpeaker, openAt, next?.title, activate, speakerUpcomingKey])
 
   // Leaving the watch page needs no teardown. The player host lives in AppShell
   // and works out its own shape from the route, so unmounting this page simply

@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+- **The miniplayer's X stops the speaker**: it opened the watch page, the
+  picture's button lying over it. The watch page's stop is the same X now,
+  and stops the player here too, rather than putting it away.
+- **The miniplayer's clock moves**: only the watch page asked the speaker
+  every second, and the corner read the answer it had last seen.
+- **Following the speaker keeps the list the song came from** (the agent's
+  answer, a playlist): after the cast, up next was the recommendations, and
+  casting again sent the one song.
+- **The cast button sends a video opened alone with its up next**, as
+  choosing a video while casting does, and as the phone does.
+
 ## 0.1.44 — 2026-12-21: the agent as an overlay, the watch page as the speaker's remote
 
 - **The agent's conversation is an overlay over everything**, the page under

@@ -395,8 +395,10 @@ function PlayerHost({ canGoBack }: { canGoBack: boolean }) {
   // While this profile's speaker plays the video, the picture is the
   // speaker's card, as on the phone, and nothing plays here. While it casts
   // anything, there is no corner player: the cast bar is the miniplayer.
-  const playing = useSpeakerPlaying(state?.videoId, mode === 'full')
-  const mine = useMySpeaker()
+  // Asked every second: while this profile casts, the speaker is on screen
+  // (the watch page or the miniplayer), and its clock moves.
+  const mine = useMySpeaker(true)
+  const playing = useSpeakerPlaying(state?.videoId)
   const speaker = playing ?? (mode !== 'full' ? mine : undefined)
   useSayWhyCastEnded()
 
@@ -518,7 +520,7 @@ function PlayerHost({ canGoBack }: { canGoBack: boolean }) {
           component mounted". The key made that forty lines of dead code while
           two files held opposite beliefs about the same question. */}
       {speaker ? (
-        <SpeakerStage session={speaker} variant={variant} onExpand={onExpand} onClose={deactivate} />
+        <SpeakerStage session={speaker} variant={variant} onExpand={onExpand} onClose={onClose} />
       ) : (
         <Player
           videoId={state.videoId}

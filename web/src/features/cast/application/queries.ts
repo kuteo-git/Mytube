@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useProfileScope } from '@/features/identity/application/use-profile-scope'
 import { useToast } from '@/shared/ui/toast'
 import { currentItem, endNeedsSaying, speakerFor, type CastDevice, type CastSession } from '../domain/cast'
@@ -95,14 +95,21 @@ export function useFollowSpeaker(videoId: string) {
   const speaker = useMySpeaker()
   const playing = speaker ? currentItem(speaker)?.videoId : undefined
   const navigate = useNavigate()
+  const { search } = useLocation()
   const last = useRef(playing)
   useEffect(() => {
     const was = last.current
     last.current = playing
     if (was === videoId && playing && playing !== videoId) {
-      navigate(`/watch/${encodeURIComponent(playing)}`, { replace: true })
+      // The list it was opened from goes along (the agent's answer, a
+      // playlist): the speaker plays through it, and up next is still it
+      // once the cast ends. Only the second a link named stays behind.
+      const kept = new URLSearchParams(search)
+      kept.delete('t')
+      const query = kept.toString()
+      navigate(`/watch/${encodeURIComponent(playing)}${query ? `?${query}` : ''}`, { replace: true })
     }
-  }, [playing, videoId, navigate])
+  }, [playing, videoId, navigate, search])
 }
 
 function useRemember() {
