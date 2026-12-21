@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.42 — 2026-12-21: the agent beside the picture
 
 - **On a wide page the agent is asked beside the picture**, so the video is
   watched while it is asked: Ask is the first tab of the column on the right
