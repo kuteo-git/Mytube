@@ -305,7 +305,10 @@ func TestTheSwitchFileKeepsEveryResolveOnTheFullPath(t *testing.T) {
 	}
 }
 
-func TestTheFastPathWaitsOutARunningBotCheckCooldown(t *testing.T) {
+// armCooldown starts the address-wide cooldown as a refused comment thread
+// does, and puts it back when the test ends.
+func armCooldown(t *testing.T) {
+	t.Helper()
 	botCheck.mu.Lock()
 	saved := botCheck.until
 	botCheck.until = time.Now().Add(time.Minute)
@@ -315,20 +318,29 @@ func TestTheFastPathWaitsOutARunningBotCheckCooldown(t *testing.T) {
 		botCheck.until = saved
 		botCheck.mu.Unlock()
 	})
+}
+
+// Measured on 2026-12-21: four comment threads refused in twenty minutes, each
+// stopping every open for two, while all fifteen fast resolves asked between
+// them answered on the first try.
+func TestAVideoOpensByTheFastPathWhileTheCooldownHolds(t *testing.T) {
+	armCooldown(t)
+	srv := trackServer(t, nil)
 	f, _ := readyFast(t)
 	var n calls
 	d := downloaderWith(f, func(_ context.Context, _, visitor string) (*ytdlp.ExtractedInfo, error) {
 		n.count(visitor)
-		return nil, ErrBotCheck
+		return infoWith(t, srv.URL, "fast"), nil
 	})
-	if _, err := d.FindTracks(context.Background(), "https://www.youtube.com/watch?v=v", 720); !errors.Is(err, ErrBotCheck) {
-		t.Fatalf("err = %v, want the bot check", err)
+	tracks, err := d.FindTracks(context.Background(), "https://www.youtube.com/watch?v=v", 720)
+	if err != nil {
+		t.Fatalf("a video the fast path answers was refused: %v", err)
 	}
-	if n.fast != 0 {
-		t.Fatalf("fast path ran %d times during a cooldown", n.fast)
+	if n.fast != 1 || n.full != 0 {
+		t.Fatalf("calls fast=%d full=%d, want 1 and 0", n.fast, n.full)
 	}
-	if len(f.failures) != 0 {
-		t.Fatalf("failures = %d, want 0", len(f.failures))
+	if tracks.Audio.URL != srv.URL+"/fast-audio" {
+		t.Fatalf("audio from %s, want the fast resolve's", tracks.Audio.URL)
 	}
 }
 
