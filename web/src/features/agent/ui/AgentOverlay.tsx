@@ -134,13 +134,16 @@ function Conversation() {
     // conversation runs to the box's top edge, its room inside the list. The
     // list runs to the bottom edge too, under the field, which floats over it
     // on a ground fading in as a film's banner does; the list's foot is as
-    // tall as the field's, so its end still rests over the field.
+    // tall as the field's, so its end still rests over the field. No child
+    // shrinks: the room under a question just asked is a min-height, and a
+    // flex child shrinks to its min-height, its answer overflowing past the
+    // foot's padding and under the field.
     <div className="relative flex h-full min-h-0 flex-col">
       <div
         ref={list}
         // At rest the end clears the field by 32px, as it did under it.
         style={{ paddingBottom: footHeight - 8 }}
-        className="no-scrollbar relative flex min-h-0 flex-1 flex-col gap-10 overflow-x-hidden overflow-y-auto overscroll-contain px-4 pt-4"
+        className="no-scrollbar relative flex min-h-0 flex-1 flex-col gap-10 overflow-x-hidden *:shrink-0 overflow-y-auto overscroll-contain px-4 pt-4"
       >
         {ready && exchanges.length === 0 && !question && (
           <div className="flex flex-col gap-3 py-6">
