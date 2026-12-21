@@ -19,6 +19,20 @@ const FINISHED_FRACTION = 0.95
 /** After this long it is no longer "a moment ago". */
 const STALE_AFTER_MS = 7 * 24 * 60 * 60 * 1000
 
+/** Whether a saved position is the end of the video, with nothing left to resume. */
+export function watchedToTheEnd(positionSeconds: number, durationSeconds: number): boolean {
+  return durationSeconds > 0 && positionSeconds / durationSeconds >= FINISHED_FRACTION
+}
+
+/**
+ * Where a video chosen again opens: where it was left, or its beginning when
+ * it was left at its end. Resumed there, it ended at once and offered what
+ * plays next in place of the video that was chosen.
+ */
+export function resumeFrom(positionSeconds: number, durationSeconds: number): number {
+  return watchedToTheEnd(positionSeconds, durationSeconds) ? 0 : positionSeconds
+}
+
 export interface LastWatched {
   videoId: string
   positionSeconds: number
@@ -36,7 +50,7 @@ export function rememberLastWatched(
 
   // A video watched to the end has nothing to resume. Offering it back would
   // mean a corner window that plays two seconds of credits and stops.
-  if (durationSeconds > 0 && positionSeconds / durationSeconds >= FINISHED_FRACTION) {
+  if (watchedToTheEnd(positionSeconds, durationSeconds)) {
     forgetLastWatched()
     return
   }

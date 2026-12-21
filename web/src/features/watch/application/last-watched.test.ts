@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { forgetLastWatched, readLastWatched, rememberLastWatched } from './last-watched'
+import { forgetLastWatched, readLastWatched, rememberLastWatched, resumeFrom } from './last-watched'
 
 const HOUR = 60 * 60 * 1000
 const DAY = 24 * HOUR
@@ -75,5 +75,21 @@ describe('forgetLastWatched', () => {
     rememberLastWatched('abc', 42, 300, 1000)
     forgetLastWatched()
     expect(readLastWatched(1000)).toBeNull()
+  })
+})
+
+describe('a video chosen again', () => {
+  it('opens where it was left', () => {
+    expect(resumeFrom(120, 228)).toBe(120)
+  })
+
+  it('opens at its beginning when it was left at its end', () => {
+    // Measured: saved at 227 of 228, it opened there, ended at once and offered what plays next.
+    expect(resumeFrom(227, 228)).toBe(0)
+    expect(resumeFrom(228, 228)).toBe(0)
+  })
+
+  it('opens where it was left when its length is not known', () => {
+    expect(resumeFrom(227, 0)).toBe(227)
   })
 })

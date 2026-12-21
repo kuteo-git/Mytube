@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased
+
+- **The search button opens the agent's conversation** with nothing typed,
+  as the phone's does, so the questions asked before are one press away;
+  with something typed it is asked, as before. With the search box set to
+  search words, an empty press puts the caret in the box.
+- **An answer's videos play through in order**: a card opened from the
+  agent's answer is followed by the answer's next video, not by YouTube's
+  suggestion, the queue named by the question ("Playing from nhạc J97 hay
+  nhất", 1 / 15). The list is kept in the tab (`?list=kept:`), so a reload
+  and the next video keep it.
+- **A video left at its end opens at its beginning**, as the phone's does:
+  saved at 227 of 228 s, it opened there, ended at once and offered what
+  plays next in place of the song chosen (past 95%, `resumeFrom`).
+- **The agent's page**: a new question is brought to the top at once,
+  never by a scroll gliding down the whole conversation; with the video in
+  the corner window the field stands at the window's foot beside it,
+  instead of on the room kept for that window, halfway up the page.
+
 ## 0.1.42 — 2026-12-21: the agent beside the picture
 
 - **On a wide page the agent is asked beside the picture**, so the video is

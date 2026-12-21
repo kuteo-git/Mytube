@@ -57,6 +57,8 @@ export const TOP_PLAYED_LIST = 'top-played'
 export const PLAYLIST_LIST_PREFIX = 'playlist:'
 export const WATCH_LATER_LIST = 'watch-later'
 export const CHART_LIST_PREFIX = 'chart:'
+export const KEPT_LIST_PREFIX = 'kept:'
+const KEPT_KEY = 'yt-kept-list:'
 
 /** Videos left to play before the next page of a channel is pulled in. */
 const QUEUE_PREFETCH_MARGIN = 3
@@ -96,6 +98,45 @@ export interface Queue {
 }
 
 /** Builds the `?list=…` search string for a channel's videos. */
+/**
+ * A list that exists only on the page that showed it (an agent's answer):
+ * kept in this tab under a name made from its contents, so the watch page,
+ * a reload and the next video all read the same queue.
+ */
+export interface KeptList {
+  label: string
+  items: QueueItem[]
+}
+
+/** The list's name, the same for the same list, so keeping it twice keeps it once. */
+export function keptListToken(list: KeptList): string {
+  let hash = 5381
+  for (const ch of list.label + '\n' + list.items.map((i) => i.id).join(',')) {
+    hash = (hash * 33 + ch.charCodeAt(0)) >>> 0
+  }
+  return hash.toString(36)
+}
+
+/** Keeps the list in this tab and gives the search that plays through it. */
+export function keepList(list: KeptList): string {
+  const token = keptListToken(list)
+  try {
+    window.sessionStorage.setItem(KEPT_KEY + token, JSON.stringify(list))
+  } catch {
+    // Storage refused (a private window): the video still opens, alone.
+  }
+  return `?list=${KEPT_LIST_PREFIX}${token}`
+}
+
+function readKeptList(token: string): KeptList | undefined {
+  try {
+    const raw = window.sessionStorage.getItem(KEPT_KEY + token)
+    return raw ? (JSON.parse(raw) as KeptList) : undefined
+  } catch {
+    return undefined
+  }
+}
+
 export function channelQueueSearch(channelId: string, sortToken?: string): string {
   const params = new URLSearchParams({ list: CHANNEL_LIST_PREFIX + channelId })
   if (sortToken) params.set('sort', sortToken)
@@ -140,6 +181,10 @@ export function useQueue(currentVideoId: string | undefined): Queue {
     ? list.slice(PLAYLIST_LIST_PREFIX.length)
     : ''
   const chart = useMemo(() => chartOf(list), [list])
+  const kept = useMemo(
+    () => (list.startsWith(KEPT_LIST_PREFIX) ? readKeptList(list.slice(KEPT_LIST_PREFIX.length)) : undefined),
+    [list],
+  )
 
   // Both hooks are called unconditionally — hooks must be — but each is
   // disabled unless its kind of list is the one in the URL, so only the
@@ -190,6 +235,8 @@ export function useQueue(currentVideoId: string | undefined): Queue {
         durationSeconds: v.durationSeconds,
         publishedAt: v.publishedAt ?? '',
       }))
+    } else if (kept) {
+      items = kept.items
     } else if (list === TOP_PLAYED_LIST) {
       items = (topPlayedQuery.data ?? []).map((v) => ({
         id: v.id,
@@ -215,6 +262,7 @@ export function useQueue(currentVideoId: string | undefined): Queue {
     else if (playlistId) label = playlistTitle
     else if (list === WATCH_LATER_LIST) label = t('queue.watchLater')
     else if (list === TOP_PLAYED_LIST) label = t('queue.topPlayed')
+    else if (kept) label = kept.label
     else if (chart) {
       label = t('charts.queueLabel', {
         chart: t(CHART_LABEL[chart.chart]),
@@ -235,6 +283,7 @@ export function useQueue(currentVideoId: string | undefined): Queue {
     channelQuery.data,
     chart,
     chartQuery.data,
+    kept,
     topPlayedQuery.data,
     playlistQuery.data,
     watchLaterQuery.data,

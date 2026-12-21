@@ -30,3 +30,16 @@ export function useSearchesByAgent(): [boolean, (on: boolean) => void] {
 export function searchPath(query: string, byAgent: boolean): string {
   return `${byAgent ? '/ask' : '/results'}?q=${encodeURIComponent(query)}`
 }
+
+/**
+ * Where the search button goes: what is typed, asked or searched; with
+ * nothing typed, the agent's conversation, as the phone's search button opens
+ * it, so the questions asked before are one press away. Nowhere when the
+ * search box searches words: there is nothing to look for.
+ */
+export function searchButtonPath(query: string, byAgent: boolean): string | undefined {
+  const term = query.trim()
+  if (term) return searchPath(term, byAgent)
+  return byAgent ? '/ask' : undefined
+}
+

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { searchPath } from '@/features/agent/application/search-mode'
+import { searchButtonPath, searchPath } from '@/features/agent/application/search-mode'
 import {
   answerParts,
   circled,
@@ -201,3 +201,20 @@ describe('a library card', () => {
     expect(card?.kind === 'video' && card.video.thumbnailUrl).toBe('/media/thumbnails/v.jpg')
   })
 })
+
+describe('the search button', () => {
+  it('opens the conversation with nothing typed, as the phone\'s does', () => {
+    expect(searchButtonPath('', true)).toBe('/ask')
+    expect(searchButtonPath('   ', true)).toBe('/ask')
+  })
+
+  it('asks what is typed', () => {
+    expect(searchButtonPath(' nhạc J97 ', true)).toBe('/ask?q=nh%E1%BA%A1c%20J97')
+  })
+
+  it('goes nowhere with nothing typed when the box searches words', () => {
+    expect(searchButtonPath('', false)).toBeUndefined()
+    expect(searchButtonPath('phở', false)).toBe('/results?q=ph%E1%BB%9F')
+  })
+})
+
