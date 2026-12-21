@@ -71,17 +71,14 @@ export function RemotePanel({ session }: { session: CastSession }) {
   const button = 'grid size-12 place-items-center rounded-full text-text hover:bg-surface-hover disabled:opacity-40'
 
   return (
-    <div
-      className="no-scrollbar flex h-full flex-col overflow-x-hidden overflow-y-auto overscroll-contain"
-      aria-label={status}
-    >
-      <div className="flex w-full flex-col gap-4 p-4">
-        {/* Closed by a press on the blur around it, never from inside. */}
-        {/* Titled as the agent's box is: the same glyph size, line and place. */}
-        <header className="flex h-10 shrink-0 items-center gap-2 pb-2">
-          <Cast size={18} className="shrink-0 text-text-2" />
-          <h2 className="min-w-0 flex-1 truncate text-base font-medium">{status}</h2>
-        </header>
+    // Closed by a press on the blur around it, never from inside. Titled as
+    // the agent's box is, the title held while what is under it scrolls.
+    <div className="flex h-full min-h-0 flex-col py-4" aria-label={status}>
+      <header className="flex h-10 shrink-0 items-center gap-2 px-4 pb-2">
+        <Cast size={18} className="shrink-0 text-text-2" />
+        <h2 className="min-w-0 flex-1 truncate text-base font-medium">{status}</h2>
+      </header>
+      <div className="no-scrollbar flex min-h-0 flex-1 flex-col gap-4 overflow-x-hidden overflow-y-auto overscroll-contain px-4">
 
         <div className="aspect-video w-full overflow-hidden rounded-xl bg-surface">
           {cover && <img src={cover} alt="" className="size-full object-cover" />}
