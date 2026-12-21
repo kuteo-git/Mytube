@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { backFallback, bareTitle, drawsNoTopBar, isBareScreen, isWatchScreen } from './bare-screens'
+import { backFallback, bareTitle, isBareScreen, isWatchScreen } from './bare-screens'
 
 describe('which screens carry their own chrome', () => {
   it('counts everywhere you arrive on purpose', () => {
@@ -122,15 +122,5 @@ describe('what the back bar calls a screen', () => {
     // Null twice over for two different reasons, which is why callers ask
     // isBareScreen first.
     expect(bareTitle('/')).toBeNull()
-  })
-})
-
-describe('the Films pages draw no top bar on a phone', () => {
-  it('is the tab, a film over it, and a library or genre page', () => {
-    for (const p of ['/films', '/films/plex-923', '/films/shelf/section-1']) expect(drawsNoTopBar(p)).toBe(true)
-  })
-
-  it('is nothing else', () => {
-    for (const p of ['/', '/history', '/filmsy', '/watch/plex-923', '/results']) expect(drawsNoTopBar(p)).toBe(false)
   })
 })

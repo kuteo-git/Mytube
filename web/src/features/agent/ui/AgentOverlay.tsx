@@ -1,4 +1,4 @@
-import { ArrowUp } from 'lucide-react'
+import { ArrowUp, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLocation } from 'react-router-dom'
@@ -196,14 +196,27 @@ function Conversation() {
             aria-label={t('agent.placeholder')}
             className="h-full min-w-0 flex-1 rounded-l-full bg-transparent px-4 text-base outline-none placeholder:text-text-2"
           />
-          <button
-            type="submit"
-            aria-label={t('agent.send')}
-            disabled={!input.trim()}
-            className="grid h-9 w-9 place-items-center rounded-full bg-text text-bg transition-opacity duration-150 ease-out disabled:opacity-30"
-          >
-            <ArrowUp size={18} />
-          </button>
+          {/* Send once something is typed, else the way out, as on the phone
+              app: on a phone the overlay covers the page, leaving nothing
+              around it to press. */}
+          {input.trim() ? (
+            <button
+              type="submit"
+              aria-label={t('agent.send')}
+              className="grid h-9 w-9 place-items-center rounded-full bg-text text-bg"
+            >
+              <ArrowUp size={18} />
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={closeAgent}
+              aria-label={t('agent.close')}
+              className="grid h-9 w-9 place-items-center rounded-full text-text-2 transition-colors duration-150 ease-out hover:bg-surface-hover hover:text-text"
+            >
+              <X size={18} />
+            </button>
+          )}
         </form>
       </div>
     </div>
