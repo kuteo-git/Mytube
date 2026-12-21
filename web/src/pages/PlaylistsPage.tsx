@@ -1,4 +1,5 @@
 import {} from 'react-router-dom'
+import clsx from 'clsx'
 import { useState } from 'react'
 import { MoreVertical, Plus } from 'lucide-react'
 import {
@@ -9,6 +10,7 @@ import {
 } from '@/features/catalog/application/queries'
 import { useAccountState } from '@/features/settings/application/account-state'
 import type { Playlist } from '@/features/catalog/domain/video'
+import { videoItemBleed, videoItemHover } from '@/features/catalog/ui/video-item-hover'
 import { ThumbnailSurface } from '@/shared/ui/primitives'
 import { hueFromId } from '@/shared/lib/hue'
 import { mediaURL } from '@/shared/lib/media'
@@ -108,7 +110,8 @@ function PlaylistCard({ playlist, signedOut }: { playlist: Playlist; signedOut: 
   const [deleting, setDeleting] = useState(false)
 
   return (
-    <div className="group relative">
+    // The grey ground every video item wears under the pointer.
+    <div className={clsx('group relative', videoItemHover, videoItemBleed)}>
       <PlaylistMenu onRename={() => setRenaming(true)} onDelete={() => setDeleting(true)} />
 
       {/* Both are dialogs now, and the delete one is asked before it happens
@@ -174,7 +177,8 @@ function PlaylistMenu({ onRename, onDelete }: { onRename: () => void; onDelete: 
   const [open, setOpen] = useState(false)
 
   return (
-    <div className="absolute top-2 right-2 z-10">
+    // Over the cover's corner, inside the ground the card wears when pointed at.
+    <div className="absolute top-4 right-4 z-10">
       <button
         type="button"
         aria-label={t('common.moreOptions')}

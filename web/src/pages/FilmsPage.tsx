@@ -1,15 +1,13 @@
 import { ChevronRight } from 'lucide-react'
-import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate, useParams } from 'react-router-dom'
 
 import { tabShelves } from '@/features/films/application/browse'
 import { useFilmHome, useFilmsOffered, usePlexStatus } from '@/features/films/application/queries'
-import { isFilmId, type FilmId, type FilmShelf } from '@/features/films/domain/film'
-import { FilmModal } from '@/features/films/ui/FilmModal'
+import type { FilmShelf } from '@/features/films/domain/film'
+import { FilmOverlay } from '@/features/films/ui/FilmModal'
 import { FilmPosterSkeleton, FilmRow, FilmsMessage, ROW_POSTER } from '@/features/films/ui/parts'
 import { shelfPath, shelfTitle } from '@/features/films/ui/shelf'
-import { navigateBack, PageLink } from '@/shared/ui/PageLink'
+import { PageLink } from '@/shared/ui/PageLink'
 
 /**
  * The household's Plex library, as the phone app's tab: Continue watching and
@@ -17,17 +15,10 @@ import { navigateBack, PageLink } from '@/shared/ui/PageLink'
  * opens a film over it.
  */
 export function FilmsPage() {
-  const { filmId = '' } = useParams()
-  const navigate = useNavigate()
-  const close = useCallback(() => navigateBack(navigate, '/films'), [navigate])
-  const open = isFilmId(filmId)
-  // The film last opened, kept while its overlay fades out.
-  const [shown, setShown] = useState<FilmId | null>(open ? filmId : null)
-  if (open && filmId !== shown) setShown(filmId)
   return (
     <>
       <FilmsBrowse />
-      {shown && <FilmModal key={shown} id={shown} open={open} onClose={close} />}
+      <FilmOverlay closeTo="/films" />
     </>
   )
 }

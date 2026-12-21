@@ -53,6 +53,7 @@ export const pageRoutes = (
     <Route path="/charts" element={<ChartsPage />} />
     <Route path="/films" element={<FilmsPage />} />
     <Route path="/films/shelf/:shelfKey" element={<FilmShelfPage />} />
+    <Route path="/films/shelf/:shelfKey/:filmId" element={<FilmShelfPage />} />
     {/* A title opens over the browse page (Unit 4 of docs/films-web-plan.md). */}
     <Route path="/films/:filmId" element={<FilmsPage />} />
     <Route path="/saved" element={<SavedPage />} />

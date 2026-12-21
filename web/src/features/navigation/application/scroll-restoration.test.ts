@@ -3,6 +3,8 @@ import {
   type ScrollDecision,
   canReach,
   isTabRoot,
+  onlyOverlayMoved,
+  pageUnder,
   scrollTargetFor,
 } from './scroll-restoration'
 
@@ -166,5 +168,27 @@ describe('waiting for the page to be tall enough', () => {
     // Otherwise a short page could never be restored to zero, and the retry
     // loop would spin for its full budget on every plain navigation.
     expect(canReach(0, 800, 800)).toBe(true)
+  })
+})
+
+describe("a film's overlay", () => {
+  it('is drawn over the page its path names', () => {
+    expect(pageUnder('/films/plex-922')).toBe('/films')
+    expect(pageUnder('/films/shelf/movies/plex-922')).toBe('/films/shelf/movies')
+    expect(pageUnder('/films/shelf/movies')).toBe('/films/shelf/movies')
+    expect(pageUnder('/watch/plex-922')).toBe('/watch/plex-922')
+  })
+
+  it('opening or closing it moves nothing under it', () => {
+    expect(onlyOverlayMoved('/films', '/films/plex-922')).toBe(true)
+    expect(onlyOverlayMoved('/films/shelf/movies/plex-922', '/films/shelf/movies')).toBe(true)
+    expect(onlyOverlayMoved('/films/plex-1', '/films/plex-2')).toBe(true)
+  })
+
+  it('a page left for another is a journey', () => {
+    expect(onlyOverlayMoved('/films', '/films/shelf/movies')).toBe(false)
+    expect(onlyOverlayMoved('/films/plex-922', '/watch/plex-922')).toBe(false)
+    expect(onlyOverlayMoved(null, '/films/plex-922')).toBe(false)
+    expect(onlyOverlayMoved('/films', '/films')).toBe(false)
   })
 })

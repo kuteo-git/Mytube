@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { useLocation, useNavigationType } from 'react-router-dom'
-import { type NavKind, canReach, isTabRoot, scrollTargetFor } from './scroll-restoration'
+import { type NavKind, canReach, isTabRoot, onlyOverlayMoved, scrollTargetFor } from './scroll-restoration'
 
 /**
  * Two records, because two questions are being asked.
@@ -184,8 +184,14 @@ export function useScrollRestoration(scroller: HTMLElement | null) {
       })
       return
     }
+    const overlayOnly = onlyOverlayMoved(previousPathRef.current, pathname)
     const samePath = previousPathRef.current === pathname
     previousPathRef.current = pathname
+    if (overlayOnly) {
+      targetRef.current = null
+      report('a film opened or closed over the page, leaving it alone', { pathname })
+      return
+    }
 
     const target = scrollTargetFor({
       kind: navigationType,

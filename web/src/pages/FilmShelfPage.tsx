@@ -6,7 +6,8 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { filmsMatching, genreRows, withGenre } from '@/features/films/application/browse'
 import { useFilmShelf, useFilmsOffered, usePlexStatus } from '@/features/films/application/queries'
 import type { FilmCard, FilmShelf } from '@/features/films/domain/film'
-import { FilmPoster, FilmPosterSkeleton, FilmRow, FilmsMessage } from '@/features/films/ui/parts'
+import { FilmOverlay } from '@/features/films/ui/FilmModal'
+import { FilmPoster, FilmPosterSkeleton, FilmRow, FilmsMessage, FilmsUnder } from '@/features/films/ui/parts'
 import { shelfPath, shelfTitle } from '@/features/films/ui/shelf'
 import { navigateBack, PageLink } from '@/shared/ui/PageLink'
 
@@ -18,6 +19,21 @@ const GRID = 'grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-x-3 gap-y
  * anything else, and a genre, is one grid with a filter.
  */
 export function FilmShelfPage() {
+  const { shelfKey = '' } = useParams()
+  const [params] = useSearchParams()
+  const genre = params.get('genre')
+  // A film opens over this page (`/films/shelf/:key/:filmId`), the page
+  // left where it was under the blur.
+  const here = `/films/shelf/${encodeURIComponent(shelfKey)}${genre !== null ? `?genre=${encodeURIComponent(genre)}` : ''}`
+  return (
+    <FilmsUnder.Provider value={`/films/shelf/${encodeURIComponent(shelfKey)}`}>
+      <ShelfBody />
+      <FilmOverlay closeTo={here} />
+    </FilmsUnder.Provider>
+  )
+}
+
+function ShelfBody() {
   const { t } = useTranslation()
   const { shelfKey = '' } = useParams()
   const [params] = useSearchParams()

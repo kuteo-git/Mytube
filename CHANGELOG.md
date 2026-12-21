@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **Every item answers the pointer the same way**: a poster and a playlist
+  wear the grey ground a video card wears (`videoItemHover`); a poster no
+  longer grows.
+- **A film opens over the page it was chosen on**: from a shelf's page it is
+  `/films/shelf/:key/:filmId`, the shelf under the blur, and opening or
+  closing a film scrolls nothing under it (it had sent Films back to its
+  top, and a shelf's film was drawn over Films).
+- **The agent's overlay is as wide as a film's page** (920px).
 - **A film's page on a computer is the agent's overlay**: Films blurred
   under a grey box that scrolls, fading in and out, closed by a press beside
   it or Escape, no X; Escape with Delete asking closes only the question.

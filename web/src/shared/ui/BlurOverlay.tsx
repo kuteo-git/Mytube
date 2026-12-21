@@ -17,22 +17,23 @@ const FADE_MS = 200
  * Fades in and out; its children stay drawn while it fades out, so a caller
  * whose content is gone once closed keeps the last of it. `keep` leaves what
  * it holds mounted, unseen, once it has been opened: a conversation still
- * being answered is not ended by closing it. `wide` is a film's page, the
- * box itself scrolling, its bar hidden.
+ * being answered is not ended by closing it. One width for both, a film's
+ * page's. `scrolls` is a film's page: the box itself scrolls, its bar hidden;
+ * the conversation scrolls its own list inside a fixed column.
  */
 export function BlurOverlay({
   open,
   onClose,
   label,
   keep = false,
-  wide = false,
+  scrolls = false,
   children,
 }: {
   open: boolean
   onClose: () => void
   label: string
   keep?: boolean
-  wide?: boolean
+  scrolls?: boolean
   children: ReactNode
 }) {
   const ground = useRef<HTMLDivElement>(null)
@@ -87,10 +88,10 @@ export function BlurOverlay({
     >
       <div
         className={clsx(
-          'w-full rounded-2xl bg-surface shadow-2xl',
-          wide
-            ? 'no-scrollbar max-w-[920px] overflow-x-hidden overflow-y-auto overscroll-contain'
-            : 'flex max-w-xl flex-col overflow-hidden',
+          'w-full max-w-[920px] rounded-2xl bg-surface shadow-2xl',
+          scrolls
+            ? 'no-scrollbar overflow-x-hidden overflow-y-auto overscroll-contain'
+            : 'flex flex-col overflow-hidden',
         )}
       >
         {children}

@@ -1,11 +1,11 @@
 import clsx from 'clsx'
 import { Check, Play, X } from 'lucide-react'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 
 import { useFilmPage, useSetFilmWatched } from '@/features/films/application/queries'
-import type { FilmEpisode, FilmId, FilmPage, FilmSeason } from '@/features/films/domain/film'
+import { isFilmId, type FilmEpisode, type FilmId, type FilmPage, type FilmSeason } from '@/features/films/domain/film'
 import { FilmActions } from '@/features/films/ui/FilmActions'
 import { FilmFacts } from '@/features/films/ui/FilmFacts'
 import { filmLength } from '@/features/films/ui/text'
@@ -13,12 +13,28 @@ import { usePlayer } from '@/features/watch/application/player-context'
 import { BOTTOM_NAV_HEIGHT } from '@/features/watch/application/player-geometry'
 import { mediaURL } from '@/shared/lib/media'
 import { BlurOverlay } from '@/shared/ui/BlurOverlay'
-import { navigateWithTransition } from '@/shared/ui/PageLink'
+import { navigateBack, navigateWithTransition } from '@/shared/ui/PageLink'
 import { ScrollRow } from '@/shared/ui/ScrollRow'
 
 /**
- * A film opened from the browse page, backed by its route (`/films/:id`), so
- * Back closes it and a pasted link opens it over Films.
+ * The film named by the route's `:filmId`, over the page the route draws
+ * (Films, or a shelf's page), kept while its overlay fades out. Closing goes
+ * back, or to `closeTo` when there is nothing to go back to.
+ */
+export function FilmOverlay({ closeTo }: { closeTo: string }) {
+  const { filmId = '' } = useParams()
+  const navigate = useNavigate()
+  const close = useCallback(() => navigateBack(navigate, closeTo), [navigate, closeTo])
+  const open = isFilmId(filmId)
+  const [shown, setShown] = useState<FilmId | null>(open ? filmId : null)
+  if (open && filmId !== shown) setShown(filmId)
+  return shown ? <FilmModal key={shown} id={shown} open={open} onClose={close} /> : null
+}
+
+/**
+ * A film opened from Films or a shelf's page, backed by its route
+ * (`/films/:id`, `/films/shelf/:key/:id`), so Back closes it and a pasted link
+ * opens it over the same page.
  *
  * On a computer it is the agent's overlay: the browse page blurred under a
  * grey box that scrolls, fading in and out, closed by a press on the blur
@@ -44,7 +60,7 @@ export function FilmModal({ id, open, onClose }: { id: FilmId; open: boolean; on
   )
   if (!isMobile) {
     return (
-      <BlurOverlay open={open} onClose={onClose} label={label} wide>
+      <BlurOverlay open={open} onClose={onClose} label={label} scrolls>
         {content}
       </BlurOverlay>
     )
