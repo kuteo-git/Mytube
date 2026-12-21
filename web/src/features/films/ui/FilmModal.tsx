@@ -86,7 +86,9 @@ function FilmPhonePage({ label, onClose, children }: { label: string; onClose: (
   return (
     <div
       className="fixed inset-0 z-[15] overflow-y-auto overscroll-contain bg-surface"
-      style={{ paddingTop: 'var(--safe-top)', paddingBottom: mode === 'mini' ? miniReserve : BOTTOM_NAV_HEIGHT }}
+      // Under the top bar, which a phone's Films keeps: started under the
+      // status bar, the page's X sat beneath the avatar, out of reach.
+      style={{ paddingTop: 'var(--top-bar)', paddingBottom: mode === 'mini' ? miniReserve : BOTTOM_NAV_HEIGHT }}
     >
       <div role="dialog" aria-modal="true" aria-label={label} className="relative min-h-full w-full overflow-hidden bg-surface">
         <button

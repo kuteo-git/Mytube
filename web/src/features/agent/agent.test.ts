@@ -190,6 +190,11 @@ describe('square brackets in an answer', () => {
     expect(withoutCues('[ Thở Dài ] Mưa rồi.')).toBe('Mưa rồi.')
   })
 
+  it('take out a sound the model varies, as the phone does', () => {
+    expect(withoutCues('[Hắng giọng một cái] Xong rồi [thở dài].')).toBe('Xong rồi.')
+    expect(withoutCues('[cười nhẹ] Nghe hay đấy.')).toBe('Nghe hay đấy.')
+  })
+
   it("take the space before a sentence's end with a sound", () => {
     expect(withoutCues('Ba triệu view [cười]. Có cả bản live.')).toBe('Ba triệu view. Có cả bản live.')
   })
