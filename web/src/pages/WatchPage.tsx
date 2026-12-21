@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { usePopular, useUpNext, useVideo } from '@/features/catalog/application/queries'
 import { recordAutoplayHop } from '@/features/watch/application/autoplay'
@@ -8,12 +8,12 @@ import { arrivedByAdvancing, markAdvancedTo, useWatchTrail } from '@/features/wa
 import { usePlayer } from '@/features/watch/application/player-context'
 import { useSearchesByAgent } from '@/features/agent/application/search-mode'
 import type { AgentVideo } from '@/features/agent/application/use-agent'
-import { VideoAgentPanel, VideoChapters } from '@/features/agent/ui/VideoAgentPanel'
+import { VideoAgentConversation, VideoAgentPanel, VideoChapters } from '@/features/agent/ui/VideoAgentPanel'
 import { CommentSection } from '@/features/watch/ui/CommentSection'
 import { DescriptionBox } from '@/features/watch/ui/DescriptionBox'
 import { QueueRail } from '@/features/watch/ui/QueueRail'
-import { UpNextRail } from '@/features/watch/ui/UpNextRail'
-import { useSuggestionsHidden } from '@/features/watch/application/suggestions'
+import { AskOrRail, UpNextRail, type RailAsk } from '@/features/watch/ui/UpNextRail'
+import { useSuggestionsHidden, useTwoColumns } from '@/features/watch/application/suggestions'
 import { VideoActions } from '@/features/watch/ui/VideoActions'
 import { filmIdOf } from '@/features/films/domain/film'
 import { FilmEpisodePanel, FilmWatchInfo } from '@/features/films/ui/FilmWatchInfo'
@@ -95,6 +95,10 @@ export function WatchPage() {
   const startAtBeginning = arrivedByAdvancing(videoId)
 
   const [suggestionsHidden] = useSuggestionsHidden()
+  // The agent beside the picture when there is a column there, so the video
+  // is watched while it is asked; under the picture otherwise.
+  const twoColumns = useTwoColumns()
+  const [askingBeside, setAskingBeside] = useState(false)
 
   const onPlayNext = next
     ? () => {
@@ -144,6 +148,18 @@ export function WatchPage() {
     return <p className="p-16 text-center text-text-2">{t('pages.watch.notFound')}</p>
   }
 
+  const asksHere = searchesByAgent && agentVideo !== undefined && video.mediaState !== 'UNAVAILABLE'
+  const asksBeside = asksHere && twoColumns && !suggestionsHidden
+  const askBeside = () => setAskingBeside(true)
+  const leaveAsking = () => setAskingBeside(false)
+  const besidePanel = agentVideo && (
+    <VideoAgentConversation key={agentVideo.videoId} video={agentVideo} fill onClose={leaveAsking} />
+  )
+  const railAsk: RailAsk | undefined =
+    asksBeside && besidePanel
+      ? { active: askingBeside, onAsk: askBeside, onLeave: leaveAsking, panel: besidePanel }
+      : undefined
+
   return (
     <div
       // `min-[1000px]` is TWO_COLUMN_WIDTH in features/watch/application/
@@ -192,7 +208,7 @@ export function WatchPage() {
           className={clsx('hidden aspect-video w-full rounded-xl bg-black min-[700px]:block')}
         />
 
-        {searchesByAgent && agentVideo && video.mediaState !== 'UNAVAILABLE' && (
+        {asksHere && !asksBeside && agentVideo && (
           <div className="mt-3">
             <VideoAgentPanel key={agentVideo.videoId} video={agentVideo} />
           </div>
@@ -236,20 +252,29 @@ export function WatchPage() {
             beside it: while playing through a list, what comes next is already
             decided, and offering a competing list would just be noise. */}
         {queue.items.length > 0 ? (
-          <QueueRail
-            items={queue.items}
-            currentIndex={queue.currentIndex}
-            search={queue.search}
-            label={queue.label}
-          />
+          <RailBesideAsk ask={railAsk}>
+            <QueueRail
+              items={queue.items}
+              currentIndex={queue.currentIndex}
+              search={queue.search}
+              label={queue.label}
+            />
+          </RailBesideAsk>
         ) : filmId && video.kind === 'episode' ? (
-          <FilmEpisodePanel id={filmId} />
+          <RailBesideAsk ask={railAsk}>
+            <FilmEpisodePanel id={filmId} />
+          </RailBesideAsk>
         ) : (
-          <UpNextRail current={video} exclude={trail} />
+          <UpNextRail current={video} exclude={trail} ask={railAsk} />
         )}
       </div>
     </div>
   )
+}
+
+/** A rail without tabs of its own, with the agent's tab beside it where it is offered. */
+function RailBesideAsk({ ask, children }: { ask: RailAsk | undefined; children: React.ReactNode }) {
+  return ask ? <AskOrRail ask={ask}>{children}</AskOrRail> : <>{children}</>
 }
 
 /** The second a link names (`?t=`), or none when it names none or nonsense. */

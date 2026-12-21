@@ -1,5 +1,5 @@
-import { ChevronDown } from 'lucide-react'
-import { useCallback, useState } from 'react'
+import { ChevronDown, Sparkles } from 'lucide-react'
+import { useCallback, useState, type ReactNode } from 'react'
 import {} from 'react-router-dom'
 import type { Video } from '@/features/catalog/domain/video'
 import { useUpNext } from '@/features/catalog/application/queries'
@@ -12,11 +12,25 @@ import { useFormat } from '@/shared/lib/useFormat'
 import { useTranslation } from 'react-i18next'
 import { PageLink } from '@/shared/ui/PageLink'
 
+/**
+ * The agent as the rail's first tab, where the page offers it: chosen, it
+ * takes the rail's place beside the picture ([panel]), and All or From brings
+ * the list back.
+ */
+export interface RailAsk {
+  active: boolean
+  onAsk: () => void
+  onLeave: () => void
+  panel: ReactNode
+}
+
 export function UpNextRail({
   current,
   exclude,
+  ask,
 }: {
   current: Video
+  ask?: RailAsk
   /**
    * Videos already played this sitting. Filtered out rather than merely
    * skipped by "next", so the button and the top of this list always name the
@@ -36,6 +50,67 @@ export function UpNextRail({
   // again beats showing nothing: an empty rail reads as a broken page, and
   // "next" falls back the same way, so the two still agree about what plays.
   const videos = unseen && unseen.length > 0 ? unseen : data
+  const asking = ask?.active === true
+  const choose = (filter: string | undefined) => {
+    setChannelFilter(filter)
+    ask?.onLeave()
+  }
+
+  const tabs = (
+    <div
+      role="tablist"
+      aria-label={t('upNext.filter')}
+      className="flex shrink-0 gap-2 overflow-x-auto overscroll-x-contain no-scrollbar"
+    >
+      {ask && (
+        <Pill
+          role="tab"
+          aria-selected={asking}
+          active={asking}
+          onClick={ask.onAsk}
+          className="h-8 gap-1.5 px-3 text-[13px]"
+        >
+          <Sparkles size={14} />
+          {t('agent.ask')}
+        </Pill>
+      )}
+      <Pill
+        role="tab"
+        aria-selected={!asking && channelFilter === undefined}
+        active={!asking && channelFilter === undefined}
+        onClick={() => choose(undefined)}
+        className="h-8 px-3 text-[13px]"
+      >
+        {t('upNext.all')}
+      </Pill>
+      <Pill
+        role="tab"
+        aria-selected={!asking && channelFilter === current.channel.id}
+        active={!asking && channelFilter === current.channel.id}
+        onClick={() => choose(current.channel.id)}
+        className="h-8 px-3 text-[13px]"
+      >
+        {t('upNext.fromChannel', { name: current.channel.name })}
+      </Pill>
+    </div>
+  )
+
+  // Asking, the column is the conversation, held beside the picture as the
+  // page scrolls: the tabs over it, the rest of the screen's height its own.
+  // `top-6` and not the bar's height plus that: the scroller's own padding is
+  // the bar, and a sticky box is held inside it. Counted twice, the field sat
+  // under the screen's edge and focusing it scrolled the page.
+  if (asking && ask) {
+    return (
+      <aside
+        aria-label={t('agent.askVideo')}
+        className="sticky top-6 flex h-[calc(100dvh-var(--top-bar)-3rem)] w-full flex-col gap-3"
+      >
+        {tabs}
+        <div className="min-h-0 flex-1">{ask.panel}</div>
+      </aside>
+    )
+  }
 
   return (
     <aside className="flex w-full flex-col gap-3" aria-label={t('upNext.title')}>
@@ -63,30 +138,7 @@ export function UpNextRail({
 
       {!collapsed && (
         <>
-          <div
-            role="tablist"
-            aria-label={t('upNext.filter')}
-            className="flex gap-2 overflow-x-auto overscroll-x-contain no-scrollbar"
-          >
-            <Pill
-              role="tab"
-              aria-selected={channelFilter === undefined}
-              active={channelFilter === undefined}
-              onClick={() => setChannelFilter(undefined)}
-              className="h-8 px-3 text-[13px]"
-            >
-              {t('upNext.all')}
-            </Pill>
-            <Pill
-              role="tab"
-              aria-selected={channelFilter === current.channel.id}
-              active={channelFilter === current.channel.id}
-              onClick={() => setChannelFilter(current.channel.id)}
-              className="h-8 px-3 text-[13px]"
-            >
-              {t('upNext.fromChannel', { name: current.channel.name })}
-            </Pill>
-          </div>
+          {tabs}
 
           <ul className="flex flex-col gap-2">
             {videos?.map((video) => (
@@ -104,6 +156,54 @@ export function UpNextRail({
         </>
       )}
     </aside>
+  )
+}
+
+/**
+ * A rail with no tabs of its own (the queue, a show's episodes) with the agent
+ * offered beside it: Ask and the rail's own name as two tabs.
+ */
+export function AskOrRail({ ask, children }: { ask: RailAsk; children: ReactNode }) {
+  const { t } = useTranslation()
+  const tabs = (
+    <div role="tablist" className="flex shrink-0 gap-2">
+      <Pill
+        role="tab"
+        aria-selected={ask.active}
+        active={ask.active}
+        onClick={ask.onAsk}
+        className="h-8 gap-1.5 px-3 text-[13px]"
+      >
+        <Sparkles size={14} />
+        {t('agent.ask')}
+      </Pill>
+      <Pill
+        role="tab"
+        aria-selected={!ask.active}
+        active={!ask.active}
+        onClick={ask.onLeave}
+        className="h-8 px-3 text-[13px]"
+      >
+        {t('upNext.title')}
+      </Pill>
+    </div>
+  )
+  if (ask.active) {
+    return (
+      <aside
+        aria-label={t('agent.askVideo')}
+        className="sticky top-6 flex h-[calc(100dvh-var(--top-bar)-3rem)] w-full flex-col gap-3"
+      >
+        {tabs}
+        <div className="min-h-0 flex-1">{ask.panel}</div>
+      </aside>
+    )
+  }
+  return (
+    <div className="flex w-full flex-col gap-3">
+      {tabs}
+      {children}
+    </div>
   )
 }
 
