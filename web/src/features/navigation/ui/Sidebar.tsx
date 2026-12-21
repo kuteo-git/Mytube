@@ -131,7 +131,7 @@ function Row({ item, mini }: { item: Item; mini: boolean }) {
       }
     >
       <Icon size={24} />
-      <span className={mini ? 'text-[10px] leading-tight' : 'text-sm whitespace-nowrap'}>
+      <span className={mini ? 'text-center text-[10px] leading-tight' : 'text-sm whitespace-nowrap'}>
         {t(label)}
       </span>
     </PageNavLink>
