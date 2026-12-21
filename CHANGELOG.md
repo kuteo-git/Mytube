@@ -18,7 +18,10 @@
   the top, the title beside a play disc, the position bar and next at its
   foot. The cover had shrunk to nothing in the remote's scrolling column.
 - **While this profile casts, the watch page is the remote**, as on the
-  phone: the card where the picture is, the speaker's queue as up next, the
+  phone: the song's cover where the picture is, laid out as the player (the
+  position along the foot; play, next, volume and the time on the left),
+  stop at the top and the speaker named in the middle, no player menu; the
+  speaker's queue as up next, the
   page following the speaker's song, nothing playing in this browser. The
   cast bar opens it (another profile's cast still opens the remote), is lit
   in a breathing red glow, and is gone on that page; no corner player while

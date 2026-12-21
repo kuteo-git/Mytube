@@ -19,7 +19,8 @@ import { ToastProvider } from '@/shared/ui/toast'
 import { CastProvider, useCast } from '@/features/cast/application/cast-context'
 import { CastMiniBar } from '@/features/cast/ui/CastMiniBar'
 import { castBarBottomOffset } from '@/features/cast/ui/mini-bar-offset'
-import { CastRemote, SpeakerCard } from '@/features/cast/ui/CastRemote'
+import { CastRemote } from '@/features/cast/ui/CastRemote'
+import { SpeakerStage } from '@/features/cast/ui/SpeakerStage'
 import { useMySpeaker, useSpeakerPlaying } from '@/features/cast/application/queries'
 import { AgentOverlay } from '@/features/agent/ui/AgentOverlay'
 import { useTranslation } from 'react-i18next'
@@ -505,7 +506,7 @@ function PlayerHost({ canGoBack }: { canGoBack: boolean }) {
           component mounted". The key made that forty lines of dead code while
           two files held opposite beliefs about the same question. */}
       {speaker ? (
-        <SpeakerCard session={speaker} className="size-full" />
+        <SpeakerStage session={speaker} />
       ) : (
         <Player
           videoId={state.videoId}

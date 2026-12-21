@@ -57,7 +57,7 @@ export function CastRemote() {
   )
 }
 
-function useCommandError() {
+export function useCommandError() {
   const { t } = useTranslation()
   const toast = useToast()
   return (err: unknown) => {
@@ -184,7 +184,7 @@ export function SpeakerCard({ session, className }: { session: CastSession; clas
  * A slider that commits when let go. Sending every step of a drag would be a
  * seek per pixel to a speaker that reloads the song for each one.
  */
-function useHeld(value: number) {
+export function useHeld(value: number) {
   const [held, setHeld] = useState<number | null>(null)
   return { shown: held ?? value, hold: setHeld, release: () => setHeld(null), held }
 }
@@ -193,7 +193,7 @@ function useHeld(value: number) {
  * A bar drawn as the R1 app draws it, a range input laid over it unseen: the
  * input takes the pointer and the keys, the bar shows where it is.
  */
-function Bar({
+export function Bar({
   label,
   value,
   max,
