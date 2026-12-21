@@ -58,6 +58,15 @@ export function currentItem(session: CastSession): CastItem | undefined {
 }
 
 /**
+ * The speaker a video chosen in this browser plays on: this profile's cast,
+ * still running, as on the phone (`CastStore.pick`). Another profile's cast
+ * is its own, and an ended one plays nothing.
+ */
+export function speakerFor(sessions: readonly CastSession[], me: string): CastSession | undefined {
+  return sessions.find((s) => s.startedBy === me && s.state !== 'ended')
+}
+
+/**
  * Whether an end needs saying. The viewer pressing stop, the queue running
  * out and handing back to the phone are their own acts or plain to see; the
  * speaker being taken, stopped from the speaker, lost or failing are not, and

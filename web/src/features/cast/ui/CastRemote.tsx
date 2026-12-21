@@ -1,12 +1,12 @@
 import clsx from 'clsx'
 import { ChevronDown, ChevronUp, GripVertical, Pause, Play, SkipForward, Smartphone, Square, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { useQueryClient } from '@tanstack/react-query'
 import { formatDuration } from '@/shared/lib/format'
 import { mediaURL } from '@/shared/lib/media'
 import { useToast } from '@/shared/ui/toast'
+import { BlurOverlay } from '@/shared/ui/BlurOverlay'
 import { currentItem, endNeedsSaying, indexAfterEdit, moveItem, type CastSession } from '../domain/cast'
 import { CastError } from '../infrastructure/cast-repository'
 import { useCast } from '../application/cast-context'
@@ -14,8 +14,8 @@ import { useCastControls, useCastSession, useHandoff } from '../application/quer
 
 /**
  * The remote: what the speaker is playing, and everything that can be done to
- * it. It takes the screen while it is open — the video here is paused, and the
- * speaker is the player now.
+ * it. Over everything while it is open, the page under it blurred — the video
+ * here is paused, and the speaker is the player now.
  *
  * Closes itself when the session ends, and says why when the viewer did not
  * end it themselves (`endNeedsSaying`).
@@ -32,8 +32,16 @@ export function CastRemote() {
     closeRemote()
   }, [session, closeRemote, toast, t])
 
-  if (!remoteSessionId || !session || session.state === 'ended') return null
-  return createPortal(<RemotePanel session={session} onClose={closeRemote} />, document.body)
+  const showing = Boolean(remoteSessionId && session && session.state !== 'ended')
+  // Kept while the remote fades out, which it does after the session is gone.
+  const [shown, setShown] = useState(session)
+  if (showing && session && session !== shown) setShown(session)
+
+  return (
+    <BlurOverlay open={showing} onClose={closeRemote} label={t('cast.openRemote')}>
+      {shown && <RemotePanel session={shown} />}
+    </BlurOverlay>
+  )
 }
 
 function useCommandError() {
@@ -45,7 +53,7 @@ function useCommandError() {
   }
 }
 
-export function RemotePanel({ session, onClose }: { session: CastSession; onClose: () => void }) {
+export function RemotePanel({ session }: { session: CastSession }) {
   const { t } = useTranslation()
   const controls = useCastControls(session.id)
   const handoff = useHandoff(session.id)
@@ -64,18 +72,11 @@ export function RemotePanel({ session, onClose }: { session: CastSession; onClos
     'grid size-12 place-items-center rounded-full text-text hover:bg-surface-hover disabled:opacity-40'
 
   return (
-    <div
-      className="fixed inset-0 z-[65] flex flex-col overflow-y-auto bg-bg"
-      role="dialog"
-      aria-modal="true"
-      aria-label={status}
-    >
-      <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-        <header className="flex items-center gap-2">
+    <div className="flex h-full flex-col overflow-y-auto overscroll-contain" aria-label={status}>
+      <div className="flex w-full flex-col gap-4 p-4">
+        {/* Closed by a press on the blur around it, never from inside. */}
+        <header className="flex h-10 items-center gap-2">
           <p className="min-w-0 flex-1 truncate text-sm text-text-2">{status}</p>
-          <button type="button" aria-label={t('cast.closeRemote')} onClick={onClose} className={button}>
-            <X size={22} />
-          </button>
         </header>
 
         <div className="aspect-video w-full overflow-hidden rounded-xl bg-surface">

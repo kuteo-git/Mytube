@@ -31,15 +31,20 @@ export function searchPath(query: string, byAgent: boolean): string {
   return `${byAgent ? '/ask' : '/results'}?q=${encodeURIComponent(query)}`
 }
 
-/**
- * Where the search button goes: what is typed, asked or searched; with
- * nothing typed, the agent's conversation, as the phone's search button opens
- * it, so the questions asked before are one press away. Nowhere when the
- * search box searches words: there is nothing to look for.
- */
-export function searchButtonPath(query: string, byAgent: boolean): string | undefined {
-  const term = query.trim()
-  if (term) return searchPath(term, byAgent)
-  return byAgent ? '/ask' : undefined
-}
+/** What a press of the search box does with what is typed in it. */
+export type SearchPress =
+  | { kind: 'agent'; question: string }
+  | { kind: 'results'; path: string }
+  | { kind: 'focus' }
 
+/**
+ * What the search button or Enter does: with the agent on, what is typed is
+ * asked in its conversation, and nothing typed opens the conversation, as
+ * the phone's search button does; with it off, the words are searched, and
+ * nothing typed puts the caret in the box.
+ */
+export function searchPress(query: string, byAgent: boolean): SearchPress {
+  const term = query.trim()
+  if (byAgent) return { kind: 'agent', question: term }
+  return term ? { kind: 'results', path: searchPath(term, false) } : { kind: 'focus' }
+}

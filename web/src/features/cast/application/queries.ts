@@ -1,6 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
-import type { CastDevice, CastSession } from '../domain/cast'
+import { useProfileScope } from '@/features/identity/application/use-profile-scope'
+import { useToast } from '@/shared/ui/toast'
+import { currentItem, speakerFor, type CastDevice, type CastSession } from '../domain/cast'
 import { castRepository } from '../infrastructure/cast-repository'
 import { useCast } from './cast-context'
 
@@ -66,7 +70,7 @@ function useRemember() {
 }
 
 export interface StartCastInput {
-  device: CastDevice
+  device: Pick<CastDevice, 'id'>
   videoIds: string[]
   startPositionSeconds: number
 }
@@ -130,4 +134,51 @@ export function useHandoff(id: string) {
       navigate(`/watch/${encodeURIComponent(videoId)}`)
     },
   })
+}
+
+/**
+ * Sends a video chosen here to the speaker this profile is casting to, with
+ * what follows it, as the phone does, instead of playing it in this browser;
+ * the remote opens on it. Decided once per video, when it is first seen, so
+ * casting the video playing here (the cast button) is not sent again.
+ *
+ * True while the video belongs to the speaker: the page does not start it.
+ * `upcoming` undefined is not known yet, and the video waits for it.
+ */
+export function useOpenedOnSpeaker(
+  video: { id: string; castable: boolean } | undefined,
+  upcoming: string[] | undefined,
+  startPositionSeconds: number,
+): boolean {
+  const me = useProfileScope()
+  const { data: sessions } = useCastSessions()
+  const { openRemote } = useCast()
+  const start = useStartCast()
+  const toast = useToast()
+  const { t } = useTranslation()
+  const [opened, setOpened] = useState<{ id: string; speaker?: CastSession }>()
+  if (video && opened?.id !== video.id) {
+    setOpened({ id: video.id, speaker: video.castable ? speakerFor(sessions ?? [], me) : undefined })
+  }
+  const sent = useRef('')
+  const speaker = opened?.id === video?.id ? opened?.speaker : undefined
+
+  useEffect(() => {
+    if (!video || !speaker || upcoming === undefined || sent.current === video.id) return
+    sent.current = video.id
+    if (currentItem(speaker)?.videoId === video.id) {
+      openRemote(speaker.id)
+      return
+    }
+    start.mutate(
+      {
+        device: speaker.device,
+        videoIds: [video.id, ...upcoming.filter((id) => id !== video.id)],
+        startPositionSeconds,
+      },
+      { onError: () => toast(t('cast.failedStart')) },
+    )
+  }, [video, speaker, upcoming, startPositionSeconds, openRemote, start, toast, t])
+
+  return speaker !== undefined
 }

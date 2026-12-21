@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+- **The agent and the speaker's remote are overlays over everything**, the
+  page under them blurred: a grey box in the middle with the same room above
+  and below, over the corner window and the speaker's bar too, fading in and
+  out, closed by a press on the blur around it or Escape (no X). The agent
+  is no longer a page: the search button opens its conversation over the
+  page being read, a question typed in the search box is asked in it, a card
+  opened from it closes it, and `/ask` (the old way in) opens it over Home.
+- **A video chosen while this profile casts plays on that speaker**, as on
+  the phone: with its list, or opened alone with its up next, the video here
+  left paused and the remote opened. Another profile's cast is its own; a
+  film or a broadcast still plays here.
+
 ## 0.1.43 — 2026-12-21: the agent's answer as a list, the search button opens the conversation
 
 - **The search button opens the agent's conversation** with nothing typed,

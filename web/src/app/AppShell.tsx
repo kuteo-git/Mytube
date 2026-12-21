@@ -20,6 +20,7 @@ import { CastProvider } from '@/features/cast/application/cast-context'
 import { CastMiniBar } from '@/features/cast/ui/CastMiniBar'
 import { castBarBottomOffset } from '@/features/cast/ui/mini-bar-offset'
 import { CastRemote } from '@/features/cast/ui/CastRemote'
+import { AgentOverlay } from '@/features/agent/ui/AgentOverlay'
 import { useTranslation } from 'react-i18next'
 import type { TranslationKey } from '@/shared/i18n/en'
 
@@ -361,6 +362,7 @@ function AppShellInner() {
           bottom rather than being lifted into the middle of the page. */}
       <CastMiniBar bottomOffset={castBarBottomOffset(isMobile, reservedBottom)} />
       <CastRemote />
+      <AgentOverlay />
 
       <BottomNav opacity={chromeHidden ? fade : 1} />
     </div>
