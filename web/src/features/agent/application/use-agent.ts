@@ -26,21 +26,54 @@ export function useAgentSuggestions() {
   })
 }
 
+/** The video a conversation is about: where it plays now, and how to send it elsewhere. */
+export interface AgentVideo {
+  videoId: string
+  /** The playhead, read as a question is asked. */
+  playhead: () => number
+  /** Where the answer said to go. */
+  onSeek: (seconds: number) => void
+}
+
+// As the phone (GUIDE_AGAIN_MILLIS, GUIDE_ASKS): the model takes a minute or
+// two over a long video, and a video it never finishes is not asked for ever.
+const GUIDE_AGAIN_MS = 15_000
+const GUIDE_ASKS = 8
+
+/**
+ * A video's chapters and the questions worth asking about it, asked again
+ * while the gateway is still writing them, a few times at most.
+ */
+export function useVideoGuide(videoId: string | undefined) {
+  const language = useTranslation().i18n.language
+  return useQuery({
+    queryKey: [...agentKeys.all, 'guide', videoId, language],
+    queryFn: () => repo.videoGuide(videoId ?? '', language),
+    enabled: Boolean(videoId),
+    refetchInterval: (query) =>
+      query.state.data?.status === 'making' && query.state.dataUpdateCount < GUIDE_ASKS ? GUIDE_AGAIN_MS : false,
+    staleTime: 5 * 60_000,
+    retry: false,
+  })
+}
+
 /**
  * The conversation with the agent: the turns the gateway kept for this
- * profile, then the ones asked on this page, the last one streaming in.
+ * profile (over a [video], for that video), then the ones asked here, the
+ * last one streaming in.
  *
  * The kept turns are read once per visit (the gateway writes each answer into
  * them, so reading them again would show a question twice); what is asked
  * here is held here. The last question wins, never the last answer: asking
  * again ends the one still being answered.
  */
-export function useAgentConversation(onOpen: (card: AgentCard) => void) {
+export function useAgentConversation(onOpen: (card: AgentCard) => void, video?: AgentVideo) {
   const me = useProfileScope()
   const language = useTranslation().i18n.language
+  const videoId = video?.videoId ?? ''
   const kept = useQuery({
-    queryKey: [...agentKeys.all, 'conversation', me, language],
-    queryFn: () => repo.conversation(language),
+    queryKey: [...agentKeys.all, 'conversation', me, language, videoId],
+    queryFn: () => repo.conversation(language, videoId || undefined),
     staleTime: 0,
     gcTime: 0,
     refetchOnWindowFocus: false,
@@ -50,12 +83,14 @@ export function useAgentConversation(onOpen: (card: AgentCard) => void) {
   const asking = useRef<AbortController | null>(null)
   const openRef = useRef(onOpen)
   openRef.current = onOpen
+  const videoRef = useRef(video)
+  videoRef.current = video
 
-  // Another profile's conversation is another conversation.
+  // Another profile's conversation, or another video's, is another conversation.
   useEffect(() => {
     asking.current?.abort()
     setAsked([])
-  }, [me])
+  }, [me, videoId])
   useEffect(() => () => asking.current?.abort(), [])
 
   const keptTurns = kept.data ?? []
@@ -82,6 +117,7 @@ export function useAgentConversation(onOpen: (card: AgentCard) => void) {
       ])
 
       let cards: AgentCard[] = []
+      const over = videoRef.current
       repo
         .ask(
           text,
@@ -94,11 +130,13 @@ export function useAgentConversation(onOpen: (card: AgentCard) => void) {
               return next
             })
             if (event.type === 'done') {
+              if (over && event.seekSeconds !== undefined) over.onSeek(event.seekSeconds)
               const card = autoOpened(cards, event.openId)
               if (card) openRef.current(card)
             }
           },
           controller.signal,
+          over ? { videoId: over.videoId, positionSeconds: over.playhead() } : undefined,
         )
         .then(
           // A stream that ended without its last line still ended.

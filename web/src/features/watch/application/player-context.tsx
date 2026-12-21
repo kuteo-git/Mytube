@@ -68,6 +68,12 @@ export interface PlayerState {
 
 export type PlayerMode = 'hidden' | 'full' | 'mini'
 
+/** A second to go to, from outside the player; [n] counts the asks, so the same second can be asked twice. */
+export interface SeekRequest {
+  seconds: number
+  n: number
+}
+
 export interface PlayerContextValue {
   state: PlayerState | null
   mode: PlayerMode
@@ -143,6 +149,14 @@ export interface PlayerContextValue {
    * pausing twice has to be able to happen twice.
    */
   pauseToken: number
+  /** The last second asked for from outside the player (the agent's moments). */
+  seekRequest: SeekRequest | null
+  /** Goes to [seconds] in the video playing, and plays. */
+  seekTo: (seconds: number) => void
+  /** Where the video playing is, in seconds; 0 when nothing plays. */
+  playhead: () => number
+  /** The player hands over how to read its playhead, or null as it goes. */
+  registerPlayhead: (read: (() => number) | null) => void
   /**
    * How far the viewer has dragged the player towards the corner, or null when
    * nobody is dragging.
@@ -202,6 +216,16 @@ export function PlayerProvider({
   const [pinnedMini, setPinnedMini] = useState(false)
   const [dismissed, setDismissed] = useState(false)
   const [pauseToken, setPauseToken] = useState(0)
+  const [seekRequest, setSeekRequest] = useState<SeekRequest | null>(null)
+  const seekTo = useCallback(
+    (seconds: number) => setSeekRequest((last) => ({ seconds: Math.max(0, seconds), n: (last?.n ?? 0) + 1 })),
+    [],
+  )
+  const playheadReader = useRef<(() => number) | null>(null)
+  const registerPlayhead = useCallback((read: (() => number) | null) => {
+    playheadReader.current = read
+  }, [])
+  const playhead = useCallback(() => playheadReader.current?.() ?? 0, [])
   const [dragOffset, setDragOffset] = useState<number | null>(null)
 
   // The observer callback needs the current dismissal, but rebuilding the
@@ -524,6 +548,10 @@ export function PlayerProvider({
       restore,
       dismiss,
       pauseToken,
+      seekRequest,
+      seekTo,
+      playhead,
+      registerPlayhead,
       dragOffset,
       setDragOffset,
       dragFraction: dragFractionNow,
@@ -546,6 +574,10 @@ export function PlayerProvider({
       restore,
       dismiss,
       pauseToken,
+      seekRequest,
+      seekTo,
+      playhead,
+      registerPlayhead,
       dragOffset,
       dragFractionNow,
     ],

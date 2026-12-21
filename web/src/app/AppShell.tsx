@@ -385,6 +385,8 @@ function PlayerHost({ canGoBack }: { canGoBack: boolean }) {
     isMobile,
     isWatch,
     pauseToken,
+    seekRequest,
+    registerPlayhead,
     scrollerEl: scroller,
     setDragOffset,
     dragFraction,
@@ -534,6 +536,8 @@ function PlayerHost({ canGoBack }: { canGoBack: boolean }) {
         onClose={onClose}
         onExpand={onExpand}
         pauseToken={pauseToken}
+        seekRequest={seekRequest}
+        registerPlayhead={registerPlayhead}
         autoplay={state.autoplay !== false}
       />
     </div>

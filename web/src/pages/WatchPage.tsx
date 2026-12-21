@@ -1,11 +1,14 @@
 import clsx from 'clsx'
-import { useEffect } from 'react'
+import { useEffect, useMemo } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { usePopular, useUpNext, useVideo } from '@/features/catalog/application/queries'
 import { recordAutoplayHop } from '@/features/watch/application/autoplay'
 import { useQueue } from '@/features/watch/application/queue'
 import { arrivedByAdvancing, markAdvancedTo, useWatchTrail } from '@/features/watch/application/trail'
 import { usePlayer } from '@/features/watch/application/player-context'
+import { useSearchesByAgent } from '@/features/agent/application/search-mode'
+import type { AgentVideo } from '@/features/agent/application/use-agent'
+import { VideoAgentPanel, VideoChapters } from '@/features/agent/ui/VideoAgentPanel'
 import { CommentSection } from '@/features/watch/ui/CommentSection'
 import { DescriptionBox } from '@/features/watch/ui/DescriptionBox'
 import { QueueRail } from '@/features/watch/ui/QueueRail'
@@ -29,7 +32,13 @@ export function WatchPage() {
   const queue = useQueue(videoId)
   const trail = useWatchTrail(videoId)
   const navigate = useNavigate()
-  const { slotRef, activate } = usePlayer()
+  const { slotRef, activate, seekTo, playhead } = usePlayer()
+  // The agent over this video, where the household asks with it.
+  const [searchesByAgent] = useSearchesByAgent()
+  const agentVideo = useMemo<AgentVideo | undefined>(
+    () => (videoId ? { videoId, playhead, onSeek: seekTo } : undefined),
+    [videoId, playhead, seekTo],
+  )
   // A passage the agent found in the captions opens where it is said (?t=83).
   const [params] = useSearchParams()
   const openAt = openingSecond(params.get('t'))
@@ -183,6 +192,12 @@ export function WatchPage() {
           className={clsx('hidden aspect-video w-full rounded-xl bg-black min-[700px]:block')}
         />
 
+        {searchesByAgent && agentVideo && video.mediaState !== 'UNAVAILABLE' && (
+          <div className="mt-3">
+            <VideoAgentPanel key={agentVideo.videoId} video={agentVideo} />
+          </div>
+        )}
+
         {filmId ? (
           <FilmWatchInfo id={filmId} />
         ) : (
@@ -196,6 +211,12 @@ export function WatchPage() {
             <div className="mt-3">
               <DescriptionBox video={video} />
             </div>
+
+            {searchesByAgent && (
+              <div className="mt-4">
+                <VideoChapters videoId={video.id} onSeek={seekTo} />
+              </div>
+            )}
           </>
         )}
 

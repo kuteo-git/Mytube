@@ -56,6 +56,8 @@ export type AgentEvent =
       moreQuery: string
       /** The model did not answer in time, so the question was searched as typed. */
       fallback: boolean
+      /** Over a video: the second it said to go to. */
+      seekSeconds?: number
     }
 
 export type ExchangeStatus = 'asking' | 'answered' | 'failed'
@@ -130,12 +132,19 @@ export function autoOpened(cards: AgentCard[], openId: string): AgentCard | unde
   return openId ? cards.find((c) => c.id === openId) : undefined
 }
 
-/** A piece of an answer: words, or a pointer at the [number]th card (from 1). */
-export type AnswerPart = { kind: 'words'; text: string } | { kind: 'cite'; number: number }
+/**
+ * A piece of an answer: words, a pointer at the [number]th card (from 1), or
+ * a moment of the video asked over, a button that goes there.
+ */
+export type AnswerPart =
+  | { kind: 'words'; text: string }
+  | { kind: 'cite'; number: number }
+  | { kind: 'moment'; seconds: number }
 
-// ⟦n⟧ cites a card; a cue ([cười], [thở dài]) is letters and spaces in square
-// brackets, heard on the TV and never shown, with the spaces after it.
-const MARK = /⟦(\d+)⟧|\[\s*[\p{L} ]{1,20}?\s*\]\s*/gu
+// ⟦n⟧ cites a card, ⟦@754⟧ names a moment; a cue ([cười], [thở dài]) is
+// letters and spaces in square brackets, heard on the TV and never shown, with
+// the spaces after it.
+const MARK = /⟦(@?)(\d+)⟧|\[\s*[\p{L} ]{1,20}?\s*\]\s*/gu
 const CUE_ARRIVING = /\[[\p{L} ]{0,20}$/u
 
 /**
@@ -166,8 +175,9 @@ export function answerParts(text: string, cards: number): AnswerPart[] {
   for (const match of whole.matchAll(MARK)) {
     const start = match.index ?? 0
     if (start > at) parts.push({ kind: 'words', text: whole.slice(at, start) })
-    const number = Number(match[1])
-    if (match[1] && number >= 1 && number <= cards) parts.push({ kind: 'cite', number })
+    const number = Number(match[2])
+    if (match[2] && match[1] === '@') parts.push({ kind: 'moment', seconds: number })
+    else if (match[2] && number >= 1 && number <= cards) parts.push({ kind: 'cite', number })
     at = start + match[0].length
   }
   if (at < whole.length) parts.push({ kind: 'words', text: whole.slice(at) })
@@ -180,4 +190,26 @@ export const cites = (exchange: AgentExchange) => exchange.answer.includes('⟦'
 /** The circled number a card wears: ① to ⑳, then the plain number. */
 export function circled(number: number): string {
   return number >= 1 && number <= 20 ? String.fromCodePoint(0x2460 + number - 1) : String(number)
+}
+
+/** A chapter of a video: where it starts and what it is called. */
+export interface VideoChapter {
+  startSeconds: number
+  title: string
+}
+
+/**
+ * What the gateway knows of a video to guide questions over it: its chapters
+ * and the questions worth asking. `making` while the model is still writing
+ * them, `none` when it never will (too short, no captions).
+ */
+export interface VideoGuide {
+  status: 'ready' | 'making' | 'none'
+  chapters: VideoChapter[]
+  questions: string[]
+}
+
+/** The chips over a video: the ones always offered first, its own questions, then the rest, each once. */
+export function videoChips(first: string[], questions: string[], last: string[]): string[] {
+  return [...new Set([...first, ...questions, ...last].filter((chip) => chip.trim()))]
 }

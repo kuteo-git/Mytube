@@ -1,12 +1,21 @@
 import { describe, expect, it } from 'vitest'
 
 import { searchPath } from '@/features/agent/application/search-mode'
-import { answerParts, circled, exchangeAfter, newExchange, withoutCues, type AgentEvent } from '@/features/agent/domain/agent'
+import {
+  answerParts,
+  circled,
+  exchangeAfter,
+  newExchange,
+  videoChips,
+  withoutCues,
+  type AgentEvent,
+} from '@/features/agent/domain/agent'
 import {
   ndjsonLines,
   toAgentCard,
   toAgentEvents,
   toExchanges,
+  toVideoGuide,
 } from '@/features/agent/infrastructure/agentRepository'
 import { openingSecond } from '@/pages/WatchPage'
 
@@ -122,5 +131,53 @@ describe('the quick line', () => {
       'Mình tìm lại nhạc Sơn Tùng M-TP cho bạn nha!',
     )
     expect(withoutCues('Ừ, [hắng giọng] để mình xem. [thở dài]')).toBe('Ừ, để mình xem.')
+  })
+})
+
+describe('an answer over a video', () => {
+  it('names its moments as buttons, the cards still cited', () => {
+    expect(answerParts('Gay cấn nhất là ⟦@754⟧, rồi ⟦1⟧.', 1)).toEqual([
+      { kind: 'words', text: 'Gay cấn nhất là ' },
+      { kind: 'moment', seconds: 754 },
+      { kind: 'words', text: ', rồi ' },
+      { kind: 'cite', number: 1 },
+      { kind: 'words', text: '.' },
+    ])
+  })
+
+  it('holds back a moment still arriving', () => {
+    expect(answerParts('Ở ⟦@75', 0)).toEqual([{ kind: 'words', text: 'Ở ' }])
+  })
+
+  it('reads the second the end says to go to, and none when it says none', () => {
+    expect(toAgentEvents({ type: 'done', seekSeconds: 83 })[0]).toMatchObject({ type: 'done', seekSeconds: 83 })
+    expect(toAgentEvents({ type: 'done', seekSeconds: 0 })[0]).toMatchObject({ seekSeconds: 0 })
+    expect(toAgentEvents({ type: 'done' })[0]).toMatchObject({ seekSeconds: undefined })
+  })
+
+  it('offers its own questions between the fixed chips, each once', () => {
+    expect(videoChips(['Tóm tắt tới đây'], ['Ai thắng?', 'Tóm tắt tới đây', ' '], ['Mục lục'])).toEqual([
+      'Tóm tắt tới đây',
+      'Ai thắng?',
+      'Mục lục',
+    ])
+  })
+
+  it('reads a video guide as the gateway writes it', () => {
+    expect(
+      toVideoGuide({
+        status: 'making',
+        chapters: [{ startSeconds: 0, title: 'Mở đầu' }, { title: '' }, { startSeconds: 95, title: 'Trận đấu' }],
+        questions: ['Ai thắng?', ''],
+      }),
+    ).toEqual({
+      status: 'making',
+      chapters: [
+        { startSeconds: 0, title: 'Mở đầu' },
+        { startSeconds: 95, title: 'Trận đấu' },
+      ],
+      questions: ['Ai thắng?'],
+    })
+    expect(toVideoGuide({ status: 'later' })).toEqual({ status: 'none', chapters: [], questions: [] })
   })
 })
