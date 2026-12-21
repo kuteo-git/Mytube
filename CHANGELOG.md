@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.45 — 2026-12-21: the speaker's remote kept in step, films as overlays, the agent wide, the rail everywhere, a film's up next never empty
 
 - **Every item answers the pointer the same way**: a poster and a playlist
   wear the grey ground a video card wears (`videoItemHover`); a poster no
