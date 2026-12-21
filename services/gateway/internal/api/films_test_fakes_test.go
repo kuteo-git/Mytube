@@ -34,6 +34,14 @@ type fakeLibrary struct {
 	started  []plex.Transcode
 	stopped  []string
 	deleted  []string
+	// Items asked for by key, so a test can count Plex's work.
+	asked int
+}
+
+func (f *fakeLibrary) itemCalls() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.asked
 }
 
 func newFakeLibrary(root string) *fakeLibrary {
@@ -104,6 +112,7 @@ func (f *fakeLibrary) SectionItems(_ context.Context, id string) ([]plex.Item, e
 func (f *fakeLibrary) Item(_ context.Context, key string) (plex.Item, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	f.asked++
 	it, ok := f.full[key]
 	if !ok {
 		return plex.Item{}, plex.ErrNotFound

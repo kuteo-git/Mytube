@@ -32,6 +32,16 @@
   [III] narrows or widens it there as on Home, the page reflowing (it had
   opened a drawer over the picture); whole or narrow is remembered across
   visits (`yt-sidebar-expanded-v1`).
+- **A film's up next is never empty, and every film has all its genres**:
+  Plex's library listing gives a film's first two genres only, so Predator
+  (listed as sci-fi and animation, five genres on its page) shared none with
+  the library and its rail, All and From Phim ảnh alike, was empty. The index
+  reads each movie's and show's whole genres, asked again only when Plex says
+  the film changed; a movie sharing no genre is followed by the rest of the
+  movies, newest first. The genre shelves and the phone's genre chips read
+  the same index, so a film now sits in every genre it has (measured on the
+  household's Plex: Predator 2 → 5 genres, up next 0 → 8 films). Live once the
+  gateway is restarted.
 - **Films keeps the search and the avatar on a computer**, as Home does; a
   phone still draws no top bar there.
 - **A films row and a shelf's grid keep Home's gaps** (16px across, 40px

@@ -24,8 +24,9 @@ const filmUpNextMovies = 20
 // filmUpNext is the rail after a film. After an episode, the rest of its
 // show in order: the season, then the seasons after it. After a movie, the
 // movies that share its genres, the most shared first, the newest among
-// equals. (The app puts the rest of the shelf a movie was opened from ahead
-// of these, as it does for every list.)
+// equals, then the rest of the movies, newest first: a movie sharing no genre
+// with the library still has a rail. (The app puts the rest of the shelf a
+// movie was opened from ahead of these, as it does for every list.)
 func filmUpNext(ix *filmIndex, key string) []plex.Item {
 	it, ok := ix.item(key)
 	if !ok {
@@ -55,9 +56,7 @@ func filmUpNext(ix *filmIndex, key string) []plex.Item {
 				shared++
 			}
 		}
-		if shared > 0 {
-			candidates = append(candidates, scored{m, shared})
-		}
+		candidates = append(candidates, scored{m, shared})
 	}
 	// ix.movies is newest first, so a stable sort keeps the newest first
 	// among equals.
