@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.43 — 2026-12-21: the agent's answer as a list, the search button opens the conversation
 
 - **The search button opens the agent's conversation** with nothing typed,
   as the phone's does, so the questions asked before are one press away;
