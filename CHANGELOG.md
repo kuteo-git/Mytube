@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.46 — 2026-12-21: a refused comment thread no longer stops every video
 
 - **A refused comment thread no longer stops every video for two minutes**:
   the bot-check cooldown a refusal starts no longer holds back the one-request
