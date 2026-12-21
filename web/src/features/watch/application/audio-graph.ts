@@ -328,6 +328,7 @@ function rebuildGraph(): void {
 function watchAudioClock(ctx: AudioContext): void {
   let lastAudio = ctx.currentTime
   let lastWall = Date.now()
+  let lastRunning = ctx.state === 'running'
 
   const id = window.setInterval(() => {
     if (graph?.ctx !== ctx) {
@@ -338,10 +339,17 @@ function watchAudioClock(ctx: AudioContext): void {
     const wall = Date.now()
     const audioMoved = audio - lastAudio
     const wallMoved = (wall - lastWall) / 1000
+    const wasRunning = lastRunning
     lastAudio = audio
     lastWall = wall
+    lastRunning = ctx.state === 'running'
 
-    if (ctx.state !== 'running') return
+    // Only a stretch the context spent running says anything about its clock.
+    // One that began suspended ends a moment after the tap that started it,
+    // the clock at 0.08 s: on an iPhone that read as dead, the context just
+    // started was replaced by one born suspended, and the video routed through
+    // it stayed at 0:00 however often play was pressed (2026-12-21).
+    if (!lastRunning || !wasRunning) return
     if (wallMoved < CLOCK_STALL_SECONDS || audioMoved > 0.1) return
 
     log('audio clock stopped', {

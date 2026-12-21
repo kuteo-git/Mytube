@@ -63,6 +63,9 @@ class FakeContext {
     this.state = 'running'
   })
   addEventListener = vi.fn()
+  close = vi.fn(async () => {
+    this.state = 'closed'
+  })
 
   createGain() {
     const g = new FakeGain()
@@ -365,5 +368,48 @@ describe('applyReverb', () => {
     const { applyReverb } = await loadModule()
     expect(() => applyReverb(room)).not.toThrow()
     expect(FakeContext.convolvers).toHaveLength(0)
+  })
+})
+
+describe('the clock watch', () => {
+  beforeEach(() => vi.useFakeTimers())
+  afterEach(() => vi.useRealTimers())
+
+  // Measured on an iPhone, 2026-12-21: every tap that started the context was
+  // followed 0.1 s later by "audio clock stopped" at 0.08 s, and the context
+  // just started was thrown away for a new one born suspended. The video,
+  // routed through it, stayed at 0:00 however often play was pressed.
+  it('does not take a context started a moment ago for a dead one', async () => {
+    const { getAudioContext } = await loadModule()
+    const ctx = getAudioContext() as unknown as FakeContext
+    vi.advanceTimersByTime(2000)
+    vi.advanceTimersByTime(1900)
+    ctx.state = 'running'
+    ctx.currentTime = 0.08
+    vi.advanceTimersByTime(100)
+    expect(ctx.close).not.toHaveBeenCalled()
+    expect(getAudioContext()).toBe(ctx)
+  })
+
+  it('still replaces a running context whose clock has stopped', async () => {
+    const { getAudioContext } = await loadModule()
+    const ctx = getAudioContext() as unknown as FakeContext
+    ctx.state = 'running'
+    ctx.currentTime = 53
+    vi.advanceTimersByTime(2000)
+    vi.advanceTimersByTime(2000)
+    expect(ctx.close).toHaveBeenCalled()
+    expect(getAudioContext()).not.toBe(ctx)
+  })
+
+  it('leaves a running context whose clock moves', async () => {
+    const { getAudioContext } = await loadModule()
+    const ctx = getAudioContext() as unknown as FakeContext
+    ctx.state = 'running'
+    for (let i = 0; i < 5; i++) {
+      ctx.currentTime += 2
+      vi.advanceTimersByTime(2000)
+    }
+    expect(ctx.close).not.toHaveBeenCalled()
   })
 })
