@@ -28,6 +28,10 @@
   nothing).
 - **An answer's end is never under the agent's field** (a question's room
   had let its answer overflow past the list's foot).
+- **The watch page keeps the rail, and the rail is kept as it was left**:
+  [III] narrows or widens it there as on Home, the page reflowing (it had
+  opened a drawer over the picture); whole or narrow is remembered across
+  visits (`yt-sidebar-expanded-v1`).
 - **Films keeps the search and the avatar on a computer**, as Home does; a
   phone still draws no top bar there.
 - **A films row and a shelf's grid keep Home's gaps** (16px across, 40px

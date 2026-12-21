@@ -69,11 +69,10 @@ export function TopBar({
                  gap-5 px-4"
     >
       <div className="flex shrink-0 items-center gap-1 min-[700px]:min-w-[156px]">
-        {/* Desktop only. There it does two jobs — collapsing the rail, and on the
-            watch page opening the drawer, which is the only way off that page
-            besides the logo because the rail is hidden there. Below the
-            breakpoint the bottom bar carries navigation, so this is one more
-            thing competing for a 390px-wide row. */}
+        {/* Desktop only: the rail whole or narrow, on every page, the watch
+            page included. Below the breakpoint the bottom bar carries
+            navigation, so this is one more thing competing for a 390px-wide
+            row. */}
         <span className="hidden min-[700px]:contents">
           <IconButton label={t('search.toggleSidebar')} onClick={onToggleSidebar}>
             <Menu size={24} />
