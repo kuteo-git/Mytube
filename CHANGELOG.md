@@ -1,32 +1,30 @@
 # Changelog
 
-## Unreleased
+## 0.1.44 — 2026-12-21: the agent as an overlay, the watch page as the speaker's remote
 
-- **The agent and the speaker's remote are overlays over everything**, the
-  page under them blurred: a grey box in the middle with the same room above
-  and below, over the corner window and the speaker's bar too, fading in and
-  out, closed by a press on the blur around it or Escape (no X). The agent
-  is no longer a page: the search button opens its conversation over the
-  page being read, a question typed in the search box is asked in it, a card
-  opened from it closes it, and `/ask` (the old way in) opens it over Home.
+- **The agent's conversation is an overlay over everything**, the page under
+  it blurred: a grey box in the middle with the same room above and below,
+  over the corner window too, fading in and out, closed by a press on the
+  blur around it or Escape (no X). It is no longer a page: the search button
+  opens it over the page being read, a question typed in the search box is
+  asked in it, a card opened from it closes it, and `/ask` (the old way in)
+  opens it over Home.
 - **A video chosen while this profile casts plays on that speaker**, as on
-  the phone: with its list, or opened alone with its up next, the video here
-  left paused and the remote opened. Another profile's cast is its own; a
-  film or a broadcast still plays here.
-- **The remote's player is the R1 app's card**: the song's cover under a dark
-  fade, the volume, the lit cast button (back to this browser) and stop at
-  the top, the title beside a play disc, the position bar and next at its
-  foot. The cover had shrunk to nothing in the remote's scrolling column.
-- **While this profile casts, the watch page is the remote**, as on the
-  phone: the song's cover where the picture is, laid out as the player (the
-  position along the foot; play, next, volume and the time on the left),
-  stop at the top and the speaker named in the middle, no player menu; the
-  speaker's queue as up next, the
-  page following the speaker's song, nothing playing in this browser.
-  Away from it the miniplayer (the corner, or the phone's bar) is the
-  speaker's, in the same shape, opening the watch page as the player's does;
-  its X ends the speaker. It is there whenever this profile casts, the page
-  opened mid-song or the cast started on the phone. The cast bar is gone.
+  the phone: with its list, or opened alone with its up next. Another
+  profile's cast is its own; a film or a broadcast still plays here.
+- **While this profile casts, the watch page is the speaker's remote**, as
+  on the phone: the song's cover where the picture is, laid out as the
+  player (the position along the foot; play, next, volume and the time on
+  the left), stop at the top and the speaker named in the middle, no player
+  menu; the speaker's queue as up next; the page following the speaker's
+  song; nothing playing in this browser.
+- **Away from it the miniplayer is the speaker's** (the corner, or the
+  phone's bar), in the same shape, opening the watch page as the player's
+  does; its X ends the speaker and puts it away. It is there whenever this
+  profile casts, the page opened mid-song or the cast started on the phone.
+- **The cast bar, the remote overlay and the hand-back are gone**: the watch
+  page and the miniplayer are the remote now. A cast ended by anything but
+  the viewer is still said (`useSayWhyCastEnded`).
 
 ## 0.1.43 — 2026-12-21: the agent's answer as a list, the search button opens the conversation
 

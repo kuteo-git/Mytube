@@ -6,7 +6,7 @@ import { BAR_THUMB_WIDTH } from '@/features/watch/application/player-geometry'
 import { mediaURL } from '@/shared/lib/media'
 import { currentItem, type CastSession } from '../domain/cast'
 import { useCastControls } from '../application/queries'
-import { Bar, useCommandError, useHeld, useStatusLine } from './CastRemote'
+import { Bar, useCommandError, useHeld, useStatusLine } from './SpeakerControls'
 
 const button = 'grid size-9 shrink-0 place-items-center rounded-full hover:bg-white/10 disabled:opacity-40'
 

@@ -4,9 +4,8 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { useProfileScope } from '@/features/identity/application/use-profile-scope'
 import { useToast } from '@/shared/ui/toast'
-import { currentItem, speakerFor, type CastDevice, type CastSession } from '../domain/cast'
+import { currentItem, endNeedsSaying, speakerFor, type CastDevice, type CastSession } from '../domain/cast'
 import { castRepository } from '../infrastructure/cast-repository'
-import { useCast } from './cast-context'
 
 /**
  * How often a session is asked about.
@@ -158,28 +157,26 @@ export function useCastControls(id: string) {
 }
 
 /**
- * Stops the speaker and carries on here, from where it was.
- *
- * The player picks it up in place when it already holds that video; otherwise
- * the watch page opens it, and resumes from the position the cast service has
- * just written to history.
+ * Says why this profile's cast ended when the viewer did not end it (the
+ * speaker taken by another source, gone offline, failed: `endNeedsSaying`).
+ * Mounted once, by the shell, whatever is on screen.
  */
-export function useHandoff(id: string) {
-  const queryClient = useQueryClient()
-  const navigate = useNavigate()
-  const { closeRemote, resumeLocally, setHandingBack } = useCast()
-  return useMutation({
-    mutationFn: () => castRepository.handoff(id),
-    onMutate: () => setHandingBack(true),
-    onSettled: () => setHandingBack(false),
-    onSuccess: async ({ videoId, positionSeconds }) => {
-      closeRemote()
-      void queryClient.invalidateQueries({ queryKey: sessionsKey })
-      if (resumeLocally(videoId, positionSeconds)) return
-      await queryClient.invalidateQueries({ queryKey: ['video'] })
-      navigate(`/watch/${encodeURIComponent(videoId)}`)
-    },
-  })
+export function useSayWhyCastEnded() {
+  const speaker = useMySpeaker()
+  const { data: sessions } = useCastSessions()
+  const [watched, setWatched] = useState<string | null>(null)
+  if (speaker && speaker.id !== watched) setWatched(speaker.id)
+  const { data: live } = useCastSession(watched, false)
+  const listed = sessions?.find((s) => s.id === watched)
+  const ended = [live, listed].find((s) => s?.state === 'ended')
+  const toast = useToast()
+  const { t } = useTranslation()
+  const said = useRef<string | null>(null)
+  useEffect(() => {
+    if (!ended || speaker || said.current === ended.id) return
+    said.current = ended.id
+    if (endNeedsSaying(ended.endedReason)) toast(t(`cast.ended.${ended.endedReason}` as 'cast.ended.failed'))
+  }, [ended, speaker, toast, t])
 }
 
 /**

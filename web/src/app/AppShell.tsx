@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { type CSSProperties, useEffect, useRef, useState } from 'react'
+import { type CSSProperties, useEffect, useState } from 'react'
 import { Routes, useLocation, useNavigate } from 'react-router-dom'
 import { pageRoutes } from './routes'
 import { useScrollRestoration } from '@/features/navigation/application/use-scroll-restoration'
@@ -16,10 +16,8 @@ import { BOTTOM_NAV_HEIGHT } from '@/features/watch/application/player-geometry'
 import { useResumeLastWatched } from '@/features/watch/application/use-resume'
 import { dismissFade, layerOpacity } from '@/features/watch/application/watch-overlay'
 import { ToastProvider } from '@/shared/ui/toast'
-import { CastProvider, useCast } from '@/features/cast/application/cast-context'
-import { CastRemote } from '@/features/cast/ui/CastRemote'
 import { SpeakerStage } from '@/features/cast/ui/SpeakerStage'
-import { useMySpeaker, useSpeakerPlaying } from '@/features/cast/application/queries'
+import { useMySpeaker, useSayWhyCastEnded, useSpeakerPlaying } from '@/features/cast/application/queries'
 import { currentItem } from '@/features/cast/domain/cast'
 import { hueFromId } from '@/shared/lib/hue'
 import { mediaURL } from '@/shared/lib/media'
@@ -34,9 +32,7 @@ export function AppShell() {
   return (
     <PlayerProvider isWatch={isWatch}>
       <ToastProvider>
-        <CastProvider>
-          <AppShellInner />
-        </CastProvider>
+        <AppShellInner />
       </ToastProvider>
     </PlayerProvider>
   )
@@ -363,7 +359,6 @@ function AppShellInner() {
           phone it sits above the tab bar and the full-width miniplayer; on a
           wider screen the miniplayer is a corner window, so it stays at the
           bottom rather than being lifted into the middle of the page. */}
-      <CastRemote />
       <AgentOverlay />
 
       <BottomNav opacity={chromeHidden ? fade : 1} />
@@ -402,14 +397,8 @@ function PlayerHost({ canGoBack }: { canGoBack: boolean }) {
   // anything, there is no corner player: the cast bar is the miniplayer.
   const playing = useSpeakerPlaying(state?.videoId, mode === 'full')
   const mine = useMySpeaker()
-  // Held while a hand-back is answered: the session ends before the answer
-  // comes, and a player mounted then would open before the speaker's second.
-  const { handingBack } = useCast()
-  const last = useRef(playing)
-  if (playing) last.current = playing
-  // In the corner the miniplayer is the speaker's whatever was left here: a
-  // song picked here plays there, so the corner never shows anything else.
-  const speaker = playing ?? (handingBack ? last.current : mode !== 'full' ? mine : undefined)
+  const speaker = playing ?? (mode !== 'full' ? mine : undefined)
+  useSayWhyCastEnded()
 
   // Casting with nothing here yet (the page opened while the speaker played,
   // or a cast started on the phone): the miniplayer is the speaker's song.

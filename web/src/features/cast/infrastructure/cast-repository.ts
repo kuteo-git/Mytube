@@ -144,9 +144,4 @@ export const castRepository = {
       method: 'PUT',
       body: JSON.stringify({ version, items: videoIds.map((video_id) => ({ video_id })), current_index: currentIndex }),
     }).then(toSession),
-  handoff: (id: string) =>
-    call<{ video_id: string; position_s: number }>(
-      `/api/cast/sessions/${encodeURIComponent(id)}/handoff`,
-      post(),
-    ).then((r) => ({ videoId: r.video_id, positionSeconds: r.position_s })),
 }
