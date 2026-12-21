@@ -78,9 +78,7 @@ export function BlurOverlay({
         !present && 'invisible',
       )}
     >
-      <div className="flex w-full max-w-xl flex-col overflow-hidden rounded-2xl bg-surface shadow-2xl">
-        {children}
-      </div>
+      <div className="flex w-full max-w-xl flex-col overflow-hidden rounded-2xl bg-surface shadow-2xl">{children}</div>
     </div>,
     document.body,
   )
