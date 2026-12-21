@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+- **The web asks the agent about the video being watched**, as the phone and
+  the TV do: a line under the picture opens the video's own conversation
+  (kept per profile and video), the phone's chips and the video's own
+  questions (`/api/videos/{id}/chapters`), a field with a clear button. A
+  time in the answer (`⟦@754⟧`) is a button that goes there and plays, and
+  an answer that says where to go (`seekSeconds`) goes. The video's chapters
+  sit under its description, each a button. Only with the agent on
+  (Settings → Search), as on the phone. The player takes a seek from outside
+  through `PlayerContext.seekTo`, and gives its playhead for the question.
+- **The quick line is shown without its sound cues** on the web (`/ask`'s
+  spinner line, Settings → Search's test result): "[cười] Mình tìm…" was
+  shown as written. The line keeps its cues for the TV's voice.
+
 ## 0.1.40 — 2026-12-21: the agent asked about the video being watched
 
 - **The agent is asked about the video being watched** (the app's Ask

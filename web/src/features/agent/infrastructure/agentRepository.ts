@@ -12,10 +12,13 @@ import type {
   AgentFact,
   AgentIntent,
   AgentSource,
+  VideoChapter,
+  VideoGuide,
 } from '@/features/agent/domain/agent'
 import type { ExternalVideo } from '@/features/catalog/infrastructure/catalogRepository'
 import { toFilmCard, type FilmCardWire } from '@/features/films/infrastructure/filmsRepository'
 import { apiFetch, apiJSON, HttpError } from '@/shared/api/http'
+import { mediaURL } from '@/shared/lib/media'
 
 const BASE = '/api/agent'
 
@@ -62,6 +65,7 @@ export interface AgentEventWire {
   playlistTitle?: string
   moreQuery?: string
   fallback?: boolean
+  seekSeconds?: number
 }
 
 interface KeptTurnWire {
@@ -89,7 +93,8 @@ function toVideo(w: ExternalVideoWire): ExternalVideo | undefined {
     channelName: w.channelName ?? '',
     durationSeconds: w.durationSeconds ?? 0,
     viewCount: w.viewCount ?? 0,
-    thumbnailUrl: w.thumbnailUrl ?? '',
+    // A library video's is a path under the media root ("thumbnails/…jpg").
+    thumbnailUrl: mediaURL(w.thumbnailUrl) ?? '',
     sourceUrl: w.sourceUrl ?? '',
     publishedAt: w.publishedAt || undefined,
     inLibrary: w.inLibrary ?? false,
@@ -182,6 +187,7 @@ export function toAgentEvents(w: AgentEventWire): AgentEvent[] {
           playlistTitle,
           moreQuery: w.moreQuery ?? '',
           fallback: w.fallback ?? false,
+          seekSeconds: w.seekSeconds !== undefined && w.seekSeconds >= 0 ? w.seekSeconds : undefined,
         },
       ]
     default:
@@ -231,6 +237,31 @@ export async function* ndjsonLines(body: ReadableStream<Uint8Array>): AsyncGener
 
 const inLanguage = (language: string) => ({ 'Accept-Language': language })
 
+/** The video a question is asked over, and where its playhead was then. */
+export interface AgentAbout {
+  videoId: string
+  positionSeconds: number
+}
+
+interface VideoGuideWire {
+  status?: string
+  chapters?: { startSeconds?: number; title?: string }[] | null
+  questions?: string[] | null
+}
+
+const GUIDE_STATUSES: readonly VideoGuide['status'][] = ['ready', 'making', 'none']
+
+export function toVideoGuide(w: VideoGuideWire): VideoGuide {
+  const chapters: VideoChapter[] = (w.chapters ?? []).flatMap((c) =>
+    c.title ? [{ startSeconds: Math.max(0, c.startSeconds ?? 0), title: c.title }] : [],
+  )
+  return {
+    status: GUIDE_STATUSES.find((s) => s === w.status) ?? 'none',
+    chapters,
+    questions: (w.questions ?? []).filter((q) => q.trim()),
+  }
+}
+
 export const agentRepository = {
   /**
    * Asks [question], handing each event to [onEvent] as it arrives. Ends when
@@ -241,11 +272,16 @@ export const agentRepository = {
     language: string,
     onEvent: (event: AgentEvent) => void,
     signal?: AbortSignal,
+    about?: AgentAbout,
   ): Promise<void> {
     const response = await apiFetch(`${BASE}/search`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...inLanguage(language) },
-      body: JSON.stringify({ question }),
+      body: JSON.stringify(
+        about
+          ? { question, videoId: about.videoId, positionSeconds: Math.max(0, Math.floor(about.positionSeconds)) }
+          : { question },
+      ),
       signal,
     })
     if (!response.ok || !response.body) {
@@ -263,9 +299,13 @@ export const agentRepository = {
     }
   },
 
-  /** This profile's kept conversation, its films titled in [language]. */
-  async conversation(language: string): Promise<AgentExchange[]> {
-    const { turns } = await apiJSON<{ turns?: KeptTurnWire[] }>(`${BASE}/conversation`, {
+  /**
+   * This profile's kept conversation, its films titled in [language]; over a
+   * video, the one kept for that video.
+   */
+  async conversation(language: string, videoId?: string): Promise<AgentExchange[]> {
+    const query = videoId ? `?video=${encodeURIComponent(videoId)}` : ''
+    const { turns } = await apiJSON<{ turns?: KeptTurnWire[] }>(`${BASE}/conversation${query}`, {
       headers: inLanguage(language),
     })
     return toExchanges(turns)
@@ -277,5 +317,13 @@ export const agentRepository = {
       headers: inLanguage(language),
     })
     return chips ?? []
+  },
+
+  /** A video's chapters and the questions worth asking about it. */
+  async videoGuide(videoId: string, language: string): Promise<VideoGuide> {
+    const wire = await apiJSON<VideoGuideWire>(`/api/videos/${encodeURIComponent(videoId)}/chapters`, {
+      headers: inLanguage(language),
+    })
+    return toVideoGuide(wire)
   },
 }

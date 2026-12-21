@@ -12,6 +12,7 @@ import {
   type AgentCard,
   type AgentExchange,
   type AgentFact,
+  withoutCues,
 } from '@/features/agent/domain/agent'
 import { useOpenExternal } from '@/features/catalog/application/queries'
 import { ExternalVideoCard } from '@/features/catalog/ui/ExternalVideoCard'
@@ -55,12 +56,19 @@ export function AgentExchangeView({
   exchange,
   onRetry,
   last = false,
+  room = 'min-h-[65dvh]',
+  onMoment,
 }: {
   exchange: AgentExchange
   onRetry: (question: string) => void
   last?: boolean
+  /** The room under the last question, so it can reach the top before its answer does. */
+  room?: string
+  /** Over a video: a moment named in the answer goes there. Without it a moment is only its time. */
+  onMoment?: (seconds: number) => void
 }) {
   const { t } = useTranslation()
+  const fmt = useFormat()
   const openCard = useOpenAgentCard()
   const numbered = cites(exchange)
   const parts = answerParts(exchange.answer, exchange.cards.length)
@@ -68,7 +76,7 @@ export function AgentExchangeView({
   const showsLine = asking && parts.length === 0
 
   return (
-    <section className={clsx('flex scroll-mt-20 flex-col gap-4', last && 'min-h-[65dvh]')} aria-busy={asking}>
+    <section className={clsx('flex min-w-0 scroll-mt-20 flex-col gap-4 [overflow-wrap:anywhere]', last && room)} aria-busy={asking}>
       <p className="ml-auto max-w-[80%] rounded-2xl rounded-br-md bg-surface-hover px-4 py-2.5 text-base whitespace-pre-line">
         {exchange.question}
       </p>
@@ -76,7 +84,7 @@ export function AgentExchangeView({
       {showsLine && (
         <p className="flex items-center gap-2 text-sm text-text-2">
           <Loader2 size={16} className="shrink-0 animate-spin" />
-          {exchange.reply || t('agent.looking')}
+          {withoutCues(exchange.reply) || t('agent.looking')}
         </p>
       )}
 
@@ -85,6 +93,22 @@ export function AgentExchangeView({
           {parts.map((part, i) =>
             part.kind === 'words' ? (
               <span key={i}>{part.text}</span>
+            ) : part.kind === 'moment' ? (
+              onMoment ? (
+                <button
+                  key={i}
+                  type="button"
+                  aria-label={t('agent.goTo', { time: fmt.duration(part.seconds) })}
+                  onClick={() => onMoment(part.seconds)}
+                  className="mx-0.5 rounded bg-surface px-1.5 py-0.5 text-sm font-medium text-brand tabular-nums transition-colors duration-150 ease-out hover:bg-surface-hover"
+                >
+                  {fmt.duration(part.seconds)}
+                </button>
+              ) : (
+                <span key={i} className="tabular-nums">
+                  {fmt.duration(part.seconds)}
+                </span>
+              )
             ) : (
               <button
                 key={i}
@@ -127,7 +151,8 @@ export function AgentExchangeView({
         </div>
       )}
 
-      {exchange.moreQuery && exchange.status === 'answered' && (
+      {/* Over a video (moments go somewhere) the question is about it, never words for YouTube's search. */}
+      {exchange.moreQuery && exchange.status === 'answered' && !onMoment && (
         <PageLink
           to={`/results?q=${encodeURIComponent(exchange.moreQuery)}`}
           className="flex w-fit items-center gap-2 rounded-full bg-surface px-3 py-1.5 text-sm transition-colors duration-150 ease-out hover:bg-surface-hover"

@@ -56,6 +56,8 @@ export type AgentEvent =
       moreQuery: string
       /** The model did not answer in time, so the question was searched as typed. */
       fallback: boolean
+      /** Over a video: the second it said to go to. */
+      seekSeconds?: number
     }
 
 export type ExchangeStatus = 'asking' | 'answered' | 'failed'
@@ -130,13 +132,38 @@ export function autoOpened(cards: AgentCard[], openId: string): AgentCard | unde
   return openId ? cards.find((c) => c.id === openId) : undefined
 }
 
-/** A piece of an answer: words, or a pointer at the [number]th card (from 1). */
-export type AnswerPart = { kind: 'words'; text: string } | { kind: 'cite'; number: number }
+/**
+ * A piece of an answer: words, a pointer at the [number]th card (from 1), or
+ * a moment of the video asked over, a button that goes there.
+ */
+export type AnswerPart =
+  | { kind: 'words'; text: string }
+  | { kind: 'cite'; number: number }
+  | { kind: 'moment'; seconds: number }
 
-// ⟦n⟧ cites a card; a cue ([cười], [thở dài]) is letters and spaces in square
-// brackets, heard on the TV and never shown, with the spaces after it.
-const MARK = /⟦(\d+)⟧|\[\s*[\p{L} ]{1,20}?\s*\]\s*/gu
-const CUE_ARRIVING = /\[[\p{L} ]{0,20}$/u
+// ⟦n⟧ cites a card, ⟦@754⟧ names a moment; a cue is one of the sounds the
+// voice can make in square brackets, heard on the TV and never shown, with the
+// spaces after it. Any other bracket is the answer's own words ("[Official MV]").
+const MARK = /⟦(@?)(\d+)⟧|\[\s*([\p{L}\p{M} ]{1,20}?)\s*\]\s*/gu
+/** What the TV's voice can do when it reads "[cười]": the gateway writes no other. */
+const SOUND_CUES = ['cười', 'thở dài', 'hắng giọng']
+const isCue = (inside: string) =>
+  SOUND_CUES.includes(inside.normalize('NFC').trim().toLowerCase().replace(/\s+/g, ' '))
+// A cue taken out before a sentence's punctuation takes the space before it too.
+const PUNCTUATION = /^[.,!?…;:]/
+const CUE_ARRIVING = /\[[\p{L}\p{M} ]{0,20}$/u
+
+/**
+ * A line as it is shown: its sound cues are for the voice that reads it on
+ * the TV, never read on screen (the quick line before an answer, "[cười]
+ * Mình tìm…").
+ */
+export function withoutCues(text: string): string {
+  return answerParts(text, 0)
+    .map((part) => (part.kind === 'words' ? part.text : ''))
+    .join('')
+    .trim()
+}
 
 /**
  * An answer cut into words and pointers at cards, its sound cues left out. A
@@ -153,10 +180,17 @@ export function answerParts(text: string, cards: number): AnswerPart[] {
   let at = 0
   for (const match of whole.matchAll(MARK)) {
     const start = match.index ?? 0
-    if (start > at) parts.push({ kind: 'words', text: whole.slice(at, start) })
-    const number = Number(match[1])
-    if (match[1] && number >= 1 && number <= cards) parts.push({ kind: 'cite', number })
-    at = start + match[0].length
+    if (match[3] !== undefined && !isCue(match[3])) continue
+    const end = start + match[0].length
+    if (start > at) {
+      const words = whole.slice(at, start)
+      const beforePunctuation = match[3] !== undefined && PUNCTUATION.test(whole.slice(end))
+      parts.push({ kind: 'words', text: beforePunctuation ? words.trimEnd() : words })
+    }
+    const number = Number(match[2])
+    if (match[2] && match[1] === '@') parts.push({ kind: 'moment', seconds: number })
+    else if (match[2] && number >= 1 && number <= cards) parts.push({ kind: 'cite', number })
+    at = end
   }
   if (at < whole.length) parts.push({ kind: 'words', text: whole.slice(at) })
   return parts
@@ -168,4 +202,26 @@ export const cites = (exchange: AgentExchange) => exchange.answer.includes('⟦'
 /** The circled number a card wears: ① to ⑳, then the plain number. */
 export function circled(number: number): string {
   return number >= 1 && number <= 20 ? String.fromCodePoint(0x2460 + number - 1) : String(number)
+}
+
+/** A chapter of a video: where it starts and what it is called. */
+export interface VideoChapter {
+  startSeconds: number
+  title: string
+}
+
+/**
+ * What the gateway knows of a video to guide questions over it: its chapters
+ * and the questions worth asking. `making` while the model is still writing
+ * them, `none` when it never will (too short, no captions).
+ */
+export interface VideoGuide {
+  status: 'ready' | 'making' | 'none'
+  chapters: VideoChapter[]
+  questions: string[]
+}
+
+/** The chips over a video: the ones always offered first, its own questions, then the rest, each once. */
+export function videoChips(first: string[], questions: string[], last: string[]): string[] {
+  return [...new Set([...first, ...questions, ...last].filter((chip) => chip.trim()))]
 }

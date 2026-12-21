@@ -58,7 +58,7 @@ export const en = {
   agentSettings: {
     title: 'Search agent',
     description:
-      "The model the phone and TV apps ask when somebody searches in their own words: it plans the search and answers in a line or two. Plain search on the phone needs none of this.",
+      "The model the apps and this site ask when somebody searches in their own words, or asks about the video playing: it plans the search and answers in a line or two. Plain search needs none of this.",
     searched: 'Searched: {{query}}',
     savedNextQuestion: 'Saved. The next question uses it.',
     searchByAgent: 'Search with the agent',
@@ -82,6 +82,19 @@ export const en = {
     saysAt: 'Said at {{time}}',
     empty: 'Ask for a video, a film or a channel, the weather, or a light at home.',
     openCard: 'Open {{number}}',
+    askVideo: 'Ask about this video',
+    askVideoPlaceholder: 'Ask about this video…',
+    askVideoHint: 'A summary, the best part, what was just said: the agent reads the captions up to where you are.',
+    close: 'Close',
+    clear: 'Clear',
+    goTo: 'Go to {{time}}',
+    chapters: 'Chapters',
+    chipSummary: 'Summary so far',
+    chipGripping: 'The most gripping part',
+    chipJustSaid: 'What was just said?',
+    chipChapters: 'Chapters',
+    chipComments: 'What do the comments say?',
+    chipWholeStory: 'Tell me the whole story',
   },
   agentTools: {
     title: "The agent's tools",

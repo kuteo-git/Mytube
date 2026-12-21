@@ -41,6 +41,7 @@ import { atLiveEdge, livePercent } from '../application/live-timeline'
 import { playbackDuration } from '../application/player-duration'
 import { log } from '@/shared/api/log'
 import { seekElement } from '@/features/watch/application/player-seek'
+import type { SeekRequest } from '@/features/watch/application/player-context'
 import { storyboardFrame, type Storyboard } from '@/features/watch/domain/storyboard'
 import {
   type Tier,
@@ -372,6 +373,8 @@ export function Player({
   onClose,
   onExpand,
   pauseToken = 0,
+  seekRequest = null,
+  registerPlayhead,
   autoplay = true,
 }: {
   videoId: string
@@ -427,6 +430,10 @@ export function Player({
   /** Navigates back to the full Watch page. */
   onExpand?: () => void
   pauseToken?: number
+  /** A second asked for from outside (the agent's moments): gone to, and played. */
+  seekRequest?: SeekRequest | null
+  /** Hands the shell a way to read the playhead, for a question asked over the video. */
+  registerPlayhead?: (read: (() => number) | null) => void
   /**
    * Whether to start on arrival. False when the player is being put back after
    * a restart: something offered back should wait to be accepted.
@@ -1709,6 +1716,21 @@ export function Player({
     },
     [seekTo],
   )
+
+  // Only an ask made while this player is here: one made before it mounted
+  // belongs to a video already left.
+  const handledSeek = useRef(seekRequest?.n ?? 0)
+  useEffect(() => {
+    if (!seekRequest || seekRequest.n === handledSeek.current) return
+    handledSeek.current = seekRequest.n
+    seekTo(seekRequest.seconds)
+    void front()?.play().catch(() => {})
+  }, [seekRequest, seekTo, front])
+
+  useEffect(() => {
+    registerPlayhead?.(() => positionRef.current)
+    return () => registerPlayhead?.(null)
+  }, [registerPlayhead])
 
   // Casting. The speaker takes over from where this player is, which pauses
   // here; "Stop casting" hands back, and this player picks up at the speaker's

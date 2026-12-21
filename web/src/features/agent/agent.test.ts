@@ -1,12 +1,21 @@
 import { describe, expect, it } from 'vitest'
 
 import { searchPath } from '@/features/agent/application/search-mode'
-import { answerParts, circled, exchangeAfter, newExchange, type AgentEvent } from '@/features/agent/domain/agent'
+import {
+  answerParts,
+  circled,
+  exchangeAfter,
+  newExchange,
+  videoChips,
+  withoutCues,
+  type AgentEvent,
+} from '@/features/agent/domain/agent'
 import {
   ndjsonLines,
   toAgentCard,
   toAgentEvents,
   toExchanges,
+  toVideoGuide,
 } from '@/features/agent/infrastructure/agentRepository'
 import { openingSecond } from '@/pages/WatchPage'
 
@@ -112,5 +121,83 @@ describe('the way in and out', () => {
     expect(circled(1)).toBe('①')
     expect(circled(20)).toBe('⑳')
     expect(circled(21)).toBe('21')
+  })
+})
+
+describe('the quick line', () => {
+  it('is shown without its sound cues', () => {
+    // Seen on the TV, the same line the web shows while the agent looks.
+    expect(withoutCues('[cười] Mình tìm lại nhạc Sơn Tùng M-TP cho bạn nha!')).toBe(
+      'Mình tìm lại nhạc Sơn Tùng M-TP cho bạn nha!',
+    )
+    expect(withoutCues('Ừ, [hắng giọng] để mình xem. [thở dài]')).toBe('Ừ, để mình xem.')
+  })
+})
+
+describe('an answer over a video', () => {
+  it('names its moments as buttons, the cards still cited', () => {
+    expect(answerParts('Gay cấn nhất là ⟦@754⟧, rồi ⟦1⟧.', 1)).toEqual([
+      { kind: 'words', text: 'Gay cấn nhất là ' },
+      { kind: 'moment', seconds: 754 },
+      { kind: 'words', text: ', rồi ' },
+      { kind: 'cite', number: 1 },
+      { kind: 'words', text: '.' },
+    ])
+  })
+
+  it('holds back a moment still arriving', () => {
+    expect(answerParts('Ở ⟦@75', 0)).toEqual([{ kind: 'words', text: 'Ở ' }])
+  })
+
+  it('reads the second the end says to go to, and none when it says none', () => {
+    expect(toAgentEvents({ type: 'done', seekSeconds: 83 })[0]).toMatchObject({ type: 'done', seekSeconds: 83 })
+    expect(toAgentEvents({ type: 'done', seekSeconds: 0 })[0]).toMatchObject({ seekSeconds: 0 })
+    expect(toAgentEvents({ type: 'done' })[0]).toMatchObject({ seekSeconds: undefined })
+  })
+
+  it('offers its own questions between the fixed chips, each once', () => {
+    expect(videoChips(['Tóm tắt tới đây'], ['Ai thắng?', 'Tóm tắt tới đây', ' '], ['Mục lục'])).toEqual([
+      'Tóm tắt tới đây',
+      'Ai thắng?',
+      'Mục lục',
+    ])
+  })
+
+  it('reads a video guide as the gateway writes it', () => {
+    expect(
+      toVideoGuide({
+        status: 'making',
+        chapters: [{ startSeconds: 0, title: 'Mở đầu' }, { title: '' }, { startSeconds: 95, title: 'Trận đấu' }],
+        questions: ['Ai thắng?', ''],
+      }),
+    ).toEqual({
+      status: 'making',
+      chapters: [
+        { startSeconds: 0, title: 'Mở đầu' },
+        { startSeconds: 95, title: 'Trận đấu' },
+      ],
+      questions: ['Ai thắng?'],
+    })
+    expect(toVideoGuide({ status: 'later' })).toEqual({ status: 'none', chapters: [], questions: [] })
+  })
+})
+
+describe('square brackets in an answer', () => {
+  it("keep a title's own, and only the voice's sounds are taken out", () => {
+    expect(withoutCues('Nơi Này Có Anh [Official MV] và Lạc Trôi [Lyrics Video]')).toBe(
+      'Nơi Này Có Anh [Official MV] và Lạc Trôi [Lyrics Video]',
+    )
+    expect(withoutCues('[ Thở Dài ] Mưa rồi.')).toBe('Mưa rồi.')
+  })
+
+  it("take the space before a sentence's end with a sound", () => {
+    expect(withoutCues('Ba triệu view [cười]. Có cả bản live.')).toBe('Ba triệu view. Có cả bản live.')
+  })
+})
+
+describe('a library card', () => {
+  it('loads its thumbnail from the media root', () => {
+    const card = toAgentCard({ source: 'library', video: { id: 'v', thumbnailUrl: 'thumbnails/v.jpg' } })
+    expect(card?.kind === 'video' && card.video.thumbnailUrl).toBe('/media/thumbnails/v.jpg')
   })
 })

@@ -69,7 +69,7 @@ export const vi: Dictionary = {
   agentSettings: {
     title: 'Trợ lý tìm kiếm',
     description:
-      'Model mà app trên điện thoại và TV hỏi khi ai đó tìm bằng lời của mình: nó lên kế hoạch tìm và trả lời một hai câu. Tìm kiếm thường trên điện thoại không cần tới phần này.',
+      'Model mà app và trang web này hỏi khi ai đó tìm bằng lời của mình, hay hỏi về video đang xem: nó lên kế hoạch tìm và trả lời một hai câu. Tìm kiếm thường không cần tới phần này.',
     searched: 'Đã tìm: {{query}}',
     savedNextQuestion: 'Đã lưu. Câu hỏi tới sẽ dùng cái này.',
     searchByAgent: 'Tìm bằng trợ lý',
@@ -93,6 +93,19 @@ export const vi: Dictionary = {
     saysAt: 'Nói ở phút {{time}}',
     empty: 'Hỏi video, phim, kênh, thời tiết, hay đèn trong nhà.',
     openCard: 'Mở số {{number}}',
+    askVideo: 'Hỏi về video này',
+    askVideoPlaceholder: 'Hỏi về video này…',
+    askVideoHint: 'Tóm tắt, đoạn gay cấn, vừa nói gì: trợ lý đọc phụ đề tới chỗ bạn đang xem.',
+    close: 'Đóng',
+    clear: 'Xoá',
+    goTo: 'Tới {{time}}',
+    chapters: 'Chương',
+    chipSummary: 'Tóm tắt tới đây',
+    chipGripping: 'Đoạn nào gay cấn nhất',
+    chipJustSaid: 'Vừa nói gì vậy?',
+    chipChapters: 'Mục lục',
+    chipComments: 'Bình luận nói gì',
+    chipWholeStory: 'Kể hết luôn',
   },
   agentTools: {
     title: 'Công cụ của trợ lý',
