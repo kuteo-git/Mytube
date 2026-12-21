@@ -13,6 +13,10 @@
   the phone: with its list, or opened alone with its up next, the video here
   left paused and the remote opened. Another profile's cast is its own; a
   film or a broadcast still plays here.
+- **The remote's player is the R1 app's card**: the song's cover under a dark
+  fade, stop at the top, the title beside a play disc, the position bar and
+  next at its foot, and the volume a pill filled to its level. The cover had
+  shrunk to nothing in the remote's scrolling column.
 
 ## 0.1.43 — 2026-12-21: the agent's answer as a list, the search button opens the conversation
 
