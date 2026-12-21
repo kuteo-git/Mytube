@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.1.50 — 2026-12-21: the web says it is loading, and the review and QA of the day
+
+- **The web player says it is loading, as the phone does**: a spinner and
+  "Loading video…" in the middle of the picture while a video asked to play
+  cannot go on yet, and "Finding a stream…" in the same pill while the
+  stream is resolved. A video that starts on its own shows it until its
+  metadata is in (6.4 s with slowed segments, no spinner before). Never
+  while paused: iOS loads nothing for a paused video, and the spinner would
+  stand where the play button belongs.
+- **While a speaker plays the video, the agent's times seek the speaker**,
+  and play it if it was paused; a question is asked at the speaker's
+  second. The page has no player then, and a seek went to nothing.
+- **Choosing another video while casting no longer says somebody else took
+  the speaker**: the new session is the profile's at once.
+- **A comment list that cannot be read says so**, with a retry, instead of
+  a skeleton for ever.
+- **The speaker stage's volume opens over its glyph only**, not on any hover
+  over the stage.
+- **The agent's field beside the picture takes focus only when opened**,
+  never on the videos autoplay moves to, where it took the player's keys.
+- **A sound cue the model varies is hidden** ("[Hắng giọng một cái]"), as on
+  the phone.
+- **A film's page on a phone starts under the top bar**: its X sat beneath
+  the avatar and could not be pressed.
+- **The film sync's genre walk has its own budget**: a slow Plex no longer
+  spends the sync's deadline and fails the shows after it.
+- The charter's Films section and the design master's search row are up to
+  date; the scroll bar's hover colour is a token.
+
 ## 0.1.49 — 2026-12-21: an iPhone plays a video with English captions
 
 - **An iPhone plays a video with English captions** (Safari): every such

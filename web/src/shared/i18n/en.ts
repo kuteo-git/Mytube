@@ -440,6 +440,7 @@ export const en = {
 
   player: {
     findingStream: 'Finding a stream…',
+    loadingVideo: 'Loading video…',
     streamFailed: 'The stream could not be loaded.',
     notStartedYet: 'This broadcast has not started yet. It will begin playing on its own.',
     evicted:

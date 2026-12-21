@@ -14,6 +14,8 @@
   --color-surface-hover: #272727;
   --color-surface-input: #121212;
   --color-line: #303030;
+  /* A scroll bar's thumb under the pointer: one step lighter than a line. */
+  --color-line-strong: #5a5a5a;
   --color-line-subtle: rgba(255, 255, 255, 0.1);
   --color-text: #f1f1f1;
   --color-text-2: #aaaaaa;
@@ -124,7 +126,7 @@
     scrollbar-color: var(--color-line) transparent;
   }
   *:hover {
-    scrollbar-color: #5a5a5a transparent;
+    scrollbar-color: var(--color-line-strong) transparent;
   }
   /* Safari before scrollbar-color. */
   ::-webkit-scrollbar {
@@ -139,7 +141,7 @@
     background: var(--color-line);
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: #5a5a5a;
+    background: var(--color-line-strong);
   }
 
   /* Focus ring must always be visible: Phase 3 navigates with a TV remote D-pad. */

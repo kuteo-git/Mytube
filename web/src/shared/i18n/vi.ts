@@ -460,6 +460,7 @@ export const vi: Dictionary = {
 
   player: {
     findingStream: 'Đang tìm nguồn phát…',
+    loadingVideo: 'Đang tải video…',
     streamFailed: 'Không tải được luồng phát.',
     notStartedYet: 'Buổi phát chưa bắt đầu. Tới giờ là tự chạy.',
     evicted:

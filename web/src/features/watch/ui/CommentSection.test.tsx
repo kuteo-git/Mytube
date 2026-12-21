@@ -2,11 +2,13 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { CommentSection } from './CommentSection'
 
-const asked = vi.hoisted(() => ({ listing: [] as boolean[], fetch: vi.fn() }))
+const asked = vi.hoisted(() => ({ listing: [] as boolean[], fetch: vi.fn(), refetch: vi.fn(), listFails: false }))
 
 vi.mock('@/features/catalog/application/queries', () => ({
   useComments: (_id: string, open: boolean) => {
     asked.listing.push(open)
+    if (open && asked.listFails)
+      return { data: undefined, isPending: false, isError: true, refetch: asked.refetch, fetchNextPage: vi.fn(), hasNextPage: false, isFetchingNextPage: false }
     return open
       ? { data: { comments: [], totalCount: 0 }, isPending: false, fetchNextPage: vi.fn(), hasNextPage: false, isFetchingNextPage: false }
       : { data: undefined, isPending: true, fetchNextPage: vi.fn(), hasNextPage: false, isFetchingNextPage: false }
@@ -18,6 +20,17 @@ describe('the comments under a video', () => {
   beforeEach(() => {
     asked.listing = []
     asked.fetch.mockClear()
+    asked.refetch.mockClear()
+    asked.listFails = false
+  })
+
+  it('says the list could not be read, with a retry, rather than shimmering for ever', () => {
+    asked.listFails = true
+    render(<CommentSection videoId="v" />)
+    fireEvent.click(screen.getByRole('button', { name: /comments/i }))
+    expect(document.querySelector('.animate-pulse')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /retry/i }))
+    expect(asked.refetch).toHaveBeenCalledTimes(1)
   })
 
   it('asks for nothing until the heading is pressed, as on the phone', () => {

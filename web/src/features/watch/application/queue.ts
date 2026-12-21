@@ -97,7 +97,6 @@ export interface Queue {
   label: string
 }
 
-/** Builds the `?list=…` search string for a channel's videos. */
 /**
  * The watch page's query without the second a link named: the list a video
  * was opened from, carried wherever the same sitting is opened again (the
@@ -162,6 +161,7 @@ function readKeptList(token: string): KeptList | undefined {
   }
 }
 
+/** Builds the `?list=…` search string for a channel's videos. */
 export function channelQueueSearch(channelId: string, sortToken?: string): string {
   const params = new URLSearchParams({ list: CHANNEL_LIST_PREFIX + channelId })
   if (sortToken) params.set('sort', sortToken)

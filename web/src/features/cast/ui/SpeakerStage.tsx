@@ -208,7 +208,7 @@ function StageVolume({ session, onVolume }: { session: CastSession; onVolume: (p
   }
   const Glyph = shown === 0 ? VolumeX : Volume2
   return (
-    <div className="group flex items-center" title={`${shown}%`}>
+    <div className="group/volume flex items-center" title={`${shown}%`}>
       <span className={clsx(button, 'hover:bg-transparent')}>
         <Glyph size={24} />
       </span>
@@ -218,7 +218,7 @@ function StageVolume({ session, onVolume }: { session: CastSession; onVolume: (p
         max={100}
         onHold={hold}
         onLetGo={letGo}
-        className="h-6 w-0 overflow-hidden transition-[width] duration-150 group-focus-within:w-20 group-hover:w-20"
+        className="h-6 w-0 overflow-hidden transition-[width] duration-150 group-focus-within/volume:w-20 group-hover/volume:w-20"
       >
         {(f) => (
           <div className="absolute inset-x-1 top-1/2 h-1 -translate-y-1/2 rounded-full bg-white/30">

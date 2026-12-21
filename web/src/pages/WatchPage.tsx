@@ -1,9 +1,15 @@
 import { resumeFrom } from '@/features/watch/application/last-watched'
 import clsx from 'clsx'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { usePopular, useUpNext, useVideo } from '@/features/catalog/application/queries'
-import { useFilmEndsCast, useFollowSpeaker, useOpenedOnSpeaker, useSpeakerPlaying } from '@/features/cast/application/queries'
+import {
+  useCastControls,
+  useFilmEndsCast,
+  useFollowSpeaker,
+  useOpenedOnSpeaker,
+  useSpeakerPlaying,
+} from '@/features/cast/application/queries'
 import { QueueList } from '@/features/cast/ui/SpeakerControls'
 import { recordAutoplayHop } from '@/features/watch/application/autoplay'
 import { listQuery, useQueue } from '@/features/watch/application/queue'
@@ -38,10 +44,6 @@ export function WatchPage() {
   const { slotRef, activate, seekTo, playhead } = usePlayer()
   // The agent over this video, where the household asks with it.
   const [searchesByAgent] = useSearchesByAgent()
-  const agentVideo = useMemo<AgentVideo | undefined>(
-    () => (videoId ? { videoId, playhead, onSeek: seekTo } : undefined),
-    [videoId, playhead, seekTo],
-  )
   // A passage the agent found in the captions opens where it is said (?t=83).
   const [params] = useSearchParams()
   const openAt = openingSecond(params.get('t'))
@@ -116,6 +118,30 @@ export function WatchPage() {
   // While the speaker plays this video, the picture is its card (AppShell's
   // host draws it), up next is its queue, and the page follows its song.
   const stage = useSpeakerPlaying(videoId)
+  // While the speaker plays this video there is no player here: the agent's
+  // times seek the speaker and resume it, and a question is asked at the
+  // speaker's second, as on the phone.
+  const castControls = useCastControls(stage?.id ?? '')
+  const onStage = useRef({ stage, castControls })
+  useEffect(() => {
+    onStage.current = { stage, castControls }
+  })
+  const agentVideo = useMemo<AgentVideo | undefined>(
+    () =>
+      videoId
+        ? {
+            videoId,
+            playhead: () => onStage.current.stage?.positionSeconds ?? playhead(),
+            onSeek: (seconds: number) => {
+              const { stage: speaker, castControls: controls } = onStage.current
+              if (!speaker) return seekTo(seconds)
+              controls.seek.mutate(seconds)
+              if (speaker.state === 'paused') controls.resume.mutate()
+            },
+          }
+        : undefined,
+    [videoId, playhead, seekTo],
+  )
   useFollowSpeaker(videoId ?? '')
   useFilmEndsCast(filmId)
 
@@ -124,6 +150,9 @@ export function WatchPage() {
   // is watched while it is asked; under the picture otherwise.
   const twoColumns = useTwoColumns()
   const [askingBeside, setAskingBeside] = useState(false)
+  // The video the beside panel was opened over: its field takes focus there
+  // only, never on the videos autoplay moves on to.
+  const [askedOver, setAskedOver] = useState<string>()
 
   const onPlayNext = next
     ? () => {
@@ -177,10 +206,19 @@ export function WatchPage() {
 
   const asksHere = searchesByAgent && agentVideo !== undefined && video.mediaState !== 'UNAVAILABLE'
   const asksBeside = asksHere && twoColumns && !suggestionsHidden
-  const askBeside = () => setAskingBeside(true)
+  const askBeside = () => {
+    setAskingBeside(true)
+    setAskedOver(agentVideo?.videoId)
+  }
   const leaveAsking = () => setAskingBeside(false)
   const besidePanel = agentVideo && (
-    <VideoAgentConversation key={agentVideo.videoId} video={agentVideo} fill onClose={leaveAsking} />
+    <VideoAgentConversation
+      key={agentVideo.videoId}
+      video={agentVideo}
+      fill
+      onClose={leaveAsking}
+      focusField={askedOver === agentVideo.videoId}
+    />
   )
   const railAsk: RailAsk | undefined =
     asksBeside && besidePanel

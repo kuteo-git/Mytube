@@ -7,6 +7,7 @@ import {
   Pause,
   PanelRightClose,
   PanelRightOpen,
+  Loader2,
   PictureInPicture2,
   Play,
   Settings,
@@ -116,6 +117,7 @@ import { useSpokenLanguage } from '@/features/watch/application/use-spoken-langu
 import { useVideoTranslation } from '@/features/watch/application/use-video-translation'
 import { TRANSLATION_STYLES, partialPercent } from '@/features/watch/domain/translation-style'
 import { centreCues } from '@/features/watch/application/cue-placement'
+import { usePictureLoading } from '@/features/watch/application/picture-loading'
 import { useSwipeToMinimise } from '@/features/watch/application/use-swipe-to-minimise'
 import { levelsFor } from '@/features/watch/application/narration-levels'
 import { BAR_THUMB_WIDTH } from '@/features/watch/application/player-geometry'
@@ -559,6 +561,7 @@ export function Player({
   }, [pauseToken, front])
   // The URL the element is playing.
   const [frontSrc, setFrontSrc] = useState<string | undefined>(undefined)
+  const pictureLoading = usePictureLoading(front, frontSrc, autoplay)
   // The source whose metadata has loaded. Caption tracks wait for it: an iPhone
   // hands the tracks present at load to the system player, which refused the
   // whole source over an English one (NotSupportedError, the player at 0:00).
@@ -2537,11 +2540,20 @@ export function Player({
           ))}
       </video>
 
-      {!playable && (
+      {/* As the phone does: a spinner that says what it waits for, in place of
+          the play button, so a wait never looks like a video that failed. */}
+      {!bar && ((!playable && resolvingStream) || (playable && pictureLoading)) && (
+        <div className="pointer-events-none absolute inset-0 grid place-items-center">
+          <div className="flex items-center gap-2 rounded-full bg-black/60 px-4 py-2 text-[13px] text-white">
+            <Loader2 size={16} className="animate-spin" />
+            {playable ? t('player.loadingVideo') : t('player.findingStream')}
+          </div>
+        </div>
+      )}
+
+      {!playable && !resolvingStream && (
         <p className="absolute inset-0 grid place-items-center px-6 text-center text-sm text-text-2">
-          {resolvingStream
-            ? t('player.findingStream')
-            : loadFailed
+          {loadFailed
               ? t('player.streamFailed')
               : sources?.upcoming
                 ? // Nothing is wrong and nothing is missing: YouTube publishes

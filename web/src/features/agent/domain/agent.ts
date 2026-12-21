@@ -147,8 +147,12 @@ export type AnswerPart =
 const MARK = /⟦(@?)(\d+)⟧|\[\s*([\p{L}\p{M} ]{1,20}?)\s*\]\s*/gu
 /** What the TV's voice can do when it reads "[cười]": the gateway writes no other. */
 const SOUND_CUES = ['cười', 'thở dài', 'hắng giọng']
-const isCue = (inside: string) =>
-  SOUND_CUES.includes(inside.normalize('NFC').trim().toLowerCase().replace(/\s+/g, ' '))
+// A model varies the cue ("[cười nhẹ]", "[Hắng giọng một cái]"), and every
+// variant is the same sound: a bracket that begins with a cue is it.
+const isCue = (inside: string) => {
+  const said = inside.normalize('NFC').trim().toLowerCase().replace(/\s+/g, ' ')
+  return SOUND_CUES.some((cue) => said === cue || said.startsWith(`${cue} `))
+}
 // A cue taken out before a sentence's punctuation takes the space before it too.
 const PUNCTUATION = /^[.,!?…;:]/
 const CUE_ARRIVING = /\[[\p{L}\p{M} ]{0,20}$/u

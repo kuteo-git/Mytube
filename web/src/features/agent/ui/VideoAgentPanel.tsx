@@ -38,7 +38,7 @@ export function VideoAgentPanel({ video }: { video: AgentVideo }) {
       </button>
     )
   }
-  return <VideoAgentConversation video={video} onClose={() => setOpen(false)} fill={false} />
+  return <VideoAgentConversation video={video} onClose={() => setOpen(false)} fill={false} focusField />
 }
 
 /**
@@ -49,10 +49,17 @@ export function VideoAgentConversation({
   video,
   onClose,
   fill,
+  focusField,
 }: {
   video: AgentVideo
   onClose: () => void
   fill: boolean
+  /**
+   * Only when somebody has just opened it. Kept open beside the picture, it is
+   * built again for every video autoplay moves on to, and taking the field then
+   * took the player's keys away.
+   */
+  focusField: boolean
 }) {
   const { t } = useTranslation()
   const openCard = useOpenAgentCard()
@@ -72,7 +79,9 @@ export function VideoAgentConversation({
     [t, guide?.questions],
   )
 
-  useEffect(() => field.current?.focus(), [])
+  useEffect(() => {
+    if (focusField) field.current?.focus()
+  }, [focusField])
 
   // A new question is brought to the top of the panel, and its answer read
   // from there; the page itself never moves.
