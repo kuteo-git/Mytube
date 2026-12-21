@@ -1,15 +1,6 @@
 import { foldForSearch } from '@/features/catalog/application/subscription-list'
 import type { FilmCard, FilmId, FilmShelf } from '@/features/films/domain/film'
 
-/**
- * The film the Films page opens on, large: what this profile was watching,
- * else the first movie, else the first show. Null for an empty library.
- */
-export function heroCard(shelves: readonly FilmShelf[]): FilmCard | null {
-  const first = (kind: FilmShelf['kind']) => shelves.find((s) => s.kind === kind && s.cards.length > 0)?.cards[0]
-  return first('continue') ?? first('movies') ?? first('shows') ?? shelves.find((s) => s.cards.length > 0)?.cards[0] ?? null
-}
-
 /** The page a card opens: an episode in Continue watching opens its show. */
 export function cardPageId(card: FilmCard): FilmId {
   return card.kind === 'episode' ? card.showId : card.id

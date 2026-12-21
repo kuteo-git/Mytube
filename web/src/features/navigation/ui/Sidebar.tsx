@@ -290,8 +290,7 @@ function SubscriptionRows({ channels }: { channels: Channel[] }) {
         onChange={(e) => setQuery(e.target.value)}
         placeholder={t('nav.searchChannels')}
         aria-label={t('nav.searchChannels')}
-        className="mx-1 mb-1 h-9 rounded-lg bg-surface-input px-3 text-sm outline-none ring-1 ring-line
-                   focus:ring-2 focus:ring-ring"
+        className="mx-1 mb-1 h-9 rounded-lg bg-surface-input px-3 text-sm field"
       />
       {shown.length === 0 ? (
         <p className="px-3 py-2 text-sm text-text-2">{t('nav.noChannelsMatch')}</p>

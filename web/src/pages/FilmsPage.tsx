@@ -1,31 +1,33 @@
 import { ChevronRight } from 'lucide-react'
-import { useCallback } from 'react'
+import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams } from 'react-router-dom'
 
-import { heroCard, tabShelves } from '@/features/films/application/browse'
+import { tabShelves } from '@/features/films/application/browse'
 import { useFilmHome, useFilmsOffered, usePlexStatus } from '@/features/films/application/queries'
-import { isFilmId, type FilmShelf } from '@/features/films/domain/film'
+import { isFilmId, type FilmId, type FilmShelf } from '@/features/films/domain/film'
 import { FilmModal } from '@/features/films/ui/FilmModal'
-import { FilmHero, FilmHeroSkeleton } from '@/features/films/ui/FilmHero'
 import { FilmPosterSkeleton, FilmRow, FilmsMessage, ROW_POSTER } from '@/features/films/ui/parts'
 import { shelfPath, shelfTitle } from '@/features/films/ui/shelf'
-import { usePlayer } from '@/features/watch/application/player-context'
 import { navigateBack, PageLink } from '@/shared/ui/PageLink'
 
 /**
  * The household's Plex library, as the phone app's tab: Continue watching and
- * each library, each heading opening it (a library by genre). On a computer one
- * film large above them. `/films/:filmId` opens a film over it.
+ * each library, each heading opening it (a library by genre). `/films/:filmId`
+ * opens a film over it.
  */
 export function FilmsPage() {
   const { filmId = '' } = useParams()
   const navigate = useNavigate()
   const close = useCallback(() => navigateBack(navigate, '/films'), [navigate])
+  const open = isFilmId(filmId)
+  // The film last opened, kept while its overlay fades out.
+  const [shown, setShown] = useState<FilmId | null>(open ? filmId : null)
+  if (open && filmId !== shown) setShown(filmId)
   return (
     <>
       <FilmsBrowse />
-      {isFilmId(filmId) && <FilmModal key={filmId} id={filmId} onClose={close} />}
+      {shown && <FilmModal key={shown} id={shown} open={open} onClose={close} />}
     </>
   )
 }
@@ -35,7 +37,6 @@ function FilmsBrowse() {
   const plex = usePlexStatus()
   const offered = useFilmsOffered()
   const home = useFilmHome()
-  const { isMobile } = usePlayer()
 
   if (plex.isPending) return null
   if (!offered) return <FilmsMessage title={t('films.noLibrary')} detail={t('films.noLibraryDetail')} />
@@ -43,13 +44,11 @@ function FilmsBrowse() {
   if (home.isPending) return <FilmsSkeleton />
 
   const shelves = tabShelves(home.data)
-  const hero = heroCard(shelves)
-  if (shelves.length === 0 || hero === null) {
+  if (!shelves.some((shelf) => shelf.cards.length > 0)) {
     return <FilmsMessage title={t('films.empty')} detail={t('films.emptyDetail')} />
   }
   return (
     <div className="flex flex-col gap-8 px-4 pt-4 pb-16 min-[700px]:px-6">
-      {!isMobile && <FilmHero card={hero} />}
       {shelves.map((shelf) => (
         <Shelf key={shelf.key} shelf={shelf} />
       ))}
@@ -77,10 +76,8 @@ function Shelf({ shelf }: { shelf: FilmShelf }) {
 }
 
 function FilmsSkeleton() {
-  const { isMobile } = usePlayer()
   return (
     <div className="flex flex-col gap-8 px-4 pt-4 pb-16 min-[700px]:px-6" aria-busy="true">
-      {!isMobile && <FilmHeroSkeleton />}
       {[0, 1].map((row) => (
         <div key={row} className="flex flex-col gap-3">
           <div className="h-6 w-40 animate-pulse rounded bg-surface" />

@@ -94,7 +94,7 @@ export function SearchBox() {
   return (
     <div ref={containerRef} className="mx-auto flex max-w-[720px] flex-1 items-center gap-2 min-w-0">
       <div className="relative flex-1 min-w-0">
-        <div className="flex h-10 items-center rounded-full border border-line bg-surface-input focus-within:border-ring">
+        <div className="field flex h-10 items-center rounded-full bg-surface-input pr-1">
           <input
             ref={inputRef}
             value={query}
@@ -110,7 +110,7 @@ export function SearchBox() {
             aria-controls="search-suggestions"
             aria-autocomplete="list"
             role="combobox"
-            className="h-full min-w-0 flex-1 rounded-l-full bg-transparent px-4 text-base outline-none placeholder:text-text-2"
+            className="h-full min-w-0 flex-1 rounded-full bg-transparent px-4 text-base outline-none placeholder:text-text-2"
           />
 
           {query && (
@@ -126,15 +126,6 @@ export function SearchBox() {
               <X size={18} />
             </button>
           )}
-
-          <button
-            type="button"
-            aria-label={t('ui.search')}
-            onClick={() => press(query)}
-            className="grid h-full w-16 place-items-center rounded-r-full border-l border-line bg-surface transition-colors duration-150 ease-out hover:bg-surface-hover"
-          >
-            <Search size={20} />
-          </button>
         </div>
 
         {items.length > 0 && (
@@ -169,6 +160,16 @@ export function SearchBox() {
           </ul>
         )}
       </div>
+
+      {/* Its own disc beside the field, as on the phone, not a segment of it. */}
+      <button
+        type="button"
+        aria-label={t('ui.search')}
+        onClick={() => press(query)}
+        className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-surface transition-colors duration-150 ease-out hover:bg-surface-hover"
+      >
+        <Search size={20} />
+      </button>
 
       {/* No voice search button. It had no handler at all — a control that did
           nothing on either platform, which CLAUDE.md §5 forbids, and one more

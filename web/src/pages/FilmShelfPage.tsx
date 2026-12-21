@@ -131,8 +131,7 @@ function ShelfHeader({
         <h1 className="clamp-1 text-2xl font-bold">{title}</h1>
       </div>
       {filter && (
-        <label className="flex h-10 w-full items-center gap-2 rounded-full bg-surface-input px-4 ring-1 ring-line
-                          focus-within:ring-2 focus-within:ring-ring min-[700px]:w-72">
+        <label className="flex h-10 w-full items-center gap-2 rounded-full bg-surface-input px-4 field min-[700px]:w-72">
           <Search size={18} className="shrink-0 text-text-2" aria-hidden="true" />
           <input
             type="search"

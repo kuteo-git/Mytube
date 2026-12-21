@@ -130,7 +130,7 @@ function Conversation() {
             e.preventDefault()
             send(input)
           }}
-          className="flex h-12 items-center rounded-full border border-line bg-surface-input pr-1.5 focus-within:border-ring"
+          className="flex h-12 items-center rounded-full field bg-surface-input pr-1.5"
         >
           <input
             ref={field}

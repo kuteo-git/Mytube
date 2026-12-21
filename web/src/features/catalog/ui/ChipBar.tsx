@@ -106,10 +106,13 @@ export function ChipBar({
     // The chips themselves stay opaque pills, so their text never sits on
     // anything but `--surface`. Only the strip behind them is see-through.
     //
-    // No horizontal padding here: it belongs to the scrolling row, below.
+    // No horizontal padding here on a phone: it belongs to the scrolling row,
+    // below. On a computer the strip runs over the page's gutter too, padded
+    // back by it: a card pointed at just under it bleeds its tint 8px past its
+    // edge (`videoItemBleed`), and that showed beside the strip.
     <div
       className="chrome-blur sticky top-0 z-10 -mx-4 flex items-center gap-2 py-3
-                 min-[700px]:mx-0"
+                 min-[700px]:-mx-6 min-[700px]:px-6"
     >
       <button
         type="button"

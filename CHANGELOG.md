@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- **A film's page on a computer is the agent's overlay**: Films blurred
+  under a grey box that scrolls, fading in and out, closed by a press beside
+  it or Escape, no X; Escape with Delete asking closes only the question.
+  The phone keeps its page.
+- **Films opens on its shelves**: the large film above them is gone.
+- **Every text field is one field** (`.field`): a grey hairline, red as
+  the slider when pointed at or typed in. They had drifted to red, the focus
+  ring's blue and grey. A guard refuses a field drawing its own focus line.
+- **The search button is its own disc beside the field**, as on the phone.
+- **Home's chip strip covers the page's gutter**: a card pointed at just
+  under it showed its tint beside the strip.
+- **Scroll bars wear the app's greys**, thin, the thumb lighter under the
+  pointer.
 - **A film opened while casting ends the cast and plays here**, as on the
   phone: the speaker went on singing under the film.
 - **The miniplayer's X stops the speaker**: it opened the watch page, the

@@ -9,7 +9,7 @@ import { SettingRow, SettingsSection } from '@/features/settings/ui/SettingsSect
 import { ToggleRow } from '@/features/settings/ui/ToggleRow'
 
 const INPUT =
-  'min-w-0 flex-1 rounded-lg bg-surface-input px-3 py-2 text-sm outline-none ring-1 ring-line focus:ring-2 focus:ring-ring'
+  'min-w-0 flex-1 rounded-lg bg-surface-input px-3 py-2 text-sm field'
 const BUTTON =
   'h-11 rounded-lg bg-surface-hover px-5 text-sm font-medium transition-colors duration-150 ease-out hover:bg-white/15 disabled:opacity-50'
 const PICKED_AT_MOST = 50

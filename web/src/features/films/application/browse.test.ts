@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { FilmCard, FilmId, FilmShelf } from '@/features/films/domain/film'
-import { cardPageId, filmsMatching, genreRows, heroCard, shownProgress, tabShelves, withGenre } from './browse'
+import { cardPageId, filmsMatching, genreRows, shownProgress, tabShelves, withGenre } from './browse'
 
 const id = (s: string) => s as FilmId
 const movie = (key: string, title: string, progress = 0, genres: string[] = []): FilmCard => ({
@@ -18,23 +18,6 @@ const episode: FilmCard = {
 }
 const shelf = (kind: FilmShelf['kind'], cards: FilmCard[]): FilmShelf => ({
   key: kind, kind, title: '', cards, total: cards.length, hasMore: false,
-})
-
-describe('heroCard', () => {
-  it('opens on what this profile was watching', () => {
-    expect(heroCard([shelf('movies', [movie('1', 'A')]), shelf('continue', [episode])])).toBe(episode)
-  })
-
-  it('falls back to the first movie, then the first show', () => {
-    const m = movie('1', 'A')
-    const s = show('2', 'B')
-    expect(heroCard([shelf('continue', []), shelf('shows', [s]), shelf('movies', [m])])).toBe(m)
-    expect(heroCard([shelf('continue', []), shelf('shows', [s])])).toBe(s)
-  })
-
-  it('is null for an empty library', () => {
-    expect(heroCard([shelf('continue', []), shelf('movies', [])])).toBeNull()
-  })
 })
 
 describe('cardPageId', () => {

@@ -116,6 +116,32 @@
     }
   }
 
+  /* Scroll bars in the app's greys, thin, the thumb lighter under the
+     pointer: the system's light grey bar stood out on every dark page.
+     `.no-scrollbar` (a utility) still hides one where a row scrolls by drag. */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-line) transparent;
+  }
+  *:hover {
+    scrollbar-color: #5a5a5a transparent;
+  }
+  /* Safari before scrollbar-color. */
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    border-radius: 9999px;
+    background: var(--color-line);
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #5a5a5a;
+  }
+
   /* Focus ring must always be visible: Phase 3 navigates with a TV remote D-pad. */
   :focus-visible {
     outline: 2px solid var(--color-ring);
@@ -186,6 +212,28 @@
 }
 
 @layer components {
+  /* Every text field: a hairline in --line, red as the slider's fill when
+     pointed at or typed in. One class, because each field had written its own
+     and they had drifted: some went red on focus, some the blue of the focus
+     ring, one grey, and none answered the pointer. Inset, so the line sits
+     where a border would and nothing is laid out differently. The field's own
+     line is its focus mark; the global ring is not drawn over it. */
+  .field {
+    outline: none;
+    box-shadow: inset 0 0 0 1px var(--color-line);
+    transition: box-shadow 150ms ease-out;
+  }
+  .field:hover,
+  .field:focus,
+  .field:focus-within {
+    box-shadow: inset 0 0 0 1px var(--color-brand);
+  }
+  .field:focus-visible,
+  .field input:focus-visible,
+  .field textarea:focus-visible {
+    outline: none;
+  }
+
   /* Translucent chrome over moving content: the top bar, the chip row beneath
      it, and the player's own bar on a phone.
 
