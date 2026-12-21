@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- **On a wide page the agent is asked beside the picture**, so the video is
+  watched while it is asked: Ask is the first tab of the column on the right
+  (Ask · All · From the channel, or Ask · Up next over a queue or a show's
+  episodes), and chosen it takes the column's place, held beside the picture
+  as the page scrolls, its field always on screen. All or From brings the
+  list back. Narrower than two columns, or with the column hidden, the panel
+  stays under the picture.
+
 ## 0.1.41 — 2026-12-21: the web asks about the video being watched
 
 - **The web asks the agent about the video being watched**, as the phone and

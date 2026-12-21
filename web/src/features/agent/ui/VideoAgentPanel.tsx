@@ -11,9 +11,11 @@ import { ScrollRow } from '@/shared/ui/ScrollRow'
 
 // The conversation's own scroll: under the picture, never over it. The last
 // question is given the whole height under it, so it rests at the top while
-// its answer is written in below.
+// its answer is written in below. Beside the picture the panel fills the
+// column, and the conversation whatever the chips and the field leave.
 const CONVERSATION_HEIGHT = 'max-h-[min(60vh,560px)]'
 const LAST_ROOM = 'min-h-[min(60vh,560px)]'
+const FILLING_ROOM = 'min-h-full'
 
 /**
  * The agent asked about the video being watched, under the picture as on the
@@ -36,10 +38,22 @@ export function VideoAgentPanel({ video }: { video: AgentVideo }) {
       </button>
     )
   }
-  return <OpenPanel video={video} onClose={() => setOpen(false)} />
+  return <VideoAgentConversation video={video} onClose={() => setOpen(false)} fill={false} />
 }
 
-function OpenPanel({ video, onClose }: { video: AgentVideo; onClose: () => void }) {
+/**
+ * The video's conversation, open: under the picture ([fill] false, its list
+ * as tall as the screen allows), or filling the column beside it.
+ */
+export function VideoAgentConversation({
+  video,
+  onClose,
+  fill,
+}: {
+  video: AgentVideo
+  onClose: () => void
+  fill: boolean
+}) {
   const { t } = useTranslation()
   const openCard = useOpenAgentCard()
   const { exchanges, ready, ask } = useAgentConversation(openCard, video)
@@ -76,7 +90,10 @@ function OpenPanel({ video, onClose }: { video: AgentVideo; onClose: () => void 
   }
 
   return (
-    <section aria-label={t('agent.askVideo')} className="flex flex-col gap-3 rounded-xl bg-surface/60 p-3">
+    <section
+      aria-label={t('agent.askVideo')}
+      className={clsx('flex flex-col gap-3 rounded-xl bg-surface/60 p-3', fill && 'h-full min-h-0')}
+    >
       <div className="flex items-center gap-2 px-1">
         <Sparkles size={18} className="shrink-0 text-text-2" />
         <h2 className="flex-1 text-base font-medium">{t('agent.askVideo')}</h2>
@@ -91,11 +108,14 @@ function OpenPanel({ video, onClose }: { video: AgentVideo; onClose: () => void 
       </div>
 
       {ready && exchanges.length === 0 ? (
-        <p className="px-1 text-sm text-text-2">{t('agent.askVideoHint')}</p>
+        <p className={clsx('px-1 text-sm text-text-2', fill && 'flex-1')}>{t('agent.askVideoHint')}</p>
       ) : (
         <div
           ref={list}
-          className={clsx('relative flex flex-col gap-8 overflow-y-auto overscroll-contain px-1', CONVERSATION_HEIGHT)}
+          className={clsx(
+            'relative flex flex-col gap-8 overflow-y-auto overscroll-contain px-1',
+            fill ? 'min-h-0 flex-1' : CONVERSATION_HEIGHT,
+          )}
         >
           {exchanges.map((exchange, i) => (
             <AgentExchangeView
@@ -103,7 +123,7 @@ function OpenPanel({ video, onClose }: { video: AgentVideo; onClose: () => void 
               exchange={exchange}
               onRetry={send}
               last={i === exchanges.length - 1 && exchanges.length > 1}
-              room={LAST_ROOM}
+              room={fill ? FILLING_ROOM : LAST_ROOM}
               onMoment={video.onSeek}
             />
           ))}

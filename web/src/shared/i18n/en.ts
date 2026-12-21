@@ -82,6 +82,7 @@ export const en = {
     saysAt: 'Said at {{time}}',
     empty: 'Ask for a video, a film or a channel, the weather, or a light at home.',
     openCard: 'Open {{number}}',
+    ask: 'Ask',
     askVideo: 'Ask about this video',
     askVideoPlaceholder: 'Ask about this video…',
     askVideoHint: 'A summary, the best part, what was just said: the agent reads the captions up to where you are.',

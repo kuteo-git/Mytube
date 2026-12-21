@@ -104,6 +104,12 @@ export function columnBesideVideo({ wide, fullscreen }: { wide: boolean; fullscr
  */
 export function useSuggestionsToggleAvailable(): boolean {
   const fullscreen = useIsFullscreen()
+  const wide = useTwoColumns()
+  return columnBesideVideo({ wide, fullscreen })
+}
+
+/** Whether the window is wide enough for the watch page's two columns. */
+export function useTwoColumns(): boolean {
   const [wide, setWide] = useState(() => {
     if (typeof matchMedia !== 'function') return true
     return matchMedia(`(min-width: ${TWO_COLUMN_WIDTH}px)`).matches
@@ -118,5 +124,5 @@ export function useSuggestionsToggleAvailable(): boolean {
     return () => query.removeEventListener('change', read)
   }, [])
 
-  return columnBesideVideo({ wide, fullscreen })
+  return wide
 }

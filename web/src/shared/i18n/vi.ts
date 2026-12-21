@@ -93,6 +93,7 @@ export const vi: Dictionary = {
     saysAt: 'Nói ở phút {{time}}',
     empty: 'Hỏi video, phim, kênh, thời tiết, hay đèn trong nhà.',
     openCard: 'Mở số {{number}}',
+    ask: 'Hỏi',
     askVideo: 'Hỏi về video này',
     askVideoPlaceholder: 'Hỏi về video này…',
     askVideoHint: 'Tóm tắt, đoạn gay cấn, vừa nói gì: trợ lý đọc phụ đề tới chỗ bạn đang xem.',
