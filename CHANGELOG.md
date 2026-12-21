@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **A film opened while casting ends the cast and plays here**, as on the
+  phone: the speaker went on singing under the film.
 - **The miniplayer's X stops the speaker**: it opened the watch page, the
   picture's button lying over it. The watch page's stop is the same X now,
   and stops the player here too, rather than putting it away.

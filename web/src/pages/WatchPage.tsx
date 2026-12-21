@@ -3,7 +3,7 @@ import clsx from 'clsx'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { usePopular, useUpNext, useVideo } from '@/features/catalog/application/queries'
-import { useFollowSpeaker, useOpenedOnSpeaker, useSpeakerPlaying } from '@/features/cast/application/queries'
+import { useFilmEndsCast, useFollowSpeaker, useOpenedOnSpeaker, useSpeakerPlaying } from '@/features/cast/application/queries'
 import { QueueList } from '@/features/cast/ui/SpeakerControls'
 import { recordAutoplayHop } from '@/features/watch/application/autoplay'
 import { listQuery, useQueue } from '@/features/watch/application/queue'
@@ -117,6 +117,7 @@ export function WatchPage() {
   // host draws it), up next is its queue, and the page follows its song.
   const stage = useSpeakerPlaying(videoId)
   useFollowSpeaker(videoId ?? '')
+  useFilmEndsCast(filmId)
 
   const [suggestionsHidden] = useSuggestionsHidden()
   // The agent beside the picture when there is a column there, so the video

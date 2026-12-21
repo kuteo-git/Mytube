@@ -143,6 +143,23 @@ export function useStartCast() {
 }
 
 /** Every command the remote sends, each answering with the session. */
+/**
+ * A film never goes to a speaker: opening one ends this profile's cast, as
+ * its stop button would, and the film plays here, as on the phone
+ * (`CastStore.filmOpened`). Once per film opened.
+ */
+export function useFilmEndsCast(filmId: string | undefined) {
+  const mine = useMySpeaker()
+  const onSuccess = useRemember()
+  const { mutate: stop } = useMutation({ mutationFn: (id: string) => castRepository.stop(id), onSuccess })
+  const ended = useRef('')
+  useEffect(() => {
+    if (!filmId || !mine || ended.current === filmId) return
+    ended.current = filmId
+    stop(mine.id)
+  }, [filmId, mine, stop])
+}
+
 export function useCastControls(id: string) {
   const onSuccess = useRemember()
   return {
