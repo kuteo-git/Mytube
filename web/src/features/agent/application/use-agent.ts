@@ -70,7 +70,10 @@ export function useVideoGuide(videoId: string | undefined) {
  * here is held here. The last question wins, never the last answer: asking
  * again ends the one still being answered.
  */
-export function useAgentConversation(onOpen: (card: AgentCard) => void, video?: AgentVideo) {
+export function useAgentConversation(
+  onOpen: (card: AgentCard, exchange: Pick<AgentExchange, 'question' | 'cards'>) => void,
+  video?: AgentVideo,
+) {
   const me = useProfileScope()
   const language = useTranslation().i18n.language
   const videoId = video?.videoId ?? ''
@@ -141,7 +144,7 @@ export function useAgentConversation(onOpen: (card: AgentCard) => void, video?: 
             if (event.type === 'done') {
               if (over && event.seekSeconds !== undefined) over.onSeek(event.seekSeconds)
               const card = autoOpened(cards, event.openId)
-              if (card) openRef.current(card)
+              if (card) openRef.current(card, { question: text, cards })
             }
           },
           controller.signal,

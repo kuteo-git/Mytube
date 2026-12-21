@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import {
   chartQueueSearch,
+  keepList,
   playlistQueueSearch,
   useQueue,
   watchLaterQueueSearch,
@@ -146,7 +147,7 @@ describe('playing through a chart', () => {
     expect(result.current.label).toBe('Top videos · United States')
   })
 
-  it('names the chart and its country in the reader\'s language', async () => {
+  it("names the chart and its country in the reader's language", async () => {
     const { result } = renderQueue(chartQueueSearch('top-songs', 'vn'), 'a')
     await waitFor(() => expect(result.current.label).toBe('Top songs · Vietnam'))
   })
@@ -184,5 +185,36 @@ describe('a video opened on its own', () => {
     expect(result.current.items).toHaveLength(0)
     expect(result.current.next).toBeUndefined()
     expect(result.current.search).toBe('')
+  })
+})
+
+describe("a list kept in this tab (an agent answer's videos)", () => {
+  const item = (id: string) => ({
+    id,
+    title: id,
+    channelName: 'J97',
+    thumbnailUrl: '',
+    durationSeconds: 200,
+    publishedAt: '',
+  })
+  const list = { label: 'nhạc J97 hay nhất', items: [item('one'), item('two'), item('three')] }
+
+  it("plays through in the answer's order, named by its question", () => {
+    const search = keepList(list)
+    const { result } = renderQueue(search, 'one')
+    expect(result.current.label).toBe('nhạc J97 hay nhất')
+    expect(result.current.currentIndex).toBe(0)
+    expect(result.current.next?.id).toBe('two')
+    expect(result.current.search).toBe(search.replace(':', '%3A'))
+  })
+
+  it('is the same name for the same list, so keeping it again changes nothing', () => {
+    expect(keepList(list)).toBe(keepList({ ...list, items: [...list.items] }))
+    expect(keepList(list)).not.toBe(keepList({ ...list, items: list.items.slice(0, 2) }))
+  })
+
+  it('is no queue once this tab has forgotten it', () => {
+    const { result } = renderQueue('?list=kept:nothing', 'one')
+    expect(result.current.items).toEqual([])
   })
 })

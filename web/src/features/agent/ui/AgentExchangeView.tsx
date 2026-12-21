@@ -1,6 +1,6 @@
 import clsx from 'clsx'
 import { AlertCircle, Loader2, RotateCw, Search } from 'lucide-react'
-import { useCallback } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
@@ -24,13 +24,23 @@ import { useFormat } from '@/shared/lib/useFormat'
 import { PageLink } from '@/shared/ui/PageLink'
 import { Avatar } from '@/shared/ui/primitives'
 import { ScrollRow } from '@/shared/ui/ScrollRow'
+import {
+  KEPT_LIST_PREFIX,
+  keepList,
+  keptListToken,
+  type KeptList,
+  type QueueItem,
+} from '@/features/watch/application/queue'
 
-/** Where a card opens: a passage at its second, a film at its page, a channel at its own. */
+/**
+ * Where a card opens: a passage at its second, a film at its page, a channel
+ * at its own. A video is followed by the answer's other videos, in order.
+ */
 export function useOpenAgentCard() {
   const navigate = useNavigate()
   const open = useOpenExternal()
   return useCallback(
-    (card: AgentCard) => {
+    (card: AgentCard, exchange: Pick<AgentExchange, 'question' | 'cards'>) => {
       switch (card.kind) {
         case 'film':
           navigate(`/films/${cardPageId(card.film)}`)
@@ -40,7 +50,7 @@ export function useOpenAgentCard() {
           return
         case 'video':
           open.mutate(card.video.sourceUrl, {
-            onSuccess: (videoId) => navigate(`/watch/${videoId}${startSearch(card)}`),
+            onSuccess: (videoId) => navigate(`/watch/${videoId}${cardSearch(card, keepAnswerList(exchange))}`),
           })
       }
     },
@@ -48,8 +58,37 @@ export function useOpenAgentCard() {
   )
 }
 
-const startSearch = (card: AgentCard) =>
-  card.kind === 'video' && card.startSeconds !== undefined ? `?t=${card.startSeconds}` : ''
+/** The answer's videos as a list to play through, when there is more than one. */
+export function answerList({ question, cards }: Pick<AgentExchange, 'question' | 'cards'>): KeptList | undefined {
+  const items = cards.flatMap((card): QueueItem[] =>
+    card.kind === 'video'
+      ? [
+          {
+            id: card.video.id,
+            title: card.video.title,
+            channelName: card.video.channelName,
+            thumbnailUrl: card.video.thumbnailUrl,
+            durationSeconds: card.video.durationSeconds,
+            publishedAt: card.video.publishedAt ?? '',
+          },
+        ]
+      : [],
+  )
+  return items.length > 1 ? { label: question, items } : undefined
+}
+
+const keepAnswerList = (exchange: Pick<AgentExchange, 'question' | 'cards'>) => {
+  const list = answerList(exchange)
+  return list ? keepList(list) : ''
+}
+
+/** The watch URL's search for a card: the answer's list, and the second a passage is said at. */
+export function cardSearch(card: AgentCard, queue: string): string {
+  const params = new URLSearchParams(queue)
+  if (card.kind === 'video' && card.startSeconds !== undefined) params.set('t', String(card.startSeconds))
+  const search = params.toString()
+  return search ? `?${search}` : ''
+}
 
 /** One question and its answer: the question, a grey line while it looks, the words, the cards. */
 export function AgentExchangeView({
@@ -114,7 +153,7 @@ export function AgentExchangeView({
                 key={i}
                 type="button"
                 aria-label={t('agent.openCard', { number: part.number })}
-                onClick={() => openCard(exchange.cards[part.number - 1])}
+                onClick={() => openCard(exchange.cards[part.number - 1], exchange)}
                 className="mx-0.5 rounded px-0.5 text-[1.15em] leading-none font-medium text-brand transition-colors duration-150 ease-out hover:bg-surface-hover"
               >
                 {circled(part.number)}
@@ -132,7 +171,7 @@ export function AgentExchangeView({
       ))}
       {exchange.fallback && <p className="text-sm text-text-2">{t('agent.fallback')}</p>}
 
-      <AgentCards cards={exchange.cards} numbered={numbered} />
+      <AgentCards exchange={exchange} numbered={numbered} />
 
       {exchange.status === 'failed' && (
         <div className="flex flex-wrap items-center gap-3 text-sm">
@@ -182,7 +221,17 @@ function factText(fact: AgentFact, t: TFunction): string {
  * The answer's cards by kind, each wearing its number when the answer cites
  * them: films as posters, channels as rows, videos as the search page's cards.
  */
-function AgentCards({ cards, numbered }: { cards: AgentCard[]; numbered: boolean }) {
+function AgentCards({ exchange, numbered }: { exchange: AgentExchange; numbered: boolean }) {
+  const { cards } = exchange
+  // Kept as the cards are shown, so a card opened from here carries the list.
+  const queue = useMemo(() => {
+    const list = answerList(exchange)
+    return list ? `?list=${KEPT_LIST_PREFIX}${keptListToken(list)}` : ''
+  }, [exchange])
+  useEffect(() => {
+    const list = answerList(exchange)
+    if (list) keepList(list)
+  }, [exchange])
   const indexed = cards.map((card, i) => ({ card, number: i + 1 }))
   const films = indexed.filter((c) => c.card.kind === 'film')
   const channels = indexed.filter((c) => c.card.kind === 'channel')
@@ -208,7 +257,7 @@ function AgentCards({ cards, numbered }: { cards: AgentCard[]; numbered: boolean
           {videos.map(({ card, number }) =>
             card.kind === 'video' ? (
               <Numbered key={card.id} number={numbered ? number : 0}>
-                <ExternalVideoCard video={card.video} queueSearch={startSearch(card)} />
+                <ExternalVideoCard video={card.video} queueSearch={cardSearch(card, queue)} />
                 {card.startSeconds !== undefined && <SaysAt seconds={card.startSeconds} />}
               </Numbered>
             ) : null,

@@ -1,3 +1,4 @@
+import { resumeFrom } from '@/features/watch/application/last-watched'
 import clsx from 'clsx'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -120,7 +121,9 @@ export function WatchPage() {
       channelTitle: video.channel.name,
       hue: hueFromId(video.id),
       durationSeconds: video.durationSeconds,
-      initialPositionSeconds: openAt ?? (startAtBeginning ? 0 : (video.userState?.watchPositionSeconds ?? 0)),
+      initialPositionSeconds:
+        openAt ??
+        (startAtBeginning ? 0 : resumeFrom(video.userState?.watchPositionSeconds ?? 0, video.durationSeconds)),
       mediaState: video.mediaState,
       subtitles: video.subtitles,
       thumbnailURL: mediaURL(video.thumbnailPath) || undefined,

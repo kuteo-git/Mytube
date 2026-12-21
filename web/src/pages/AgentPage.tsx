@@ -1,10 +1,12 @@
 import { ArrowUp, Sparkles } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLocation, useSearchParams } from 'react-router-dom'
 
 import { useAgentConversation, useAgentSuggestions } from '@/features/agent/application/use-agent'
 import { AgentExchangeView, useOpenAgentCard } from '@/features/agent/ui/AgentExchangeView'
+import { usePlayer } from '@/features/watch/application/player-context'
+import { MINI_MARGIN, miniRectDesktop } from '@/features/watch/application/player-geometry'
 
 /**
  * The search agent, as a conversation: a question typed in the search box
@@ -19,6 +21,8 @@ export function AgentPage() {
   const { data: suggestions } = useAgentSuggestions()
   const [input, setInput] = useState('')
   const end = useRef<HTMLDivElement>(null)
+  const foot = useRef<HTMLDivElement>(null)
+  const clearance = useCornerClearance(foot)
 
   const arriving = params.get('q') ?? ''
   // Asked once per arrival (the same question searched again is a new one),
@@ -33,9 +37,10 @@ export function AgentPage() {
   }, [ready, arriving, arrival, ask, setParams])
 
   // A new question is brought to the top, and its answer read from there:
-  // following the end would push the words off the page for the cards.
+  // following the end would push the words off the page for the cards. At
+  // once: animated, it ran down the whole conversation to get there.
   useEffect(() => {
-    end.current?.lastElementChild?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+    end.current?.lastElementChild?.scrollIntoView({ block: 'start', behavior: 'instant' })
   }, [exchanges.length])
 
   const send = (question: string) => {
@@ -45,7 +50,10 @@ export function AgentPage() {
   }
 
   return (
-    <div className="mx-auto flex min-h-full w-full max-w-[1100px] flex-col px-4 min-[700px]:px-6">
+    <div
+      className="mx-auto flex min-h-full w-full max-w-[1100px] flex-col px-4 min-[700px]:px-6"
+      style={clearance ? { marginBottom: -clearance.bottom } : undefined}
+    >
       <h1 className="flex items-center gap-2 py-6 text-xl">
         <Sparkles size={20} className="text-text-2" />
         {t('agent.title')}
@@ -69,7 +77,11 @@ export function AgentPage() {
         ))}
       </div>
 
-      <div className="sticky bottom-0 z-20 -mx-4 bg-bg px-4 pt-2 pb-4 min-[700px]:-mx-6 min-[700px]:px-6">
+      <div
+        ref={foot}
+        className="sticky bottom-0 z-20 -mx-4 bg-bg px-4 pt-2 pb-4 min-[700px]:-mx-6 min-[700px]:px-6"
+        style={clearance ? { bottom: -clearance.bottom } : undefined}
+      >
         {(suggestions?.length ?? 0) > 0 && exchanges.length === 0 && (
           <div className="no-scrollbar -mx-4 mb-3 flex gap-2 overflow-x-auto px-4 min-[700px]:-mx-6 min-[700px]:px-6">
             {suggestions?.map((chip) => (
@@ -85,6 +97,7 @@ export function AgentPage() {
           </div>
         )}
         <form
+          style={clearance ? { marginRight: clearance.right } : undefined}
           onSubmit={(e) => {
             e.preventDefault()
             send(input)
@@ -112,3 +125,41 @@ export function AgentPage() {
     </div>
   )
 }
+
+/**
+ * Where the field stands while the video is a corner window on a wide
+ * screen: at the window's foot, not on the room the shell keeps under every
+ * page for that window (which lifted it to the middle of the page), and
+ * stopping short of the window beside it. Nothing to clear otherwise: on a
+ * phone the bar under the field is the room kept.
+ */
+function useCornerClearance(foot: RefObject<HTMLDivElement | null>): { bottom: number; right: number } | undefined {
+  const { isMobile, mode, miniReserve } = usePlayer()
+  const corner = !isMobile && mode === 'mini'
+  const [right, setRight] = useState(0)
+
+  useLayoutEffect(() => {
+    const el = foot.current
+    if (!corner || !el) return
+    const measure = () => {
+      const box = el.getBoundingClientRect()
+      const inner = box.right - parseFloat(getComputedStyle(el).paddingRight)
+      const mini = miniRectDesktop(window.innerWidth, window.innerHeight)
+      setRight(Math.max(0, Math.ceil(inner - (mini.left - MINI_MARGIN))))
+    }
+    measure()
+    // The page's width moves with the window and with the side rail.
+    const observer = new ResizeObserver(measure)
+    observer.observe(el)
+    const page = el.closest('main')
+    if (page) observer.observe(page)
+    window.addEventListener('resize', measure)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', measure)
+    }
+  }, [corner, foot])
+
+  return corner ? { bottom: miniReserve, right } : undefined
+}
+
