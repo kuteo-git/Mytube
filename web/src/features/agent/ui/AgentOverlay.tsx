@@ -51,6 +51,17 @@ function Conversation() {
   const [input, setInput] = useState('')
   const list = useRef<HTMLDivElement>(null)
   const field = useRef<HTMLInputElement>(null)
+  const foot = useRef<HTMLDivElement>(null)
+  const [footHeight, setFootHeight] = useState(0)
+  useEffect(() => {
+    const el = foot.current
+    if (!el) return
+    const measure = () => setFootHeight(el.offsetHeight)
+    measure()
+    const watching = new ResizeObserver(measure)
+    watching.observe(el)
+    return () => watching.disconnect()
+  }, [])
 
   // Whether a question was asked since the overlay opened. Its answer then
   // needs room to grow under it, the question resting at the top; a
@@ -120,11 +131,16 @@ function Conversation() {
   return (
     // The sides' room is inside the list, so a row that bleeds into it (the
     // films' posters) never makes the list scroll sideways. No title: the
-    // conversation runs to the box's top edge, its room inside the list.
-    <div className="flex h-full min-h-0 flex-col pb-4">
+    // conversation runs to the box's top edge, its room inside the list. The
+    // list runs to the bottom edge too, under the field, which floats over it
+    // on a ground fading in as a film's banner does; the list's foot is as
+    // tall as the field's, so its end still rests over the field.
+    <div className="relative flex h-full min-h-0 flex-col">
       <div
         ref={list}
-        className="no-scrollbar relative flex min-h-0 flex-1 flex-col gap-10 overflow-x-hidden overflow-y-auto overscroll-contain px-4 pt-4 pb-6"
+        // At rest the end clears the field by 32px, as it did under it.
+        style={{ paddingBottom: footHeight - 8 }}
+        className="no-scrollbar relative flex min-h-0 flex-1 flex-col gap-10 overflow-x-hidden overflow-y-auto overscroll-contain px-4 pt-4"
       >
         {ready && exchanges.length === 0 && !question && (
           <div className="flex flex-col gap-3 py-6">
@@ -144,7 +160,10 @@ function Conversation() {
         ))}
       </div>
 
-      <div className="shrink-0 px-4 pt-2">
+      <div
+        ref={foot}
+        className="pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-surface from-40% via-surface/70 to-transparent px-4 pt-10 pb-4 *:pointer-events-auto"
+      >
         {(suggestions?.length ?? 0) > 0 && exchanges.length === 0 && (
           <div className="no-scrollbar -mx-4 mb-3 flex gap-2 overflow-x-auto px-4">
             {suggestions?.map((chip) => (

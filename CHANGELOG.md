@@ -15,6 +15,9 @@
   field, and stays there while its pictures arrive; only a question asked
   there rests at the top with room for its answer (it had opened scrolled up
   past the last answer into the one before).
+- **The agent's conversation runs under its field** to the box's bottom
+  edge; the field floats over it with its room kept, on a ground fading in
+  as a film's banner does.
 - **Films keeps the search and the avatar on a computer**, as Home does; a
   phone still draws no top bar there.
 - **A films row and a shelf's grid keep Home's gaps** (16px across, 40px
