@@ -559,6 +559,11 @@ export function Player({
   }, [pauseToken, front])
   // The URL the element is playing.
   const [frontSrc, setFrontSrc] = useState<string | undefined>(undefined)
+  // The source whose metadata has loaded. Caption tracks wait for it: an iPhone
+  // hands the tracks present at load to the system player, which refused the
+  // whole source over an English one (NotSupportedError, the player at 0:00).
+  // Mounted afterwards, Safari reads them itself and the video plays.
+  const [metadataOf, setMetadataOf] = useState<string | undefined>(undefined)
   const [playing, setPlaying] = useState(false)
   const [volume, setVolume] = useState(() => {
     const v = window.localStorage.getItem('yt-player-volume')
@@ -777,6 +782,7 @@ export function Player({
     language: sources?.liveCaptionsLang,
   })
   const captionsAvailable = captionTracks.length > 0
+  const tracksMounted = captionsAvailable && frontSrc !== undefined && metadataOf === frontSrc
   // The chosen track when it is one the *player* renders rather than one this
   // app mounts. Undefined for every recorded video, and for a broadcast with
   // captions switched off.
@@ -1524,7 +1530,7 @@ export function Player({
     // Keyed on the tracks' addresses rather than on how many there are: the
     // translated track keeps its place in the list while its URL changes, so a
     // count would not notice it being replaced.
-  }, [captions, frontSrc, subtitleKey, trackRevision, bar, narrationOn])
+  }, [captions, frontSrc, subtitleKey, trackRevision, bar, narrationOn, tracksMounted])
 
 
   const toggleSpeak = useCallback(() => {
@@ -2374,6 +2380,7 @@ export function Player({
         }}
         onLoadedMetadata={(e) => {
           const element = e.currentTarget
+          setMetadataOf(frontSrc)
 
           if (Number.isFinite(element.duration)) setElementDuration(element.duration)
 
@@ -2512,7 +2519,7 @@ export function Player({
           void queryClient.invalidateQueries({ queryKey: ['stream', videoId] })
         }}
       >
-        {captionsAvailable &&
+        {tracksMounted &&
           // Only the ones with a file behind them. A manifest track has
           // no URL and mounting a `<track src="">` for it would ask the
           // browser to fetch the page itself.

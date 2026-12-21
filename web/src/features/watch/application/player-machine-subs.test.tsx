@@ -311,3 +311,43 @@ describe('the speech status', () => {
     expect(screen.getByText('Not started')).toBeInTheDocument()
   })
 })
+
+describe('the caption tracks on the element', () => {
+  /**
+   * An iPhone refused every video carrying an English track: `play()` rejected
+   * with NotSupportedError, MEDIA_ERR_SRC_NOT_SUPPORTED, the player at 0:00.
+   * Measured on the household's iPhone (iOS 18.7): the same stream played bare,
+   * with a Vietnamese track, and with the English file declared `vi`; it was
+   * refused with any file declared `en`, and played once the tracks were
+   * mounted after `loadedmetadata`. Safari hands the tracks present at load to
+   * the system player, which fails the whole source over the English one.
+   */
+  it('are mounted only once the source has loaded its metadata', async () => {
+    render(
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })}
+      >
+        <MemoryRouter initialEntries={['/watch/abc']}>
+          <Routes>
+            <Route element={<AppShell />}>
+              <Route path="/watch/:videoId" element={<WatchPage />} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    const video = await waitFor(() => {
+      const el = document.querySelector('video')
+      expect(el?.getAttribute('src')).toBeTruthy()
+      return el as HTMLVideoElement
+    })
+    await settle()
+    expect(video.querySelectorAll('track')).toHaveLength(0)
+
+    await act(async () => {
+      fireEvent.loadedMetadata(video)
+    })
+    await settle()
+    expect([...video.querySelectorAll('track')].map((t) => t.getAttribute('srclang'))).toEqual(['en'])
+  })
+})
