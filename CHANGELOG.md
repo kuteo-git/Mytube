@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- **A tap that starts the sound on an iPhone no longer throws it away**: the
+  watch on the audio clock judged a stretch that began while the context was
+  still suspended, so the tap that started it read as a dead clock (0.08 s in
+  2 s) and the context was replaced. Safari will not route a video into a
+  second context, so the video was left in the closed one, silent, and
+  pressing play again did the same. Only a stretch spent running is judged
+  now.
+
 ## 0.1.47 — 2026-12-21: comments open on a press, Films keeps the top bar on a phone, the agent closes on a phone
 
 - **Films keeps the top bar on a phone too** (search and the avatar), as Home
