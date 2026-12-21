@@ -16,10 +16,12 @@ import { BOTTOM_NAV_HEIGHT } from '@/features/watch/application/player-geometry'
 import { useResumeLastWatched } from '@/features/watch/application/use-resume'
 import { dismissFade, layerOpacity } from '@/features/watch/application/watch-overlay'
 import { ToastProvider } from '@/shared/ui/toast'
-import { CastProvider } from '@/features/cast/application/cast-context'
-import { CastMiniBar } from '@/features/cast/ui/CastMiniBar'
-import { castBarBottomOffset } from '@/features/cast/ui/mini-bar-offset'
-import { CastRemote } from '@/features/cast/ui/CastRemote'
+import { SpeakerStage } from '@/features/cast/ui/SpeakerStage'
+import { useMySpeaker, useSayWhyCastEnded, useSpeakerPlaying } from '@/features/cast/application/queries'
+import { currentItem } from '@/features/cast/domain/cast'
+import { hueFromId } from '@/shared/lib/hue'
+import { mediaURL } from '@/shared/lib/media'
+import { AgentOverlay } from '@/features/agent/ui/AgentOverlay'
 import { useTranslation } from 'react-i18next'
 import type { TranslationKey } from '@/shared/i18n/en'
 
@@ -30,9 +32,7 @@ export function AppShell() {
   return (
     <PlayerProvider isWatch={isWatch}>
       <ToastProvider>
-        <CastProvider>
-          <AppShellInner />
-        </CastProvider>
+        <AppShellInner />
       </ToastProvider>
     </PlayerProvider>
   )
@@ -359,8 +359,7 @@ function AppShellInner() {
           phone it sits above the tab bar and the full-width miniplayer; on a
           wider screen the miniplayer is a corner window, so it stays at the
           bottom rather than being lifted into the middle of the page. */}
-      <CastMiniBar bottomOffset={castBarBottomOffset(isMobile, reservedBottom)} />
-      <CastRemote />
+      <AgentOverlay />
 
       <BottomNav opacity={chromeHidden ? fade : 1} />
     </div>
@@ -379,6 +378,7 @@ function PlayerHost({ canGoBack }: { canGoBack: boolean }) {
     state,
     mode,
     placement,
+    activate,
     deactivate,
     dismiss,
     restore,
@@ -392,6 +392,32 @@ function PlayerHost({ canGoBack }: { canGoBack: boolean }) {
     dragFraction,
   } = usePlayer()
   const navigate = useNavigate()
+  // While this profile's speaker plays the video, the picture is the
+  // speaker's card, as on the phone, and nothing plays here. While it casts
+  // anything, there is no corner player: the cast bar is the miniplayer.
+  const playing = useSpeakerPlaying(state?.videoId, mode === 'full')
+  const mine = useMySpeaker()
+  const speaker = playing ?? (mode !== 'full' ? mine : undefined)
+  useSayWhyCastEnded()
+
+  // Casting with nothing here yet (the page opened while the speaker played,
+  // or a cast started on the phone): the miniplayer is the speaker's song.
+  useEffect(() => {
+    const item = mine && currentItem(mine)
+    if (state || !item) return
+    activate({
+      videoId: item.videoId,
+      title: item.title,
+      channelTitle: item.channel,
+      hue: hueFromId(item.videoId),
+      durationSeconds: item.durationSeconds,
+      initialPositionSeconds: 0,
+      mediaState: 'READY',
+      subtitles: [],
+      thumbnailURL: mediaURL(item.thumbnailUrl) || undefined,
+      autoplay: false,
+    })
+  }, [state, mine, activate])
 
   if (!state || !placement) return null
 
@@ -407,7 +433,9 @@ function PlayerHost({ canGoBack }: { canGoBack: boolean }) {
   // where an observer notices the slot and unpins; on mobile there is no
   // observer at all, so nothing would ever undo a pin the gesture made.
   const onExpand = () => {
-    if (!isWatch) navigate(`/watch/${state.videoId}`)
+    // The speaker's song, which is what the miniplayer shows while it plays.
+    const shownId = (speaker && currentItem(speaker)?.videoId) || state.videoId
+    if (!isWatch) navigate(`/watch/${encodeURIComponent(shownId)}`)
     restore()
     // Desktop only, and that qualifier is the whole of it.
     //
@@ -489,57 +517,61 @@ function PlayerHost({ canGoBack }: { canGoBack: boolean }) {
           video left behind, and says so — "Moving to another video keeps this
           component mounted". The key made that forty lines of dead code while
           two files held opposite beliefs about the same question. */}
-      <Player
-        videoId={state.videoId}
-        title={state.title}
-        channelTitle={state.channelTitle}
-        hue={state.hue}
-        durationSeconds={state.durationSeconds}
-        initialPositionSeconds={state.initialPositionSeconds}
-        mediaState={state.mediaState}
-        subtitles={state.subtitles}
-        thumbnailURL={state.thumbnailURL}
-        nextVideoTitle={state.nextVideoTitle}
-        onPlayNext={state.onPlayNext}
-        castUpcoming={state.castUpcoming}
-        variant={variant}
-        // Only from full size on a phone. Dragging is a request to go back to
-        // browsing, and leaving the watch page is exactly what turns the player
-        // into the bar — so the gesture needs no minimised state of its own.
-        onSwipeDown={
-          variant === 'full' && isMobile
-            ? () => {
-                // Back, not Home. The layer underneath is the page this was
-                // opened from — History if you came from History — and popping
-                // the entry is what puts the layer away while returning that
-                // page to the scroll position it was left at.
-                //
-                // `canGoBack` is the same fact that decides what is drawn
-                // underneath: a page was remembered, so we arrived from it.
-                // Deriving it from anything else — `window.history.state.idx`
-                // was tried — risks the two disagreeing, which would show as a
-                // drag revealing one page and landing on another. Without it,
-                // popping walks out of the app entirely, which is what a shared
-                // LAN link opens onto.
-                if (canGoBack) navigate(-1)
-                else navigate('/', { replace: true })
-                // Released on the next frame, once the navigation has been
-                // committed and the placement is the bar's own. At full
-                // progress the drag rectangle already *is* the corner, so
-                // handing over changes nothing on screen.
-                requestAnimationFrame(() => setDragOffset(null))
-              }
-            : undefined
-        }
-        onSwipeProgress={setDragOffset}
-        morph={dragFraction}
-        onClose={onClose}
-        onExpand={onExpand}
-        pauseToken={pauseToken}
-        seekRequest={seekRequest}
-        registerPlayhead={registerPlayhead}
-        autoplay={state.autoplay !== false}
-      />
+      {speaker ? (
+        <SpeakerStage session={speaker} variant={variant} onExpand={onExpand} onClose={deactivate} />
+      ) : (
+        <Player
+          videoId={state.videoId}
+          title={state.title}
+          channelTitle={state.channelTitle}
+          hue={state.hue}
+          durationSeconds={state.durationSeconds}
+          initialPositionSeconds={state.initialPositionSeconds}
+          mediaState={state.mediaState}
+          subtitles={state.subtitles}
+          thumbnailURL={state.thumbnailURL}
+          nextVideoTitle={state.nextVideoTitle}
+          onPlayNext={state.onPlayNext}
+          castUpcoming={state.castUpcoming}
+          variant={variant}
+          // Only from full size on a phone. Dragging is a request to go back to
+          // browsing, and leaving the watch page is exactly what turns the player
+          // into the bar — so the gesture needs no minimised state of its own.
+          onSwipeDown={
+            variant === 'full' && isMobile
+              ? () => {
+                  // Back, not Home. The layer underneath is the page this was
+                  // opened from — History if you came from History — and popping
+                  // the entry is what puts the layer away while returning that
+                  // page to the scroll position it was left at.
+                  //
+                  // `canGoBack` is the same fact that decides what is drawn
+                  // underneath: a page was remembered, so we arrived from it.
+                  // Deriving it from anything else — `window.history.state.idx`
+                  // was tried — risks the two disagreeing, which would show as a
+                  // drag revealing one page and landing on another. Without it,
+                  // popping walks out of the app entirely, which is what a shared
+                  // LAN link opens onto.
+                  if (canGoBack) navigate(-1)
+                  else navigate('/', { replace: true })
+                  // Released on the next frame, once the navigation has been
+                  // committed and the placement is the bar's own. At full
+                  // progress the drag rectangle already *is* the corner, so
+                  // handing over changes nothing on screen.
+                  requestAnimationFrame(() => setDragOffset(null))
+                }
+              : undefined
+          }
+          onSwipeProgress={setDragOffset}
+          morph={dragFraction}
+          onClose={onClose}
+          onExpand={onExpand}
+          pauseToken={pauseToken}
+          seekRequest={seekRequest}
+          registerPlayhead={registerPlayhead}
+          autoplay={state.autoplay !== false}
+        />
+      )}
     </div>
   )
 }

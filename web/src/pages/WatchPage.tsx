@@ -3,6 +3,8 @@ import clsx from 'clsx'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { usePopular, useUpNext, useVideo } from '@/features/catalog/application/queries'
+import { useFollowSpeaker, useOpenedOnSpeaker, useSpeakerPlaying } from '@/features/cast/application/queries'
+import { QueueList } from '@/features/cast/ui/SpeakerControls'
 import { recordAutoplayHop } from '@/features/watch/application/autoplay'
 import { useQueue } from '@/features/watch/application/queue'
 import { arrivedByAdvancing, markAdvancedTo, useWatchTrail } from '@/features/watch/application/trail'
@@ -26,7 +28,7 @@ export function WatchPage() {
   const { t } = useTranslation()
   const { videoId } = useParams()
   const { data: video, isPending, isError } = useVideo(videoId)
-  const { data: upNext } = useUpNext(videoId)
+  const { data: upNext, isPending: upNextPending } = useUpNext(videoId)
   // The last resort behind "next". Cheap and cached, and it is what keeps the
   // button alive once every suggestion has already been played this sitting.
   const { data: popular } = usePopular(50)
@@ -95,6 +97,24 @@ export function WatchPage() {
   // by any of that, and expires on its own.
   const startAtBeginning = arrivedByAdvancing(videoId)
 
+  // While this profile casts, a video chosen here plays on that speaker, with
+  // its list, or opened alone with its up next, as on the phone; never a film
+  // or a broadcast, which a speaker does not play.
+  const resumeAt = startAtBeginning
+    ? 0
+    : resumeFrom(video?.userState?.watchPositionSeconds ?? 0, video?.durationSeconds ?? 0)
+  const speakerUpcoming =
+    castUpcoming.length > 0 ? castUpcoming : upNextPending ? undefined : (upNext ?? []).filter(unseen).map((v) => v.id)
+  const onSpeaker = useOpenedOnSpeaker(
+    video && { id: video.id, castable: !filmId && !video.isLiveNow },
+    speakerUpcoming,
+    openAt ?? resumeAt,
+  )
+  // While the speaker plays this video, the picture is its card (AppShell's
+  // host draws it), up next is its queue, and the page follows its song.
+  const stage = useSpeakerPlaying(videoId)
+  useFollowSpeaker(videoId ?? '')
+
   const [suggestionsHidden] = useSuggestionsHidden()
   // The agent beside the picture when there is a column there, so the video
   // is watched while it is asked; under the picture otherwise.
@@ -121,9 +141,8 @@ export function WatchPage() {
       channelTitle: video.channel.name,
       hue: hueFromId(video.id),
       durationSeconds: video.durationSeconds,
-      initialPositionSeconds:
-        openAt ??
-        (startAtBeginning ? 0 : resumeFrom(video.userState?.watchPositionSeconds ?? 0, video.durationSeconds)),
+      initialPositionSeconds: openAt ?? resumeAt,
+      autoplay: !onSpeaker,
       mediaState: video.mediaState,
       subtitles: video.subtitles,
       thumbnailURL: mediaURL(video.thumbnailPath) || undefined,
@@ -131,7 +150,7 @@ export function WatchPage() {
       onPlayNext,
       castUpcoming: castUpcomingKey ? castUpcomingKey.split(',') : [],
     })
-  }, [video, isPending, isError, startAtBeginning, openAt, next?.title, activate, castUpcomingKey])
+  }, [video, isPending, isError, resumeAt, onSpeaker, openAt, next?.title, activate, castUpcomingKey])
 
   // Leaving the watch page needs no teardown. The player host lives in AppShell
   // and works out its own shape from the route, so unmounting this page simply
@@ -254,7 +273,11 @@ export function WatchPage() {
         {/* The queue replaces the recommendation rail rather than sitting
             beside it: while playing through a list, what comes next is already
             decided, and offering a competing list would just be noise. */}
-        {queue.items.length > 0 ? (
+        {stage ? (
+          <section className="rounded-xl bg-surface p-3">
+            <QueueList session={stage} />
+          </section>
+        ) : queue.items.length > 0 ? (
           <RailBesideAsk ask={railAsk}>
             <QueueRail
               items={queue.items}

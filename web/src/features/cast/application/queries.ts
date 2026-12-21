@@ -1,8 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
-import type { CastDevice, CastSession } from '../domain/cast'
+import { useProfileScope } from '@/features/identity/application/use-profile-scope'
+import { useToast } from '@/shared/ui/toast'
+import { currentItem, endNeedsSaying, speakerFor, type CastDevice, type CastSession } from '../domain/cast'
 import { castRepository } from '../infrastructure/cast-repository'
-import { useCast } from './cast-context'
 
 /**
  * How often a session is asked about.
@@ -46,15 +49,60 @@ export function useCastSessions() {
   })
 }
 
-/** The session the remote shows, ended ones included, so it can say why. */
-export function useCastSession(id: string | null) {
+/**
+ * The session the remote shows, ended ones included, so it can say why. Asked
+ * every second while something shows it; `poll` false reads what was last
+ * asked and asks nothing more.
+ */
+export function useCastSession(id: string | null, poll = true) {
   return useQuery<CastSession>({
     queryKey: sessionKey(id ?? ''),
     queryFn: () => castRepository.session(id!),
     enabled: Boolean(id),
-    refetchInterval: REMOTE_POLL_MS,
+    refetchInterval: poll ? REMOTE_POLL_MS : false,
     retry: false,
   })
+}
+
+/**
+ * The cast this profile has running, as freshly as anything here has asked:
+ * the session itself when a card or remote polls it, the house's list
+ * otherwise. None once it has ended.
+ */
+export function useMySpeaker(poll = false): CastSession | undefined {
+  const me = useProfileScope()
+  const { data: sessions } = useCastSessions()
+  const listed = speakerFor(sessions ?? [], me)
+  const { data: live } = useCastSession(listed?.id ?? null, poll)
+  const session = live && live.id === listed?.id ? live : listed
+  return session && session.state !== 'ended' ? session : undefined
+}
+
+/**
+ * This profile's cast while it plays `videoId`: the watch page then draws the
+ * speaker's card where the picture is, as the phone does, and no player here.
+ */
+export function useSpeakerPlaying(videoId: string | undefined, poll = false): CastSession | undefined {
+  const speaker = useMySpeaker(poll)
+  return speaker && videoId !== undefined && currentItem(speaker)?.videoId === videoId ? speaker : undefined
+}
+
+/**
+ * The watch page follows the speaker's song: showing the song the speaker was
+ * on, it moves to the one the speaker moved to.
+ */
+export function useFollowSpeaker(videoId: string) {
+  const speaker = useMySpeaker()
+  const playing = speaker ? currentItem(speaker)?.videoId : undefined
+  const navigate = useNavigate()
+  const last = useRef(playing)
+  useEffect(() => {
+    const was = last.current
+    last.current = playing
+    if (was === videoId && playing && playing !== videoId) {
+      navigate(`/watch/${encodeURIComponent(playing)}`, { replace: true })
+    }
+  }, [playing, videoId, navigate])
 }
 
 function useRemember() {
@@ -66,15 +114,17 @@ function useRemember() {
 }
 
 export interface StartCastInput {
-  device: CastDevice
+  device: Pick<CastDevice, 'id'>
   videoIds: string[]
   startPositionSeconds: number
 }
 
-/** Starts playing on a speaker and opens the remote on it. */
+/**
+ * Starts playing on a speaker. Only the watch page starts one, and there the
+ * picture becomes the speaker's card (`useSpeakerPlaying`), so no remote opens.
+ */
 export function useStartCast() {
   const remember = useRemember()
-  const { openRemote } = useCast()
   return useMutation({
     mutationFn: (input: StartCastInput) =>
       castRepository.start({
@@ -83,10 +133,7 @@ export function useStartCast() {
         startIndex: 0,
         startPositionSeconds: Math.max(0, Math.round(input.startPositionSeconds)),
       }),
-    onSuccess: (session) => {
-      remember(session)
-      openRemote(session.id)
-    },
+    onSuccess: remember,
   })
 }
 
@@ -110,24 +157,66 @@ export function useCastControls(id: string) {
 }
 
 /**
- * Stops the speaker and carries on here, from where it was.
- *
- * The player picks it up in place when it already holds that video; otherwise
- * the watch page opens it, and resumes from the position the cast service has
- * just written to history.
+ * Says why this profile's cast ended when the viewer did not end it (the
+ * speaker taken by another source, gone offline, failed: `endNeedsSaying`).
+ * Mounted once, by the shell, whatever is on screen.
  */
-export function useHandoff(id: string) {
-  const queryClient = useQueryClient()
-  const navigate = useNavigate()
-  const { closeRemote, resumeLocally } = useCast()
-  return useMutation({
-    mutationFn: () => castRepository.handoff(id),
-    onSuccess: async ({ videoId, positionSeconds }) => {
-      closeRemote()
-      void queryClient.invalidateQueries({ queryKey: sessionsKey })
-      if (resumeLocally(videoId, positionSeconds)) return
-      await queryClient.invalidateQueries({ queryKey: ['video'] })
-      navigate(`/watch/${encodeURIComponent(videoId)}`)
-    },
-  })
+export function useSayWhyCastEnded() {
+  const speaker = useMySpeaker()
+  const { data: sessions } = useCastSessions()
+  const [watched, setWatched] = useState<string | null>(null)
+  if (speaker && speaker.id !== watched) setWatched(speaker.id)
+  const { data: live } = useCastSession(watched, false)
+  const listed = sessions?.find((s) => s.id === watched)
+  const ended = [live, listed].find((s) => s?.state === 'ended')
+  const toast = useToast()
+  const { t } = useTranslation()
+  const said = useRef<string | null>(null)
+  useEffect(() => {
+    if (!ended || speaker || said.current === ended.id) return
+    said.current = ended.id
+    if (endNeedsSaying(ended.endedReason)) toast(t(`cast.ended.${ended.endedReason}` as 'cast.ended.failed'))
+  }, [ended, speaker, toast, t])
+}
+
+/**
+ * Sends a video chosen here to the speaker this profile is casting to, with
+ * what follows it, as the phone does, instead of playing it in this browser.
+ * Decided once per video, when it is first seen, so casting the video playing
+ * here (the cast button) is not sent again, nor the song the page followed.
+ *
+ * True while the video belongs to the speaker: the page does not start it.
+ * `upcoming` undefined is not known yet, and the video waits for it.
+ */
+export function useOpenedOnSpeaker(
+  video: { id: string; castable: boolean } | undefined,
+  upcoming: string[] | undefined,
+  startPositionSeconds: number,
+): boolean {
+  const mine = useMySpeaker()
+  const start = useStartCast()
+  const toast = useToast()
+  const { t } = useTranslation()
+  const [opened, setOpened] = useState<{ id: string; speaker?: CastSession }>()
+  if (video && opened?.id !== video.id) {
+    setOpened({ id: video.id, speaker: video.castable ? mine : undefined })
+  }
+  const sent = useRef('')
+  const speaker = opened?.id === video?.id ? opened?.speaker : undefined
+
+  useEffect(() => {
+    if (!video || !speaker || upcoming === undefined || sent.current === video.id) return
+    sent.current = video.id
+    if (currentItem(speaker)?.videoId === video.id) return
+    start.mutate(
+      {
+        device: speaker.device,
+        videoIds: [video.id, ...upcoming.filter((id) => id !== video.id)],
+        startPositionSeconds,
+      },
+      { onError: () => toast(t('cast.failedStart')) },
+    )
+  }, [video, speaker, upcoming, startPositionSeconds, start, toast, t])
+
+  return speaker !== undefined
 }

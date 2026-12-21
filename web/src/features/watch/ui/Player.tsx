@@ -157,7 +157,6 @@ import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { useTTSConfig } from '@/features/settings/application/queries'
 import { useSuggestionsHidden, useSuggestionsToggleAvailable } from '@/features/watch/application/suggestions'
-import { useCast } from '@/features/cast/application/cast-context'
 import { useStartCast } from '@/features/cast/application/queries'
 import type { CastDevice } from '@/features/cast/domain/cast'
 import { CastError } from '@/features/cast/infrastructure/cast-repository'
@@ -1732,21 +1731,10 @@ export function Player({
     return () => registerPlayhead?.(null)
   }, [registerPlayhead])
 
-  // Casting. The speaker takes over from where this player is, which pauses
-  // here; "Stop casting" hands back, and this player picks up at the speaker's
-  // position when it still holds that video.
+  // Casting. The speaker takes over from where this player is, and the watch
+  // page draws the speaker's stage in its place.
   const startCast = useStartCast()
-  const { setLocalResume } = useCast()
   const toast = useToast()
-  useEffect(() => {
-    setLocalResume((id, seconds) => {
-      if (id !== videoId) return false
-      seekTo(seconds)
-      void front()?.play().catch(() => undefined)
-      return true
-    })
-    return () => setLocalResume(null)
-  }, [videoId, seekTo, front, setLocalResume])
   const castTo = (device: CastDevice) => {
     front()?.pause()
     startCast.mutate(
