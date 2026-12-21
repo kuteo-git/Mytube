@@ -5,7 +5,14 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { listQuery } from '@/features/watch/application/queue'
 import { useProfileScope } from '@/features/identity/application/use-profile-scope'
 import { useToast } from '@/shared/ui/toast'
-import { currentItem, endNeedsSaying, speakerFor, type CastDevice, type CastSession } from '../domain/cast'
+import {
+  currentItem,
+  endNeedsSaying,
+  speakerFor,
+  withSession,
+  type CastDevice,
+  type CastSession,
+} from '../domain/cast'
 import { castRepository } from '../infrastructure/cast-repository'
 
 /**
@@ -114,6 +121,7 @@ function useRemember() {
   const queryClient = useQueryClient()
   return (session: CastSession) => {
     queryClient.setQueryData(sessionKey(session.id), session)
+    queryClient.setQueryData<CastSession[]>(sessionsKey, (listed) => withSession(listed ?? [], session))
     void queryClient.invalidateQueries({ queryKey: sessionsKey })
   }
 }
@@ -142,7 +150,6 @@ export function useStartCast() {
   })
 }
 
-/** Every command the remote sends, each answering with the session. */
 /**
  * A film never goes to a speaker: opening one ends this profile's cast, as
  * its stop button would, and the film plays here, as on the phone
@@ -160,6 +167,7 @@ export function useFilmEndsCast(filmId: string | undefined) {
   }, [filmId, mine, stop])
 }
 
+/** Every command the remote sends, each answering with the session. */
 export function useCastControls(id: string) {
   const onSuccess = useRemember()
   return {

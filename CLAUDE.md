@@ -865,15 +865,15 @@ Every element either does something real or is dropped.
 - **One Films entry** in the sidebar and the bottom bar, after Home, only
   while the gateway's Plex answers (asked once per load, never taken away
   mid-use). `/films` is the phone app's tab: Continue watching and one
-  shelf per library (`tabShelves`; genres are not shelves of the tab), with
-  a hero above them on a computer only. A library's heading opens it as a row
-  per genre (`genreRows`, from the cards' `genres`), a genre's heading its
-  grid (`/films/shelf/:key?genre=`), both filtered as typed; `/films/:id`
-  opens a film over the page as a modal backed by its route, so Back closes
-  it and a pasted link opens it.
-- **On a phone the Films pages draw no top bar** (`drawsNoTopBar`), the
-  tabs kept at the foot; a film's page starts under the status bar, its
-  cast a sideways row.
+  shelf per library (`tabShelves`; genres are not shelves of the tab), no
+  hero (2026-12-21). A library's heading opens it as a row per genre
+  (`genreRows`, from the cards' `genres`), a genre's heading its grid
+  (`/films/shelf/:key?genre=`), both filtered as typed; `/films/:id` opens a
+  film as a blurred overlay (`BlurOverlay`, the agent's) over the page it was
+  chosen on, backed by its route, so Back closes it and a pasted link opens it.
+- **The Films pages keep the top bar** (search, the avatar), on a phone too,
+  as Home does (2026-12-21); the tabs stay at a phone's foot, a film's cast
+  is a sideways row.
 - **Plex's stream goes through hls.js on an iPhone too**, on Apple's
   `ManagedMediaSource`: Safari's own HLS stalled or went black whenever the
   stream began mid-film. The seek bar reads a finger itself: iOS's range

@@ -222,16 +222,15 @@ function factText(fact: AgentFact, t: TFunction): string {
  * them: films as posters, channels as rows, videos as the search page's cards.
  */
 function AgentCards({ exchange, numbered }: { exchange: AgentExchange; numbered: boolean }) {
-  const { cards } = exchange
+  const { question, cards } = exchange
   // Kept as the cards are shown, so a card opened from here carries the list.
-  const queue = useMemo(() => {
-    const list = answerList(exchange)
-    return list ? `?list=${KEPT_LIST_PREFIX}${keptListToken(list)}` : ''
-  }, [exchange])
+  // Keyed on the cards, not the exchange: every streamed word is a new
+  // exchange with the same cards, and each would write the list again.
+  const list = useMemo(() => answerList({ question, cards }), [question, cards])
+  const queue = list ? `?list=${KEPT_LIST_PREFIX}${keptListToken(list)}` : ''
   useEffect(() => {
-    const list = answerList(exchange)
     if (list) keepList(list)
-  }, [exchange])
+  }, [list])
   const indexed = cards.map((card, i) => ({ card, number: i + 1 }))
   const films = indexed.filter((c) => c.card.kind === 'film')
   const channels = indexed.filter((c) => c.card.kind === 'channel')

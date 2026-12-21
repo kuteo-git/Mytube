@@ -119,6 +119,12 @@ func (ix *filmIndex) roots() []string {
 // their newest episode arrived, which is what "recently added" means for a
 // show: a new season moves it to the front. prev is the index it replaces
 // (nil at first), whose whole genres are kept for films that did not change.
+// filmGenresBudget bounds the walk for every film's whole genres, which asks
+// Plex once per film after a restart. Past it a film keeps its listing's two
+// and is asked again at the next sync; the shows' episodes are still read, and
+// the sync never fails over a genre.
+var filmGenresBudget = 45 * time.Second
+
 func buildFilmIndex(ctx context.Context, lib filmLibrary, now time.Time, prev *filmIndex) (*filmIndex, error) {
 	sections, err := lib.Sections(ctx)
 	if err != nil {
@@ -134,6 +140,8 @@ func buildFilmIndex(ctx context.Context, lib filmLibrary, now time.Time, prev *f
 		syncedAt:    now,
 	}
 	latest := map[string]time.Time{}
+	genresCtx, endGenres := context.WithTimeout(ctx, filmGenresBudget)
+	defer endGenres()
 	for _, s := range sections {
 		listed, err := lib.SectionItems(ctx, s.ID)
 		if err != nil {
@@ -141,7 +149,7 @@ func buildFilmIndex(ctx context.Context, lib filmLibrary, now time.Time, prev *f
 		}
 		for _, it := range listed {
 			if it.Kind == plex.KindMovie || it.Kind == plex.KindShow {
-				it.Genres, ix.wholeGenres[it.Key] = wholeGenres(ctx, lib, it, prev)
+				it.Genres, ix.wholeGenres[it.Key] = wholeGenres(genresCtx, lib, it, prev)
 			}
 			ix.items[it.Key] = it
 			ix.sectionOf[it.Key] = s

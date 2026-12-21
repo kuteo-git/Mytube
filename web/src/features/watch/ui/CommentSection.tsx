@@ -20,7 +20,7 @@ import { useTranslation } from 'react-i18next'
 export function CommentSection({ videoId }: { videoId: string }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
-  const { data, isPending, fetchNextPage, hasNextPage, isFetchingNextPage } = useComments(
+  const { data, isPending, isError, refetch, fetchNextPage, hasNextPage, isFetchingNextPage } = useComments(
     videoId,
     open,
   )
@@ -63,6 +63,8 @@ export function CommentSection({ videoId }: { videoId: string }) {
       {open && (
         <CommentBody
           data={data}
+          listFailed={isError}
+          onRetryList={() => void refetch()}
           fetchComments={fetchComments}
           hasMore={Boolean(hasNextPage)}
           loadingMore={isFetchingNextPage}
@@ -75,12 +77,17 @@ export function CommentSection({ videoId }: { videoId: string }) {
 
 function CommentBody({
   data,
+  listFailed,
+  onRetryList,
   fetchComments,
   hasMore,
   loadingMore,
   onLoadMore,
 }: {
   data: { comments: Comment[] } | undefined
+  /** The catalogue's list itself could not be read: no data is coming. */
+  listFailed: boolean
+  onRetryList: () => void
   fetchComments: ReturnType<typeof useFetchComments>
   hasMore: boolean
   loadingMore: boolean
@@ -96,7 +103,7 @@ function CommentBody({
           comments that reads as a reply to them, and it would be a reply nobody
           outside this house will ever see. */}
 
-      {(fetchComments.isPending || !data) && (
+      {(fetchComments.isPending || (!data && !listFailed)) && (
         <div className="mt-6 flex flex-col gap-5">
           {Array.from({ length: 3 }).map((_, i) => (
             <div key={i} className="flex gap-3">
@@ -120,16 +127,16 @@ function CommentBody({
         perfectly well reported an internal server error. Both offer the same
         Retry, because both are usually over by the next press.
       */}
-      {(fetchComments.isError || fetchComments.data?.unavailable) && (
+      {(listFailed || fetchComments.isError || fetchComments.data?.unavailable) && (
         <div className="mt-6 flex flex-col items-start gap-3 rounded-lg bg-surface p-4">
           <p className="text-sm text-text-2">
-            {fetchComments.data?.unavailable
+            {fetchComments.data?.unavailable && !listFailed
               ? t('comments.noneReturned')
               : t('comments.couldNotLoad')}
           </p>
           <button
             type="button"
-            onClick={() => fetchComments.mutate()}
+            onClick={() => (listFailed ? onRetryList() : fetchComments.mutate())}
             className="flex items-center gap-2 rounded-lg bg-surface-hover px-4 py-2 text-sm font-medium transition-colors hover:bg-white/15"
           >
             <RefreshCw size={14} />

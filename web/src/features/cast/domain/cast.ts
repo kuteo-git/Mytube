@@ -62,6 +62,16 @@ export function currentItem(session: CastSession): CastItem | undefined {
  * still running, as on the phone (`CastStore.pick`). Another profile's cast
  * is its own, and an ended one plays nothing.
  */
+/**
+ * The list with a session a command answered with, first. Read before the
+ * list is asked again: choosing another video starts a session and ends the
+ * old one as `replaced`, and between the two answers the old one, polled
+ * alone, read as this profile's cast taken by somebody else.
+ */
+export function withSession(sessions: readonly CastSession[], session: CastSession): CastSession[] {
+  return [session, ...sessions.filter((s) => s.id !== session.id)]
+}
+
 export function speakerFor(sessions: readonly CastSession[], me: string): CastSession | undefined {
   return sessions.find((s) => s.startedBy === me && s.state !== 'ended')
 }
