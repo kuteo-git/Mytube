@@ -57,8 +57,12 @@ import (
 // It never runs through the bot-check cooldown. A refusal of this path's
 // request is not a refusal of the address (measured: the same minute, the full
 // path answered), and the cooldown stops every yt-dlp call for two minutes,
-// the full resolve that is about to rescue this one included. It does respect
-// a cooldown already running.
+// the full resolve that is about to rescue this one included. Nor does it wait
+// one out: the cooldown is started by the full path's refusals, a comment
+// thread's most often, and measured on 2026-12-21 the fast path answered every
+// open between four of them while each stopped the household's videos for two
+// minutes. Failing inside a cooldown, it falls back to the full path, which the
+// cooldown refuses without asking YouTube.
 
 // fastTripAfter failures within fastPause pause the fast path for fastPause.
 const (
@@ -188,10 +192,7 @@ func (f *fastPath) prepare(cfg ytdlpConfig, proxy string) (visitor string, why s
 		return "", "media proxy configured", false
 	}
 	now := f.now()
-	switch {
-	case botCheck.holds():
-		return "", "bot check cooldown", false
-	case now.Before(f.pausedUntil):
+	if now.Before(f.pausedUntil) {
 		return "", "paused after failures", false
 	}
 	if f.visitor != "" && now.Sub(f.visitorAt) < visitorMaxAge {

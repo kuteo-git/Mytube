@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **A refused comment thread no longer stops every video for two minutes**:
+  the bot-check cooldown a refusal starts no longer holds back the one-request
+  resolve, which answered all fifteen opens asked between four refusals on
+  2026-12-21 while each refusal, a comment thread's every time, left the
+  player loading. A video still waits when that resolve fails too.
+
 ## 0.1.45 — 2026-12-21: the speaker's remote kept in step, films as overlays, the agent wide, the rail everywhere, a film's up next never empty
 
 - **Every item answers the pointer the same way**: a poster and a playlist

@@ -183,11 +183,6 @@ func (d *Downloader) resolveTracksOnce(ctx context.Context, videoURL string, hei
 
 // formatsOf runs yt-dlp for one video's formats.
 func (d *Downloader) formatsOf(ctx context.Context, videoURL, visitor string) (*ytdlp.ExtractedInfo, error) {
-	// Past the cooldown rather than through it, but never while it holds:
-	// see fastresolve.go.
-	if visitor != "" && botCheck.holds() {
-		return nil, ErrBotCheck
-	}
 	if d.extractInfo != nil {
 		return d.extractInfo(ctx, videoURL, visitor)
 	}
@@ -201,6 +196,7 @@ func (d *Downloader) formatsOf(ctx context.Context, videoURL, visitor string) (*
 	if visitor == "" {
 		result, err = run(ctx, cmd, videoURL)
 	} else {
+		// Past the cooldown, never through it: see fastresolve.go.
 		result, err = cmd.ExtractorArgs(fastExtractorArgs(visitor)).Run(ctx, videoURL)
 	}
 	if err != nil {
