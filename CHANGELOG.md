@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.49 — 2026-12-21: an iPhone plays a video with English captions
+
+- **An iPhone plays a video with English captions** (Safari): every such
+  video was refused at once, the player left at 0:00 with its play button
+  (NotSupportedError). Measured on the household's iPhone (iOS 18.7): the
+  same stream played bare, with a Vietnamese track, and with the English
+  file declared `vi`; any track declared `en` was refused, on a video that
+  otherwise plays too. Safari hands the tracks present at load to the
+  system player, which failed the whole source over the English one. The
+  caption tracks are mounted once the source's metadata has loaded, and
+  Safari reads them itself; the English cues still show.
+
 ## 0.1.48 — 2026-12-21: a tap that starts the sound on an iPhone no longer throws it away
 
 - **A tap that starts the sound on an iPhone no longer throws it away**: the
