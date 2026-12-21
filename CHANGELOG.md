@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.52 — 2026-12-22: a channel's videos open three times faster
+
+- **A channel's videos page opens in about 200 ms instead of 650 ms**:
+  ingest asks the catalog whether each listed upload is in the library
+  already, by its YouTube address, and with no index on `videos.source_url`
+  each lookup read the whole table (25 ms, about 18 per page). With the
+  index one lookup takes 0.25 ms. Measured on the release stack, four
+  channels, five calls each: 602-719 ms → 185-229 ms at p50. Opening a
+  search result from YouTube and listing a playlist use the same lookup.
+- **`services/catalog/migrations/0023_source_url_index.sql` is required**
+  (it builds `CONCURRENTLY`, so apply it outside a transaction; `psql -f`
+  does). Already applied on the household's database.
+
 ## 0.1.51 — 2026-12-22: the web bundle is gzipped
 
 - **The web's script and styles go out gzipped to a browser that takes
