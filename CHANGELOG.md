@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.40 — 2026-12-21: the agent asked about the video being watched
 
 - **The agent is asked about the video being watched** (the app's Ask
   panel, the TV's microphone over a playing video). A question may name its
