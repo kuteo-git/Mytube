@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **A video's comments are asked for when their heading is pressed**, as on
+  the phone: the web no longer asks YouTube for them on every open, the
+  request YouTube refused every time on 2026-12-21. A new video starts
+  folded, and YouTube is asked once per video however often it is unfolded.
+
 ## 0.1.46 — 2026-12-21: a refused comment thread no longer stops every video
 
 - **A refused comment thread no longer stops every video for two minutes**:
