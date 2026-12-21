@@ -84,7 +84,7 @@ func (c *chartClock) advance(d time.Duration) { c.t = c.t.Add(d) }
 func newChartGateway(t *testing.T, ingest *chartIngest, dir string) (*Gateway, *chartClock) {
 	t.Helper()
 	clock := &chartClock{t: time.Date(2026, 12, 10, 8, 0, 0, 0, time.UTC)}
-	store := newChartStore(dir)
+	store := newChartStore(dir, discardLogger())
 	store.now = clock.now
 	return &Gateway{logger: discardLogger(), ingest: ingest, charts: store}, clock
 }
@@ -102,6 +102,15 @@ func getChart(t *testing.T, g *Gateway, path, chartName string) (int, chartDTO) 
 		}
 	}
 	return rec.Code, body
+}
+
+// refreshedChart reads a chart gone stale, lets the refresh it started behind
+// the answer land, and reads it again.
+func refreshedChart(t *testing.T, g *Gateway, path, chartName string) (int, chartDTO) {
+	t.Helper()
+	getChart(t, g, path, chartName)
+	g.charts.behind.Wait()
+	return getChart(t, g, path, chartName)
 }
 
 type rankRow struct {
@@ -226,6 +235,38 @@ func TestChartIsServedFromTheKeptCopyWhileFresh(t *testing.T) {
 	assertRanks(t, body, rankRow{"a", 1, 0}, rankRow{"b", 2, 0})
 }
 
+// A chart gone stale was a 1.9 s wait for whoever opened it first: the kept
+// one is shown at once and the new one is fetched behind it.
+func TestChartGoneStaleIsShownAtOnceAndRefreshedBehind(t *testing.T) {
+	ingest := &chartIngest{}
+	ingest.set("a", "b")
+	g, clock := newChartGateway(t, ingest, t.TempDir())
+	getChart(t, g, "/api/charts/top-videos", "top-videos")
+
+	clock.advance(chartTTL)
+	ingest.set("b", "a")
+	ingest.gate = make(chan struct{})
+	answered := make(chan chartDTO, 1)
+	go func() {
+		_, body := getChart(t, g, "/api/charts/top-videos", "top-videos")
+		answered <- body
+	}()
+	select {
+	case body := <-answered:
+		assertRanks(t, body, rankRow{"a", 1, 0}, rankRow{"b", 2, 0})
+	case <-time.After(2 * time.Second):
+		t.Fatal("the stale chart waited for upstream")
+	}
+
+	close(ingest.gate)
+	g.charts.behind.Wait()
+	_, body := getChart(t, g, "/api/charts/top-videos", "top-videos")
+	assertRanks(t, body, rankRow{"b", 1, 2}, rankRow{"a", 2, 1})
+	if n := ingest.asked.Load(); n != 2 {
+		t.Errorf("upstream asked %d times, want 2", n)
+	}
+}
+
 func TestChartMovementIsAgainstThePreviousDifferentOrder(t *testing.T) {
 	ingest := &chartIngest{}
 	ingest.set("a", "b", "c")
@@ -235,7 +276,7 @@ func TestChartMovementIsAgainstThePreviousDifferentOrder(t *testing.T) {
 	// The chart changes: c climbs to the top, b drops off, d is new.
 	clock.advance(chartTTL)
 	ingest.set("c", "a", "d")
-	_, body := getChart(t, g, "/api/charts/top-videos", "top-videos")
+	_, body := refreshedChart(t, g, "/api/charts/top-videos", "top-videos")
 	if !body.HasPrevious {
 		t.Fatal("a changed chart has a previous order")
 	}
@@ -244,7 +285,7 @@ func TestChartMovementIsAgainstThePreviousDifferentOrder(t *testing.T) {
 	// Refreshed again with no change upstream: the movement must survive, not
 	// collapse into "no change" against a copy of itself.
 	clock.advance(chartTTL)
-	_, body = getChart(t, g, "/api/charts/top-videos", "top-videos")
+	_, body = refreshedChart(t, g, "/api/charts/top-videos", "top-videos")
 	if n := ingest.asked.Load(); n != 3 {
 		t.Fatalf("upstream asked %d times, want 3", n)
 	}
@@ -299,9 +340,10 @@ func TestChartRefreshFailureServesTheKeptChart(t *testing.T) {
 	}
 
 	// Upstream back: the next read refreshes rather than trusting the stale copy.
+	g.charts.behind.Wait()
 	ingest.fail = nil
 	ingest.set("b", "a")
-	_, body = getChart(t, g, "/api/charts/top-videos", "top-videos")
+	_, body = refreshedChart(t, g, "/api/charts/top-videos", "top-videos")
 	assertRanks(t, body, rankRow{"b", 1, 2}, rankRow{"a", 2, 1})
 }
 
@@ -343,7 +385,7 @@ func TestChartSurvivesAGatewayRestart(t *testing.T) {
 	getChart(t, g, "/api/charts/top-videos", "top-videos")
 	clock.advance(chartTTL)
 	ingest.set("b", "a")
-	getChart(t, g, "/api/charts/top-videos", "top-videos")
+	refreshedChart(t, g, "/api/charts/top-videos", "top-videos")
 
 	restarted, later := newChartGateway(t, ingest, dir)
 	later.t = clock.t.Add(time.Hour)

@@ -30,6 +30,9 @@ type Gateway struct {
 	recsys  recsysv1connect.RecommendationServiceClient
 	ingest  ingestv1connect.IngestServiceClient
 	logger  *slog.Logger
+	// A channel's two tabs as YouTube last answered them.
+	channelUploads   keptListings[*ingestv1.ListChannelUploadsResponse]
+	channelPlaylists keptListings[*ingestv1.ListChannelPlaylistsResponse]
 	// devUserID is used until the identity service exists. Phase 1 ships two
 	// seeded accounts and no signup screen, so a header is enough.
 	devUserID string
@@ -167,7 +170,7 @@ func NewGateway(
 		streamClient:     &http.Client{},
 		mediaRoot:        mediaRoot,
 		configDir:        configDir,
-		charts:           newChartStore(configDir),
+		charts:           newChartStore(configDir, logger),
 		suggestions:      newSuggestCache(time.Now),
 		related:          newRelatedCache(time.Now),
 		filmKick:         make(chan struct{}, 1),
@@ -1203,13 +1206,19 @@ func (g *Gateway) handleChannelVideos(w http.ResponseWriter, r *http.Request) {
 		lookup = channel.Msg.GetChannel().GetHandle()
 	}
 
-	resp, err := g.ingest.ListChannelUploads(ctx, connect.NewRequest(&ingestv1.ListChannelUploadsRequest{
-		Channel:   lookup,
-		PageToken: r.URL.Query().Get("pageToken"),
-	}))
-	if err != nil {
-		g.writeErr(w, r, err)
-		return
+	page := r.URL.Query().Get("pageToken")
+	listing, kept := g.channelUploads.get(lookup + " " + page)
+	if !kept {
+		resp, err := g.ingest.ListChannelUploads(ctx, connect.NewRequest(&ingestv1.ListChannelUploadsRequest{
+			Channel:   lookup,
+			PageToken: page,
+		}))
+		if err != nil {
+			g.writeErr(w, r, err)
+			return
+		}
+		listing = resp.Msg
+		g.channelUploads.keep(lookup+" "+page, listing)
 	}
 
 	// Record the picture if this channel had none.
@@ -1219,7 +1228,7 @@ func (g *Gateway) handleChannelVideos(w http.ResponseWriter, r *http.Request) {
 	// topics.yaml, which left 225 of 288 with no picture anywhere in the
 	// interface. Not fatal if it fails: a missing avatar falls back to the
 	// lettered circle, which is what it was there for.
-	if avatar := resp.Msg.GetAvatarUrl(); avatar != "" &&
+	if avatar := listing.GetAvatarUrl(); avatar != "" &&
 		channel.Msg.GetChannel().GetAvatarPath() == "" {
 		// The name goes along because catalog requires one — it has no way to
 		// tell a fragment meant to add a picture from a fragment that has lost
@@ -1232,17 +1241,17 @@ func (g *Gateway) handleChannelVideos(w http.ResponseWriter, r *http.Request) {
 		)
 	}
 
-	out := externalVideosToDTOs(resp.Msg.GetVideos())
+	out := externalVideosToDTOs(listing.GetVideos())
 
-	sorts := make([]sortOptionDTO, 0, len(resp.Msg.GetSortOptions()))
-	for _, o := range resp.Msg.GetSortOptions() {
+	sorts := make([]sortOptionDTO, 0, len(listing.GetSortOptions()))
+	for _, o := range listing.GetSortOptions() {
 		sorts = append(sorts, sortOptionDTO{Label: o.GetLabel(), Token: o.GetToken()})
 	}
 
 	writeJSON(w, http.StatusOK, map[string]any{
 		"videos":        out,
 		"sortOptions":   sorts,
-		"nextPageToken": resp.Msg.GetNextPageToken(),
+		"nextPageToken": listing.GetNextPageToken(),
 	})
 }
 
@@ -1285,17 +1294,23 @@ type channelPlaylistDTO struct {
 func (g *Gateway) handleChannelPlaylists(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
-	resp, err := g.ingest.ListChannelPlaylists(ctx, connect.NewRequest(&ingestv1.ListChannelPlaylistsRequest{
-		Channel:   r.PathValue("id"),
-		PageToken: r.URL.Query().Get("pageToken"),
-	}))
-	if err != nil {
-		g.writeErr(w, r, err)
-		return
+	channel, page := r.PathValue("id"), r.URL.Query().Get("pageToken")
+	listing, kept := g.channelPlaylists.get(channel + " " + page)
+	if !kept {
+		resp, err := g.ingest.ListChannelPlaylists(ctx, connect.NewRequest(&ingestv1.ListChannelPlaylistsRequest{
+			Channel:   channel,
+			PageToken: page,
+		}))
+		if err != nil {
+			g.writeErr(w, r, err)
+			return
+		}
+		listing = resp.Msg
+		g.channelPlaylists.keep(channel+" "+page, listing)
 	}
 
-	out := make([]channelPlaylistDTO, 0, len(resp.Msg.GetPlaylists()))
-	for _, p := range resp.Msg.GetPlaylists() {
+	out := make([]channelPlaylistDTO, 0, len(listing.GetPlaylists()))
+	for _, p := range listing.GetPlaylists() {
 		out = append(out, channelPlaylistDTO{
 			ID:           p.GetId(),
 			Title:        p.GetTitle(),
@@ -1306,7 +1321,7 @@ func (g *Gateway) handleChannelPlaylists(w http.ResponseWriter, r *http.Request)
 
 	writeJSON(w, http.StatusOK, map[string]any{
 		"playlists":     out,
-		"nextPageToken": resp.Msg.GetNextPageToken(),
+		"nextPageToken": listing.GetNextPageToken(),
 	})
 }
 
