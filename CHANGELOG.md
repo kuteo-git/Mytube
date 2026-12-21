@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.51 — 2026-12-22: the web bundle is gzipped
+
+- **The web's script and styles go out gzipped to a browser that takes
+  it**: 759 KB of script became 224 KB, 94 KB of styles 29 KB. On a weak
+  wifi link the whole script was most of a first load. Each text file is
+  gzipped once per build and kept (50 ms the first time, 11 ms after);
+  fonts are left as they are, already compressed, and a client that does
+  not take gzip gets the file as before.
+
 ## 0.1.50 — 2026-12-21: the web says it is loading, and the review and QA of the day
 
 - **The web player says it is loading, as the phone does**: a spinner and
