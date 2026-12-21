@@ -24,6 +24,7 @@ import (
 func WebHandler(dir string, api http.Handler) http.Handler {
 	files := http.FileServer(http.Dir(dir))
 	index := filepath.Join(dir, "index.html")
+	zips := &zippedFiles{files: map[string]zipped{}}
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasPrefix(r.URL.Path, "/api/") || r.URL.Path == "/healthz" {
@@ -50,6 +51,9 @@ func WebHandler(dir string, api http.Handler) http.Handler {
 			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 		} else {
 			w.Header().Set("Cache-Control", "no-store")
+		}
+		if zips.serveZipped(w, r, filepath.Join(dir, clean), info) {
+			return
 		}
 		files.ServeHTTP(w, r)
 	})
