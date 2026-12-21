@@ -75,6 +75,8 @@ export function BlurOverlay({
       aria-modal="true"
       aria-label={label}
       aria-hidden={!present || undefined}
+      // Read by index.css: a video under it is kept where a blur can see it.
+      data-blurs-video={present || undefined}
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose()
       }}

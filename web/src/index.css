@@ -301,6 +301,19 @@
     backdrop-filter: blur(32px) saturate(160%);
     border: 1px solid rgb(255 255 255 / 0.08);
   }
+
+  /* Chrome on a Mac hands a playing video to the system as a layer of its
+     own, and a backdrop-filter over it never sees that layer: on the screen
+     the panel was clear glass over a sharp picture, while every screenshot
+     Chrome takes of itself showed it blurred. A filter keeps the video in the
+     page's own drawing, so the panel has a picture to blur; an opacity under
+     1 or a transform did not (measured on the screen against Chrome's own
+     capture). Only while a panel or a blurred overlay is open (the agent's,
+     a film's page): the system's layer is the cheap
+     way to play. */
+  body:has(.panel-blur, [data-blurs-video]) video {
+    filter: saturate(1.001);
+  }
 }
 
 @layer utilities {

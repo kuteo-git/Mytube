@@ -18,6 +18,16 @@
 - **The agent's conversation runs under its field** to the box's bottom
   edge; the field floats over it with its room kept, on a ground fading in
   as a film's banner does.
+- **The player's menus and the blurred overlays blur the picture again** in
+  Chrome on a Mac: it gives a playing video to the system as its own layer,
+  which no backdrop-filter sees, so on the screen the glass was clear over a
+  sharp frame while Chrome's own captures showed it blurred. While a panel or
+  overlay is open the video wears a filter that keeps it in the page
+  (measured on the screen against Chrome's capture: 1.06 → 0.07 under the
+  menu, 1.94 → 0.24 under the agent; an opacity or a transform changed
+  nothing).
+- **An answer's end is never under the agent's field** (a question's room
+  had let its answer overflow past the list's foot).
 - **Films keeps the search and the avatar on a computer**, as Home does; a
   phone still draws no top bar there.
 - **A films row and a shelf's grid keep Home's gaps** (16px across, 40px
