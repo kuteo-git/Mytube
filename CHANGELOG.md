@@ -27,7 +27,6 @@
   speaker's, in the same shape, opening the watch page as the player's does;
   its X ends the speaker. It is there whenever this profile casts, the page
   opened mid-song or the cast started on the phone. The cast bar is gone.
-  Handing back opens the video playing here at the speaker's second.
 
 ## 0.1.43 — 2026-12-21: the agent's answer as a list, the search button opens the conversation
 
