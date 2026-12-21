@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.41 — 2026-12-21: the web asks about the video being watched
 
 - **The web asks the agent about the video being watched**, as the phone and
   the TV do: a line under the picture opens the video's own conversation
@@ -11,6 +11,13 @@
   sit under its description, each a button. Only with the agent on
   (Settings → Search), as on the phone. The player takes a seek from outside
   through `PlayerContext.seekTo`, and gives its playhead for the question.
+- **The agent's QA round on the web**: the panel rests the newest question at
+  its top; a library card's thumbnail loads from the media root; the same
+  question searched again on `/ask` is asked, and a reload never asks it;
+  only [cười], [thở dài] and [hắng giọng] are taken out of an answer, so a
+  title's "[Official MV]" stays; a failed question asked again replaces
+  itself, one abandoned before anything came is dropped; long words wrap;
+  no keyword search under a question about a video.
 - **The quick line is shown without its sound cues** on the web (`/ask`'s
   spinner line, Settings → Search's test result): "[cười] Mình tìm…" was
   shown as written. The line keeps its cues for the TV's voice.
