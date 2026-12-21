@@ -5,9 +5,9 @@
 - **Films keeps the top bar on a phone too** (search and the avatar), as Home
   does: the phone dropped it while Films had a hero to run under the status
   bar, and the hero is gone.
-- **The agent can be closed on a phone**: beside the empty field is an X, and
-  once something is typed the send button, as on the phone app. The overlay
-  covers a phone's page, leaving nothing around it to press.
+- **The agent can be closed on a phone**: a round X floats in its top-right
+  corner, a film's page's own. The overlay covers a phone's page, leaving no
+  blur around it to press; on a computer the blur still closes it.
 - **A video's comments are asked for when their heading is pressed**, as on
   the phone: the web no longer asks YouTube for them on every open, the
   request YouTube refused every time on 2026-12-21. A new video starts

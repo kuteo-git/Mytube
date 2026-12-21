@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { useLocation } from 'react-router-dom'
 
 import { closeAgent, useAgentOverlay } from '@/features/agent/application/agent-overlay'
+import { usePlayer } from '@/features/watch/application/player-context'
 import { useAgentConversation, useAgentSuggestions } from '@/features/agent/application/use-agent'
 import type { AgentCard, AgentExchange } from '@/features/agent/domain/agent'
 import { AgentExchangeView, useOpenAgentCard } from '@/features/agent/ui/AgentExchangeView'
@@ -47,6 +48,7 @@ function Conversation() {
     [openCardThere],
   )
   const { exchanges, ready, ask } = useAgentConversation(openCard)
+  const { isMobile } = usePlayer()
   const { data: suggestions } = useAgentSuggestions()
   const [input, setInput] = useState('')
   const list = useRef<HTMLDivElement>(null)
@@ -139,6 +141,19 @@ function Conversation() {
     // flex child shrinks to its min-height, its answer overflowing past the
     // foot's padding and under the field.
     <div className="relative flex h-full min-h-0 flex-col">
+      {/* On a phone the box covers the page, leaving no blur around it to
+          press: the way out is a film's page's own, in the same corner. */}
+      {isMobile && (
+        <button
+          type="button"
+          aria-label={t('common.close')}
+          onClick={closeAgent}
+          className="absolute top-3 right-3 z-20 grid h-10 w-10 place-items-center rounded-full bg-black/70 text-white
+                     transition-colors duration-150 ease-out hover:bg-black focus-visible:outline-2 focus-visible:outline-white"
+        >
+          <X size={22} />
+        </button>
+      )}
       <div
         ref={list}
         // At rest the end clears the field by 32px, as it did under it.
@@ -196,27 +211,14 @@ function Conversation() {
             aria-label={t('agent.placeholder')}
             className="h-full min-w-0 flex-1 rounded-l-full bg-transparent px-4 text-base outline-none placeholder:text-text-2"
           />
-          {/* Send once something is typed, else the way out, as on the phone
-              app: on a phone the overlay covers the page, leaving nothing
-              around it to press. */}
-          {input.trim() ? (
-            <button
-              type="submit"
-              aria-label={t('agent.send')}
-              className="grid h-9 w-9 place-items-center rounded-full bg-text text-bg"
-            >
-              <ArrowUp size={18} />
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={closeAgent}
-              aria-label={t('agent.close')}
-              className="grid h-9 w-9 place-items-center rounded-full text-text-2 transition-colors duration-150 ease-out hover:bg-surface-hover hover:text-text"
-            >
-              <X size={18} />
-            </button>
-          )}
+          <button
+            type="submit"
+            aria-label={t('agent.send')}
+            disabled={!input.trim()}
+            className="grid h-9 w-9 place-items-center rounded-full bg-text text-bg transition-opacity duration-150 ease-out disabled:opacity-30"
+          >
+            <ArrowUp size={18} />
+          </button>
         </form>
       </div>
     </div>
