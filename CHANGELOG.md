@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased: Continue watching moves under the wheel
+## 0.1.56 — 2026-12-22: Continue watching moves under the wheel
 
 - **Web: a mouse wheel moves a row that snaps to its cards** (Continue
   watching): the row pulled every small step back to the card it was on,
