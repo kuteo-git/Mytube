@@ -89,3 +89,9 @@ func TestARecentSearchAsksYouTubeForItsUploadDateFilter(t *testing.T) {
 		}
 	}
 }
+
+func TestCommentArgsAskForTopLevelOnlyInTopOrder(t *testing.T) {
+	if got := commentArgs(40); got != "youtube:max_comments=40,40,0;comment_sort=top" {
+		t.Fatalf("commentArgs(40) = %q", got)
+	}
+}

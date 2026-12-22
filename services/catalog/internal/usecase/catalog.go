@@ -274,9 +274,9 @@ func (c *Catalog) FindBySourceURL(ctx context.Context, sourceURL, userID string)
 	return c.repo.FindBySourceURL(ctx, sourceURL, userID)
 }
 
-func (c *Catalog) ListComments(ctx context.Context, videoID string, sort domain.CommentSort, size, offset int32) ([]domain.Comment, int32, error) {
+func (c *Catalog) ListComments(ctx context.Context, videoID string, sort domain.CommentSort, size, offset int32) (domain.CommentPage, error) {
 	if videoID == "" {
-		return nil, 0, fmt.Errorf("%w: video_id is required", domain.ErrInvalid)
+		return domain.CommentPage{}, fmt.Errorf("%w: video_id is required", domain.ErrInvalid)
 	}
 	if sort != domain.SortNewest {
 		sort = domain.SortTop

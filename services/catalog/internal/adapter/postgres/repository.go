@@ -863,8 +863,10 @@ func (r *Repository) ListVideoFeatures(ctx context.Context, page domain.Page) ([
 	return out, rows.Err()
 }
 
-func (r *Repository) ListComments(ctx context.Context, videoID string, sort domain.CommentSort, page domain.Page) ([]domain.Comment, int32, error) {
-	order := `c.like_count DESC, c.published_at DESC`
+func (r *Repository) ListComments(ctx context.Context, videoID string, sort domain.CommentSort, page domain.Page) (domain.CommentPage, error) {
+	// YouTube's order as it was read leads, so a page read later from YouTube
+	// lands after the pages already shown; likes order what has no rank.
+	order := `c.upstream_rank ASC NULLS LAST, c.like_count DESC, c.published_at DESC`
 	if sort == domain.SortNewest {
 		order = `c.published_at DESC`
 	}
@@ -872,12 +874,13 @@ func (r *Repository) ListComments(ctx context.Context, videoID string, sort doma
 	// Pinned comments always lead, mirroring the reference UI.
 	rows, err := r.pool.Query(ctx, `
 		SELECT c.id, c.video_id, c.user_id, c.author_handle, c.author_avatar,
-		       c.body, c.published_at, c.like_count, c.pinned_by, c.parent_comment_id
+		       c.body, c.published_at, c.like_count, c.pinned_by, c.parent_comment_id,
+		       c.user_id IS NULL AND c.upstream_rank IS NULL
 		FROM comments c
 		WHERE c.video_id = $1
 		ORDER BY (c.pinned_by IS NOT NULL) DESC, `+order, videoID)
 	if err != nil {
-		return nil, 0, err
+		return domain.CommentPage{}, err
 	}
 	defer rows.Close()
 
@@ -885,18 +888,23 @@ func (r *Repository) ListComments(ctx context.Context, videoID string, sort doma
 		roots     []domain.Comment
 		repliesBy = map[string][]domain.Comment{}
 		total     int32
+		whole     bool
 	)
 
 	for rows.Next() {
 		var (
 			c        domain.Comment
 			parentID *string
+			unranked bool
 		)
 		if err := rows.Scan(&c.ID, &c.VideoID, &c.Author.UserID, &c.Author.Handle,
 			&c.Author.AvatarPath, &c.Body, &c.PublishedAt, &c.LikeCount, &c.PinnedBy,
-			&parentID); err != nil {
-			return nil, 0, err
+			&parentID, &unranked); err != nil {
+			return domain.CommentPage{}, err
 		}
+		// A YouTube comment with no rank was imported with all the others at
+		// once, before paging.
+		whole = whole || unranked
 		total++
 		if parentID != nil {
 			repliesBy[*parentID] = append(repliesBy[*parentID], c)
@@ -905,7 +913,7 @@ func (r *Repository) ListComments(ctx context.Context, videoID string, sort doma
 		}
 	}
 	if err := rows.Err(); err != nil {
-		return nil, 0, err
+		return domain.CommentPage{}, err
 	}
 
 	// Only top-level comments are paginated; replies travel with their parent.
@@ -922,7 +930,7 @@ func (r *Repository) ListComments(ctx context.Context, videoID string, sort doma
 	for i := range pageRoots {
 		pageRoots[i].Replies = repliesBy[pageRoots[i].ID]
 	}
-	return pageRoots, total, nil
+	return domain.CommentPage{Comments: pageRoots, Total: total, Whole: whole}, nil
 }
 
 func (r *Repository) ImportComments(ctx context.Context, videoID string, comments []domain.ImportComment) (int32, error) {
@@ -937,12 +945,22 @@ func (r *Repository) ImportComments(ctx context.Context, videoID string, comment
 		knownIDs[c.ID] = true
 	}
 
+	// Ranked after every comment already held, in the order given (YouTube's
+	// top order): a later, longer read from YouTube repeats the first ones,
+	// which are skipped, and appends the rest.
+	var base int
+	if err := r.pool.QueryRow(ctx,
+		`SELECT COALESCE(MAX(upstream_rank), -1) + 1 FROM comments WHERE video_id = $1`,
+		videoID).Scan(&base); err != nil {
+		return 0, err
+	}
+
 	// Insert in rounds so a child never lands before its parent.
 	inserted := make(map[string]bool, len(comments))
 	var totalImported int32
 	for {
 		roundImported := int32(0)
-		for _, c := range comments {
+		for i, c := range comments {
 			if inserted[c.ID] {
 				continue
 			}
@@ -962,11 +980,11 @@ func (r *Repository) ImportComments(ctx context.Context, videoID string, comment
 
 			tag, err := r.pool.Exec(ctx, `
 				INSERT INTO comments (id, video_id, parent_comment_id, user_id, author_handle,
-				                      body, published_at, like_count, pinned_by)
-				VALUES ($1, $2, $3, NULL, $4, $5, to_timestamp($6), $7, $8)
+				                      body, published_at, like_count, pinned_by, upstream_rank)
+				VALUES ($1, $2, $3, NULL, $4, $5, to_timestamp($6), $7, $8, $9)
 				ON CONFLICT (id) DO NOTHING`,
 				c.ID, videoID, parentID, c.AuthorHandle,
-				c.Text, c.PublishedAtUnix, c.LikeCount, c.PinnedBy)
+				c.Text, c.PublishedAtUnix, c.LikeCount, c.PinnedBy, base+i)
 			if err != nil {
 				return totalImported, err
 			}

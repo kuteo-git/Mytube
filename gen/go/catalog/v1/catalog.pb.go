@@ -3574,6 +3574,9 @@ type ListCommentsResponse struct {
 	// Includes replies, matching the "N Comments" heading in the UI.
 	TotalCount    int32  `protobuf:"varint,2,opt,name=total_count,json=totalCount,proto3" json:"total_count,omitempty"`
 	NextPageToken string `protobuf:"bytes,3,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
+	// Every YouTube comment was imported at once, before comments were read a
+	// page at a time: there are no more to ask YouTube for.
+	Whole         bool `protobuf:"varint,4,opt,name=whole,proto3" json:"whole,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3627,6 +3630,13 @@ func (x *ListCommentsResponse) GetNextPageToken() string {
 		return x.NextPageToken
 	}
 	return ""
+}
+
+func (x *ListCommentsResponse) GetWhole() bool {
+	if x != nil {
+		return x.Whole
+	}
+	return false
 }
 
 type CreateCommentRequest struct {
@@ -6770,12 +6780,13 @@ const file_catalog_v1_catalog_proto_rawDesc = "" +
 	"\x04sort\x18\x02 \x01(\x0e2\x17.catalog.v1.CommentSortR\x04sort\x12\x1b\n" +
 	"\tpage_size\x18\x03 \x01(\x05R\bpageSize\x12\x1d\n" +
 	"\n" +
-	"page_token\x18\x04 \x01(\tR\tpageToken\"\x90\x01\n" +
+	"page_token\x18\x04 \x01(\tR\tpageToken\"\xa6\x01\n" +
 	"\x14ListCommentsResponse\x12/\n" +
 	"\bcomments\x18\x01 \x03(\v2\x13.catalog.v1.CommentR\bcomments\x12\x1f\n" +
 	"\vtotal_count\x18\x02 \x01(\x05R\n" +
 	"totalCount\x12&\n" +
-	"\x0fnext_page_token\x18\x03 \x01(\tR\rnextPageToken\"\xa5\x01\n" +
+	"\x0fnext_page_token\x18\x03 \x01(\tR\rnextPageToken\x12\x14\n" +
+	"\x05whole\x18\x04 \x01(\bR\x05whole\"\xa5\x01\n" +
 	"\x14CreateCommentRequest\x12\x19\n" +
 	"\bvideo_id\x18\x01 \x01(\tR\avideoId\x12\x17\n" +
 	"\auser_id\x18\x02 \x01(\tR\x06userId\x12\x12\n" +

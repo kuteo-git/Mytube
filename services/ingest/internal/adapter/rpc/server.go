@@ -609,7 +609,7 @@ func (s *Server) AddRelatedVideos(ctx context.Context, req *connect.Request[inge
 }
 
 func (s *Server) FetchComments(ctx context.Context, req *connect.Request[ingestv1.FetchCommentsRequest]) (*connect.Response[ingestv1.FetchCommentsResponse], error) {
-	comments, err := s.ingest.FetchComments(ctx, req.Msg.GetVideoId())
+	comments, err := s.ingest.FetchComments(ctx, req.Msg.GetVideoId(), int(req.Msg.GetMaxComments()))
 	if err != nil {
 		return nil, toConnectErr(err)
 	}

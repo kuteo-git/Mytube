@@ -188,8 +188,13 @@ export interface Feed {
 
 export interface CommentPage {
   comments: Comment[]
+  /** Every comment held, replies too. Not the video's count while `complete` is false. */
   totalCount: number
   nextPageToken?: string
+  /** YouTube has no more than these; until then more are read as they are scrolled to. */
+  complete?: boolean
+  /** YouTube refused the rest for now: the list stops here without being over. */
+  unavailable?: boolean
 }
 
 /** A video found upstream, which may or may not have a catalog row yet. */

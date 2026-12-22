@@ -77,3 +77,33 @@ func TestIsBotCheckReadsEitherApostrophe(t *testing.T) {
 		}
 	}
 }
+
+// proxiedRunner is a command that leaves through a proxy.
+type proxiedRunner struct {
+	fakeRunner
+	proxy string
+}
+
+func (p *proxiedRunner) GetFlagConfig() *ytdlp.FlagConfig {
+	var f ytdlp.FlagConfig
+	f.Network.Proxy = &p.proxy
+	return &f
+}
+
+// Comments are read through the proxy, a page at a time, and YouTube refused
+// the proxy's address: that held back every open of a video, which leaves by
+// the house's own.
+func TestABotCheckThroughTheProxyDoesNotStopTheHousesOwnCalls(t *testing.T) {
+	c, _ := newTestCooldown()
+	viaProxy := &proxiedRunner{fakeRunner: fakeRunner{err: refused}, proxy: "http://proxy.invalid:1"}
+	if _, err := c.run(context.Background(), viaProxy, "a"); !errors.Is(err, ErrBotCheck) {
+		t.Fatalf("refusal through the proxy = %v, want ErrBotCheck", err)
+	}
+	direct := &fakeRunner{}
+	if _, err := c.run(context.Background(), direct, "b"); err != nil || direct.calls != 1 {
+		t.Fatalf("direct call err=%v calls=%d: the proxy's refusal stopped it", err, direct.calls)
+	}
+	if _, err := c.run(context.Background(), viaProxy, "c"); !errors.Is(err, ErrBotCheck) || viaProxy.calls != 1 {
+		t.Fatalf("err=%v calls=%d: the refused proxy was asked again", err, viaProxy.calls)
+	}
+}

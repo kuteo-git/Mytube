@@ -620,7 +620,7 @@ func (i *Ingest) ClearScans(ctx context.Context) error {
 // FetchComments reads YouTube comments for a video. The caller passes a video
 // id; the source URL is resolved through the library so the caller does not need
 // to know it.
-func (i *Ingest) FetchComments(ctx context.Context, videoID string) ([]domain.YouTubeComment, error) {
+func (i *Ingest) FetchComments(ctx context.Context, videoID string, max int) ([]domain.YouTubeComment, error) {
 	if videoID == "" {
 		return nil, fmt.Errorf("%w: video_id is required", domain.ErrInvalid)
 	}
@@ -639,7 +639,7 @@ func (i *Ingest) FetchComments(ctx context.Context, videoID string) ([]domain.Yo
 		return nil, domain.NewUnavailable(refusal.Reason, refusal.Detail)
 	}
 
-	comments, err := i.downloader.FetchComments(ctx, sourceURL)
+	comments, err := i.downloader.FetchComments(ctx, sourceURL, max)
 	if err != nil {
 		// Comments are how this was found: the video had never been downloaded,
 		// so nothing else had ever asked upstream about it.

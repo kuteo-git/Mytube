@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.1.60 — 2026-12-22: comments a page at a time
+
+- **Comments are read twenty at a time, as they are scrolled to** (the
+  app, the TV and the web). Opening the comments read only the first
+  twenty from YouTube; scrolling to the end reads the next, and the
+  gateway reads up to four pages ahead so scrolling rarely waits. Read
+  whole, a video with 60,000 comments took minutes, every client gave up
+  first and the comments never showed. Measured on such a video through
+  the proxy: the first twenty in 15-21 s; eight pages scrolled slowly,
+  two waits (1.8 s and 5.8 s), no comment shown twice. yt-dlp cannot
+  carry on where an earlier read stopped, so a later page reads the first
+  ones again (`max_comments=N,N,0;comment_sort=top`) and the catalogue
+  keeps only the new ones, each ranked after those already held
+  (`upstream_rank`, migration 0024), so a page never shifts under the
+  reader. Replies are not read for these; the 1,070 videos read whole
+  before keep theirs and never ask YouTube again. Through the proxy when
+  its comments switch is on. One read per video at a time.
+- **The heading counts only once every comment is in** (`complete`):
+  twenty read so far is not how many the video has.
+- **A refusal while scrolling says so, with Try again** (`unavailable`),
+  rather than ending the list as if there were no more.
+- **A bot check on the proxy's address no longer stops the house's own
+  calls.** One refusal held back every yt-dlp call for two minutes,
+  opening videos included, whichever address it came from; the cooldown
+  is now per address (`TestABotCheckThroughTheProxyDoesNotStopTheHousesOwnCalls`).
+
 ## 0.1.59 — 2026-12-22: the agent's reasoning is never shown as its answer
 
 - **Agent: reasoning written before the choice line is dropped.** Asked

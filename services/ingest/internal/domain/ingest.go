@@ -262,8 +262,9 @@ type Downloader interface {
 	// scan: the feed is supplementary.
 	FetchChannelFeed(ctx context.Context, channelID string) ([]RSSEntry, error)
 	// FetchComments reads YouTube comments for a video via yt-dlp's
-	// --write-comments. Every comment is returned at once.
-	FetchComments(ctx context.Context, videoURL string) ([]YouTubeComment, error)
+	// --write-comments: the first max top-level ones in YouTube's top order,
+	// with no replies, or with max 0 every comment and reply at once.
+	FetchComments(ctx context.Context, videoURL string, max int) ([]YouTubeComment, error)
 }
 
 // JobStore is the ingest-owned persistence port.

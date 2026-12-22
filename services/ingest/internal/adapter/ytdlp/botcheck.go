@@ -29,11 +29,13 @@ type runner interface {
 	Run(ctx context.Context, args ...string) (*ytdlp.Result, error)
 }
 
-// cooldown remembers until when the address is refused. One per process,
-// because the refusal is the address's.
+// cooldown remembers until when each address is refused. One per process,
+// because the refusal is the address's: the house's own (""), or a proxy's.
+// Kept apart since comments were read through the proxy a page at a time, and
+// its refusal held back every open of a video, which leaves by the house's.
 type cooldown struct {
 	mu    sync.Mutex
-	until time.Time
+	until map[string]time.Time
 	now   func() time.Time
 	span  time.Duration
 }
@@ -43,8 +45,9 @@ var botCheck = &cooldown{now: time.Now, span: BotCheckCooldown}
 // run is the one way a yt-dlp command is run: refused at once while a bot
 // check holds, and starting one when YouTube answers with it.
 func (c *cooldown) run(ctx context.Context, cmd runner, args ...string) (*ytdlp.Result, error) {
+	address := addressOf(cmd)
 	c.mu.Lock()
-	until := c.until
+	until := c.until[address]
 	c.mu.Unlock()
 	if c.now().Before(until) {
 		return nil, fmt.Errorf("%w, until %s", ErrBotCheck, until.Format("15:04:05"))
@@ -52,7 +55,10 @@ func (c *cooldown) run(ctx context.Context, cmd runner, args ...string) (*ytdlp.
 	res, err := cmd.Run(ctx, args...)
 	if err != nil && isBotCheck(err) {
 		c.mu.Lock()
-		c.until = c.now().Add(c.span)
+		if c.until == nil {
+			c.until = map[string]time.Time{}
+		}
+		c.until[address] = c.now().Add(c.span)
 		c.mu.Unlock()
 		return res, fmt.Errorf("%w: %w", ErrBotCheck, err)
 	}
@@ -60,10 +66,23 @@ func (c *cooldown) run(ctx context.Context, cmd runner, args ...string) (*ytdlp.
 }
 
 // holds reports whether the address is refused right now.
-func (c *cooldown) holds() bool {
+func (c *cooldown) holds(address string) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return c.now().Before(c.until)
+	return c.now().Before(c.until[address])
+}
+
+// addressOf names the address a command leaves by: its proxy, or "" for the
+// house's own.
+func addressOf(cmd runner) string {
+	flags, ok := cmd.(interface{ GetFlagConfig() *ytdlp.FlagConfig })
+	if !ok {
+		return ""
+	}
+	if proxy := flags.GetFlagConfig().Network.Proxy; proxy != nil {
+		return *proxy
+	}
+	return ""
 }
 
 func run(ctx context.Context, cmd runner, args ...string) (*ytdlp.Result, error) {

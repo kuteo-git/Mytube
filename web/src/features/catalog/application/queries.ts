@@ -207,6 +207,8 @@ export function useComments(videoId: string | undefined, open: boolean) {
     select: (data) => ({
       comments: data.pages.flatMap((p) => p.comments),
       totalCount: data.pages[0]?.totalCount ?? 0,
+      complete: data.pages[data.pages.length - 1]?.complete ?? false,
+      moreRefused: data.pages[data.pages.length - 1]?.unavailable ?? false,
     }),
   })
 }

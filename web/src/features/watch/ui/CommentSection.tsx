@@ -51,7 +51,9 @@ export function CommentSection({ videoId }: { videoId: string }) {
           onClick={() => setOpen((o) => !o)}
           className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xl font-bold transition-colors hover:bg-surface-hover"
         >
-          {open && data?.totalCount ? t('comments.count', { count: data.totalCount }) : t('ui.comments')}
+          {/* A count only once YouTube has none left: while they are read a page
+              at a time, what is held is not how many the video has. */}
+          {open && data?.complete && data.totalCount ? t('comments.count', { count: data.totalCount }) : t('ui.comments')}
           <ChevronDown
             size={20}
             className="transition-transform duration-150 ease-out"
@@ -84,7 +86,7 @@ function CommentBody({
   loadingMore,
   onLoadMore,
 }: {
-  data: { comments: Comment[] } | undefined
+  data: { comments: Comment[]; moreRefused?: boolean } | undefined
   /** The catalogue's list itself could not be read: no data is coming. */
   listFailed: boolean
   onRetryList: () => void
@@ -156,6 +158,22 @@ function CommentBody({
       )}
 
       <InfiniteList hasMore={hasMore} isLoading={loadingMore} onLoadMore={onLoadMore} />
+
+      {/* YouTube refused the next page for now: the list stops here without
+          being over, and asking again reads on. */}
+      {data?.moreRefused && (
+        <div className="mt-5 flex items-center gap-3">
+          <p className="text-sm text-text-2">{t('comments.couldNotLoad')}</p>
+          <button
+            type="button"
+            onClick={onRetryList}
+            className="flex items-center gap-2 rounded-lg bg-surface-hover px-4 py-2 text-sm font-medium transition-colors hover:bg-white/15"
+          >
+            <RefreshCw size={14} />
+            {t('common.retry')}
+          </button>
+        </div>
+      )}
     </>
   )
 }

@@ -563,14 +563,15 @@ func (s *Server) ListComments(ctx context.Context, req *connect.Request[catalogv
 	}
 	offset := decodePageToken(req.Msg.GetPageToken())
 
-	cs, total, err := s.catalog.ListComments(ctx, req.Msg.GetVideoId(), sort, req.Msg.GetPageSize(), offset)
+	page, err := s.catalog.ListComments(ctx, req.Msg.GetVideoId(), sort, req.Msg.GetPageSize(), offset)
 	if err != nil {
 		return nil, toConnectErr(err)
 	}
 	return connect.NewResponse(&catalogv1.ListCommentsResponse{
-		Comments:      commentsToProto(cs),
-		TotalCount:    total,
-		NextPageToken: nextPageToken(offset, req.Msg.GetPageSize(), len(cs)),
+		Comments:      commentsToProto(page.Comments),
+		TotalCount:    page.Total,
+		NextPageToken: nextPageToken(offset, req.Msg.GetPageSize(), len(page.Comments)),
+		Whole:         page.Whole,
 	}), nil
 }
 

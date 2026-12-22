@@ -79,7 +79,7 @@ func (d *refusingDownloader) Preview(context.Context, string) (domain.ExternalVi
 	return domain.ExternalVideo{}, errors.New(membersOnlyError)
 }
 
-func (d *refusingDownloader) FetchComments(context.Context, string) ([]domain.YouTubeComment, error) {
+func (d *refusingDownloader) FetchComments(context.Context, string, int) ([]domain.YouTubeComment, error) {
 	return nil, errors.New(membersOnlyError)
 }
 
@@ -192,7 +192,7 @@ func TestFetchCommentsRecordsAndReportsTheRefusal(t *testing.T) {
 	library := &fakeLibrary{sourceURL: refusedURL}
 	i := New(&refusingDownloader{}, nil, store, library, 1080, nil)
 
-	_, err := i.FetchComments(context.Background(), "6Jw56FSSpg4")
+	_, err := i.FetchComments(context.Background(), "6Jw56FSSpg4", 20)
 
 	if !errors.Is(err, domain.ErrUnavailable) {
 		t.Fatalf("FetchComments error = %v, want ErrUnavailable", err)
@@ -209,9 +209,9 @@ func TestFetchCommentsDoesNotAskUpstreamTwice(t *testing.T) {
 	downloader := &refusingDownloader{}
 	i := New(downloader, nil, store, &fakeLibrary{sourceURL: refusedURL}, 1080, nil)
 
-	_, _ = i.FetchComments(context.Background(), "6Jw56FSSpg4")
+	_, _ = i.FetchComments(context.Background(), "6Jw56FSSpg4", 20)
 	before := len(store.recorded)
-	_, err := i.FetchComments(context.Background(), "6Jw56FSSpg4")
+	_, err := i.FetchComments(context.Background(), "6Jw56FSSpg4", 20)
 
 	if !errors.Is(err, domain.ErrUnavailable) {
 		t.Fatalf("second call error = %v", err)

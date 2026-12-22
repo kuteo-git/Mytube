@@ -29,7 +29,7 @@ func (d *streamsDownloader) ListPlaylist(_ context.Context, url string, _, _ int
 	return "A", d.entries, nil
 }
 
-func (d *streamsDownloader) FetchComments(context.Context, string) ([]domain.YouTubeComment, error) {
+func (d *streamsDownloader) FetchComments(context.Context, string, int) ([]domain.YouTubeComment, error) {
 	return nil, nil
 }
 

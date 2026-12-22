@@ -72,7 +72,7 @@ func (d *countingDownloader) ListPlaylist(_ context.Context, _ string, _, _ int3
 	}, nil
 }
 
-func (d *countingDownloader) FetchComments(_ context.Context, _ string) ([]domain.YouTubeComment, error) {
+func (d *countingDownloader) FetchComments(_ context.Context, _ string, _ int) ([]domain.YouTubeComment, error) {
 	return nil, nil
 }
 
