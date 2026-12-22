@@ -1,9 +1,8 @@
 import { ArrowUp, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useLocation } from 'react-router-dom'
 
-import { closeAgent, useAgentOverlay } from '@/features/agent/application/agent-overlay'
+import { closeAgent, useAgentOverlay, useClosedByNavigation } from '@/features/agent/application/agent-overlay'
 import { usePlayer } from '@/features/watch/application/player-context'
 import { useAgentConversation, useAgentSuggestions } from '@/features/agent/application/use-agent'
 import type { AgentCard, AgentExchange } from '@/features/agent/domain/agent'
@@ -19,15 +18,7 @@ import { BlurOverlay } from '@/shared/ui/BlurOverlay'
 export function AgentOverlay() {
   const { t } = useTranslation()
   const { open } = useAgentOverlay()
-  const { pathname } = useLocation()
-
-  // A page opened from the conversation (a card, a channel) is what is read
-  // next; `/ask` is only the old way in, which opens this over Home.
-  const was = useRef(pathname)
-  useEffect(() => {
-    if (was.current !== pathname && was.current !== '/ask') closeAgent()
-    was.current = pathname
-  }, [pathname])
+  useClosedByNavigation(closeAgent)
 
   return (
     <BlurOverlay open={open} onClose={closeAgent} label={t('agent.title')} keep>

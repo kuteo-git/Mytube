@@ -13,7 +13,7 @@ import {
 import { QueueList } from '@/features/cast/ui/SpeakerControls'
 import { recordAutoplayHop } from '@/features/watch/application/autoplay'
 import { KEPT_LIST_PREFIX, keepList, keptListToken, listQuery, useQueue } from '@/features/watch/application/queue'
-import { useArrangedUpNext } from '@/features/watch/application/up-next-edit'
+import { useArrangedQueue, useArrangedUpNext } from '@/features/watch/application/up-next-edit'
 import { arrivedByAdvancing, markAdvancedTo, useWatchTrail } from '@/features/watch/application/trail'
 import { usePlayer } from '@/features/watch/application/player-context'
 import { useSearchesByAgent } from '@/features/agent/application/search-mode'
@@ -40,6 +40,9 @@ export function WatchPage() {
   // button alive once every suggestion has already been played this sitting.
   const { data: popular } = usePopular(50)
   const queue = useQueue(videoId)
+  // The list played through, as arranged by hand once it is.
+  const list = useArrangedQueue(queue, videoId)
+  const listSearch = list.edited ? `?list=${KEPT_LIST_PREFIX}${keptListToken(list.edited)}` : queue.search
   const trail = useWatchTrail(videoId)
   // Up next's chip, and the rows as arranged by hand under it.
   const [channelFilter, setChannelFilter] = useState<string>()
@@ -82,14 +85,16 @@ export function WatchPage() {
   const edited = queue.items.length === 0 ? rail.edited : undefined
   const editedSearch = edited ? `?list=${KEPT_LIST_PREFIX}${keptListToken(edited.list)}` : ''
   const next =
-    queue.next ??
+    list.next ??
     edited?.next ??
     upNext?.find(unseen) ??
     fallback?.find(unseen) ??
     upNext?.find((video) => video.id !== videoId) ??
     fallback?.find((video) => video.id !== videoId)
-  const nextInQueue = Boolean(queue.next)
-  const castUpcoming = queue.currentIndex >= 0 ? queue.items.slice(queue.currentIndex + 1).map((it) => it.id) : []
+  const nextInQueue = Boolean(list.next)
+  const castUpcoming = list.currentIndex >= 0 ? list.items.slice(list.currentIndex + 1).map((it) => it.id) : []
+  // What a step to another video carries: the arranged list, kept first.
+  const keptAhead = nextInQueue ? list.edited : edited?.list
 
   // Whether this video was arrived at by advancing rather than by being chosen.
   //
@@ -174,8 +179,8 @@ export function WatchPage() {
         // Staying inside the queue means carrying it along; a
         // recommendation is a fresh start with no list, unless up next was
         // arranged, which makes it the list.
-        if (edited) keepList(edited.list)
-        navigate(`/watch/${next.id}${nextInQueue ? queue.search : editedSearch}`)
+        if (keptAhead) keepList(keptAhead)
+        navigate(`/watch/${next.id}${nextInQueue ? listSearch : editedSearch}`)
       }
     : undefined
 
@@ -199,7 +204,7 @@ export function WatchPage() {
       castUpcoming: speakerUpcomingKey ? speakerUpcomingKey.split(',') : [],
       listQuery: query,
     })
-  }, [video, isPending, isError, resumeAt, onSpeaker, openAt, next?.title, activate, speakerUpcomingKey, query, editedSearch])
+  }, [video, isPending, isError, resumeAt, onSpeaker, openAt, next?.title, activate, speakerUpcomingKey, query, editedSearch, listSearch])
 
   // Leaving the watch page needs no teardown. The player host lives in AppShell
   // and works out its own shape from the route, so unmounting this page simply
@@ -347,10 +352,13 @@ export function WatchPage() {
         ) : queue.items.length > 0 ? (
           <RailBesideAsk ask={railAsk}>
             <QueueRail
-              items={queue.items}
-              currentIndex={queue.currentIndex}
-              search={queue.search}
+              items={list.items}
+              currentIndex={list.currentIndex}
+              search={listSearch}
               label={queue.label}
+              onMove={list.move}
+              onRemove={list.remove}
+              onOpenRow={list.edited ? () => keepList(list.edited!) : undefined}
             />
           </RailBesideAsk>
         ) : filmId && video.kind === 'episode' ? (
