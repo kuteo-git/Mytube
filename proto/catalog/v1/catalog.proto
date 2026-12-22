@@ -659,6 +659,9 @@ message ListCommentsResponse {
   // Includes replies, matching the "N Comments" heading in the UI.
   int32 total_count = 2;
   string next_page_token = 3;
+  // Every YouTube comment was imported at once, before comments were read a
+  // page at a time: there are no more to ask YouTube for.
+  bool whole = 4;
 }
 
 message CreateCommentRequest {

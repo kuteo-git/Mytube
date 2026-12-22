@@ -58,7 +58,7 @@ func (f *fakeDownloader) FetchChannelArtwork(context.Context, domain.ChannelMeta
 
 func (f *fakeDownloader) SaveThumbnail(ctx context.Context, url, videoID string) string { return "" }
 
-func (f *fakeDownloader) FetchComments(_ context.Context, _ string) ([]domain.YouTubeComment, error) {
+func (f *fakeDownloader) FetchComments(_ context.Context, _ string, _ int) ([]domain.YouTubeComment, error) {
 	return nil, nil
 }
 

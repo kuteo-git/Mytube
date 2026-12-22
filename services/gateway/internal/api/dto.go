@@ -100,9 +100,16 @@ type feedResponse struct {
 }
 
 type commentsResponse struct {
-	Comments      []commentDTO `json:"comments"`
-	TotalCount    int32        `json:"totalCount"`
-	NextPageToken string       `json:"nextPageToken,omitempty"`
+	Comments []commentDTO `json:"comments"`
+	// TotalCount is every comment held, replies too. While Complete is
+	// false YouTube has more, read as they are scrolled to, so it is not the
+	// video's count.
+	TotalCount    int32  `json:"totalCount"`
+	NextPageToken string `json:"nextPageToken,omitempty"`
+	Complete      bool   `json:"complete"`
+	// Unavailable: YouTube refused the rest for now, so the list stops here
+	// without being over; asking again later may read on.
+	Unavailable bool `json:"unavailable,omitempty"`
 }
 
 type fetchCommentsResponse struct {

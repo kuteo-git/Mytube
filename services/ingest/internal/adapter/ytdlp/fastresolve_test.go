@@ -241,7 +241,7 @@ func TestAFailedFastResolveIsFollowedByTheFullOneInTheSameCall(t *testing.T) {
 	if len(f.failures) != 1 {
 		t.Fatalf("failures = %d, want 1", len(f.failures))
 	}
-	if botCheck.holds() {
+	if botCheck.holds("") {
 		t.Fatal("the fast path's bot check started the address-wide cooldown")
 	}
 }
@@ -311,7 +311,7 @@ func armCooldown(t *testing.T) {
 	t.Helper()
 	botCheck.mu.Lock()
 	saved := botCheck.until
-	botCheck.until = time.Now().Add(time.Minute)
+	botCheck.until = map[string]time.Time{"": time.Now().Add(time.Minute)}
 	botCheck.mu.Unlock()
 	t.Cleanup(func() {
 		botCheck.mu.Lock()

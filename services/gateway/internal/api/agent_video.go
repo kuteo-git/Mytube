@@ -91,7 +91,7 @@ func (g *Gateway) topComments(ctx context.Context, id string) ([]videoComment, e
 	if len(resp.Msg.GetComments()) == 0 {
 		// Nobody has opened its comments yet: read them now, if YouTube
 		// answers within the tool's time.
-		if _, err := g.importComments(ctx, id); err != nil {
+		if _, err := g.readComments(ctx, id, agentCommentsRead); err != nil {
 			return nil, nil
 		}
 		resp, err = g.catalog.ListComments(ctx, connect.NewRequest(&catalogv1.ListCommentsRequest{

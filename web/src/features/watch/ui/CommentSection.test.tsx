@@ -55,3 +55,48 @@ describe('the comments under a video', () => {
     expect(asked.fetch).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('the comments heading', () => {
+  it('counts only once YouTube has none left, not the first page read', async () => {
+    vi.resetModules()
+    vi.doMock('@/features/catalog/application/queries', () => ({
+      useComments: (_id: string, open: boolean) => ({
+        data: open ? { comments: [], totalCount: 20, complete: false } : undefined,
+        isPending: !open,
+        fetchNextPage: vi.fn(),
+        hasNextPage: true,
+        isFetchingNextPage: false,
+      }),
+      useFetchComments: () => ({ mutate: vi.fn(), isPending: false, isError: false, data: undefined }),
+    }))
+    const { CommentSection: Section } = await import('./CommentSection')
+    render(<Section videoId="v" />)
+    fireEvent.click(screen.getByRole('button', { name: /comments/i }))
+    expect(screen.queryByText(/20/)).toBeNull()
+  })
+})
+
+describe('a page YouTube refused while scrolling', () => {
+  it('offers to ask again under the list, rather than ending it', async () => {
+    vi.resetModules()
+    const refetch = vi.fn()
+    vi.doMock('@/features/catalog/application/queries', () => ({
+      useComments: (_id: string, open: boolean) => ({
+        data: open
+          ? { comments: [{ id: 'c0', authorHandle: '@a', text: 'hi', publishedAt: '', likeCount: 0 }], totalCount: 1, moreRefused: true }
+          : undefined,
+        isPending: !open,
+        refetch,
+        fetchNextPage: vi.fn(),
+        hasNextPage: false,
+        isFetchingNextPage: false,
+      }),
+      useFetchComments: () => ({ mutate: vi.fn(), isPending: false, isError: false, data: undefined }),
+    }))
+    const { CommentSection: Section } = await import('./CommentSection')
+    render(<Section videoId="v" />)
+    fireEvent.click(screen.getByRole('button', { name: /comments/i }))
+    fireEvent.click(screen.getByRole('button', { name: /retry/i }))
+    expect(refetch).toHaveBeenCalledTimes(1)
+  })
+})

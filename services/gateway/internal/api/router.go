@@ -27,9 +27,11 @@ import (
 
 type Gateway struct {
 	catalog catalogv1connect.CatalogServiceClient
-	recsys  recsysv1connect.RecommendationServiceClient
-	ingest  ingestv1connect.IngestServiceClient
-	logger  *slog.Logger
+	// comments: the videos whose comments YouTube has run out of.
+	comments commentsRead
+	recsys   recsysv1connect.RecommendationServiceClient
+	ingest   ingestv1connect.IngestServiceClient
+	logger   *slog.Logger
 	// A channel's two tabs as YouTube last answered them.
 	channelUploads   keptListings[*ingestv1.ListChannelUploadsResponse]
 	channelPlaylists keptListings[*ingestv1.ListChannelPlaylistsResponse]
@@ -877,16 +879,45 @@ func (g *Gateway) handleListComments(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Query().Get("sort") == "newest" {
 		sort = catalogv1.CommentSort_COMMENT_SORT_NEWEST
 	}
+	videoID := r.PathValue("id")
+	size := intParam(r, "pageSize", commentPage)
+	token := r.URL.Query().Get("pageToken")
+	list := func() (*connect.Response[catalogv1.ListCommentsResponse], error) {
+		return g.catalog.ListComments(r.Context(), connect.NewRequest(&catalogv1.ListCommentsRequest{
+			VideoId:   videoID,
+			Sort:      sort,
+			PageSize:  size,
+			PageToken: token,
+		}))
+	}
 
-	resp, err := g.catalog.ListComments(r.Context(), connect.NewRequest(&catalogv1.ListCommentsRequest{
-		VideoId:   r.PathValue("id"),
-		Sort:      sort,
-		PageSize:  intParam(r, "pageSize", 20),
-		PageToken: r.URL.Query().Get("pageToken"),
-	}))
+	resp, err := list()
 	if err != nil {
 		g.writeErr(w, r, err)
 		return
+	}
+	// Only YouTube's top order reads more from YouTube; newest first pages
+	// what is held. Nothing is read for a video nobody has opened the
+	// comments of (none held: that is the fetch's to start).
+	offset, _ := strconv.Atoi(token)
+	readsMore := func() bool {
+		return sort == catalogv1.CommentSort_COMMENT_SORT_TOP && resp.Msg.GetTotalCount() > 0 &&
+			!resp.Msg.GetWhole() && !g.commentsEnded(videoID)
+	}
+	// Scrolled past what is held: the page is read from YouTube now.
+	refused := false
+	if readsMore() && len(resp.Msg.GetComments()) < int(size) {
+		if _, err := g.readComments(r.Context(), videoID, offset+int(size)); err != nil {
+			g.logger.Warn("fetch comments refused", "video", videoID, "error", err)
+			refused = true
+		} else if again, err := list(); err == nil {
+			resp = again
+		}
+	}
+	// The next page is read before it is scrolled to, and the one after it:
+	// a read through the proxy is longer than a page takes to read.
+	if !refused && readsMore() && int(resp.Msg.GetTotalCount()) < offset+2*int(size) {
+		g.readCommentsAhead(videoID, offset+commentsAheadPages*int(size))
 	}
 
 	out := make([]commentDTO, 0, len(resp.Msg.GetComments()))
@@ -897,6 +928,8 @@ func (g *Gateway) handleListComments(w http.ResponseWriter, r *http.Request) {
 		Comments:      out,
 		TotalCount:    resp.Msg.GetTotalCount(),
 		NextPageToken: resp.Msg.GetNextPageToken(),
+		Complete:      resp.Msg.GetWhole() || g.commentsEnded(videoID),
+		Unavailable:   refused,
 	})
 }
 
@@ -1052,7 +1085,7 @@ func (g *Gateway) handleFetchComments(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	imported, err := g.importComments(ctx, videoID)
+	imported, err := g.readComments(ctx, videoID, commentPage)
 	var refused commentsRefused
 	if errors.As(err, &refused) {
 		// Comments are the one thing on this page nothing depends on: the video
@@ -1088,13 +1121,15 @@ type commentsRefused struct{ err error }
 
 func (c commentsRefused) Error() string { return "comments refused: " + c.err.Error() }
 
-// importComments reads a video's comments from YouTube into the catalog.
-func (g *Gateway) importComments(ctx context.Context, videoID string) (int32, error) {
+// importComments reads YouTube's first upTo top-level comments into the
+// catalogue, answering how many YouTube gave and how many were new.
+func (g *Gateway) importComments(ctx context.Context, videoID string, upTo int) (read int, imported int32, err error) {
 	comments, err := g.ingest.FetchComments(ctx, connect.NewRequest(&ingestv1.FetchCommentsRequest{
-		VideoId: videoID,
+		VideoId:     videoID,
+		MaxComments: int32(upTo),
 	}))
 	if err != nil {
-		return 0, commentsRefused{err}
+		return 0, 0, commentsRefused{err}
 	}
 
 	in := make([]*catalogv1.ImportComment, len(comments.Msg.GetComments()))
@@ -1114,9 +1149,9 @@ func (g *Gateway) importComments(ctx context.Context, videoID string) (int32, er
 		Comments: in,
 	}))
 	if err != nil {
-		return 0, err
+		return 0, 0, err
 	}
-	return resp.Msg.GetImported(), nil
+	return len(in), resp.Msg.GetImported(), nil
 }
 
 // ---------------------------------------------------------------------------

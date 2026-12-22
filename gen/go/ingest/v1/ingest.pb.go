@@ -4611,8 +4611,12 @@ func (x *YouTubeComment) GetPinnedBy() string {
 }
 
 type FetchCommentsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	VideoId       string                 `protobuf:"bytes,1,opt,name=video_id,json=videoId,proto3" json:"video_id,omitempty"`
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	VideoId string                 `protobuf:"bytes,1,opt,name=video_id,json=videoId,proto3" json:"video_id,omitempty"`
+	// The most top-level comments to read, YouTube's top ones first, with no
+	// replies. 0 reads every comment and every reply, which for a popular
+	// video is minutes of paging upstream.
+	MaxComments   int32 `protobuf:"varint,2,opt,name=max_comments,json=maxComments,proto3" json:"max_comments,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4652,6 +4656,13 @@ func (x *FetchCommentsRequest) GetVideoId() string {
 		return x.VideoId
 	}
 	return ""
+}
+
+func (x *FetchCommentsRequest) GetMaxComments() int32 {
+	if x != nil {
+		return x.MaxComments
+	}
+	return 0
 }
 
 type FetchCommentsResponse struct {
@@ -5006,9 +5017,10 @@ const file_ingest_v1_ingest_proto_rawDesc = "" +
 	"like_count\x18\a \x01(\x03R\tlikeCount\x12 \n" +
 	"\tpinned_by\x18\b \x01(\tH\x00R\bpinnedBy\x88\x01\x01B\f\n" +
 	"\n" +
-	"_pinned_by\"1\n" +
+	"_pinned_by\"T\n" +
 	"\x14FetchCommentsRequest\x12\x19\n" +
-	"\bvideo_id\x18\x01 \x01(\tR\avideoId\"N\n" +
+	"\bvideo_id\x18\x01 \x01(\tR\avideoId\x12!\n" +
+	"\fmax_comments\x18\x02 \x01(\x05R\vmaxComments\"N\n" +
 	"\x15FetchCommentsResponse\x125\n" +
 	"\bcomments\x18\x01 \x03(\v2\x19.ingest.v1.YouTubeCommentR\bcomments*\x9a\x01\n" +
 	"\bJobState\x12\x19\n" +

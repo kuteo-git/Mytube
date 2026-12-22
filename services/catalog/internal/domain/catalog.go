@@ -309,7 +309,7 @@ type Repository interface {
 	ListStaleLive(ctx context.Context, limit int32) ([]string, error)
 	FindBySourceURL(ctx context.Context, sourceURL, userID string) (Video, error)
 
-	ListComments(ctx context.Context, videoID string, sort CommentSort, page Page) ([]Comment, int32, error)
+	ListComments(ctx context.Context, videoID string, sort CommentSort, page Page) (CommentPage, error)
 	CreateComment(ctx context.Context, c Comment, parentID *string) (Comment, error)
 	// ImportComments batch-inserts YouTube comments. Idempotent: rows whose id
 	// already exists are skipped (ON CONFLICT DO NOTHING). Returns the number
@@ -380,4 +380,15 @@ type UserDataCounts struct {
 	WatchLater    int64
 	Playlists     int64
 	Comments      int64
+}
+
+// CommentPage is one page of a video's top-level comments, each with its
+// replies.
+type CommentPage struct {
+	Comments []Comment
+	// Total counts every comment held, replies too.
+	Total int32
+	// Whole: YouTube's comments were all imported at once, before they were
+	// read a page at a time, so there are no more to ask for.
+	Whole bool
 }

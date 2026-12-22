@@ -774,6 +774,10 @@ message YouTubeComment {
 
 message FetchCommentsRequest {
   string video_id = 1;
+  // The most top-level comments to read, YouTube's top ones first, with no
+  // replies. 0 reads every comment and every reply, which for a popular
+  // video is minutes of paging upstream.
+  int32 max_comments = 2;
 }
 
 message FetchCommentsResponse {
