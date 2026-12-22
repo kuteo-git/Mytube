@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased: the agent knows what you are in the middle of
+## 0.1.57 — 2026-12-22: the agent knows what you are in the middle of
 
 - **Agent: what to watch begins with what you are in the middle of.**
   "Xem gì", "tối nay coi gì", "gợi ý phim" name at most three things left
