@@ -477,7 +477,7 @@ func pickAndAnswer(ctx context.Context, q agentQuestion, calls []agentCallNote, 
 			return
 		}
 		raw.WriteString(delta)
-		header, rest, state := splitHeader(raw.String())
+		header, rest, state := splitHeader(raw.String(), false)
 		switch state {
 		case headerWaiting:
 			return
@@ -498,11 +498,16 @@ func pickAndAnswer(ctx context.Context, q agentQuestion, calls []agentCallNote, 
 	defer mu.Unlock()
 	if !decided {
 		// The stream ended or failed before its line was whole.
-		header, rest, state := splitHeader(raw.String() + "\n")
-		if state == headerFound {
+		header, rest, state := splitHeader(raw.String()+"\n", true)
+		switch state {
+		case headerFound:
 			show(header, true)
 			say(cite.feed(rest))
-		} else {
+		case headerMissing:
+			// An answer written with no choice line.
+			show(pickHeader{}, false)
+			say(cite.feed(raw.String()))
+		default:
 			show(pickHeader{}, false)
 		}
 	}
@@ -570,23 +575,36 @@ const (
 	headerMissing
 )
 
-// splitHeader finds call 2's choice line at the start of what has streamed:
-// the first JSON object, read to its closing brace. Text with no brace in its
-// first few hundred characters has no line.
-func splitHeader(text string) (pickHeader, string, headerState) {
+// choiceLine is where call 2's choice line starts when something came
+// before it: a JSON object opening with "kind", at the start of a line,
+// fenced or not.
+var choiceLine = regexp.MustCompile("(?m)^[ \t]*(?:```(?:json)?\\s*)?\\{\\s*\"kind\"")
+
+// reasoningLimit is how much text may come before the choice line. The
+// model sometimes reasons in prose first; seen at about 900 characters.
+const reasoningLimit = 2000
+
+// splitHeader finds call 2's choice line in what has streamed: the first
+// JSON object, read to its closing brace, and what follows it is the answer.
+// Prose before the line is the model's reasoning and is dropped. With no
+// line after reasoningLimit characters, or at the end of the stream (final),
+// there is none, and the text is the answer.
+func splitHeader(text string, final bool) (pickHeader, string, headerState) {
 	lead := strings.TrimSpace(text)
-	if lead != "" && lead[0] != '{' && lead[0] != '`' {
-		return pickHeader{}, "", headerMissing
+	start := -1
+	if lead != "" && (lead[0] == '{' || lead[0] == '`') {
+		start = strings.Index(text, "{")
+		if start >= 0 && strings.TrimSpace(strings.Trim(strings.TrimSpace(text[:start]), "`json")) != "" {
+			return pickHeader{}, "", headerMissing
+		}
+	} else if at := choiceLine.FindStringIndex(text); at != nil {
+		start = at[0] + strings.Index(text[at[0]:], "{")
 	}
-	start := strings.Index(text, "{")
 	if start < 0 {
-		if len(lead) > 300 {
+		if final || len(lead) > reasoningLimit {
 			return pickHeader{}, "", headerMissing
 		}
 		return pickHeader{}, "", headerWaiting
-	}
-	if strings.TrimSpace(strings.Trim(strings.TrimSpace(text[:start]), "`json")) != "" {
-		return pickHeader{}, "", headerMissing
 	}
 	depth, inString, escaped := 0, false, false
 	for i := start; i < len(text); i++ {
