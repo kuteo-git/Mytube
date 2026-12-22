@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.1.53 — 2026-12-22: a spoken answer sounds in a tenth of a second
+
+- **A line somebody waits to hear is passed on as it is made**:
+  `POST /api/tts` with `"stream": true` asks the synthesiser for OpenAI's
+  `stream_format: "audio"` and sends each block on as it comes. First
+  sound 0.09-0.11 s where the whole line took 0.52-1.53 s (33 and 113
+  characters, through the release gateway). Only a line of no video:
+  narration is cached and fitted to its slot, so it stays whole. The TV
+  app's spoken answers ask for it from v0.3.21; needs VieNeu with
+  `stream_format` (vieneu-server, 2026-12-22), and an older synthesiser
+  simply answers whole.
+- **A stale chart answers at once** and is refreshed behind the answer:
+  the first to open it waited 0.4-0.5 s for YouTube, 1.9 s after a
+  restart. Only a chart never fetched waits.
+- **A channel's videos and playlists tabs are kept ten minutes** per
+  channel and page: going back to a channel asked YouTube again (185 ms,
+  124 ms). A new upload shows ten minutes late at most.
+
 ## 0.1.52 — 2026-12-22: a channel's videos open three times faster
 
 - **A channel's videos page opens in about 200 ms instead of 650 ms**:
