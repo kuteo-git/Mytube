@@ -360,12 +360,12 @@ func TestAYesIsTheModelsWhenNothingWasOfferedOrAnActionWaits(t *testing.T) {
 
 func TestMusicIsKnownByItsTitleTooWhenYouTubeFilesItElsewhere(t *testing.T) {
 	for title, music := range map[string]bool{
-		"LK Nhạc Trữ Tình Bolero KHÔNG QUẢNG CÁO Cả Xóm Phê":                  true,
+		"LK Nhạc Trữ Tình Bolero KHÔNG QUẢNG CÁO Cả Xóm Phê":                 true,
 		"BẠC LIÊU HOÀI CỔ 💘 LK DÂN CA TRỮ TÌNH Hay Nhất 2022":                true,
-		"Trách Ai Vô Tình ♪ Mai Tiến Đạt ➤ LK Nhạc Vàng Xưa":                  true,
-		"Đêm Nhạc Noel Hải Ngoại Nhiều Ca Sĩ 2026 | Liên Khúc":                true,
-		"THAM VỌNG GIÀU SANG Tập 43 | Phim truyền hình Việt Nam":              false,
-		"CUỘC CHIẾN BIÊN GIỚI VIỆT NAM - TRUNG QUỐC 1979":                     false,
+		"Trách Ai Vô Tình ♪ Mai Tiến Đạt ➤ LK Nhạc Vàng Xưa":                 true,
+		"Đêm Nhạc Noel Hải Ngoại Nhiều Ca Sĩ 2026 | Liên Khúc":               true,
+		"THAM VỌNG GIÀU SANG Tập 43 | Phim truyền hình Việt Nam":             false,
+		"CUỘC CHIẾN BIÊN GIỚI VIỆT NAM - TRUNG QUỐC 1979":                    false,
 		"Bạn thân bị sát hại, cô gái rơi vào tay kẻ biến thái | Review phim": false,
 	} {
 		if got := isMusicVideo(&catalogv1.Video{Title: title}); got != music {
