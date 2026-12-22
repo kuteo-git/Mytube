@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased: a queued song says what it is, and up next is arranged by hand
+## 0.1.54 — 2026-12-22: a queued song says what it is, and up next is arranged by hand
 
 - **A song on a speaker's queue carries its views and upload date**:
   `QueueItem.view_count` and `published_at` (proto), read from the catalogue
