@@ -1,4 +1,5 @@
-import { useSyncExternalStore } from 'react'
+import { useEffect, useRef, useSyncExternalStore } from 'react'
+import { useLocation } from 'react-router-dom'
 
 /**
  * Whether the agent's conversation is open over the page, and a question it
@@ -39,4 +40,19 @@ function subscribe(listener: () => void) {
 
 export function useAgentOverlay(): AgentOverlayState {
   return useSyncExternalStore(subscribe, () => state)
+}
+
+/**
+ * Closes the agent when a page is opened from it (a card, a channel): what
+ * is read next. `/ask` is only the old way in, which opens it over Home.
+ * By the navigation, not the path: the video already playing under it opens
+ * the same path, and the agent stayed over it as if nothing had happened.
+ */
+export function useClosedByNavigation(close: () => void) {
+  const { key, pathname } = useLocation()
+  const was = useRef({ key, pathname })
+  useEffect(() => {
+    if (was.current.key !== key && was.current.pathname !== '/ask') close()
+    was.current = { key, pathname }
+  }, [key, pathname, close])
 }

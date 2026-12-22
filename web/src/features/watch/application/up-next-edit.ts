@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useUpNext } from '@/features/catalog/application/queries'
 import type { Video } from '@/features/catalog/domain/video'
-import { fromCatalogVideo, type KeptList } from './queue'
+import { fromCatalogVideo, type KeptList, type QueueItem } from './queue'
 
 /**
  * Up next as somebody arranged it: rows dragged by their handle and rows
@@ -88,5 +88,33 @@ export function useArrangedUpNext(
         : undefined,
     move: (from: number, to: number) => keep(moving(edit, shown, from, to)),
     remove: (index: number) => keep(removing(edit, shown, index)),
+  }
+}
+
+/**
+ * The list being played through (an agent's answer, a playlist, a channel)
+ * as it was arranged by hand: rows dragged and taken away, never the one
+ * playing. Once touched it is a list of its own ([edited]), kept under the
+ * same name, so the next video and a speaker play it as it was left. The
+ * arrangement belongs to the list opened ([queue.search]).
+ */
+export function useArrangedQueue(
+  queue: { items: QueueItem[]; search: string; label: string },
+  currentId: string | undefined,
+) {
+  const [held, setHeld] = useState<{ search: string; edit?: UpNextEdit<QueueItem> }>({ search: queue.search })
+  const edit = held.search === queue.search ? held.edit : undefined
+  const items = arranged(queue.items, edit)
+  const currentIndex = currentId ? items.findIndex((it) => it.id === currentId) : -1
+  const keep = (next: UpNextEdit<QueueItem>) => setHeld({ search: queue.search, edit: next })
+  return {
+    items,
+    currentIndex,
+    next: currentIndex >= 0 ? items[currentIndex + 1] : undefined,
+    edited: edit && items.length > 0 ? ({ label: queue.label, items } satisfies KeptList) : undefined,
+    move: (from: number, to: number) => keep(moving(edit, items, from, to)),
+    remove: (index: number) => {
+      if (index !== currentIndex) keep(removing(edit, items, index))
+    },
   }
 }

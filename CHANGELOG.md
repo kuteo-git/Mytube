@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.1.58 — 2026-12-22: the list being played is arranged by hand on the web
+
+- **Web: the list a video is played from is arranged by hand** (an
+  agent's answer, a playlist, a channel, a chart): each row beside the
+  player is dragged by its handle or taken away by its X, as up next is;
+  the one playing stays. Once touched it is a list of its own under the
+  same name, so the next video, a row pressed, a reload and a speaker play
+  it as it was left (`useArrangedQueue`). Measured in Chrome: a row
+  dragged to second and one taken away, the row opened read 2 / 4, and a
+  reload kept the order.
+- **Web: a card for the video already playing closes the agent.** The
+  overlay closed only when the path changed, and that video's path is the
+  same, so the press did nothing visible; it now closes on any page opened
+  from it (`useClosedByNavigation`).
+
 ## 0.1.57 — 2026-12-22: the agent knows what you are in the middle of
 
 - **Agent: what to watch begins with what you are in the middle of.**
