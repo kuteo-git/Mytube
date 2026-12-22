@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased: a mouse wheel moves the row under it, and chapters have pictures
+## 0.1.55 — 2026-12-22: a mouse wheel moves the row under it, and chapters have pictures
 
 - **Web: a mouse wheel over any sideways row moves the row** (Continue
   watching and every shelf, Home's chips, chapters, the agent's cards,
