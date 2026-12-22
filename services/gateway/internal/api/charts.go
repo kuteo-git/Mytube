@@ -5,9 +5,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"os"
 	"path/filepath"
+	"sync"
 	"time"
 
 	"connectrpc.com/connect"
@@ -167,28 +169,46 @@ func chartToDTO(key chartKey, r chartRecord) chartDTO {
 type chartStore struct {
 	dir    string
 	now    func() time.Time
+	logger *slog.Logger
 	flight singleflight.Group
+	// The refreshes running behind an answer, so a test can wait for them.
+	behind sync.WaitGroup
 }
 
-func newChartStore(configDir string) *chartStore {
-	return &chartStore{dir: filepath.Join(configDir, "charts"), now: time.Now}
+func newChartStore(configDir string, logger *slog.Logger) *chartStore {
+	return &chartStore{dir: filepath.Join(configDir, "charts"), now: time.Now, logger: logger}
 }
 
 type chartFetch func(ctx context.Context, playlistID string) (chartEdition, error)
 
-// read returns the chart, refreshing it first when it is stale. When the
-// refresh fails it returns the error together with what was kept, which is
-// empty for a chart never fetched.
+// read returns the chart. A stale one is returned as it was kept and
+// refreshed behind the answer: waiting for upstream was 1.9 s for whoever
+// opened it first, and the chart moves daily at most. Only a chart never
+// fetched waits, and its failure is returned.
 func (s *chartStore) read(ctx context.Context, key chartKey, fetch chartFetch) (chartRecord, error) {
-	path := filepath.Join(s.dir, key.fileName())
-	kept := loadChartRecord(path)
+	kept := loadChartRecord(filepath.Join(s.dir, key.fileName()))
 	if kept.freshAt(s.now()) {
 		return kept, nil
 	}
+	if len(kept.Current.Videos) == 0 {
+		return s.refresh(ctx, key, fetch)
+	}
+	s.behind.Add(1)
+	go func() {
+		defer s.behind.Done()
+		if _, err := s.refresh(ctx, key, fetch); err != nil {
+			s.logger.Warn("chart refresh failed, serving the kept one",
+				"chart", key.chart, "region", key.region, "checkedAt", kept.Current.CheckedAt, "error", err)
+		}
+	}()
+	return kept, nil
+}
 
+func (s *chartStore) refresh(ctx context.Context, key chartKey, fetch chartFetch) (chartRecord, error) {
+	path := filepath.Join(s.dir, key.fileName())
 	// One upstream request per chart however many viewers open it at once.
-	// The refresh is detached from the first caller's request so that caller
-	// leaving does not fail the others waiting on the same flight.
+	// The refresh is detached from the caller's request: it outlives the
+	// answer, and a caller leaving must not fail the others on the flight.
 	got, err, _ := s.flight.Do(key.fileName(), func() (any, error) {
 		edition, err := fetch(context.WithoutCancel(ctx), chartPlaylists[key])
 		if err != nil {
@@ -207,7 +227,7 @@ func (s *chartStore) read(ctx context.Context, key chartKey, fetch chartFetch) (
 		return next, err
 	})
 	if err != nil {
-		return kept, err
+		return chartRecord{}, err
 	}
 	return got.(chartRecord), nil
 }
@@ -281,13 +301,6 @@ func (g *Gateway) handleChart(w http.ResponseWriter, r *http.Request) {
 	}
 
 	record, err := g.charts.read(r.Context(), key, g.fetchChart)
-	// Last week's chart is a better page than none, and it says when it was
-	// checked, so the stale record is served and only the log hears of it.
-	if err != nil && len(record.Current.Videos) > 0 {
-		g.logger.Warn("chart refresh failed, serving the kept one",
-			"chart", key.chart, "region", key.region, "checkedAt", record.Current.CheckedAt, "error", err)
-		err = nil
-	}
 	if err != nil {
 		if errors.Is(err, errChartEmpty) {
 			g.logger.Error("chart unreadable", "chart", key.chart, "region", key.region, "error", err)
