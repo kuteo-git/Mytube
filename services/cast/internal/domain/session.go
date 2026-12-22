@@ -114,6 +114,8 @@ type Item struct {
 	Channel      string
 	ThumbnailURL string
 	DurationS    int
+	ViewCount    int64
+	PublishedAt  time.Time
 }
 
 // Session is one sitting on one speaker.

@@ -2,6 +2,9 @@ package catalog
 
 import (
 	"testing"
+	"time"
+
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	catalogv1 "github.com/lucnguyen/local-youtube/gen/go/catalog/v1"
 )
@@ -12,7 +15,15 @@ func TestAVideoIsDescribedForTheQueue(t *testing.T) {
 		Channel:       &catalogv1.Channel{Name: "Kênh"},
 		ThumbnailPath: "https://i.ytimg.com/vi/abc/hqdefault.jpg",
 		MediaState:    catalogv1.MediaState_MEDIA_STATE_READY,
+		ViewCount:     66_000,
+		PublishedAt:   timestamppb.New(time.Date(2026, 12, 20, 9, 0, 0, 0, time.UTC)),
 	})
+	if got.Item.ViewCount != 66_000 || !got.Item.PublishedAt.Equal(time.Date(2026, 12, 20, 9, 0, 0, 0, time.UTC)) {
+		t.Fatalf("views %d, published %v: a queued song's row says what any video's row says", got.Item.ViewCount, got.Item.PublishedAt)
+	}
+	if !toCatalogVideo(&catalogv1.Video{}).Item.PublishedAt.IsZero() {
+		t.Fatal("an unknown upload date is not made up")
+	}
 	if got.Item.Title != "Bài" || got.Item.Channel != "Kênh" || got.Item.DurationS != 245 ||
 		got.Item.ThumbnailURL != "https://i.ytimg.com/vi/abc/hqdefault.jpg" || got.Live || got.Unavailable {
 		t.Fatalf("got %+v", got)

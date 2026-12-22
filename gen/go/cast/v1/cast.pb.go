@@ -339,8 +339,12 @@ type QueueItem struct {
 	// Relative to the gateway, as every other thumbnail the app draws.
 	ThumbnailUrl    string `protobuf:"bytes,4,opt,name=thumbnail_url,json=thumbnailUrl,proto3" json:"thumbnail_url,omitempty"`
 	DurationSeconds int32  `protobuf:"varint,5,opt,name=duration_seconds,json=durationSeconds,proto3" json:"duration_seconds,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// So a queued song's row says what any video's row says. Zero and unset
+	// when the catalog did not know, and on a queue saved before they existed.
+	ViewCount     int64                  `protobuf:"varint,6,opt,name=view_count,json=viewCount,proto3" json:"view_count,omitempty"`
+	PublishedAt   *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=published_at,json=publishedAt,proto3" json:"published_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *QueueItem) Reset() {
@@ -406,6 +410,20 @@ func (x *QueueItem) GetDurationSeconds() int32 {
 		return x.DurationSeconds
 	}
 	return 0
+}
+
+func (x *QueueItem) GetViewCount() int64 {
+	if x != nil {
+		return x.ViewCount
+	}
+	return 0
+}
+
+func (x *QueueItem) GetPublishedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.PublishedAt
+	}
+	return nil
 }
 
 type Session struct {
@@ -2002,13 +2020,16 @@ const file_cast_v1_cast_proto_rawDesc = "" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12'\n" +
 	"\x04kind\x18\x03 \x01(\x0e2\x13.cast.v1.DeviceKindR\x04kind\x12\x14\n" +
 	"\x05model\x18\x04 \x01(\tR\x05model\x12*\n" +
-	"\x11active_session_id\x18\x05 \x01(\tR\x0factiveSessionId\"\xa6\x01\n" +
+	"\x11active_session_id\x18\x05 \x01(\tR\x0factiveSessionId\"\x84\x02\n" +
 	"\tQueueItem\x12\x19\n" +
 	"\bvideo_id\x18\x01 \x01(\tR\avideoId\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x18\n" +
 	"\achannel\x18\x03 \x01(\tR\achannel\x12#\n" +
 	"\rthumbnail_url\x18\x04 \x01(\tR\fthumbnailUrl\x12)\n" +
-	"\x10duration_seconds\x18\x05 \x01(\x05R\x0fdurationSeconds\"\xd2\x04\n" +
+	"\x10duration_seconds\x18\x05 \x01(\x05R\x0fdurationSeconds\x12\x1d\n" +
+	"\n" +
+	"view_count\x18\x06 \x01(\x03R\tviewCount\x12=\n" +
+	"\fpublished_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\vpublishedAt\"\xd2\x04\n" +
 	"\aSession\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12'\n" +
 	"\x06device\x18\x02 \x01(\v2\x0f.cast.v1.DeviceR\x06device\x12+\n" +
@@ -2216,61 +2237,62 @@ var file_cast_v1_cast_proto_goTypes = []any{
 }
 var file_cast_v1_cast_proto_depIdxs = []int32{
 	0,  // 0: cast.v1.Device.kind:type_name -> cast.v1.DeviceKind
-	4,  // 1: cast.v1.Session.device:type_name -> cast.v1.Device
-	1,  // 2: cast.v1.Session.state:type_name -> cast.v1.SessionState
-	2,  // 3: cast.v1.Session.ended_reason:type_name -> cast.v1.EndedReason
-	5,  // 4: cast.v1.Session.queue:type_name -> cast.v1.QueueItem
-	37, // 5: cast.v1.Session.updated_at:type_name -> google.protobuf.Timestamp
-	3,  // 6: cast.v1.Session.narration_status:type_name -> cast.v1.NarrationStatus
-	4,  // 7: cast.v1.ListDevicesResponse.devices:type_name -> cast.v1.Device
-	6,  // 8: cast.v1.ListSessionsResponse.sessions:type_name -> cast.v1.Session
-	6,  // 9: cast.v1.StartSessionResponse.session:type_name -> cast.v1.Session
-	6,  // 10: cast.v1.GetSessionResponse.session:type_name -> cast.v1.Session
-	6,  // 11: cast.v1.PauseResponse.session:type_name -> cast.v1.Session
-	6,  // 12: cast.v1.ResumeResponse.session:type_name -> cast.v1.Session
-	6,  // 13: cast.v1.NextResponse.session:type_name -> cast.v1.Session
-	6,  // 14: cast.v1.StopResponse.session:type_name -> cast.v1.Session
-	6,  // 15: cast.v1.SeekResponse.session:type_name -> cast.v1.Session
-	6,  // 16: cast.v1.SetVolumeResponse.session:type_name -> cast.v1.Session
-	6,  // 17: cast.v1.JumpResponse.session:type_name -> cast.v1.Session
-	6,  // 18: cast.v1.ReplaceQueueResponse.session:type_name -> cast.v1.Session
-	6,  // 19: cast.v1.SetNarrationResponse.session:type_name -> cast.v1.Session
-	6,  // 20: cast.v1.SetVoiceResponse.session:type_name -> cast.v1.Session
-	7,  // 21: cast.v1.CastService.ListDevices:input_type -> cast.v1.ListDevicesRequest
-	9,  // 22: cast.v1.CastService.ListSessions:input_type -> cast.v1.ListSessionsRequest
-	11, // 23: cast.v1.CastService.StartSession:input_type -> cast.v1.StartSessionRequest
-	13, // 24: cast.v1.CastService.GetSession:input_type -> cast.v1.GetSessionRequest
-	15, // 25: cast.v1.CastService.Pause:input_type -> cast.v1.PauseRequest
-	17, // 26: cast.v1.CastService.Resume:input_type -> cast.v1.ResumeRequest
-	19, // 27: cast.v1.CastService.Next:input_type -> cast.v1.NextRequest
-	21, // 28: cast.v1.CastService.Stop:input_type -> cast.v1.StopRequest
-	23, // 29: cast.v1.CastService.Seek:input_type -> cast.v1.SeekRequest
-	25, // 30: cast.v1.CastService.SetVolume:input_type -> cast.v1.SetVolumeRequest
-	27, // 31: cast.v1.CastService.Jump:input_type -> cast.v1.JumpRequest
-	29, // 32: cast.v1.CastService.ReplaceQueue:input_type -> cast.v1.ReplaceQueueRequest
-	31, // 33: cast.v1.CastService.Handoff:input_type -> cast.v1.HandoffRequest
-	33, // 34: cast.v1.CastService.SetNarration:input_type -> cast.v1.SetNarrationRequest
-	35, // 35: cast.v1.CastService.SetVoice:input_type -> cast.v1.SetVoiceRequest
-	8,  // 36: cast.v1.CastService.ListDevices:output_type -> cast.v1.ListDevicesResponse
-	10, // 37: cast.v1.CastService.ListSessions:output_type -> cast.v1.ListSessionsResponse
-	12, // 38: cast.v1.CastService.StartSession:output_type -> cast.v1.StartSessionResponse
-	14, // 39: cast.v1.CastService.GetSession:output_type -> cast.v1.GetSessionResponse
-	16, // 40: cast.v1.CastService.Pause:output_type -> cast.v1.PauseResponse
-	18, // 41: cast.v1.CastService.Resume:output_type -> cast.v1.ResumeResponse
-	20, // 42: cast.v1.CastService.Next:output_type -> cast.v1.NextResponse
-	22, // 43: cast.v1.CastService.Stop:output_type -> cast.v1.StopResponse
-	24, // 44: cast.v1.CastService.Seek:output_type -> cast.v1.SeekResponse
-	26, // 45: cast.v1.CastService.SetVolume:output_type -> cast.v1.SetVolumeResponse
-	28, // 46: cast.v1.CastService.Jump:output_type -> cast.v1.JumpResponse
-	30, // 47: cast.v1.CastService.ReplaceQueue:output_type -> cast.v1.ReplaceQueueResponse
-	32, // 48: cast.v1.CastService.Handoff:output_type -> cast.v1.HandoffResponse
-	34, // 49: cast.v1.CastService.SetNarration:output_type -> cast.v1.SetNarrationResponse
-	36, // 50: cast.v1.CastService.SetVoice:output_type -> cast.v1.SetVoiceResponse
-	36, // [36:51] is the sub-list for method output_type
-	21, // [21:36] is the sub-list for method input_type
-	21, // [21:21] is the sub-list for extension type_name
-	21, // [21:21] is the sub-list for extension extendee
-	0,  // [0:21] is the sub-list for field type_name
+	37, // 1: cast.v1.QueueItem.published_at:type_name -> google.protobuf.Timestamp
+	4,  // 2: cast.v1.Session.device:type_name -> cast.v1.Device
+	1,  // 3: cast.v1.Session.state:type_name -> cast.v1.SessionState
+	2,  // 4: cast.v1.Session.ended_reason:type_name -> cast.v1.EndedReason
+	5,  // 5: cast.v1.Session.queue:type_name -> cast.v1.QueueItem
+	37, // 6: cast.v1.Session.updated_at:type_name -> google.protobuf.Timestamp
+	3,  // 7: cast.v1.Session.narration_status:type_name -> cast.v1.NarrationStatus
+	4,  // 8: cast.v1.ListDevicesResponse.devices:type_name -> cast.v1.Device
+	6,  // 9: cast.v1.ListSessionsResponse.sessions:type_name -> cast.v1.Session
+	6,  // 10: cast.v1.StartSessionResponse.session:type_name -> cast.v1.Session
+	6,  // 11: cast.v1.GetSessionResponse.session:type_name -> cast.v1.Session
+	6,  // 12: cast.v1.PauseResponse.session:type_name -> cast.v1.Session
+	6,  // 13: cast.v1.ResumeResponse.session:type_name -> cast.v1.Session
+	6,  // 14: cast.v1.NextResponse.session:type_name -> cast.v1.Session
+	6,  // 15: cast.v1.StopResponse.session:type_name -> cast.v1.Session
+	6,  // 16: cast.v1.SeekResponse.session:type_name -> cast.v1.Session
+	6,  // 17: cast.v1.SetVolumeResponse.session:type_name -> cast.v1.Session
+	6,  // 18: cast.v1.JumpResponse.session:type_name -> cast.v1.Session
+	6,  // 19: cast.v1.ReplaceQueueResponse.session:type_name -> cast.v1.Session
+	6,  // 20: cast.v1.SetNarrationResponse.session:type_name -> cast.v1.Session
+	6,  // 21: cast.v1.SetVoiceResponse.session:type_name -> cast.v1.Session
+	7,  // 22: cast.v1.CastService.ListDevices:input_type -> cast.v1.ListDevicesRequest
+	9,  // 23: cast.v1.CastService.ListSessions:input_type -> cast.v1.ListSessionsRequest
+	11, // 24: cast.v1.CastService.StartSession:input_type -> cast.v1.StartSessionRequest
+	13, // 25: cast.v1.CastService.GetSession:input_type -> cast.v1.GetSessionRequest
+	15, // 26: cast.v1.CastService.Pause:input_type -> cast.v1.PauseRequest
+	17, // 27: cast.v1.CastService.Resume:input_type -> cast.v1.ResumeRequest
+	19, // 28: cast.v1.CastService.Next:input_type -> cast.v1.NextRequest
+	21, // 29: cast.v1.CastService.Stop:input_type -> cast.v1.StopRequest
+	23, // 30: cast.v1.CastService.Seek:input_type -> cast.v1.SeekRequest
+	25, // 31: cast.v1.CastService.SetVolume:input_type -> cast.v1.SetVolumeRequest
+	27, // 32: cast.v1.CastService.Jump:input_type -> cast.v1.JumpRequest
+	29, // 33: cast.v1.CastService.ReplaceQueue:input_type -> cast.v1.ReplaceQueueRequest
+	31, // 34: cast.v1.CastService.Handoff:input_type -> cast.v1.HandoffRequest
+	33, // 35: cast.v1.CastService.SetNarration:input_type -> cast.v1.SetNarrationRequest
+	35, // 36: cast.v1.CastService.SetVoice:input_type -> cast.v1.SetVoiceRequest
+	8,  // 37: cast.v1.CastService.ListDevices:output_type -> cast.v1.ListDevicesResponse
+	10, // 38: cast.v1.CastService.ListSessions:output_type -> cast.v1.ListSessionsResponse
+	12, // 39: cast.v1.CastService.StartSession:output_type -> cast.v1.StartSessionResponse
+	14, // 40: cast.v1.CastService.GetSession:output_type -> cast.v1.GetSessionResponse
+	16, // 41: cast.v1.CastService.Pause:output_type -> cast.v1.PauseResponse
+	18, // 42: cast.v1.CastService.Resume:output_type -> cast.v1.ResumeResponse
+	20, // 43: cast.v1.CastService.Next:output_type -> cast.v1.NextResponse
+	22, // 44: cast.v1.CastService.Stop:output_type -> cast.v1.StopResponse
+	24, // 45: cast.v1.CastService.Seek:output_type -> cast.v1.SeekResponse
+	26, // 46: cast.v1.CastService.SetVolume:output_type -> cast.v1.SetVolumeResponse
+	28, // 47: cast.v1.CastService.Jump:output_type -> cast.v1.JumpResponse
+	30, // 48: cast.v1.CastService.ReplaceQueue:output_type -> cast.v1.ReplaceQueueResponse
+	32, // 49: cast.v1.CastService.Handoff:output_type -> cast.v1.HandoffResponse
+	34, // 50: cast.v1.CastService.SetNarration:output_type -> cast.v1.SetNarrationResponse
+	36, // 51: cast.v1.CastService.SetVoice:output_type -> cast.v1.SetVoiceResponse
+	37, // [37:52] is the sub-list for method output_type
+	22, // [22:37] is the sub-list for method input_type
+	22, // [22:22] is the sub-list for extension type_name
+	22, // [22:22] is the sub-list for extension extendee
+	0,  // [0:22] is the sub-list for field type_name
 }
 
 func init() { file_cast_v1_cast_proto_init() }

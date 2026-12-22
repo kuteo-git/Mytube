@@ -30,11 +30,13 @@ func New(db DB) *Repo { return &Repo{db: db} }
 // item is the queue's shape on disk, apart from the domain's so that renaming
 // a field there cannot silently change what is stored.
 type item struct {
-	VideoID      string `json:"video_id"`
-	Title        string `json:"title"`
-	Channel      string `json:"channel"`
-	ThumbnailURL string `json:"thumbnail_url"`
-	DurationS    int    `json:"duration_s"`
+	VideoID      string    `json:"video_id"`
+	Title        string    `json:"title"`
+	Channel      string    `json:"channel"`
+	ThumbnailURL string    `json:"thumbnail_url"`
+	DurationS    int       `json:"duration_s"`
+	ViewCount    int64     `json:"view_count,omitempty"`
+	PublishedAt  time.Time `json:"published_at,omitzero"`
 }
 
 const columns = `id, device_id, device_name, device_kind, started_by, queue, current_index, position_s,

@@ -231,6 +231,10 @@ func (srv *Server) toProto(s domain.Session) *castv1.Session {
 		queue[i] = &castv1.QueueItem{
 			VideoId: it.VideoID, Title: it.Title, Channel: it.Channel,
 			ThumbnailUrl: it.ThumbnailURL, DurationSeconds: int32(it.DurationS),
+			ViewCount: it.ViewCount,
+		}
+		if !it.PublishedAt.IsZero() {
+			queue[i].PublishedAt = timestamppb.New(it.PublishedAt)
 		}
 	}
 	return &castv1.Session{

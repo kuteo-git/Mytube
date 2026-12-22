@@ -5,6 +5,7 @@ package catalog
 import (
 	"context"
 	"strings"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -54,6 +55,8 @@ func toCatalogVideo(v *catalogv1.Video) usecase.CatalogVideo {
 			Channel:      v.GetChannel().GetName(),
 			ThumbnailURL: mediaURL(v.GetThumbnailPath()),
 			DurationS:    int(v.GetDurationSeconds()),
+			ViewCount:    v.GetViewCount(),
+			PublishedAt:  publishedAt(v),
 		},
 		// Upcoming as well as on air: neither has an end to play to, and the
 		// gateway refuses both as a file for the same reason.
@@ -83,4 +86,12 @@ func (c *Client) RecordProgress(ctx context.Context, userID, videoID string, pos
 		UserId: userID, VideoId: videoID, PositionSeconds: int32(positionS), WatchedFraction: fraction,
 	}))
 	return err
+}
+
+// publishedAt is zero when the catalog does not know the upload date.
+func publishedAt(v *catalogv1.Video) time.Time {
+	if ts := v.GetPublishedAt(); ts != nil {
+		return ts.AsTime().UTC()
+	}
+	return time.Time{}
 }
