@@ -34,6 +34,11 @@ type ttsRequest struct {
 	// request was always a miss. So the lines that needed hurrying were the
 	// slowest to arrive, and were then dropped for arriving late.
 	SlotSeconds float64 `json:"slotSeconds,omitempty"`
+	// Stream asks for the audio as the synthesiser makes it, its first sound
+	// in a tenth of a second rather than once the whole line is made. Only a
+	// line somebody waits to hear: a line of a video is cached and fitted to
+	// its slot, which needs it whole.
+	Stream bool `json:"stream,omitempty"`
 }
 
 // priority is who waits for the line: a line of a video is its narration, a
@@ -66,6 +71,11 @@ func (g *Gateway) handleTTS(w http.ResponseWriter, r *http.Request) {
 	}
 
 	start := time.Now()
+
+	if req.Stream && req.VideoID == "" && req.SlotSeconds == 0 && (req.Speed == 0 || req.Speed == 1) {
+		g.serveStreamed(w, r, req, start)
+		return
+	}
 
 	// Fitting the line to its slot, rather than being told a tempo. The natural
 	// recording is cached under its own key, so the synthesiser runs once per
@@ -167,6 +177,64 @@ func (g *Gateway) synthesise(ctx context.Context, text, voice string, priority t
 func (g *Gateway) synthesiseWith(
 	ctx context.Context, cfg ttsConfig, text, voice string,
 ) ([]byte, error) {
+	resp, err := g.openSpeech(ctx, cfg, text, voice, false)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	return io.ReadAll(resp.Body)
+}
+
+// serveStreamed passes a line on as the synthesiser makes it. The engine is
+// held for the whole stream, as it is busy making it.
+func (g *Gateway) serveStreamed(w http.ResponseWriter, r *http.Request, req ttsRequest, start time.Time) {
+	release, err := g.tts.acquire(r.Context(), req.priority())
+	if err != nil {
+		return
+	}
+	defer release()
+	resp, err := g.openSpeech(r.Context(), loadTTSConfig(g.ttsConfigPath()), req.Text, req.Voice, true)
+	if err != nil {
+		g.replySynthError(w, req.Text, err)
+		return
+	}
+	defer resp.Body.Close()
+	w.Header().Set("Content-Type", "audio/wav")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(http.StatusOK)
+	flusher, _ := w.(http.Flusher)
+	buf := make([]byte, 16<<10)
+	var sent, firstMS int64
+	for {
+		n, readErr := resp.Body.Read(buf)
+		if n > 0 {
+			if _, err := w.Write(buf[:n]); err != nil {
+				return
+			}
+			if flusher != nil {
+				flusher.Flush()
+			}
+			if sent += int64(n); firstMS == 0 && sent > wavHeaderSize {
+				firstMS = time.Since(start).Milliseconds()
+			}
+		}
+		if readErr != nil {
+			break
+		}
+	}
+	g.logger.Info("tts streamed", "text", req.Text[:min(80, len(req.Text))],
+		"first_ms", firstMS, "ms", time.Since(start).Milliseconds(), "bytes", sent)
+}
+
+// wavHeaderSize is a plain PCM WAV's header: what comes before the first sound.
+const wavHeaderSize = 44
+
+// openSpeech asks for one line and answers the synthesiser's response, its
+// body unread. streamed asks for OpenAI's stream_format "audio": the audio as
+// it is made, under a header that names no length.
+func (g *Gateway) openSpeech(
+	ctx context.Context, cfg ttsConfig, text, voice string, streamed bool,
+) (*http.Response, error) {
 	endpoint := speechURL(cfg.BaseURL)
 	if endpoint == "" {
 		return nil, errNotConfigured
@@ -175,7 +243,7 @@ func (g *Gateway) synthesiseWith(
 		voice = cfg.Voice
 	}
 
-	payload, _ := json.Marshal(map[string]any{
+	body := map[string]any{
 		"model": cfg.Model,
 		// The words, not the shorthand: "vl" read letter by letter was "veo".
 		"input": spokenForm(text),
@@ -189,7 +257,11 @@ func (g *Gateway) synthesiseWith(
 		// decoding and re-encoding once for no reason but somebody else's
 		// default.
 		"response_format": "wav",
-	})
+	}
+	if streamed {
+		body["stream_format"] = "audio"
+	}
+	payload, _ := json.Marshal(body)
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(payload))
 	if err != nil {
 		return nil, err
@@ -201,11 +273,11 @@ func (g *Gateway) synthesiseWith(
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", errUpstream, err)
 	}
-	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
+		resp.Body.Close()
 		return nil, fmt.Errorf("%w: status %d", errUpstream, resp.StatusCode)
 	}
-	return io.ReadAll(resp.Body)
+	return resp, nil
 }
 
 func (g *Gateway) replySynthError(w http.ResponseWriter, text string, err error) {
