@@ -4,8 +4,12 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { useAgentConversation, useVideoGuide, type AgentVideo } from '@/features/agent/application/use-agent'
-import { videoChips, type VideoChapter } from '@/features/agent/domain/agent'
+import { chapterAt, videoChips, type VideoChapter } from '@/features/agent/domain/agent'
 import { AgentExchangeView, useOpenAgentCard } from '@/features/agent/ui/AgentExchangeView'
+import { useStoryboard } from '@/features/catalog/application/queries'
+import { isFilmId } from '@/features/films/domain/film'
+import { stillCell, type Storyboard } from '@/features/watch/domain/storyboard'
+import { mediaURL } from '@/shared/lib/media'
 import { useFormat } from '@/shared/lib/useFormat'
 import { ScrollRow } from '@/shared/ui/ScrollRow'
 
@@ -194,34 +198,117 @@ export function VideoAgentConversation({
 }
 
 /** A video's chapters, each a button that goes there and plays; nothing while it has none. */
-export function VideoChapters({ videoId, onSeek }: { videoId: string; onSeek: (seconds: number) => void }) {
+export function VideoChapters({
+  videoId,
+  thumbnailPath,
+  playhead,
+  onSeek,
+}: {
+  videoId: string
+  /** Drawn under a chapter whose video has no storyboard, as on the phone. */
+  thumbnailPath: string
+  /** Where the video is, read on demand: the player's, or the speaker's while casting. */
+  playhead: () => number
+  onSeek: (seconds: number) => void
+}) {
   const { t } = useTranslation()
   const { data: guide } = useVideoGuide(videoId)
+  // A film has no storyboard (YouTube makes them): asking is a 404.
+  const { data: storyboard } = useStoryboard(isFilmId(videoId) ? undefined : videoId)
   const chapters = guide?.chapters ?? []
+  const playing = usePlayingChapter(chapters, playhead)
   if (chapters.length === 0) return null
   return (
-    <section aria-label={t('agent.chapters')} className="flex flex-col gap-2">
-      <h2 className="text-base font-medium">{t('agent.chapters')}</h2>
+    // No heading: the stills under the title say what they are. The label stays for a screen reader.
+    <section aria-label={t('agent.chapters')}>
       {/* To the page's edges, as the page's own padding is wide. */}
-      <ScrollRow className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 py-1 min-[700px]:-mx-6 min-[700px]:px-6">
-        {chapters.map((chapter) => (
-          <ChapterButton key={`${chapter.startSeconds}-${chapter.title}`} chapter={chapter} onSeek={onSeek} />
+      <ScrollRow className="no-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4 py-1 min-[700px]:-mx-6 min-[700px]:px-6">
+        {chapters.map((chapter, index) => (
+          <ChapterButton
+            key={`${chapter.startSeconds}-${chapter.title}`}
+            chapter={chapter}
+            lit={index === playing}
+            storyboard={storyboard}
+            thumbnailPath={thumbnailPath}
+            onSeek={onSeek}
+          />
         ))}
       </ScrollRow>
     </section>
   )
 }
 
-function ChapterButton({ chapter, onSeek }: { chapter: VideoChapter; onSeek: (seconds: number) => void }) {
+/** How often the lit chapter follows the video; a chapter lasts far longer. */
+const PLAYING_CHAPTER_MS = 1000
+
+/** The chapter the video is in, asked of the playhead once a second. */
+function usePlayingChapter(chapters: readonly VideoChapter[], playhead: () => number): number {
+  const [playing, setPlaying] = useState(-1)
+  useEffect(() => {
+    const look = () => setPlaying(chapterAt(chapters, playhead()))
+    look()
+    const timer = window.setInterval(look, PLAYING_CHAPTER_MS)
+    return () => window.clearInterval(timer)
+  }, [chapters, playhead])
+  return playing
+}
+
+/** A few seconds in: a chapter's first frame is often a cut to black (the phone's rule). */
+const STILL_INTO_SECONDS = 3
+
+function ChapterButton({
+  chapter,
+  lit,
+  storyboard,
+  thumbnailPath,
+  onSeek,
+}: {
+  chapter: VideoChapter
+  /** The one playing: ringed in the brand red, its name brighter, as on the phone. */
+  lit: boolean
+  storyboard: Storyboard | undefined
+  thumbnailPath: string
+  onSeek: (seconds: number) => void
+}) {
   const fmt = useFormat()
+  const cell = stillCell(storyboard, chapter.startSeconds + STILL_INTO_SECONDS)
+  const thumbnail = mediaURL(thumbnailPath)
   return (
     <button
       type="button"
       onClick={() => onSeek(chapter.startSeconds)}
-      className="flex w-56 shrink-0 flex-col items-start gap-0.5 rounded-xl bg-surface px-3 py-2 text-left transition-colors duration-150 ease-out hover:bg-surface-hover"
+      aria-current={lit || undefined}
+      className="group/chapter flex w-44 shrink-0 flex-col items-start gap-1.5 text-left"
     >
-      <span className="text-xs font-medium text-brand tabular-nums">{fmt.duration(chapter.startSeconds)}</span>
-      <span className="clamp-2 text-sm">{chapter.title}</span>
+      <span data-row-art className="relative block aspect-video w-full overflow-hidden rounded-lg bg-surface">
+        {thumbnail && (
+          <img src={thumbnail} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
+        )}
+        {cell && (
+          <span
+            aria-hidden
+            className="absolute inset-0 bg-no-repeat"
+            style={{
+              backgroundImage: `url(${mediaURL(cell.sprite)})`,
+              backgroundSize: cell.size,
+              backgroundPosition: cell.position,
+            }}
+          />
+        )}
+        <span className="absolute right-1 bottom-1 rounded bg-black/70 px-1 text-xs text-white tabular-nums">
+          {fmt.duration(chapter.startSeconds)}
+        </span>
+        {/* Over the picture, inside its corners: a border on the box would shift the still. */}
+        {lit && <span aria-hidden className="absolute inset-0 rounded-lg ring-2 ring-brand ring-inset" />}
+      </span>
+      <span
+        className={clsx(
+          'clamp-2 text-sm transition-colors duration-150 ease-out',
+          lit ? 'font-medium text-text' : 'text-text-2 group-hover/chapter:text-text',
+        )}
+      >
+        {chapter.title}
+      </span>
     </button>
   )
 }

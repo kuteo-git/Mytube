@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased: a mouse wheel moves the row under it, and chapters have pictures
+
+- **Web: a mouse wheel over any sideways row moves the row** (Continue
+  watching and every shelf, Home's chips, chapters, the agent's cards,
+  Films, Charts): one listener at the root (`installWheelRows`), so a row
+  added later needs nothing. Only an up-and-down turn is taken; a
+  trackpad's sideways swipe and Shift+wheel are the browser's as before.
+  At the end the wheel points past, the page scrolls on, so a pointer
+  resting on a row never holds the page still.
+- **Web: chapters have pictures, as on the phone**: each chapter is a 16:9
+  still from the video's storyboard 3 s after it starts (a chapter's first
+  frame is often a cut to black), over the video's thumbnail for a video
+  with no storyboard, its start time in the corner, its name under it
+  (`stillCell`). The one playing is ringed in the brand red, its name
+  brighter, followed once a second (`chapterAt`; the speaker's playhead
+  while casting). The row sits under the title, with no heading, above the channel and
+  the actions.
+
 ## 0.1.54 — 2026-12-22: a queued song says what it is, and up next is arranged by hand
 
 - **A song on a speaker's queue carries its views and upload date**:

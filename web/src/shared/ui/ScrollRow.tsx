@@ -8,8 +8,9 @@ import { pageStep, scrollEdges, type ScrollEdges } from '@/shared/lib/scroll-edg
 /**
  * A row that scrolls sideways, with an arrow at each end that has more past it.
  *
- * A finger or a trackpad drags the row; a mouse wheel cannot, so the arrows are
- * the mouse's way across. They show while the row is hovered or an arrow has
+ * A finger or a trackpad drags the row, and a mouse wheel turned over it moves
+ * it (`installWheelRows`); the arrows are the mouse's way across a page at a
+ * time. They show while the row is hovered or an arrow has
  * keyboard focus, and not at all for a finger (`pointer-coarse`). An arrow with
  * nothing past it is not drawn.
  *

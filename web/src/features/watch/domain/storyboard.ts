@@ -81,3 +81,23 @@ export function storyboardFrame(
     y: Math.floor(within / columns) * board.tileHeight,
   }
 }
+
+/**
+ * A moment's still as a CSS background that fills whatever box it is drawn
+ * in, for a card that is laid out rather than measured (a chapter): the
+ * sheet is sized in percent of the box, and the cell is found in percent of
+ * the room the sheet has to move.
+ */
+export function stillCell(
+  board: Storyboard | undefined,
+  seconds: number,
+): { sprite: string; size: string; position: string } | undefined {
+  const frame = storyboardFrame(board, seconds)
+  if (!board || !frame) return undefined
+  const along = (cell: number, cells: number) => (cells > 1 ? (cell / (cells - 1)) * 100 : 0)
+  return {
+    sprite: frame.sprite,
+    size: `${board.columns * 100}% ${board.rows * 100}%`,
+    position: `${along(frame.x / board.tileWidth, board.columns)}% ${along(frame.y / board.tileHeight, board.rows)}%`,
+  }
+}

@@ -10,12 +10,16 @@ import { pageRoutes } from "./app/routes";
 // and initialises i18next at load.
 import "./shared/i18n";
 import "./index.css";
+import { installWheelRows } from "./shared/lib/wheel-rows";
 
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: { staleTime: 30_000, refetchOnWindowFocus: false },
   },
 });
+
+// A mouse wheel over a sideways row moves the row, every row the app draws.
+installWheelRows(window);
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

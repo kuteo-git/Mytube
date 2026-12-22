@@ -214,6 +214,15 @@ export interface VideoChapter {
   title: string
 }
 
+/** The chapter playing at a second: the last one begun by then, -1 for none. */
+export function chapterAt(chapters: readonly VideoChapter[], seconds: number): number {
+  let at = -1
+  chapters.forEach((chapter, index) => {
+    if (chapter.startSeconds <= seconds) at = index
+  })
+  return at
+}
+
 /**
  * What the gateway knows of a video to guide questions over it: its chapters
  * and the questions worth asking. `making` while the model is still writing
