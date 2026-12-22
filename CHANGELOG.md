@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased: Continue watching moves under the wheel
+
+- **Web: a mouse wheel moves a row that snaps to its cards** (Continue
+  watching): the row pulled every small step back to the card it was on,
+  so it never moved. Its snapping is off while the wheel turns and back
+  once it rests 180 ms, so it still comes to rest on a card. Measured in
+  Chrome: 3 notches moved it 300 px, then it rested on the next card.
+
 ## 0.1.55 — 2026-12-22: a mouse wheel moves the row under it, and chapters have pictures
 
 - **Web: a mouse wheel over any sideways row moves the row** (Continue

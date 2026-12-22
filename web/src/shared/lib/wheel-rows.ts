@@ -30,12 +30,36 @@ export function sidewaysStep(wheel: Wheel, row: Row): number {
 
 const LINE_PX = 16
 
+/** How long the wheel must rest before a snapping row may snap again. */
+const SNAP_BACK_MS = 180
+
 /**
  * A mouse wheel over any sideways row (Continue watching, chapters, chips…)
  * moves that row, wherever the app draws one. Installed once, at the root,
  * so a row added later needs nothing of its own. Returns the uninstaller.
  */
 export function installWheelRows(target: Window): () => void {
+  // A row that snaps to its cards (Continue watching) pulls every small
+  // step back to the card it was on, so it never moved: its snapping is off
+  // while the wheel turns and back once it rests, so it still comes to rest
+  // on a card. Kept per row: the inline value it had, and its timer.
+  const unsnapped = new Map<HTMLElement, { inline: string; timer: number }>()
+  const holdSnap = (row: HTMLElement) => {
+    const held = unsnapped.get(row)
+    if (held) {
+      window.clearTimeout(held.timer)
+    } else if (getComputedStyle(row).scrollSnapType.startsWith('none')) {
+      return
+    }
+    const inline = held?.inline ?? row.style.scrollSnapType
+    row.style.scrollSnapType = 'none'
+    const timer = window.setTimeout(() => {
+      row.style.scrollSnapType = inline
+      unsnapped.delete(row)
+    }, SNAP_BACK_MS)
+    unsnapped.set(row, { inline, timer })
+  }
+
   const onWheel = (event: WheelEvent) => {
     const row = sidewaysRowUnder(event.target)
     if (!row) return
@@ -43,10 +67,18 @@ export function installWheelRows(target: Window): () => void {
     const step = sidewaysStep({ dx: event.deltaX * unit, dy: event.deltaY * unit, shift: event.shiftKey }, row)
     if (step === 0) return
     event.preventDefault()
+    holdSnap(row)
     row.scrollLeft += step
   }
   target.addEventListener('wheel', onWheel, { passive: false })
-  return () => target.removeEventListener('wheel', onWheel)
+  return () => {
+    target.removeEventListener('wheel', onWheel)
+    for (const [row, held] of unsnapped) {
+      window.clearTimeout(held.timer)
+      row.style.scrollSnapType = held.inline
+    }
+    unsnapped.clear()
+  }
 }
 
 /**
