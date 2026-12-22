@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased: a queued song says what it is, and up next is arranged by hand
+
+- **A song on a speaker's queue carries its views and upload date**:
+  `QueueItem.view_count` and `published_at` (proto), read from the catalogue
+  when the song is queued and kept with the session. The gateway sends
+  `view_count` and `published_at` (RFC 3339, empty when unknown) on every
+  queue item. Sessions written before this read 0 and empty. The web's and
+  the phone's queue rows show the length, views and age.
+- **Web: up next is arranged by hand** (All | From X): a row dragged by its
+  handle (touch or mouse; the arrow keys on the handle move it a place) or
+  taken away by its X, one edit per chip, for this viewing only. Once
+  touched, the rows shown are the list played through: next, a row pressed
+  (kept as `?list=kept:`), and what a speaker is sent. The speaker's queue
+  uses the same row and handle; its up and down buttons are gone. The
+  phone app's rules (mytube-app, 2026-12-22).
+
 ## 0.1.53 — 2026-12-22: a spoken answer sounds in a tenth of a second
 
 - **A line somebody waits to hear is passed on as it is made**:

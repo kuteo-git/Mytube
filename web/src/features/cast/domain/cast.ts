@@ -35,6 +35,10 @@ export interface CastItem {
   channel: string
   thumbnailUrl: string
   durationSeconds: number
+  /** Zero when not known. */
+  viewCount: number
+  /** ISO date, or '' when not known. */
+  publishedAt: string
 }
 
 export interface CastSession {

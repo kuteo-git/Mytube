@@ -517,6 +517,9 @@ export const en = {
   },
 
   queue: {
+    reorder: 'Drag {{title}}',
+    remove: 'Remove {{title}}',
+    play: 'Play {{title}}',
     machineVietnamese: 'Tiếng Việt (dịch máy) — translated as you watch',
     watchLater: 'Watch later',
     topPlayed: 'Top played',
@@ -849,10 +852,6 @@ export const en = {
     seek: 'Position',
     queue: 'Up next on the speaker',
     nowPlaying: 'Now playing',
-    remove: 'Remove {{title}}',
-    moveUp: 'Move {{title}} up',
-    moveDown: 'Move {{title}} down',
-    jumpTo: 'Play {{title}}',
     queueChanged: 'Someone else changed the queue. It has been reloaded.',
     failedStart: 'The speaker could not be started.',
     offline: 'The speaker is not answering.',

@@ -26,13 +26,20 @@ vi.mock('@/features/catalog/application/queries', () => ({
   }),
 }))
 
+const rows = { onMove: vi.fn(), onRemove: vi.fn() }
+
 function Rail() {
   const [asking, setAsking] = useState(false)
+  const [channelFilter, setChannelFilter] = useState<string>()
   return (
     <MemoryRouter>
       <UpNextRail
         current={video('a', 'First talk')}
-        exclude={new Set()}
+        videos={[video('b', 'Second talk'), video('c', 'Third talk')]}
+        channelFilter={channelFilter}
+        onChannelFilter={setChannelFilter}
+        rowSearch=""
+        {...rows}
         ask={{
           active: asking,
           onAsk: () => setAsking(true),
@@ -43,6 +50,21 @@ function Rail() {
     </MemoryRouter>
   )
 }
+
+describe('up next arranged by hand', () => {
+  it('moves a row by its handle and takes one away by its X', () => {
+    render(<Rail />)
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Drag Second talk' }), { key: 'ArrowDown' })
+    expect(rows.onMove).toHaveBeenCalledWith(0, 1)
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Third talk' }))
+    expect(rows.onRemove).toHaveBeenCalledWith(1)
+  })
+
+  it('names the first row as what plays next', () => {
+    render(<Rail />)
+    expect(screen.getByText('Next: Second talk')).toBeTruthy()
+  })
+})
 
 describe('the agent beside the picture', () => {
   it("is the rail's first tab, and takes the rail's place while chosen", () => {
@@ -65,7 +87,14 @@ describe('the agent beside the picture', () => {
   it('has no tab where the page does not offer the agent', () => {
     render(
       <MemoryRouter>
-        <UpNextRail current={video('a', 'First talk')} exclude={new Set()} />
+        <UpNextRail
+          current={video('a', 'First talk')}
+          videos={[]}
+          channelFilter={undefined}
+          onChannelFilter={vi.fn()}
+          rowSearch=""
+          {...rows}
+        />
       </MemoryRouter>,
     )
     expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['All', 'From TED'])
