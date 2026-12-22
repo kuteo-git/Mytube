@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.59 — 2026-12-22: the agent's reasoning is never shown as its answer
+
+- **Agent: reasoning written before the choice line is dropped.** Asked
+  "video nau pho", the model sometimes reasoned in English before its
+  JSON line ("Person asked for…", its picks, "Answer in Vietnamese"), and
+  the reasoning, the line and the answer were all shown as the answer,
+  the picks unread, so the cards were the search's order and a citation
+  pointed at the wrong card. The line is now found wherever it starts a
+  line, what came before it is dropped, and an answer with no line at all
+  is still said (`splitHeader`, `TestReasoningBeforeTheChoiceLineIsNeverShown`).
+
 ## 0.1.58 — 2026-12-22: the list being played is arranged by hand on the web
 
 - **Web: the list a video is played from is arranged by hand** (an

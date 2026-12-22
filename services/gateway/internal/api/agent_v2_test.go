@@ -266,15 +266,53 @@ func TestAnExactFilmNeedsNoModel(t *testing.T) {
 }
 
 func TestSplitHeaderWaitsForTheWholeLine(t *testing.T) {
-	if _, _, s := splitHeader(`{"kind":"videos","picks":["c1"`); s != headerWaiting {
+	if _, _, s := splitHeader(`{"kind":"videos","picks":["c1"`, false); s != headerWaiting {
 		t.Fatal("half a line waits")
 	}
-	h, rest, s := splitHeader("```json\n{\"kind\":\"films\",\"title\":\"a {b}\",\"picks\":[\"c2\"]}\n```\nXem nè")
+	h, rest, s := splitHeader("```json\n{\"kind\":\"films\",\"title\":\"a {b}\",\"picks\":[\"c2\"]}\n```\nXem nè", false)
 	if s != headerFound || h.Kind != "films" || h.Title != "a {b}" || rest != "Xem nè" {
 		t.Fatalf("a fenced line is read: %v %+v %q", s, h, rest)
 	}
-	if _, _, s := splitHeader("Mình tìm được mấy bài"); s != headerMissing {
-		t.Fatal("words before any brace are no line")
+	if _, _, s := splitHeader("Mình tìm được mấy bài", false); s != headerWaiting {
+		t.Fatal("a few words may still be reasoning before the line")
+	}
+	if _, _, s := splitHeader(strings.Repeat("Mình tìm được mấy bài. ", 120), false); s != headerMissing {
+		t.Fatal("a long text with no line has none")
+	}
+}
+
+// Seen on the phone: asked "video nau pho", the model reasoned in English
+// before its choice line, and the reasoning, the line and the answer were
+// all shown as the answer, the picks unread.
+func TestReasoningBeforeTheChoiceLineIsNeverShown(t *testing.T) {
+	tools := &fakeTools{youtubeOut: map[string][]agentCard{"q": {viewed("a", "A", 1), viewed("b", "B", 9)}}}
+	brain := &fakeBrain{
+		reply: toolReply{Calls: []toolCall{call("search_youtube", map[string]any{"query": "q"})}},
+		pieces: []string{
+			"Person asked for \"video nau pho\" (cooking pho videos). Pick c2 (3.2M).",
+			"\n\nAnswer in Vietnamese, friendly.\n\n",
+			`{"kind": "videos", "title": "", "picks": ["c2"], "open": ""}` + "\nMình tìm được [c2] nè.",
+		},
+	}
+	events, _ := ask2(t, tools, brain, "q")
+	if got := answerOf(events); got != "Mình tìm được ⟦1⟧ nè." {
+		t.Fatalf("answer = %q", got)
+	}
+	if cards := eventsOf(events, "cards"); len(cards) != 1 || agentIDs(cards[0].Cards) != "b" {
+		t.Fatalf("the picks were not read: %+v", cards)
+	}
+}
+
+// An answer the model wrote with no choice line at all is still said.
+func TestAnAnswerWithNoChoiceLineIsStillSaid(t *testing.T) {
+	tools := &fakeTools{youtubeOut: map[string][]agentCard{"q": {viewed("a", "A", 1)}}}
+	brain := &fakeBrain{
+		reply:  toolReply{Calls: []toolCall{call("search_youtube", map[string]any{"query": "q"})}},
+		pieces: []string{"Mình tìm được ", "mấy bài nè."},
+	}
+	events, _ := ask2(t, tools, brain, "q")
+	if got := answerOf(events); got != "Mình tìm được mấy bài nè." {
+		t.Fatalf("answer = %q", got)
 	}
 }
 
