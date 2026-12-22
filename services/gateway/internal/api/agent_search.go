@@ -88,6 +88,13 @@ type agentCard struct {
 	StartSeconds int `json:"startSeconds,omitempty"`
 	// passage is what is said there, for the model to read.
 	passage string
+	// note is where this member, or another, is in it (watchNote.line),
+	// and watchedAt when that was, to put the latest first.
+	note      string
+	watchedAt time.Time
+	// leftSeconds is what is left of something stopped part way; 0 when
+	// all of it is to watch.
+	leftSeconds int
 	// mix is a video past a song's length the question never named: kept
 	// only when the whole answer has too few songs.
 	mix bool
@@ -194,6 +201,17 @@ type agentTools interface {
 	filmsOfGenre(ctx context.Context, genre string) ([]agentCard, error)
 	// filmSuggestions is the household's films not yet watched, newest first.
 	filmSuggestions(ctx context.Context) ([]agentCard, error)
+	// filmsAsked is the films an ask past a title or a genre allows (like
+	// another, new, short enough, heard in Vietnamese), best first, with
+	// words for the answer when the ask could not be read.
+	filmsAsked(ctx context.Context, ask filmAsk) ([]agentCard, string, error)
+	// continuing is what someone is in the middle of: who is "" for the
+	// asker, "everyone", or a member's name.
+	// maxMinutes, when above 0, keeps only what fits the time they have.
+	continuing(ctx context.Context, who string, maxMinutes int) ([]agentCard, string, error)
+	// stopReminding marks what the asker is in the middle of and named as
+	// watched, and says what was done.
+	stopReminding(ctx context.Context, title string) (string, error)
 	// exactFilm is every film whose title is the question, accents or not.
 	exactFilm(ctx context.Context, question string) []agentCard
 	// exactChannel is the name of a subscribed channel the question is.

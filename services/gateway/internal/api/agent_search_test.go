@@ -46,6 +46,29 @@ type fakeTools struct {
 	youtubeGate chan struct{}
 	// chartRegion is the region the chart was last asked for.
 	chartRegion chartRegion
+	// continuingOut is what anyone is in the middle of, and who was asked about.
+	continuingOut []agentCard
+	continuingWho []string
+	// stopped is every title stop_reminding was given.
+	stopped []string
+	// filmAsks is every search_films ask past a title or a genre.
+	filmAsks      []filmAsk
+	filmsAskedOut []agentCard
+}
+
+func (f *fakeTools) filmsAsked(_ context.Context, ask filmAsk) ([]agentCard, string, error) {
+	f.filmAsks = append(f.filmAsks, ask)
+	return f.filmsAskedOut, "", nil
+}
+
+func (f *fakeTools) continuing(_ context.Context, who string, _ int) ([]agentCard, string, error) {
+	f.continuingWho = append(f.continuingWho, who)
+	return f.continuingOut, "", nil
+}
+
+func (f *fakeTools) stopReminding(_ context.Context, title string) (string, error) {
+	f.stopped = append(f.stopped, title)
+	return "Marked " + title + " as watched.", nil
 }
 
 func (f *fakeTools) plan(ctx context.Context, ask agentAsk) (agentPlan, error) {

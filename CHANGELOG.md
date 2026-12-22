@@ -1,5 +1,36 @@
 # Changelog
 
+## Unreleased: the agent knows what you are in the middle of
+
+- **Agent: what to watch begins with what you are in the middle of.**
+  "Xem gì", "tối nay coi gì", "gợi ý phim" name at most three things left
+  in the last 15 days, the latest first, with where each was left (a
+  movie, an episode, a long YouTube video that is not music), and ask
+  whether to carry on; the cards are those, then Plex's films, then about
+  four from YouTube (films, trailers, reviews, long videos). A show named
+  ("Trò chơi vương quyền") says the episode being watched, the next one,
+  or that every episode is watched and offers ones like it. Every film
+  card the agent reads now says where the asker is in it.
+- **A bare yes opens what was offered** ("ừ", "ok", "xem đi"): the first
+  thing being carried on that the last answer named, at its place, with
+  no model asked (`yesTo`). A yes to a waiting action at home stays that
+  action's.
+- **Continue watching for someone else and the whole household**
+  ("Lượm đang xem dở gì", "cả nhà xem gì": also films nobody has started),
+  a new episode of a show you had caught up with (added within 15 days),
+  the next part of a YouTube series you finished, and "đừng nhắc X nữa",
+  which marks that movie, every episode of that show, or that video
+  watched (`continue_watching`, `stop_reminding`).
+- **Films like another, new this week, short enough for the time you
+  have, or heard in Vietnamese** (`search_films` like, new, max_minutes,
+  vietnamese), each with the same on YouTube. The time you have counts
+  what is left of something half watched, not its whole length
+  (`fittingIn`). Music is known by its title too ("LK Bolero" is filed
+  under no topic).
+- Measured against the live model with the test profile: the first
+  question, the yes, a named show, another member, the household, like,
+  new, 40 minutes, Vietnamese, and "đừng nhắc" each answered as above.
+
 ## 0.1.56 — 2026-12-22: Continue watching moves under the wheel
 
 - **Web: a mouse wheel moves a row that snaps to its cards** (Continue

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/lucnguyen/local-youtube/services/gateway/internal/plex"
 	"regexp"
 	"slices"
 	"strconv"
@@ -70,6 +71,19 @@ var kindIntent = map[string]string{
 // runAgentV2 answers one question through emit and returns the turn to keep.
 func runAgentV2(ctx context.Context, q agentQuestion, src agentTools, brain agentBrain, emit func(agentEvent)) agentRecord {
 	rec := agentRecord{At: q.Now, Question: q.Question, Kind: "videos"}
+
+	if card, ok := yesTo(q.Question, q.Records); ok {
+		kind := "videos"
+		if card.Film != nil {
+			kind = "films"
+		}
+		rec.Kind, rec.Shown, rec.Calls = kind, []agentCard{card}, []agentCallNote{{Name: "open_offered", Args: card.id()}}
+		rec.Answer = openingWords(card, q.English)
+		emit(agentEvent{Type: "cards", Cards: rec.Shown, Intent: kindIntent[kind]})
+		emit(agentEvent{Type: "answer", Delta: rec.Answer})
+		emit(agentEvent{Type: "done", Intent: kindIntent[kind], OpenID: card.id(), MoreQuery: q.Question})
+		return rec
+	}
 
 	if cards, kind, call, ok := exactAnswer(ctx, q.Question, src); ok {
 		rec.Kind, rec.Calls, rec.Shown = kind, []agentCallNote{call}, cards
@@ -205,6 +219,22 @@ func hasMarks(s string) bool {
 	return false
 }
 
+// openingWords is what a yes to an offer is answered with, as the card is opened.
+func openingWords(c agentCard, english bool) string {
+	name := c.title()
+	if f := c.Film; f != nil && f.Kind == string(plex.KindEpisode) {
+		if english {
+			name = fmt.Sprintf("%s, episode %d", f.Title, f.Episode)
+		} else {
+			name = fmt.Sprintf("%s tập %d", f.Title, f.Episode)
+		}
+	}
+	if english {
+		return "Opening " + name + " ⟦1⟧."
+	}
+	return "Mở " + name + " ⟦1⟧ cho bạn nè."
+}
+
 // exactAnswer is a question that needs no model: a video's address, a film's
 // exact title, a subscribed channel's exact name.
 func exactAnswer(ctx context.Context, question string, src agentTools) ([]agentCard, string, agentCallNote, bool) {
@@ -212,7 +242,9 @@ func exactAnswer(ctx context.Context, question string, src agentTools) ([]agentC
 		cards, _ := src.address(ctx, id)
 		return cards, "videos", agentCallNote{Name: "open_address", Args: id}, true
 	}
-	if films := src.exactFilm(ctx, question); len(films) > 0 {
+	// A film somebody is in the middle of, or has finished, is answered by
+	// the model, which says where they are.
+	if films := src.exactFilm(ctx, question); len(films) > 0 && !slices.ContainsFunc(films, func(c agentCard) bool { return c.note != "" }) {
 		return films, "films", agentCallNote{Name: "exact_film", Args: question}, true
 	}
 	if name, ok := src.exactChannel(ctx, question); ok {

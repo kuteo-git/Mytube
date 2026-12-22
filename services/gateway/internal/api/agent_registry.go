@@ -224,14 +224,28 @@ var agentRegistry = []agentTool{
 	{
 		name: "search_films",
 		description: "The household's Plex movies and TV shows. query: a title as people know it. genre: a genre in Vietnamese as Plex names it " +
-			"(\"Hành Động\", \"Hài\", \"Kinh Dị\", \"Hoạt Hình\", \"Tình Cảm\", \"Khoa Học Viễn Tưởng\", \"Gia Đình\"). Both empty: films not watched yet.",
-		properties: map[string]any{"query": str("a film or show title, or empty"), "genre": str("a genre, or empty")},
+			"(\"Hành Động\", \"Hài\", \"Kinh Dị\", \"Hoạt Hình\", \"Tình Cảm\", \"Khoa Học Viễn Tưởng\", \"Gia Đình\"). " +
+			"like: a title, for films like it (\"phim giống X\"). new: only what arrived this week. vietnamese: only films heard in Vietnamese " +
+			"(\"có thuyết minh\", \"lồng tiếng\", for grandparents). max_minutes: only what fits the time they have (a show by its episodes). " +
+			"All empty: films not watched yet. A film they are in the middle of or finished says so.",
+		properties: map[string]any{
+			"query":       str("a film or show title, or empty"),
+			"genre":       str("a genre, or empty"),
+			"like":        str("a film or show title, for films like it, or empty"),
+			"new":         map[string]any{"type": "boolean", "description": "only films that arrived this week"},
+			"vietnamese":  map[string]any{"type": "boolean", "description": "only films heard in Vietnamese"},
+			"max_minutes": integer("longest a film or an episode may be, 0 for any"),
+		},
 		run: func(ctx context.Context, env agentEnv, raw json.RawMessage) toolResult {
-			var a struct {
-				Query string `json:"query"`
-				Genre string `json:"genre"`
-			}
+			var a filmAsk
 			_ = json.Unmarshal(raw, &a)
+			if a.narrows() {
+				cards, text, err := env.src.filmsAsked(ctx, a)
+				if err != nil {
+					return toolResult{Text: "search_films failed"}
+				}
+				return toolResult{Cards: cards, Text: text}
+			}
 			if g := strings.TrimSpace(a.Genre); g != "" && strings.TrimSpace(a.Query) == "" {
 				cards, err := env.src.filmsOfGenre(ctx, g)
 				if err != nil {
@@ -257,6 +271,48 @@ var agentRegistry = []agentTool{
 				return toolResult{Text: fmt.Sprintf("Plex has no film or show called %q", a.Query)}
 			}
 			return toolResult{Cards: cards}
+		},
+	},
+	{
+		name: "continue_watching",
+		description: "What someone is in the middle of from the last 15 days: Plex movies and episodes (the next one too, and a new episode of a show they had caught up with), " +
+			"long YouTube videos left half way, and the next part of a YouTube series they finished. Each says where it was left. " +
+			"who: empty for the person asking, a member's name (\"Lượm đang xem gì\"), or everyone (\"cả nhà xem gì\": also films nobody has started).",
+		properties: map[string]any{
+			"who":         str("empty, a member's name, or everyone"),
+			"max_minutes": integer("the time they have in minutes (\"còn 40 phút\"), 0 for any: keeps only what fits by its time left"),
+		},
+		run: func(ctx context.Context, env agentEnv, raw json.RawMessage) toolResult {
+			var a struct {
+				Who        string `json:"who"`
+				MaxMinutes int    `json:"max_minutes"`
+			}
+			_ = json.Unmarshal(raw, &a)
+			cards, text, err := env.src.continuing(ctx, a.Who, a.MaxMinutes)
+			if err != nil {
+				return toolResult{Text: "continue_watching failed"}
+			}
+			return toolResult{Cards: cards, Text: text}
+		},
+	},
+	{
+		name: "stop_reminding",
+		description: "Stop offering something they are in the middle of (\"đừng nhắc X nữa\", \"bỏ X khỏi đang xem\"): marks that movie, every episode of that show, " +
+			"or that video as watched, straight away.",
+		properties: map[string]any{"title": str("the film, show or video, as they named it")},
+		required:   []string{"title"},
+		run: func(ctx context.Context, env agentEnv, raw json.RawMessage) toolResult {
+			var a struct {
+				Title string `json:"title"`
+			}
+			if json.Unmarshal(raw, &a) != nil || strings.TrimSpace(a.Title) == "" {
+				return toolResult{Text: "stop_reminding: no title"}
+			}
+			text, err := env.src.stopReminding(ctx, a.Title)
+			if err != nil {
+				return toolResult{Text: "stop_reminding failed"}
+			}
+			return toolResult{Text: text}
 		},
 	},
 	{

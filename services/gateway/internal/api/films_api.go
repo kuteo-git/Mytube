@@ -808,16 +808,25 @@ func (g *Gateway) handleFilmWatched(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
+	if err := g.markFilmWatched(r.Context(), userID, targets); err != nil {
+		g.writeErr(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// markFilmWatched writes every movie or episode given as watched to its end,
+// for one member.
+func (g *Gateway) markFilmWatched(ctx context.Context, userID string, targets []plex.Item) error {
 	for _, it := range targets {
-		if _, err := g.catalog.RecordWatchProgress(r.Context(), connect.NewRequest(&catalogv1.RecordWatchProgressRequest{
+		if _, err := g.catalog.RecordWatchProgress(ctx, connect.NewRequest(&catalogv1.RecordWatchProgressRequest{
 			UserId: userID, VideoId: filmID(it.Key),
 			PositionSeconds: int32(it.Duration / time.Second), WatchedFraction: 1,
 		})); err != nil {
-			g.writeErr(w, r, err)
-			return
+			return err
 		}
 	}
-	w.WriteHeader(http.StatusNoContent)
+	return nil
 }
 
 // --- delete --------------------------------------------------------------------
