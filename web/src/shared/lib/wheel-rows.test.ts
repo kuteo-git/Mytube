@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { installWheelRows, sidewaysStep } from './wheel-rows'
 
 describe('sidewaysStep', () => {
@@ -52,6 +52,20 @@ describe('installWheelRows', () => {
     card.dispatchEvent(wheel)
     expect(row.scrollLeft).toBe(120)
     expect(wheel.defaultPrevented).toBe(true)
+  })
+
+  it('moves a row that snaps to its cards, and lets it snap again once the wheel rests', () => {
+    // A snapping row pulled each small step back to the card it was on: Continue watching never moved.
+    vi.useFakeTimers()
+    remove = installWheelRows(window)
+    const { row, card } = sideways()
+    row.style.scrollSnapType = 'x proximity'
+    card.dispatchEvent(new WheelEvent('wheel', { deltaY: 120, bubbles: true, cancelable: true }))
+    expect(row.style.scrollSnapType).toBe('none')
+    expect(row.scrollLeft).toBe(120)
+    vi.advanceTimersByTime(1000)
+    expect(row.style.scrollSnapType).toBe('x proximity')
+    vi.useRealTimers()
   })
 
   it('lets the page scroll when the pointer is over no sideways row', () => {
