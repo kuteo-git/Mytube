@@ -17,6 +17,10 @@ interface ItemDTO {
   channel: string
   thumbnail_url: string
   duration_s: number
+  /** Absent from a gateway before server v0.1.54. */
+  view_count?: number
+  /** RFC 3339, or empty when the catalogue has no date. */
+  published_at?: string
 }
 
 interface SessionDTO {
@@ -66,6 +70,8 @@ function toItem(it: ItemDTO): CastItem {
     channel: it.channel,
     thumbnailUrl: it.thumbnail_url,
     durationSeconds: it.duration_s,
+    viewCount: it.view_count ?? 0,
+    publishedAt: it.published_at ?? '',
   }
 }
 

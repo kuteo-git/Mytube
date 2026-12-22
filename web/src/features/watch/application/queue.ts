@@ -20,7 +20,7 @@ import { mediaURL } from '@/shared/lib/media'
 import { useTranslation } from 'react-i18next'
 
 /** A catalog video flattened into a queue row. */
-function fromCatalogVideo(v: Video): QueueItem {
+export function fromCatalogVideo(v: Video): QueueItem {
   return {
     id: v.id,
     title: v.title,

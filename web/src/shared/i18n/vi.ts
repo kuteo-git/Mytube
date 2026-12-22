@@ -539,6 +539,9 @@ export const vi: Dictionary = {
   },
 
   queue: {
+    reorder: 'Kéo {{title}}',
+    remove: 'Xoá {{title}}',
+    play: 'Phát {{title}}',
     machineVietnamese: 'Tiếng Việt (dịch máy) — dịch trong lúc xem',
     watchLater: 'Xem sau',
     topPlayed: 'Xem nhiều nhất',
@@ -885,10 +888,6 @@ export const vi: Dictionary = {
     seek: 'Vị trí',
     queue: 'Sắp phát trên loa',
     nowPlaying: 'Đang phát',
-    remove: 'Xoá {{title}}',
-    moveUp: 'Đưa {{title}} lên',
-    moveDown: 'Đưa {{title}} xuống',
-    jumpTo: 'Phát {{title}}',
     queueChanged: 'Hàng đợi vừa bị người khác sửa, đã tải lại.',
     failedStart: 'Không mở được loa.',
     offline: 'Loa không trả lời.',

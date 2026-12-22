@@ -85,6 +85,10 @@ message QueueItem {
   // Relative to the gateway, as every other thumbnail the app draws.
   string thumbnail_url = 4;
   int32 duration_seconds = 5;
+  // So a queued song's row says what any video's row says. Zero and unset
+  // when the catalog did not know, and on a queue saved before they existed.
+  int64 view_count = 6;
+  google.protobuf.Timestamp published_at = 7;
 }
 
 message Session {

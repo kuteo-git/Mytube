@@ -50,6 +50,9 @@ type castItemDTO struct {
 	Channel      string `json:"channel"`
 	ThumbnailURL string `json:"thumbnail_url"`
 	DurationS    int32  `json:"duration_s"`
+	ViewCount    int64  `json:"view_count"`
+	// RFC 3339, empty when not known: the same as a video's publishedAt.
+	PublishedAt string `json:"published_at"`
 }
 
 type castSessionDTO struct {
@@ -117,6 +120,7 @@ func toCastSession(s *castv1.Session) castSessionDTO {
 		queue = append(queue, castItemDTO{
 			VideoID: it.GetVideoId(), Title: it.GetTitle(), Channel: it.GetChannel(),
 			ThumbnailURL: it.GetThumbnailUrl(), DurationS: it.GetDurationSeconds(),
+			ViewCount: it.GetViewCount(), PublishedAt: castPublishedAt(it),
 		})
 	}
 	var reason *string
@@ -412,4 +416,13 @@ func (g *Gateway) castVoice(r *http.Request, id string, body json.RawMessage) (*
 		return nil, err
 	}
 	return resp.Msg.GetSession(), nil
+}
+
+// castPublishedAt is a queued song's upload date as a video DTO writes one,
+// empty when unknown.
+func castPublishedAt(it *castv1.QueueItem) string {
+	if ts := it.GetPublishedAt(); ts != nil {
+		return ts.AsTime().UTC().Format("2006-01-02T15:04:05Z")
+	}
+	return ""
 }

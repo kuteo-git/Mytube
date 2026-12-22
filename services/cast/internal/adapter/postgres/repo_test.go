@@ -46,7 +46,8 @@ func session(device string) domain.Session {
 	return domain.Session{
 		ID: uuid.NewString(), DeviceID: device, DeviceName: "Loa R1", DeviceKind: domain.KindR1, StartedBy: "u1",
 		Queue: []domain.Item{
-			{VideoID: "a", Title: "Bài A", Channel: "Kênh", ThumbnailURL: "/media/a/thumb.jpg", DurationS: 245},
+			{VideoID: "a", Title: "Bài A", Channel: "Kênh", ThumbnailURL: "/media/a/thumb.jpg", DurationS: 245,
+				ViewCount: 1_200_000, PublishedAt: time.Date(2026, 12, 1, 8, 0, 0, 0, time.UTC)},
 			{VideoID: "b", Title: "B", DurationS: 100},
 		},
 		State: domain.Loading, LoadedMediaKey: "a", LoadingSince: now, LastSeenOK: now,
@@ -75,7 +76,8 @@ func TestARoundTripKeepsEveryField(t *testing.T) {
 		!got.Narration || !got.LoadedNarrated {
 		t.Fatalf("got %+v", got)
 	}
-	if len(got.Queue) != 2 || got.Queue[0] != s.Queue[0] {
+	if len(got.Queue) != 2 || got.Queue[0].ViewCount != 1_200_000 || !got.Queue[0].PublishedAt.Equal(s.Queue[0].PublishedAt) ||
+		got.Queue[0].Title != s.Queue[0].Title || got.Queue[0].DurationS != 245 || !got.Queue[1].PublishedAt.IsZero() {
 		t.Fatalf("queue = %+v", got.Queue)
 	}
 }

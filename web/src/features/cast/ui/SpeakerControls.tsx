@@ -1,9 +1,9 @@
 import clsx from 'clsx'
-import { ChevronDown, ChevronUp, GripVertical, X } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useQueryClient } from '@tanstack/react-query'
 import { mediaURL } from '@/shared/lib/media'
+import { EditableQueue, QueueVideoRow } from '@/shared/ui/EditableQueue'
 import { useToast } from '@/shared/ui/toast'
 import { indexAfterEdit, moveItem, type CastSession } from '../domain/cast'
 import { CastError } from '../infrastructure/cast-repository'
@@ -92,7 +92,6 @@ export function QueueList({ session }: { session: CastSession }) {
   const queryClient = useQueryClient()
   const controls = useCastControls(session.id)
   const onError = useCommandError()
-  const [dragging, setDragging] = useState<number | null>(null)
 
   const edit = (items: CastSession['queue']) =>
     controls.replaceQueue.mutate(
@@ -113,85 +112,38 @@ export function QueueList({ session }: { session: CastSession }) {
       },
     )
 
-  const small = 'grid size-9 place-items-center rounded-full text-text-2 hover:bg-surface-hover disabled:opacity-30'
-
   return (
     <section className="flex flex-col gap-1">
       <h3 className="px-1 text-sm font-medium text-text">{t('cast.queue')}</h3>
-      <ol>
-        {session.queue.map((item, index) => {
+      <EditableQueue
+        items={session.queue}
+        idOf={(it) => it.videoId}
+        label={t('cast.queue')}
+        onMove={(from, to) => edit(moveItem(session.queue, from, to))}
+      >
+        {(item, index, handle) => {
           const current = index === session.currentIndex
           return (
-            <li
-              key={`${item.videoId}-${index}`}
-              draggable
-              onDragStart={() => setDragging(index)}
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={() => {
-                if (dragging !== null && dragging !== index) edit(moveItem(session.queue, dragging, index))
-                setDragging(null)
+            <QueueVideoRow
+              facts={{
+                id: item.videoId,
+                title: item.title,
+                subtitle: current ? t('cast.nowPlaying') : item.channel,
+                channelName: item.channel,
+                thumbnailUrl: mediaURL(item.thumbnailUrl) ?? '',
+                durationSeconds: item.durationSeconds,
+                viewCount: item.viewCount,
+                publishedAt: item.publishedAt,
+                current,
+                isNew: false,
               }}
-              className={clsx('flex items-center gap-1 rounded-xl', current && 'bg-surface')}
-            >
-              <span className="grid w-6 shrink-0 place-items-center text-text-2" aria-hidden>
-                <GripVertical size={16} />
-              </span>
-              <button
-                type="button"
-                aria-label={t('cast.jumpTo', { title: item.title })}
-                aria-current={current ? 'true' : undefined}
-                onClick={() => !current && controls.jump.mutate(index, { onError })}
-                className="flex min-h-12 min-w-0 flex-1 items-center gap-3 py-1 text-left"
-              >
-                {mediaURL(item.thumbnailUrl) ? (
-                  <img
-                    src={mediaURL(item.thumbnailUrl)}
-                    alt=""
-                    className="aspect-video w-20 shrink-0 rounded-md bg-surface object-cover"
-                  />
-                ) : (
-                  <span className="aspect-video w-20 shrink-0 rounded-md bg-surface" />
-                )}
-                <span className="min-w-0">
-                  <span className={clsx('block truncate text-sm', current ? 'text-text font-medium' : 'text-text')}>
-                    {item.title}
-                  </span>
-                  <span className="block truncate text-xs text-text-2">
-                    {current ? t('cast.nowPlaying') : item.channel}
-                  </span>
-                </span>
-              </button>
-              <button
-                type="button"
-                aria-label={t('cast.moveUp', { title: item.title })}
-                className={small}
-                disabled={index === 0}
-                onClick={() => edit(moveItem(session.queue, index, index - 1))}
-              >
-                <ChevronUp size={18} />
-              </button>
-              <button
-                type="button"
-                aria-label={t('cast.moveDown', { title: item.title })}
-                className={small}
-                disabled={index === session.queue.length - 1}
-                onClick={() => edit(moveItem(session.queue, index, index + 1))}
-              >
-                <ChevronDown size={18} />
-              </button>
-              <button
-                type="button"
-                aria-label={t('cast.remove', { title: item.title })}
-                className={small}
-                disabled={session.queue.length === 1}
-                onClick={() => edit(session.queue.filter((_, i) => i !== index))}
-              >
-                <X size={18} />
-              </button>
-            </li>
+              handle={handle}
+              onOpen={current ? undefined : () => controls.jump.mutate(index, { onError })}
+              onRemove={session.queue.length > 1 ? () => edit(session.queue.filter((_, i) => i !== index)) : undefined}
+            />
           )
-        })}
-      </ol>
+        }}
+      </EditableQueue>
     </section>
   )
 }

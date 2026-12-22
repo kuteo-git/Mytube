@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"google.golang.org/protobuf/types/known/timestamppb"
+
 	"connectrpc.com/connect"
 
 	castv1 "github.com/lucnguyen/local-youtube/gen/go/cast/v1"
@@ -33,7 +35,8 @@ func sessionMsg() *castv1.Session {
 		Device: &castv1.Device{Id: "r1-living", Name: "Loa R1", Kind: castv1.DeviceKind_DEVICE_KIND_R1},
 		State:  castv1.SessionState_SESSION_STATE_PLAYING,
 		Queue: []*castv1.QueueItem{{VideoId: "abc", Title: "Bài", Channel: "Kênh",
-			ThumbnailUrl: "https://i.ytimg.com/a.jpg", DurationSeconds: 245}},
+			ThumbnailUrl: "https://i.ytimg.com/a.jpg", DurationSeconds: 245, ViewCount: 66_000,
+			PublishedAt: timestamppb.New(time.Date(2026, 12, 20, 9, 0, 0, 0, time.UTC))}},
 		PositionSeconds: 90, DurationSeconds: 245, Volume: 0, Version: 2, StartedBy: "u_luc",
 	}
 }
@@ -132,7 +135,8 @@ func TestStartingACastSendsTheProfileAndTheItems(t *testing.T) {
 		t.Fatalf("device = %v", device)
 	}
 	item := view["queue"].([]any)[0].(map[string]any)
-	if item["video_id"] != "abc" || item["thumbnail_url"] != "https://i.ytimg.com/a.jpg" || item["duration_s"] != float64(245) {
+	if item["video_id"] != "abc" || item["thumbnail_url"] != "https://i.ytimg.com/a.jpg" || item["duration_s"] != float64(245) ||
+		item["view_count"] != float64(66_000) || item["published_at"] != "2026-12-20T09:00:00Z" {
 		t.Fatalf("item = %v", item)
 	}
 }

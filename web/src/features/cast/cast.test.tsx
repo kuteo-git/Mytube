@@ -14,7 +14,7 @@ import {
   useStartCast,
 } from './application/queries'
 import { indexAfterEdit, moveItem, type CastSession } from './domain/cast'
-import { CastError } from './infrastructure/cast-repository'
+import { CastError, toSession } from './infrastructure/cast-repository'
 import { CastButton } from './ui/CastButton'
 import { QueueList } from './ui/SpeakerControls'
 import { SpeakerStage } from './ui/SpeakerStage'
@@ -46,9 +46,9 @@ function session(over: Partial<CastSession> = {}): CastSession {
     state: 'playing',
     endedReason: null,
     queue: [
-      { videoId: 'a', title: 'Song A', channel: 'Chan', thumbnailUrl: '', durationSeconds: 200 },
-      { videoId: 'b', title: 'Song B', channel: 'Chan', thumbnailUrl: '', durationSeconds: 180 },
-      { videoId: 'c', title: 'Song C', channel: 'Chan', thumbnailUrl: '', durationSeconds: 150 },
+      { videoId: 'a', title: 'Song A', channel: 'Chan', thumbnailUrl: '', durationSeconds: 200, viewCount: 1200, publishedAt: '2026-12-01T08:00:00Z' },
+      { videoId: 'b', title: 'Song B', channel: 'Chan', thumbnailUrl: '', durationSeconds: 180, viewCount: 0, publishedAt: '' },
+      { videoId: 'c', title: 'Song C', channel: 'Chan', thumbnailUrl: '', durationSeconds: 150, viewCount: 66000, publishedAt: '2026-12-20T09:00:00Z' },
     ],
     currentIndex: 0,
     positionSeconds: 30,
@@ -211,9 +211,29 @@ describe('the speaker queue', () => {
   it('moves a song up keeping the one playing where it is in the queue', async () => {
     repo.replaceQueue.mockResolvedValue(session())
     render(<QueueList session={session({ currentIndex: 1 })} />, { wrapper: Providers })
-    fireEvent.click(await screen.findByRole('button', { name: 'Move Song C up' }))
+    fireEvent.keyDown(await screen.findByRole('button', { name: 'Drag Song C' }), { key: 'ArrowUp' })
     // a, [b], c -> a, c, [b]: the song playing is now third.
     await waitFor(() => expect(repo.replaceQueue).toHaveBeenCalledWith('s1', 4, ['a', 'c', 'b'], 2))
+  })
+
+  it('moves a song dragged by its handle to where it is let go', async () => {
+    repo.replaceQueue.mockResolvedValue(session())
+    render(<QueueList session={session()} />, { wrapper: Providers })
+    const handle = await screen.findByRole('button', { name: 'Drag Song A' })
+    // jsdom lays nothing out: every row is as tall as this one says.
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ height: 80, top: 0, bottom: 80 } as DOMRect)
+    handle.setPointerCapture = () => {}
+    fireEvent.pointerDown(handle, { button: 0, clientY: 100, pointerId: 1 })
+    fireEvent.pointerMove(handle, { clientY: 270, pointerId: 1 })
+    fireEvent.pointerUp(handle, { clientY: 270, pointerId: 1 })
+    // [a], b, c -> b, c, [a]: two rows down and a bit.
+    await waitFor(() => expect(repo.replaceQueue).toHaveBeenCalledWith('s1', 4, ['b', 'c', 'a'], 2))
+  })
+
+  it('shows each song with its length, views and age', async () => {
+    render(<QueueList session={session()} />, { wrapper: Providers })
+    expect(await screen.findByText('2:30')).toBeInTheDocument()
+    expect(screen.getByText(/66K views/)).toBeInTheDocument()
   })
 
   it('reloads and says so when somebody else edited the queue first', async () => {
@@ -250,6 +270,38 @@ describe('a cast that ends', () => {
     await act(() => client.invalidateQueries({ queryKey: ['cast'] }))
     await waitFor(() => expect(repo.sessions.mock.calls.length).toBeGreaterThan(1))
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
+  })
+})
+
+describe('the wire', () => {
+  // As the gateway sends it (services/gateway/internal/api/cast.go).
+  const wire = (item: Record<string, unknown>) =>
+    toSession({
+      id: 's1',
+      device: { id: 'r1-living', name: 'Loa R1', kind: 'r1', online: true },
+      state: 'playing',
+      ended_reason: null,
+      queue: [{ video_id: 'a', title: 'Song A', channel: 'Chan', thumbnail_url: '/t/a.jpg', duration_s: 245, ...item }],
+      current_index: 0,
+      position_s: 0,
+      duration_s: 245,
+      volume: 20,
+      version: 1,
+      started_by: 'u1',
+    } as unknown as Parameters<typeof toSession>[0]).queue[0]
+
+  it("reads a queued song's views and upload date", () => {
+    const item = wire({ view_count: 66000, published_at: '2026-12-20T09:00:00Z' })
+    expect(item.viewCount).toBe(66000)
+    expect(item.publishedAt).toBe('2026-12-20T09:00:00Z')
+    expect(item.durationSeconds).toBe(245)
+  })
+
+  it('says nothing of them from a gateway that does not send them', () => {
+    const item = wire({})
+    expect(item.viewCount).toBe(0)
+    expect(item.publishedAt).toBe('')
+    expect(wire({ view_count: 3, published_at: '' }).publishedAt).toBe('')
   })
 })
 

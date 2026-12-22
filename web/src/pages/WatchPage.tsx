@@ -12,7 +12,8 @@ import {
 } from '@/features/cast/application/queries'
 import { QueueList } from '@/features/cast/ui/SpeakerControls'
 import { recordAutoplayHop } from '@/features/watch/application/autoplay'
-import { listQuery, useQueue } from '@/features/watch/application/queue'
+import { KEPT_LIST_PREFIX, keepList, keptListToken, listQuery, useQueue } from '@/features/watch/application/queue'
+import { useArrangedUpNext } from '@/features/watch/application/up-next-edit'
 import { arrivedByAdvancing, markAdvancedTo, useWatchTrail } from '@/features/watch/application/trail'
 import { usePlayer } from '@/features/watch/application/player-context'
 import { useSearchesByAgent } from '@/features/agent/application/search-mode'
@@ -40,6 +41,8 @@ export function WatchPage() {
   const { data: popular } = usePopular(50)
   const queue = useQueue(videoId)
   const trail = useWatchTrail(videoId)
+  // Up next's chip, and the rows as arranged by hand under it.
+  const [channelFilter, setChannelFilter] = useState<string>()
   const navigate = useNavigate()
   const { slotRef, activate, seekTo, playhead } = usePlayer()
   // The agent over this video, where the household asks with it.
@@ -73,8 +76,14 @@ export function WatchPage() {
   // next one), never by the YouTube videos that fill in for anyone else.
   const filmId = video ? filmIdOf(video) : undefined
   const fallback = filmId ? undefined : popular
+  const rail = useArrangedUpNext(video, channelFilter, trail)
+  // Once arranged, up next is the list played through: its first row next,
+  // the rows after it next after that, and what a speaker is sent.
+  const edited = queue.items.length === 0 ? rail.edited : undefined
+  const editedSearch = edited ? `?list=${KEPT_LIST_PREFIX}${keptListToken(edited.list)}` : ''
   const next =
     queue.next ??
+    edited?.next ??
     upNext?.find(unseen) ??
     fallback?.find(unseen) ??
     upNext?.find((video) => video.id !== videoId) ??
@@ -104,7 +113,11 @@ export function WatchPage() {
     ? 0
     : resumeFrom(video?.userState?.watchPositionSeconds ?? 0, video?.durationSeconds ?? 0)
   const speakerUpcoming =
-    castUpcoming.length > 0 ? castUpcoming : upNextPending ? undefined : (upNext ?? []).filter(unseen).map((v) => v.id)
+    castUpcoming.length > 0
+      ? castUpcoming
+      : edited
+        ? rail.shown.map((v) => v.id)
+        : upNextPending ? undefined : (upNext ?? []).filter(unseen).map((v) => v.id)
   // The cast button sends the same: a video opened alone goes with its up
   // next, as on the phone, or a speaker plays the one song and stops. A
   // string, so the activation re-runs when the list changes and not on every
@@ -159,8 +172,10 @@ export function WatchPage() {
         recordAutoplayHop()
         markAdvancedTo(next.id)
         // Staying inside the queue means carrying it along; a
-        // recommendation is a fresh start with no list.
-        navigate(`/watch/${next.id}${nextInQueue ? queue.search : ''}`)
+        // recommendation is a fresh start with no list, unless up next was
+        // arranged, which makes it the list.
+        if (edited) keepList(edited.list)
+        navigate(`/watch/${next.id}${nextInQueue ? queue.search : editedSearch}`)
       }
     : undefined
 
@@ -184,7 +199,7 @@ export function WatchPage() {
       castUpcoming: speakerUpcomingKey ? speakerUpcomingKey.split(',') : [],
       listQuery: query,
     })
-  }, [video, isPending, isError, resumeAt, onSpeaker, openAt, next?.title, activate, speakerUpcomingKey, query])
+  }, [video, isPending, isError, resumeAt, onSpeaker, openAt, next?.title, activate, speakerUpcomingKey, query, editedSearch])
 
   // Leaving the watch page needs no teardown. The player host lives in AppShell
   // and works out its own shape from the route, so unmounting this page simply
@@ -336,7 +351,17 @@ export function WatchPage() {
             <FilmEpisodePanel id={filmId} />
           </RailBesideAsk>
         ) : (
-          <UpNextRail current={video} exclude={trail} ask={railAsk} />
+          <UpNextRail
+            current={video}
+            videos={rail.shown}
+            channelFilter={channelFilter}
+            onChannelFilter={setChannelFilter}
+            onMove={rail.move}
+            onRemove={rail.remove}
+            rowSearch={editedSearch}
+            onOpenRow={edited ? () => keepList(edited.list) : undefined}
+            ask={railAsk}
+          />
         )}
       </div>
     </div>
