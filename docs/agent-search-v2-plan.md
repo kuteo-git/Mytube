@@ -174,7 +174,9 @@ fails or exceeds 6 s before PICKS → cards = the deterministic merge (today's
 | `search_transcripts` | query | transcript chunks (Phase 1D) |
 | `music_chart` | market (vn/us/global), chart (songs/videos) | charts cache |
 | `search_songs` | songs: ["Title - Singer", …] (≤12) | one YouTube search each, best match per song (replaces the `songs` model call) |
-| `search_films` | query, genre, year range | Plex |
+| `search_films` | query, genre, like, new, vietnamese, max_minutes (2026-12-22) | Plex; every card says where the asker is in it |
+| `continue_watching` | who (me, a member, everyone), max_minutes (2026-12-22) | Plex states + catalog history: half watched, next and new episodes, next YouTube part, within 15 days |
+| `stop_reminding` | title (2026-12-22) | marks the film, the whole show or the video watched |
 | `watch_history` | period (Phase 2) | catalog history |
 | `channel_videos` | channel, order | as today |
 | `web_search` | query | OmniRoute search → text |

@@ -215,25 +215,13 @@ func (t *gatewayAgentTools) filmIndex(ctx context.Context) *filmIndex {
 	return t.g.inLanguageOf(t.r, ix)
 }
 
+// filmCards is the kept films, each with where the asker is in it.
 func (t *gatewayAgentTools) filmCards(ctx context.Context, ix *filmIndex, keep func(plex.Item) bool) []agentCard {
 	states, err := t.g.filmStates(ctx, t.userID, ix.playable())
 	if err != nil {
 		states = map[string]filmState{}
 	}
-	var out []agentCard
-	for _, m := range ix.movies {
-		if keep(m) {
-			card := t.g.movieCard(ix, m, states)
-			out = append(out, agentCard{Source: sourceFilms, Film: &card})
-		}
-	}
-	for _, s := range ix.shows {
-		if keep(s) {
-			card := t.g.showCard(ix, s, states)
-			out = append(out, agentCard{Source: sourceFilms, Film: &card})
-		}
-	}
-	return out
+	return t.filmNotes(ix, states, keep, time.Now())
 }
 
 func (t *gatewayAgentTools) films(ctx context.Context, query string) ([]agentCard, error) {
