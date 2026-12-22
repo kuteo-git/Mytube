@@ -300,6 +300,19 @@ export function WatchPage() {
           <>
             <h1 className="mt-3 text-xl leading-7 font-bold">{video.title}</h1>
 
+            {/* Under the title, before the actions: where a viewer looks for what is in the video. */}
+            {searchesByAgent && (
+              // Hidden when empty: a video with no chapters keeps the old spacing.
+              <div className="mt-3 empty:hidden">
+                <VideoChapters
+                  videoId={video.id}
+                  thumbnailPath={video.thumbnailPath}
+                  playhead={agentVideo?.playhead ?? playhead}
+                  onSeek={agentVideo?.onSeek ?? seekTo}
+                />
+              </div>
+            )}
+
             <div className="mt-3">
               <VideoActions video={video} likeCount={video.likeCount} />
             </div>
@@ -307,12 +320,6 @@ export function WatchPage() {
             <div className="mt-3">
               <DescriptionBox video={video} />
             </div>
-
-            {searchesByAgent && (
-              <div className="mt-4">
-                <VideoChapters videoId={video.id} onSeek={seekTo} />
-              </div>
-            )}
           </>
         )}
 

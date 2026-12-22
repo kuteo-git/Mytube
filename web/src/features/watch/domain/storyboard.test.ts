@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { storyboardFrame, type Storyboard } from './storyboard'
+import { stillCell, storyboardFrame, type Storyboard } from './storyboard'
 
 /**
  * The geometry the running gateway actually answered with, not an invented one.
@@ -70,5 +70,37 @@ describe('storyboardFrame', () => {
     expect(storyboardFrame({ ...bunny, intervalSeconds: 0 }, 10)).toBeUndefined()
     expect(storyboardFrame({ ...bunny, rows: 0 }, 10)).toBeUndefined()
     expect(storyboardFrame(bunny, Number.NaN)).toBeUndefined()
+  })
+})
+
+describe('stillCell', () => {
+  const board: Storyboard = {
+    tileWidth: 320,
+    tileHeight: 180,
+    rows: 5,
+    columns: 5,
+    intervalSeconds: 10,
+    sprites: ['sb/0.jpg', 'sb/1.jpg'],
+  }
+
+  it('places a moment in its sheet as percentages, so a still fills any box', () => {
+    // 73 s is still 7: the second row, third column of the first sheet.
+    expect(stillCell(board, 73)).toEqual({
+      sprite: 'sb/0.jpg',
+      size: '500% 500%',
+      position: '50% 25%',
+    })
+  })
+
+  it('reaches the last cell of a sheet at 100%', () => {
+    expect(stillCell(board, 240)).toEqual({ sprite: 'sb/0.jpg', size: '500% 500%', position: '100% 100%' })
+  })
+
+  it('draws a one-column sheet at 0%, never a division by zero', () => {
+    expect(stillCell({ ...board, columns: 1, rows: 1 }, 15)?.position).toBe('0% 0%')
+  })
+
+  it('has nothing for a video without a storyboard', () => {
+    expect(stillCell(undefined, 73)).toBeUndefined()
   })
 })
