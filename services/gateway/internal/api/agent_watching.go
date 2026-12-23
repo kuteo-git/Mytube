@@ -384,6 +384,29 @@ func likeScore(target, it plex.Item) int {
 	return score
 }
 
+// whoAsked is continue_watching's who as the tool reads it: empty for the
+// person asking. The model passed a stray quote ("\"", "\"\"") or a word for
+// itself, which named nobody and answered with nothing; and it passed
+// everyone for a plain "hôm nay xem gì", which told a grandmother what every
+// other member was in the middle of. Everyone stands only when the question
+// names the household.
+func whoAsked(who, question string) string {
+	who = strings.Trim(strings.TrimSpace(who), "\"'“”‘’ .,")
+	switch foldVietnamese(who) {
+	case "", "me", "i", "myself", "tao", "toi", "minh", "ta", "em", "con", "chau":
+		return ""
+	case "everyone":
+		q := foldVietnamese(question)
+		for _, w := range []string{"ca nha", "moi nguoi", "nha minh", "nha ta", "everyone", "family", "ai dang", "ai cung"} {
+			if strings.Contains(q, w) {
+				return "everyone"
+			}
+		}
+		return ""
+	}
+	return who
+}
+
 // profileNamed is the member a name says, accents or not.
 func profileNamed(list []profile, name string) (profile, bool) {
 	want := foldVietnamese(strings.TrimSpace(name))

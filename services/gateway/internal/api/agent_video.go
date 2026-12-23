@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -336,6 +337,38 @@ func descriptionChapters(description string, duration int) []videoChapter {
 		return nil
 	}
 	return out
+}
+
+// playsOn reports whether a question over a video asks it to play on from
+// where it is ("tiếp tục", "xem tiếp"), whatever was misheard after the words
+// ("tiếp tục tạm dọc xã"), and not to go on telling ("kể tiếp", "tiếp tục kể
+// đi"). Read as a question about the video, it was answered with what comes
+// next, and the video stayed paused under the overlay.
+func playsOn(question string) bool {
+	words := strings.FieldsFunc(foldVietnamese(question), func(r rune) bool { return !(r >= 'a' && r <= 'z') })
+	for len(words) > 0 && slices.Contains([]string{"u", "ok", "oke", "okay", "thoi", "roi", "vay", "a", "nao", "em", "may"}, words[0]) {
+		words = words[1:]
+	}
+	if len(words) == 0 {
+		return false
+	}
+	for _, w := range words {
+		if slices.Contains([]string{"ke", "noi", "tom", "giai"}, w) {
+			return false
+		}
+	}
+	if slices.Contains([]string{"continue", "resume", "play"}, words[0]) {
+		return true
+	}
+	return len(words) >= 2 && slices.Contains([]string{"tiep tuc", "xem tiep", "phat tiep", "chay tiep", "mo tiep", "cho chay"}, words[0]+" "+words[1])
+}
+
+// playOnWords is the answer to playsOn.
+func playOnWords(english bool) string {
+	if english {
+		return "Playing on."
+	}
+	return "Cho chạy tiếp nha."
 }
 
 // videoContext is the video asked over, for the model.

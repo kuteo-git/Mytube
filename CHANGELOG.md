@@ -1,5 +1,37 @@
 # Changelog
 
+## Unreleased — 2026-12-23: the agent answers a grandmother's remote
+
+Read from one profile's 133 kept turns and the gateway's `agent hear` log
+(the Xiaomi TV, a profile the whole family shares), then measured by asking
+her real questions to a second gateway on a copy of the config, from her
+conversation cut where she asked them, three times each.
+
+- **"Đang xem dở" and "hôm nay xem gì" are the asker's own.** The model
+  sent continue_watching `who` as a stray quote (`"`, `""`), which named
+  nobody and answered with no cards, or as everyone, which listed every
+  member's films by name ("KuTeo đang dở Mật Danh"). `whoAsked` reads a
+  quote or a word for oneself as the asker, and everyone only when the
+  question names the household. Before 0/3, after 3/3 with her drama among
+  the first cards and no other member named.
+- **"Tiếp tục" over a playing video plays it on** (`playsOn`, no model):
+  `seekSeconds` at where it is, so the TV resumes as the overlay closes.
+  It was read as "what comes next", even misheard ("tiếp tục tạm dọc xã").
+- **The weather in one short sentence, rain first**, no sigh over a dry
+  day: a note beside the question on a weather turn (`askedWeather`). The
+  same rule among the others was read past. Before 0/3, after 3/3.
+- **Songs with nothing named follow the profile's music**, never the
+  youth chart: the choose prompt says so, and the taste line now carries
+  up to 30 earlier asks (`earlierAsks`), beyond the ten turns read in full.
+  Her "mở những bài hát nổi tiếng" went from 2 of 20 cards bolero or cải
+  lương to 3-5 of 10; the rest is Sơn Tùng, whom the shared profile asked
+  for five times.
+- **A turn that looks nothing up may cite what was shown last**: asked
+  again, a request taken for small talk answered "Đầu tiên là , kế đó là
+  và", citing candidates that did not exist. Its candidates are now the
+  last shown cards. Requests to open, play, find or suggest are never
+  small talk, and a misheard word is read as the nearest that fits.
+
 ## 0.1.61 — 2026-12-23: the television laid out as YouTube's
 
 - **History says when each video was last watched**

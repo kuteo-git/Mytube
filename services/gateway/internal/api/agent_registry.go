@@ -288,7 +288,7 @@ var agentRegistry = []agentTool{
 				MaxMinutes int    `json:"max_minutes"`
 			}
 			_ = json.Unmarshal(raw, &a)
-			cards, text, err := env.src.continuing(ctx, a.Who, a.MaxMinutes)
+			cards, text, err := env.src.continuing(ctx, whoAsked(a.Who, env.q.Question), a.MaxMinutes)
 			if err != nil {
 				return toolResult{Text: "continue_watching failed"}
 			}
