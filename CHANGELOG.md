@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased — 2026-12-23: the agent answers a grandmother's remote
+## 0.1.62 — 2026-12-23: the agent answers a grandmother's remote
 
 Read from one profile's 133 kept turns and the gateway's `agent hear` log
 (the Xiaomi TV, a profile the whole family shares), then measured by asking
