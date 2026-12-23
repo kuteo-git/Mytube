@@ -112,6 +112,10 @@ service CatalogService {
   rpc SetSubscription(SetSubscriptionRequest) returns (SetSubscriptionResponse);
   rpc ListSubscriptions(ListSubscriptionsRequest) returns (ListSubscriptionsResponse);
   rpc ListHistory(ListHistoryRequest) returns (ListHistoryResponse);
+  // The channels a member watched most over the last days, with whether each
+  // has posted since that member last watched it: the television's shelf of
+  // familiar channels.
+  rpc ListMostWatchedChannels(ListMostWatchedChannelsRequest) returns (ListMostWatchedChannelsResponse);
   // Watch Later. The table and the read have existed since 0001_init — every
   // video already reports user_state.in_watch_later — but nothing could ever
   // write it, so it answered false for everybody, forever.
@@ -761,6 +765,26 @@ message ListHistoryRequest {
 message ListHistoryResponse {
   repeated Video videos = 1;
   string next_page_token = 2;
+}
+
+message ListMostWatchedChannelsRequest {
+  string user_id = 1;
+  // How far back a watch counts, in days.
+  int32 days = 2;
+  int32 limit = 3;
+}
+
+message WatchedChannel {
+  Channel channel = 1;
+  // Distinct videos of the channel this member watched in the window.
+  int32 videos_watched = 2;
+  // The channel has a video published after this member last watched it.
+  bool has_new = 3;
+}
+
+message ListMostWatchedChannelsResponse {
+  // Most videos watched first; a tie goes to the more recently watched.
+  repeated WatchedChannel channels = 1;
 }
 
 // ---------------------------------------------------------------------------

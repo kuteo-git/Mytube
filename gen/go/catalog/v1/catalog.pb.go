@@ -4550,6 +4550,174 @@ func (x *ListHistoryResponse) GetNextPageToken() string {
 	return ""
 }
 
+type ListMostWatchedChannelsRequest struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	UserId string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	// How far back a watch counts, in days.
+	Days          int32 `protobuf:"varint,2,opt,name=days,proto3" json:"days,omitempty"`
+	Limit         int32 `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListMostWatchedChannelsRequest) Reset() {
+	*x = ListMostWatchedChannelsRequest{}
+	mi := &file_catalog_v1_catalog_proto_msgTypes[71]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListMostWatchedChannelsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListMostWatchedChannelsRequest) ProtoMessage() {}
+
+func (x *ListMostWatchedChannelsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_catalog_v1_catalog_proto_msgTypes[71]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListMostWatchedChannelsRequest.ProtoReflect.Descriptor instead.
+func (*ListMostWatchedChannelsRequest) Descriptor() ([]byte, []int) {
+	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{71}
+}
+
+func (x *ListMostWatchedChannelsRequest) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+func (x *ListMostWatchedChannelsRequest) GetDays() int32 {
+	if x != nil {
+		return x.Days
+	}
+	return 0
+}
+
+func (x *ListMostWatchedChannelsRequest) GetLimit() int32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+type WatchedChannel struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Channel *Channel               `protobuf:"bytes,1,opt,name=channel,proto3" json:"channel,omitempty"`
+	// Distinct videos of the channel this member watched in the window.
+	VideosWatched int32 `protobuf:"varint,2,opt,name=videos_watched,json=videosWatched,proto3" json:"videos_watched,omitempty"`
+	// The channel has a video published after this member last watched it.
+	HasNew        bool `protobuf:"varint,3,opt,name=has_new,json=hasNew,proto3" json:"has_new,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WatchedChannel) Reset() {
+	*x = WatchedChannel{}
+	mi := &file_catalog_v1_catalog_proto_msgTypes[72]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WatchedChannel) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WatchedChannel) ProtoMessage() {}
+
+func (x *WatchedChannel) ProtoReflect() protoreflect.Message {
+	mi := &file_catalog_v1_catalog_proto_msgTypes[72]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WatchedChannel.ProtoReflect.Descriptor instead.
+func (*WatchedChannel) Descriptor() ([]byte, []int) {
+	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{72}
+}
+
+func (x *WatchedChannel) GetChannel() *Channel {
+	if x != nil {
+		return x.Channel
+	}
+	return nil
+}
+
+func (x *WatchedChannel) GetVideosWatched() int32 {
+	if x != nil {
+		return x.VideosWatched
+	}
+	return 0
+}
+
+func (x *WatchedChannel) GetHasNew() bool {
+	if x != nil {
+		return x.HasNew
+	}
+	return false
+}
+
+type ListMostWatchedChannelsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Most videos watched first; a tie goes to the more recently watched.
+	Channels      []*WatchedChannel `protobuf:"bytes,1,rep,name=channels,proto3" json:"channels,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListMostWatchedChannelsResponse) Reset() {
+	*x = ListMostWatchedChannelsResponse{}
+	mi := &file_catalog_v1_catalog_proto_msgTypes[73]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListMostWatchedChannelsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListMostWatchedChannelsResponse) ProtoMessage() {}
+
+func (x *ListMostWatchedChannelsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_catalog_v1_catalog_proto_msgTypes[73]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListMostWatchedChannelsResponse.ProtoReflect.Descriptor instead.
+func (*ListMostWatchedChannelsResponse) Descriptor() ([]byte, []int) {
+	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{73}
+}
+
+func (x *ListMostWatchedChannelsResponse) GetChannels() []*WatchedChannel {
+	if x != nil {
+		return x.Channels
+	}
+	return nil
+}
+
 type GetStorageUsageRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -4558,7 +4726,7 @@ type GetStorageUsageRequest struct {
 
 func (x *GetStorageUsageRequest) Reset() {
 	*x = GetStorageUsageRequest{}
-	mi := &file_catalog_v1_catalog_proto_msgTypes[71]
+	mi := &file_catalog_v1_catalog_proto_msgTypes[74]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4570,7 +4738,7 @@ func (x *GetStorageUsageRequest) String() string {
 func (*GetStorageUsageRequest) ProtoMessage() {}
 
 func (x *GetStorageUsageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_catalog_v1_catalog_proto_msgTypes[71]
+	mi := &file_catalog_v1_catalog_proto_msgTypes[74]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4583,7 +4751,7 @@ func (x *GetStorageUsageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetStorageUsageRequest.ProtoReflect.Descriptor instead.
 func (*GetStorageUsageRequest) Descriptor() ([]byte, []int) {
-	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{71}
+	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{74}
 }
 
 type GetStorageUsageResponse struct {
@@ -4607,7 +4775,7 @@ type GetStorageUsageResponse struct {
 
 func (x *GetStorageUsageResponse) Reset() {
 	*x = GetStorageUsageResponse{}
-	mi := &file_catalog_v1_catalog_proto_msgTypes[72]
+	mi := &file_catalog_v1_catalog_proto_msgTypes[75]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4619,7 +4787,7 @@ func (x *GetStorageUsageResponse) String() string {
 func (*GetStorageUsageResponse) ProtoMessage() {}
 
 func (x *GetStorageUsageResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_catalog_v1_catalog_proto_msgTypes[72]
+	mi := &file_catalog_v1_catalog_proto_msgTypes[75]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4632,7 +4800,7 @@ func (x *GetStorageUsageResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetStorageUsageResponse.ProtoReflect.Descriptor instead.
 func (*GetStorageUsageResponse) Descriptor() ([]byte, []int) {
-	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{72}
+	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{75}
 }
 
 func (x *GetStorageUsageResponse) GetUsedBytes() int64 {
@@ -4699,7 +4867,7 @@ type SetPinnedRequest struct {
 
 func (x *SetPinnedRequest) Reset() {
 	*x = SetPinnedRequest{}
-	mi := &file_catalog_v1_catalog_proto_msgTypes[73]
+	mi := &file_catalog_v1_catalog_proto_msgTypes[76]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4711,7 +4879,7 @@ func (x *SetPinnedRequest) String() string {
 func (*SetPinnedRequest) ProtoMessage() {}
 
 func (x *SetPinnedRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_catalog_v1_catalog_proto_msgTypes[73]
+	mi := &file_catalog_v1_catalog_proto_msgTypes[76]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4724,7 +4892,7 @@ func (x *SetPinnedRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetPinnedRequest.ProtoReflect.Descriptor instead.
 func (*SetPinnedRequest) Descriptor() ([]byte, []int) {
-	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{73}
+	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{76}
 }
 
 func (x *SetPinnedRequest) GetVideoId() string {
@@ -4756,7 +4924,7 @@ type SetPinnedResponse struct {
 
 func (x *SetPinnedResponse) Reset() {
 	*x = SetPinnedResponse{}
-	mi := &file_catalog_v1_catalog_proto_msgTypes[74]
+	mi := &file_catalog_v1_catalog_proto_msgTypes[77]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4768,7 +4936,7 @@ func (x *SetPinnedResponse) String() string {
 func (*SetPinnedResponse) ProtoMessage() {}
 
 func (x *SetPinnedResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_catalog_v1_catalog_proto_msgTypes[74]
+	mi := &file_catalog_v1_catalog_proto_msgTypes[77]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4781,7 +4949,7 @@ func (x *SetPinnedResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetPinnedResponse.ProtoReflect.Descriptor instead.
 func (*SetPinnedResponse) Descriptor() ([]byte, []int) {
-	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{74}
+	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{77}
 }
 
 type Playlist struct {
@@ -4814,7 +4982,7 @@ type Playlist struct {
 
 func (x *Playlist) Reset() {
 	*x = Playlist{}
-	mi := &file_catalog_v1_catalog_proto_msgTypes[75]
+	mi := &file_catalog_v1_catalog_proto_msgTypes[78]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4826,7 +4994,7 @@ func (x *Playlist) String() string {
 func (*Playlist) ProtoMessage() {}
 
 func (x *Playlist) ProtoReflect() protoreflect.Message {
-	mi := &file_catalog_v1_catalog_proto_msgTypes[75]
+	mi := &file_catalog_v1_catalog_proto_msgTypes[78]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4839,7 +5007,7 @@ func (x *Playlist) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Playlist.ProtoReflect.Descriptor instead.
 func (*Playlist) Descriptor() ([]byte, []int) {
-	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{75}
+	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{78}
 }
 
 func (x *Playlist) GetId() string {
@@ -4925,7 +5093,7 @@ type ListPlaylistsRequest struct {
 
 func (x *ListPlaylistsRequest) Reset() {
 	*x = ListPlaylistsRequest{}
-	mi := &file_catalog_v1_catalog_proto_msgTypes[76]
+	mi := &file_catalog_v1_catalog_proto_msgTypes[79]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4937,7 +5105,7 @@ func (x *ListPlaylistsRequest) String() string {
 func (*ListPlaylistsRequest) ProtoMessage() {}
 
 func (x *ListPlaylistsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_catalog_v1_catalog_proto_msgTypes[76]
+	mi := &file_catalog_v1_catalog_proto_msgTypes[79]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4950,7 +5118,7 @@ func (x *ListPlaylistsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPlaylistsRequest.ProtoReflect.Descriptor instead.
 func (*ListPlaylistsRequest) Descriptor() ([]byte, []int) {
-	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{76}
+	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{79}
 }
 
 func (x *ListPlaylistsRequest) GetUserId() string {
@@ -4976,7 +5144,7 @@ type ListPlaylistsResponse struct {
 
 func (x *ListPlaylistsResponse) Reset() {
 	*x = ListPlaylistsResponse{}
-	mi := &file_catalog_v1_catalog_proto_msgTypes[77]
+	mi := &file_catalog_v1_catalog_proto_msgTypes[80]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4988,7 +5156,7 @@ func (x *ListPlaylistsResponse) String() string {
 func (*ListPlaylistsResponse) ProtoMessage() {}
 
 func (x *ListPlaylistsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_catalog_v1_catalog_proto_msgTypes[77]
+	mi := &file_catalog_v1_catalog_proto_msgTypes[80]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5001,7 +5169,7 @@ func (x *ListPlaylistsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPlaylistsResponse.ProtoReflect.Descriptor instead.
 func (*ListPlaylistsResponse) Descriptor() ([]byte, []int) {
-	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{77}
+	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{80}
 }
 
 func (x *ListPlaylistsResponse) GetPlaylists() []*Playlist {
@@ -5023,7 +5191,7 @@ type GetPlaylistRequest struct {
 
 func (x *GetPlaylistRequest) Reset() {
 	*x = GetPlaylistRequest{}
-	mi := &file_catalog_v1_catalog_proto_msgTypes[78]
+	mi := &file_catalog_v1_catalog_proto_msgTypes[81]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5035,7 +5203,7 @@ func (x *GetPlaylistRequest) String() string {
 func (*GetPlaylistRequest) ProtoMessage() {}
 
 func (x *GetPlaylistRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_catalog_v1_catalog_proto_msgTypes[78]
+	mi := &file_catalog_v1_catalog_proto_msgTypes[81]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5048,7 +5216,7 @@ func (x *GetPlaylistRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetPlaylistRequest.ProtoReflect.Descriptor instead.
 func (*GetPlaylistRequest) Descriptor() ([]byte, []int) {
-	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{78}
+	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{81}
 }
 
 func (x *GetPlaylistRequest) GetPlaylistId() string {
@@ -5090,7 +5258,7 @@ type GetPlaylistResponse struct {
 
 func (x *GetPlaylistResponse) Reset() {
 	*x = GetPlaylistResponse{}
-	mi := &file_catalog_v1_catalog_proto_msgTypes[79]
+	mi := &file_catalog_v1_catalog_proto_msgTypes[82]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5102,7 +5270,7 @@ func (x *GetPlaylistResponse) String() string {
 func (*GetPlaylistResponse) ProtoMessage() {}
 
 func (x *GetPlaylistResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_catalog_v1_catalog_proto_msgTypes[79]
+	mi := &file_catalog_v1_catalog_proto_msgTypes[82]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5115,7 +5283,7 @@ func (x *GetPlaylistResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetPlaylistResponse.ProtoReflect.Descriptor instead.
 func (*GetPlaylistResponse) Descriptor() ([]byte, []int) {
-	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{79}
+	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{82}
 }
 
 func (x *GetPlaylistResponse) GetPlaylist() *Playlist {
@@ -5154,7 +5322,7 @@ type CreatePlaylistRequest struct {
 
 func (x *CreatePlaylistRequest) Reset() {
 	*x = CreatePlaylistRequest{}
-	mi := &file_catalog_v1_catalog_proto_msgTypes[80]
+	mi := &file_catalog_v1_catalog_proto_msgTypes[83]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5166,7 +5334,7 @@ func (x *CreatePlaylistRequest) String() string {
 func (*CreatePlaylistRequest) ProtoMessage() {}
 
 func (x *CreatePlaylistRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_catalog_v1_catalog_proto_msgTypes[80]
+	mi := &file_catalog_v1_catalog_proto_msgTypes[83]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5179,7 +5347,7 @@ func (x *CreatePlaylistRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreatePlaylistRequest.ProtoReflect.Descriptor instead.
 func (*CreatePlaylistRequest) Descriptor() ([]byte, []int) {
-	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{80}
+	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{83}
 }
 
 func (x *CreatePlaylistRequest) GetUserId() string {
@@ -5219,7 +5387,7 @@ type CreatePlaylistResponse struct {
 
 func (x *CreatePlaylistResponse) Reset() {
 	*x = CreatePlaylistResponse{}
-	mi := &file_catalog_v1_catalog_proto_msgTypes[81]
+	mi := &file_catalog_v1_catalog_proto_msgTypes[84]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5231,7 +5399,7 @@ func (x *CreatePlaylistResponse) String() string {
 func (*CreatePlaylistResponse) ProtoMessage() {}
 
 func (x *CreatePlaylistResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_catalog_v1_catalog_proto_msgTypes[81]
+	mi := &file_catalog_v1_catalog_proto_msgTypes[84]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5244,7 +5412,7 @@ func (x *CreatePlaylistResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreatePlaylistResponse.ProtoReflect.Descriptor instead.
 func (*CreatePlaylistResponse) Descriptor() ([]byte, []int) {
-	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{81}
+	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{84}
 }
 
 func (x *CreatePlaylistResponse) GetPlaylist() *Playlist {
@@ -5267,7 +5435,7 @@ type AddPlaylistItemRequest struct {
 
 func (x *AddPlaylistItemRequest) Reset() {
 	*x = AddPlaylistItemRequest{}
-	mi := &file_catalog_v1_catalog_proto_msgTypes[82]
+	mi := &file_catalog_v1_catalog_proto_msgTypes[85]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5279,7 +5447,7 @@ func (x *AddPlaylistItemRequest) String() string {
 func (*AddPlaylistItemRequest) ProtoMessage() {}
 
 func (x *AddPlaylistItemRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_catalog_v1_catalog_proto_msgTypes[82]
+	mi := &file_catalog_v1_catalog_proto_msgTypes[85]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5292,7 +5460,7 @@ func (x *AddPlaylistItemRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddPlaylistItemRequest.ProtoReflect.Descriptor instead.
 func (*AddPlaylistItemRequest) Descriptor() ([]byte, []int) {
-	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{82}
+	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{85}
 }
 
 func (x *AddPlaylistItemRequest) GetPlaylistId() string {
@@ -5327,7 +5495,7 @@ type AddPlaylistItemResponse struct {
 
 func (x *AddPlaylistItemResponse) Reset() {
 	*x = AddPlaylistItemResponse{}
-	mi := &file_catalog_v1_catalog_proto_msgTypes[83]
+	mi := &file_catalog_v1_catalog_proto_msgTypes[86]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5339,7 +5507,7 @@ func (x *AddPlaylistItemResponse) String() string {
 func (*AddPlaylistItemResponse) ProtoMessage() {}
 
 func (x *AddPlaylistItemResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_catalog_v1_catalog_proto_msgTypes[83]
+	mi := &file_catalog_v1_catalog_proto_msgTypes[86]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5352,7 +5520,7 @@ func (x *AddPlaylistItemResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddPlaylistItemResponse.ProtoReflect.Descriptor instead.
 func (*AddPlaylistItemResponse) Descriptor() ([]byte, []int) {
-	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{83}
+	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{86}
 }
 
 type RemovePlaylistItemRequest struct {
@@ -5366,7 +5534,7 @@ type RemovePlaylistItemRequest struct {
 
 func (x *RemovePlaylistItemRequest) Reset() {
 	*x = RemovePlaylistItemRequest{}
-	mi := &file_catalog_v1_catalog_proto_msgTypes[84]
+	mi := &file_catalog_v1_catalog_proto_msgTypes[87]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5378,7 +5546,7 @@ func (x *RemovePlaylistItemRequest) String() string {
 func (*RemovePlaylistItemRequest) ProtoMessage() {}
 
 func (x *RemovePlaylistItemRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_catalog_v1_catalog_proto_msgTypes[84]
+	mi := &file_catalog_v1_catalog_proto_msgTypes[87]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5391,7 +5559,7 @@ func (x *RemovePlaylistItemRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemovePlaylistItemRequest.ProtoReflect.Descriptor instead.
 func (*RemovePlaylistItemRequest) Descriptor() ([]byte, []int) {
-	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{84}
+	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{87}
 }
 
 func (x *RemovePlaylistItemRequest) GetPlaylistId() string {
@@ -5424,7 +5592,7 @@ type RemovePlaylistItemResponse struct {
 
 func (x *RemovePlaylistItemResponse) Reset() {
 	*x = RemovePlaylistItemResponse{}
-	mi := &file_catalog_v1_catalog_proto_msgTypes[85]
+	mi := &file_catalog_v1_catalog_proto_msgTypes[88]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5436,7 +5604,7 @@ func (x *RemovePlaylistItemResponse) String() string {
 func (*RemovePlaylistItemResponse) ProtoMessage() {}
 
 func (x *RemovePlaylistItemResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_catalog_v1_catalog_proto_msgTypes[85]
+	mi := &file_catalog_v1_catalog_proto_msgTypes[88]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5449,7 +5617,7 @@ func (x *RemovePlaylistItemResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemovePlaylistItemResponse.ProtoReflect.Descriptor instead.
 func (*RemovePlaylistItemResponse) Descriptor() ([]byte, []int) {
-	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{85}
+	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{88}
 }
 
 type UpdatePlaylistRequest struct {
@@ -5464,7 +5632,7 @@ type UpdatePlaylistRequest struct {
 
 func (x *UpdatePlaylistRequest) Reset() {
 	*x = UpdatePlaylistRequest{}
-	mi := &file_catalog_v1_catalog_proto_msgTypes[86]
+	mi := &file_catalog_v1_catalog_proto_msgTypes[89]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5476,7 +5644,7 @@ func (x *UpdatePlaylistRequest) String() string {
 func (*UpdatePlaylistRequest) ProtoMessage() {}
 
 func (x *UpdatePlaylistRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_catalog_v1_catalog_proto_msgTypes[86]
+	mi := &file_catalog_v1_catalog_proto_msgTypes[89]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5489,7 +5657,7 @@ func (x *UpdatePlaylistRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdatePlaylistRequest.ProtoReflect.Descriptor instead.
 func (*UpdatePlaylistRequest) Descriptor() ([]byte, []int) {
-	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{86}
+	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{89}
 }
 
 func (x *UpdatePlaylistRequest) GetPlaylistId() string {
@@ -5529,7 +5697,7 @@ type UpdatePlaylistResponse struct {
 
 func (x *UpdatePlaylistResponse) Reset() {
 	*x = UpdatePlaylistResponse{}
-	mi := &file_catalog_v1_catalog_proto_msgTypes[87]
+	mi := &file_catalog_v1_catalog_proto_msgTypes[90]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5541,7 +5709,7 @@ func (x *UpdatePlaylistResponse) String() string {
 func (*UpdatePlaylistResponse) ProtoMessage() {}
 
 func (x *UpdatePlaylistResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_catalog_v1_catalog_proto_msgTypes[87]
+	mi := &file_catalog_v1_catalog_proto_msgTypes[90]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5554,7 +5722,7 @@ func (x *UpdatePlaylistResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdatePlaylistResponse.ProtoReflect.Descriptor instead.
 func (*UpdatePlaylistResponse) Descriptor() ([]byte, []int) {
-	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{87}
+	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{90}
 }
 
 func (x *UpdatePlaylistResponse) GetPlaylist() *Playlist {
@@ -5574,7 +5742,7 @@ type DeletePlaylistRequest struct {
 
 func (x *DeletePlaylistRequest) Reset() {
 	*x = DeletePlaylistRequest{}
-	mi := &file_catalog_v1_catalog_proto_msgTypes[88]
+	mi := &file_catalog_v1_catalog_proto_msgTypes[91]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5586,7 +5754,7 @@ func (x *DeletePlaylistRequest) String() string {
 func (*DeletePlaylistRequest) ProtoMessage() {}
 
 func (x *DeletePlaylistRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_catalog_v1_catalog_proto_msgTypes[88]
+	mi := &file_catalog_v1_catalog_proto_msgTypes[91]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5599,7 +5767,7 @@ func (x *DeletePlaylistRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeletePlaylistRequest.ProtoReflect.Descriptor instead.
 func (*DeletePlaylistRequest) Descriptor() ([]byte, []int) {
-	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{88}
+	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{91}
 }
 
 func (x *DeletePlaylistRequest) GetPlaylistId() string {
@@ -5625,7 +5793,7 @@ type DeletePlaylistResponse struct {
 
 func (x *DeletePlaylistResponse) Reset() {
 	*x = DeletePlaylistResponse{}
-	mi := &file_catalog_v1_catalog_proto_msgTypes[89]
+	mi := &file_catalog_v1_catalog_proto_msgTypes[92]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5637,7 +5805,7 @@ func (x *DeletePlaylistResponse) String() string {
 func (*DeletePlaylistResponse) ProtoMessage() {}
 
 func (x *DeletePlaylistResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_catalog_v1_catalog_proto_msgTypes[89]
+	mi := &file_catalog_v1_catalog_proto_msgTypes[92]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5650,7 +5818,7 @@ func (x *DeletePlaylistResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeletePlaylistResponse.ProtoReflect.Descriptor instead.
 func (*DeletePlaylistResponse) Descriptor() ([]byte, []int) {
-	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{89}
+	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{92}
 }
 
 type MarkPlaylistUnavailableRequest struct {
@@ -5663,7 +5831,7 @@ type MarkPlaylistUnavailableRequest struct {
 
 func (x *MarkPlaylistUnavailableRequest) Reset() {
 	*x = MarkPlaylistUnavailableRequest{}
-	mi := &file_catalog_v1_catalog_proto_msgTypes[90]
+	mi := &file_catalog_v1_catalog_proto_msgTypes[93]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5675,7 +5843,7 @@ func (x *MarkPlaylistUnavailableRequest) String() string {
 func (*MarkPlaylistUnavailableRequest) ProtoMessage() {}
 
 func (x *MarkPlaylistUnavailableRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_catalog_v1_catalog_proto_msgTypes[90]
+	mi := &file_catalog_v1_catalog_proto_msgTypes[93]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5688,7 +5856,7 @@ func (x *MarkPlaylistUnavailableRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MarkPlaylistUnavailableRequest.ProtoReflect.Descriptor instead.
 func (*MarkPlaylistUnavailableRequest) Descriptor() ([]byte, []int) {
-	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{90}
+	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{93}
 }
 
 func (x *MarkPlaylistUnavailableRequest) GetPlaylistId() string {
@@ -5713,7 +5881,7 @@ type MarkPlaylistUnavailableResponse struct {
 
 func (x *MarkPlaylistUnavailableResponse) Reset() {
 	*x = MarkPlaylistUnavailableResponse{}
-	mi := &file_catalog_v1_catalog_proto_msgTypes[91]
+	mi := &file_catalog_v1_catalog_proto_msgTypes[94]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5725,7 +5893,7 @@ func (x *MarkPlaylistUnavailableResponse) String() string {
 func (*MarkPlaylistUnavailableResponse) ProtoMessage() {}
 
 func (x *MarkPlaylistUnavailableResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_catalog_v1_catalog_proto_msgTypes[91]
+	mi := &file_catalog_v1_catalog_proto_msgTypes[94]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5738,7 +5906,7 @@ func (x *MarkPlaylistUnavailableResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MarkPlaylistUnavailableResponse.ProtoReflect.Descriptor instead.
 func (*MarkPlaylistUnavailableResponse) Descriptor() ([]byte, []int) {
-	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{91}
+	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{94}
 }
 
 type ImportPlaylistItemsRequest struct {
@@ -5760,7 +5928,7 @@ type ImportPlaylistItemsRequest struct {
 
 func (x *ImportPlaylistItemsRequest) Reset() {
 	*x = ImportPlaylistItemsRequest{}
-	mi := &file_catalog_v1_catalog_proto_msgTypes[92]
+	mi := &file_catalog_v1_catalog_proto_msgTypes[95]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5772,7 +5940,7 @@ func (x *ImportPlaylistItemsRequest) String() string {
 func (*ImportPlaylistItemsRequest) ProtoMessage() {}
 
 func (x *ImportPlaylistItemsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_catalog_v1_catalog_proto_msgTypes[92]
+	mi := &file_catalog_v1_catalog_proto_msgTypes[95]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5785,7 +5953,7 @@ func (x *ImportPlaylistItemsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ImportPlaylistItemsRequest.ProtoReflect.Descriptor instead.
 func (*ImportPlaylistItemsRequest) Descriptor() ([]byte, []int) {
-	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{92}
+	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{95}
 }
 
 func (x *ImportPlaylistItemsRequest) GetPlaylistId() string {
@@ -5825,7 +5993,7 @@ type ImportPlaylistItemsResponse struct {
 
 func (x *ImportPlaylistItemsResponse) Reset() {
 	*x = ImportPlaylistItemsResponse{}
-	mi := &file_catalog_v1_catalog_proto_msgTypes[93]
+	mi := &file_catalog_v1_catalog_proto_msgTypes[96]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5837,7 +6005,7 @@ func (x *ImportPlaylistItemsResponse) String() string {
 func (*ImportPlaylistItemsResponse) ProtoMessage() {}
 
 func (x *ImportPlaylistItemsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_catalog_v1_catalog_proto_msgTypes[93]
+	mi := &file_catalog_v1_catalog_proto_msgTypes[96]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5850,7 +6018,7 @@ func (x *ImportPlaylistItemsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ImportPlaylistItemsResponse.ProtoReflect.Descriptor instead.
 func (*ImportPlaylistItemsResponse) Descriptor() ([]byte, []int) {
-	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{93}
+	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{96}
 }
 
 func (x *ImportPlaylistItemsResponse) GetAdded() int32 {
@@ -5873,7 +6041,7 @@ type PruneImportedPlaylistsRequest struct {
 
 func (x *PruneImportedPlaylistsRequest) Reset() {
 	*x = PruneImportedPlaylistsRequest{}
-	mi := &file_catalog_v1_catalog_proto_msgTypes[94]
+	mi := &file_catalog_v1_catalog_proto_msgTypes[97]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5885,7 +6053,7 @@ func (x *PruneImportedPlaylistsRequest) String() string {
 func (*PruneImportedPlaylistsRequest) ProtoMessage() {}
 
 func (x *PruneImportedPlaylistsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_catalog_v1_catalog_proto_msgTypes[94]
+	mi := &file_catalog_v1_catalog_proto_msgTypes[97]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5898,7 +6066,7 @@ func (x *PruneImportedPlaylistsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PruneImportedPlaylistsRequest.ProtoReflect.Descriptor instead.
 func (*PruneImportedPlaylistsRequest) Descriptor() ([]byte, []int) {
-	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{94}
+	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{97}
 }
 
 func (x *PruneImportedPlaylistsRequest) GetUserId() string {
@@ -5924,7 +6092,7 @@ type PruneImportedPlaylistsResponse struct {
 
 func (x *PruneImportedPlaylistsResponse) Reset() {
 	*x = PruneImportedPlaylistsResponse{}
-	mi := &file_catalog_v1_catalog_proto_msgTypes[95]
+	mi := &file_catalog_v1_catalog_proto_msgTypes[98]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5936,7 +6104,7 @@ func (x *PruneImportedPlaylistsResponse) String() string {
 func (*PruneImportedPlaylistsResponse) ProtoMessage() {}
 
 func (x *PruneImportedPlaylistsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_catalog_v1_catalog_proto_msgTypes[95]
+	mi := &file_catalog_v1_catalog_proto_msgTypes[98]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5949,7 +6117,7 @@ func (x *PruneImportedPlaylistsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PruneImportedPlaylistsResponse.ProtoReflect.Descriptor instead.
 func (*PruneImportedPlaylistsResponse) Descriptor() ([]byte, []int) {
-	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{95}
+	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{98}
 }
 
 func (x *PruneImportedPlaylistsResponse) GetRemoved() int32 {
@@ -5970,7 +6138,7 @@ type ListUnreadPlaylistsRequest struct {
 
 func (x *ListUnreadPlaylistsRequest) Reset() {
 	*x = ListUnreadPlaylistsRequest{}
-	mi := &file_catalog_v1_catalog_proto_msgTypes[96]
+	mi := &file_catalog_v1_catalog_proto_msgTypes[99]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5982,7 +6150,7 @@ func (x *ListUnreadPlaylistsRequest) String() string {
 func (*ListUnreadPlaylistsRequest) ProtoMessage() {}
 
 func (x *ListUnreadPlaylistsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_catalog_v1_catalog_proto_msgTypes[96]
+	mi := &file_catalog_v1_catalog_proto_msgTypes[99]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5995,7 +6163,7 @@ func (x *ListUnreadPlaylistsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListUnreadPlaylistsRequest.ProtoReflect.Descriptor instead.
 func (*ListUnreadPlaylistsRequest) Descriptor() ([]byte, []int) {
-	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{96}
+	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{99}
 }
 
 func (x *ListUnreadPlaylistsRequest) GetLimit() int32 {
@@ -6014,7 +6182,7 @@ type ListUnreadPlaylistsResponse struct {
 
 func (x *ListUnreadPlaylistsResponse) Reset() {
 	*x = ListUnreadPlaylistsResponse{}
-	mi := &file_catalog_v1_catalog_proto_msgTypes[97]
+	mi := &file_catalog_v1_catalog_proto_msgTypes[100]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6026,7 +6194,7 @@ func (x *ListUnreadPlaylistsResponse) String() string {
 func (*ListUnreadPlaylistsResponse) ProtoMessage() {}
 
 func (x *ListUnreadPlaylistsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_catalog_v1_catalog_proto_msgTypes[97]
+	mi := &file_catalog_v1_catalog_proto_msgTypes[100]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6039,7 +6207,7 @@ func (x *ListUnreadPlaylistsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListUnreadPlaylistsResponse.ProtoReflect.Descriptor instead.
 func (*ListUnreadPlaylistsResponse) Descriptor() ([]byte, []int) {
-	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{97}
+	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{100}
 }
 
 func (x *ListUnreadPlaylistsResponse) GetPlaylists() []*StalePlaylist {
@@ -6058,7 +6226,7 @@ type ListStalePlaylistsRequest struct {
 
 func (x *ListStalePlaylistsRequest) Reset() {
 	*x = ListStalePlaylistsRequest{}
-	mi := &file_catalog_v1_catalog_proto_msgTypes[98]
+	mi := &file_catalog_v1_catalog_proto_msgTypes[101]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6070,7 +6238,7 @@ func (x *ListStalePlaylistsRequest) String() string {
 func (*ListStalePlaylistsRequest) ProtoMessage() {}
 
 func (x *ListStalePlaylistsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_catalog_v1_catalog_proto_msgTypes[98]
+	mi := &file_catalog_v1_catalog_proto_msgTypes[101]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6083,7 +6251,7 @@ func (x *ListStalePlaylistsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListStalePlaylistsRequest.ProtoReflect.Descriptor instead.
 func (*ListStalePlaylistsRequest) Descriptor() ([]byte, []int) {
-	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{98}
+	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{101}
 }
 
 func (x *ListStalePlaylistsRequest) GetLimit() int32 {
@@ -6104,7 +6272,7 @@ type ListStalePlaylistsResponse struct {
 
 func (x *ListStalePlaylistsResponse) Reset() {
 	*x = ListStalePlaylistsResponse{}
-	mi := &file_catalog_v1_catalog_proto_msgTypes[99]
+	mi := &file_catalog_v1_catalog_proto_msgTypes[102]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6116,7 +6284,7 @@ func (x *ListStalePlaylistsResponse) String() string {
 func (*ListStalePlaylistsResponse) ProtoMessage() {}
 
 func (x *ListStalePlaylistsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_catalog_v1_catalog_proto_msgTypes[99]
+	mi := &file_catalog_v1_catalog_proto_msgTypes[102]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6129,7 +6297,7 @@ func (x *ListStalePlaylistsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListStalePlaylistsResponse.ProtoReflect.Descriptor instead.
 func (*ListStalePlaylistsResponse) Descriptor() ([]byte, []int) {
-	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{99}
+	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{102}
 }
 
 func (x *ListStalePlaylistsResponse) GetPlaylists() []*StalePlaylist {
@@ -6150,7 +6318,7 @@ type StalePlaylist struct {
 
 func (x *StalePlaylist) Reset() {
 	*x = StalePlaylist{}
-	mi := &file_catalog_v1_catalog_proto_msgTypes[100]
+	mi := &file_catalog_v1_catalog_proto_msgTypes[103]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6162,7 +6330,7 @@ func (x *StalePlaylist) String() string {
 func (*StalePlaylist) ProtoMessage() {}
 
 func (x *StalePlaylist) ProtoReflect() protoreflect.Message {
-	mi := &file_catalog_v1_catalog_proto_msgTypes[100]
+	mi := &file_catalog_v1_catalog_proto_msgTypes[103]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6175,7 +6343,7 @@ func (x *StalePlaylist) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StalePlaylist.ProtoReflect.Descriptor instead.
 func (*StalePlaylist) Descriptor() ([]byte, []int) {
-	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{100}
+	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{103}
 }
 
 func (x *StalePlaylist) GetId() string {
@@ -6211,7 +6379,7 @@ type ImportWatchLaterRequest struct {
 
 func (x *ImportWatchLaterRequest) Reset() {
 	*x = ImportWatchLaterRequest{}
-	mi := &file_catalog_v1_catalog_proto_msgTypes[101]
+	mi := &file_catalog_v1_catalog_proto_msgTypes[104]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6223,7 +6391,7 @@ func (x *ImportWatchLaterRequest) String() string {
 func (*ImportWatchLaterRequest) ProtoMessage() {}
 
 func (x *ImportWatchLaterRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_catalog_v1_catalog_proto_msgTypes[101]
+	mi := &file_catalog_v1_catalog_proto_msgTypes[104]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6236,7 +6404,7 @@ func (x *ImportWatchLaterRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ImportWatchLaterRequest.ProtoReflect.Descriptor instead.
 func (*ImportWatchLaterRequest) Descriptor() ([]byte, []int) {
-	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{101}
+	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{104}
 }
 
 func (x *ImportWatchLaterRequest) GetUserId() string {
@@ -6268,7 +6436,7 @@ type ImportWatchLaterResponse struct {
 
 func (x *ImportWatchLaterResponse) Reset() {
 	*x = ImportWatchLaterResponse{}
-	mi := &file_catalog_v1_catalog_proto_msgTypes[102]
+	mi := &file_catalog_v1_catalog_proto_msgTypes[105]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6280,7 +6448,7 @@ func (x *ImportWatchLaterResponse) String() string {
 func (*ImportWatchLaterResponse) ProtoMessage() {}
 
 func (x *ImportWatchLaterResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_catalog_v1_catalog_proto_msgTypes[102]
+	mi := &file_catalog_v1_catalog_proto_msgTypes[105]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6293,7 +6461,7 @@ func (x *ImportWatchLaterResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ImportWatchLaterResponse.ProtoReflect.Descriptor instead.
 func (*ImportWatchLaterResponse) Descriptor() ([]byte, []int) {
-	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{102}
+	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{105}
 }
 
 type ListWatchLaterRequest struct {
@@ -6307,7 +6475,7 @@ type ListWatchLaterRequest struct {
 
 func (x *ListWatchLaterRequest) Reset() {
 	*x = ListWatchLaterRequest{}
-	mi := &file_catalog_v1_catalog_proto_msgTypes[103]
+	mi := &file_catalog_v1_catalog_proto_msgTypes[106]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6319,7 +6487,7 @@ func (x *ListWatchLaterRequest) String() string {
 func (*ListWatchLaterRequest) ProtoMessage() {}
 
 func (x *ListWatchLaterRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_catalog_v1_catalog_proto_msgTypes[103]
+	mi := &file_catalog_v1_catalog_proto_msgTypes[106]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6332,7 +6500,7 @@ func (x *ListWatchLaterRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListWatchLaterRequest.ProtoReflect.Descriptor instead.
 func (*ListWatchLaterRequest) Descriptor() ([]byte, []int) {
-	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{103}
+	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{106}
 }
 
 func (x *ListWatchLaterRequest) GetUserId() string {
@@ -6366,7 +6534,7 @@ type ListWatchLaterResponse struct {
 
 func (x *ListWatchLaterResponse) Reset() {
 	*x = ListWatchLaterResponse{}
-	mi := &file_catalog_v1_catalog_proto_msgTypes[104]
+	mi := &file_catalog_v1_catalog_proto_msgTypes[107]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6378,7 +6546,7 @@ func (x *ListWatchLaterResponse) String() string {
 func (*ListWatchLaterResponse) ProtoMessage() {}
 
 func (x *ListWatchLaterResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_catalog_v1_catalog_proto_msgTypes[104]
+	mi := &file_catalog_v1_catalog_proto_msgTypes[107]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6391,7 +6559,7 @@ func (x *ListWatchLaterResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListWatchLaterResponse.ProtoReflect.Descriptor instead.
 func (*ListWatchLaterResponse) Descriptor() ([]byte, []int) {
-	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{104}
+	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{107}
 }
 
 func (x *ListWatchLaterResponse) GetVideos() []*Video {
@@ -6419,7 +6587,7 @@ type ListPinnedVideosRequest struct {
 
 func (x *ListPinnedVideosRequest) Reset() {
 	*x = ListPinnedVideosRequest{}
-	mi := &file_catalog_v1_catalog_proto_msgTypes[105]
+	mi := &file_catalog_v1_catalog_proto_msgTypes[108]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6431,7 +6599,7 @@ func (x *ListPinnedVideosRequest) String() string {
 func (*ListPinnedVideosRequest) ProtoMessage() {}
 
 func (x *ListPinnedVideosRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_catalog_v1_catalog_proto_msgTypes[105]
+	mi := &file_catalog_v1_catalog_proto_msgTypes[108]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6444,7 +6612,7 @@ func (x *ListPinnedVideosRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPinnedVideosRequest.ProtoReflect.Descriptor instead.
 func (*ListPinnedVideosRequest) Descriptor() ([]byte, []int) {
-	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{105}
+	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{108}
 }
 
 func (x *ListPinnedVideosRequest) GetUserId() string {
@@ -6478,7 +6646,7 @@ type ListPinnedVideosResponse struct {
 
 func (x *ListPinnedVideosResponse) Reset() {
 	*x = ListPinnedVideosResponse{}
-	mi := &file_catalog_v1_catalog_proto_msgTypes[106]
+	mi := &file_catalog_v1_catalog_proto_msgTypes[109]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6490,7 +6658,7 @@ func (x *ListPinnedVideosResponse) String() string {
 func (*ListPinnedVideosResponse) ProtoMessage() {}
 
 func (x *ListPinnedVideosResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_catalog_v1_catalog_proto_msgTypes[106]
+	mi := &file_catalog_v1_catalog_proto_msgTypes[109]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6503,7 +6671,7 @@ func (x *ListPinnedVideosResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPinnedVideosResponse.ProtoReflect.Descriptor instead.
 func (*ListPinnedVideosResponse) Descriptor() ([]byte, []int) {
-	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{106}
+	return file_catalog_v1_catalog_proto_rawDescGZIP(), []int{109}
 }
 
 func (x *ListPinnedVideosResponse) GetVideos() []*Video {
@@ -6849,7 +7017,17 @@ const file_catalog_v1_catalog_proto_rawDesc = "" +
 	"page_token\x18\x03 \x01(\tR\tpageToken\"h\n" +
 	"\x13ListHistoryResponse\x12)\n" +
 	"\x06videos\x18\x01 \x03(\v2\x11.catalog.v1.VideoR\x06videos\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\x18\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"c\n" +
+	"\x1eListMostWatchedChannelsRequest\x12\x17\n" +
+	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x12\n" +
+	"\x04days\x18\x02 \x01(\x05R\x04days\x12\x14\n" +
+	"\x05limit\x18\x03 \x01(\x05R\x05limit\"\x7f\n" +
+	"\x0eWatchedChannel\x12-\n" +
+	"\achannel\x18\x01 \x01(\v2\x13.catalog.v1.ChannelR\achannel\x12%\n" +
+	"\x0evideos_watched\x18\x02 \x01(\x05R\rvideosWatched\x12\x17\n" +
+	"\ahas_new\x18\x03 \x01(\bR\x06hasNew\"Y\n" +
+	"\x1fListMostWatchedChannelsResponse\x126\n" +
+	"\bchannels\x18\x01 \x03(\v2\x1a.catalog.v1.WatchedChannelR\bchannels\"\x18\n" +
 	"\x16GetStorageUsageRequest\"\xac\x02\n" +
 	"\x17GetStorageUsageResponse\x12\x1d\n" +
 	"\n" +
@@ -7010,7 +7188,7 @@ const file_catalog_v1_catalog_proto_rawDesc = "" +
 	"\vCommentSort\x12\x1c\n" +
 	"\x18COMMENT_SORT_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10COMMENT_SORT_TOP\x10\x01\x12\x17\n" +
-	"\x13COMMENT_SORT_NEWEST\x10\x022\xc1!\n" +
+	"\x13COMMENT_SORT_NEWEST\x10\x022\xb5\"\n" +
 	"\x0eCatalogService\x12E\n" +
 	"\bGetVideo\x12\x1b.catalog.v1.GetVideoRequest\x1a\x1c.catalog.v1.GetVideoResponse\x12W\n" +
 	"\x0eBatchGetVideos\x12!.catalog.v1.BatchGetVideosRequest\x1a\".catalog.v1.BatchGetVideosResponse\x12Q\n" +
@@ -7043,7 +7221,8 @@ const file_catalog_v1_catalog_proto_rawDesc = "" +
 	"\vSetReaction\x12\x1e.catalog.v1.SetReactionRequest\x1a\x1f.catalog.v1.SetReactionResponse\x12Z\n" +
 	"\x0fSetSubscription\x12\".catalog.v1.SetSubscriptionRequest\x1a#.catalog.v1.SetSubscriptionResponse\x12`\n" +
 	"\x11ListSubscriptions\x12$.catalog.v1.ListSubscriptionsRequest\x1a%.catalog.v1.ListSubscriptionsResponse\x12N\n" +
-	"\vListHistory\x12\x1e.catalog.v1.ListHistoryRequest\x1a\x1f.catalog.v1.ListHistoryResponse\x12W\n" +
+	"\vListHistory\x12\x1e.catalog.v1.ListHistoryRequest\x1a\x1f.catalog.v1.ListHistoryResponse\x12r\n" +
+	"\x17ListMostWatchedChannels\x12*.catalog.v1.ListMostWatchedChannelsRequest\x1a+.catalog.v1.ListMostWatchedChannelsResponse\x12W\n" +
 	"\x0eListWatchLater\x12!.catalog.v1.ListWatchLaterRequest\x1a\".catalog.v1.ListWatchLaterResponse\x12]\n" +
 	"\x10ImportWatchLater\x12#.catalog.v1.ImportWatchLaterRequest\x1a$.catalog.v1.ImportWatchLaterResponse\x12T\n" +
 	"\rListPlaylists\x12 .catalog.v1.ListPlaylistsRequest\x1a!.catalog.v1.ListPlaylistsResponse\x12N\n" +
@@ -7078,7 +7257,7 @@ func file_catalog_v1_catalog_proto_rawDescGZIP() []byte {
 }
 
 var file_catalog_v1_catalog_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
-var file_catalog_v1_catalog_proto_msgTypes = make([]protoimpl.MessageInfo, 108)
+var file_catalog_v1_catalog_proto_msgTypes = make([]protoimpl.MessageInfo, 111)
 var file_catalog_v1_catalog_proto_goTypes = []any{
 	(MediaState)(0),                            // 0: catalog.v1.MediaState
 	(VideoKind)(0),                             // 1: catalog.v1.VideoKind
@@ -7156,57 +7335,60 @@ var file_catalog_v1_catalog_proto_goTypes = []any{
 	(*ListSubscriptionsResponse)(nil),          // 73: catalog.v1.ListSubscriptionsResponse
 	(*ListHistoryRequest)(nil),                 // 74: catalog.v1.ListHistoryRequest
 	(*ListHistoryResponse)(nil),                // 75: catalog.v1.ListHistoryResponse
-	(*GetStorageUsageRequest)(nil),             // 76: catalog.v1.GetStorageUsageRequest
-	(*GetStorageUsageResponse)(nil),            // 77: catalog.v1.GetStorageUsageResponse
-	(*SetPinnedRequest)(nil),                   // 78: catalog.v1.SetPinnedRequest
-	(*SetPinnedResponse)(nil),                  // 79: catalog.v1.SetPinnedResponse
-	(*Playlist)(nil),                           // 80: catalog.v1.Playlist
-	(*ListPlaylistsRequest)(nil),               // 81: catalog.v1.ListPlaylistsRequest
-	(*ListPlaylistsResponse)(nil),              // 82: catalog.v1.ListPlaylistsResponse
-	(*GetPlaylistRequest)(nil),                 // 83: catalog.v1.GetPlaylistRequest
-	(*GetPlaylistResponse)(nil),                // 84: catalog.v1.GetPlaylistResponse
-	(*CreatePlaylistRequest)(nil),              // 85: catalog.v1.CreatePlaylistRequest
-	(*CreatePlaylistResponse)(nil),             // 86: catalog.v1.CreatePlaylistResponse
-	(*AddPlaylistItemRequest)(nil),             // 87: catalog.v1.AddPlaylistItemRequest
-	(*AddPlaylistItemResponse)(nil),            // 88: catalog.v1.AddPlaylistItemResponse
-	(*RemovePlaylistItemRequest)(nil),          // 89: catalog.v1.RemovePlaylistItemRequest
-	(*RemovePlaylistItemResponse)(nil),         // 90: catalog.v1.RemovePlaylistItemResponse
-	(*UpdatePlaylistRequest)(nil),              // 91: catalog.v1.UpdatePlaylistRequest
-	(*UpdatePlaylistResponse)(nil),             // 92: catalog.v1.UpdatePlaylistResponse
-	(*DeletePlaylistRequest)(nil),              // 93: catalog.v1.DeletePlaylistRequest
-	(*DeletePlaylistResponse)(nil),             // 94: catalog.v1.DeletePlaylistResponse
-	(*MarkPlaylistUnavailableRequest)(nil),     // 95: catalog.v1.MarkPlaylistUnavailableRequest
-	(*MarkPlaylistUnavailableResponse)(nil),    // 96: catalog.v1.MarkPlaylistUnavailableResponse
-	(*ImportPlaylistItemsRequest)(nil),         // 97: catalog.v1.ImportPlaylistItemsRequest
-	(*ImportPlaylistItemsResponse)(nil),        // 98: catalog.v1.ImportPlaylistItemsResponse
-	(*PruneImportedPlaylistsRequest)(nil),      // 99: catalog.v1.PruneImportedPlaylistsRequest
-	(*PruneImportedPlaylistsResponse)(nil),     // 100: catalog.v1.PruneImportedPlaylistsResponse
-	(*ListUnreadPlaylistsRequest)(nil),         // 101: catalog.v1.ListUnreadPlaylistsRequest
-	(*ListUnreadPlaylistsResponse)(nil),        // 102: catalog.v1.ListUnreadPlaylistsResponse
-	(*ListStalePlaylistsRequest)(nil),          // 103: catalog.v1.ListStalePlaylistsRequest
-	(*ListStalePlaylistsResponse)(nil),         // 104: catalog.v1.ListStalePlaylistsResponse
-	(*StalePlaylist)(nil),                      // 105: catalog.v1.StalePlaylist
-	(*ImportWatchLaterRequest)(nil),            // 106: catalog.v1.ImportWatchLaterRequest
-	(*ImportWatchLaterResponse)(nil),           // 107: catalog.v1.ImportWatchLaterResponse
-	(*ListWatchLaterRequest)(nil),              // 108: catalog.v1.ListWatchLaterRequest
-	(*ListWatchLaterResponse)(nil),             // 109: catalog.v1.ListWatchLaterResponse
-	(*ListPinnedVideosRequest)(nil),            // 110: catalog.v1.ListPinnedVideosRequest
-	(*ListPinnedVideosResponse)(nil),           // 111: catalog.v1.ListPinnedVideosResponse
-	nil,                                        // 112: catalog.v1.ListChannelSpokenLanguagesResponse.LanguagesEntry
-	(*timestamppb.Timestamp)(nil),              // 113: google.protobuf.Timestamp
+	(*ListMostWatchedChannelsRequest)(nil),     // 76: catalog.v1.ListMostWatchedChannelsRequest
+	(*WatchedChannel)(nil),                     // 77: catalog.v1.WatchedChannel
+	(*ListMostWatchedChannelsResponse)(nil),    // 78: catalog.v1.ListMostWatchedChannelsResponse
+	(*GetStorageUsageRequest)(nil),             // 79: catalog.v1.GetStorageUsageRequest
+	(*GetStorageUsageResponse)(nil),            // 80: catalog.v1.GetStorageUsageResponse
+	(*SetPinnedRequest)(nil),                   // 81: catalog.v1.SetPinnedRequest
+	(*SetPinnedResponse)(nil),                  // 82: catalog.v1.SetPinnedResponse
+	(*Playlist)(nil),                           // 83: catalog.v1.Playlist
+	(*ListPlaylistsRequest)(nil),               // 84: catalog.v1.ListPlaylistsRequest
+	(*ListPlaylistsResponse)(nil),              // 85: catalog.v1.ListPlaylistsResponse
+	(*GetPlaylistRequest)(nil),                 // 86: catalog.v1.GetPlaylistRequest
+	(*GetPlaylistResponse)(nil),                // 87: catalog.v1.GetPlaylistResponse
+	(*CreatePlaylistRequest)(nil),              // 88: catalog.v1.CreatePlaylistRequest
+	(*CreatePlaylistResponse)(nil),             // 89: catalog.v1.CreatePlaylistResponse
+	(*AddPlaylistItemRequest)(nil),             // 90: catalog.v1.AddPlaylistItemRequest
+	(*AddPlaylistItemResponse)(nil),            // 91: catalog.v1.AddPlaylistItemResponse
+	(*RemovePlaylistItemRequest)(nil),          // 92: catalog.v1.RemovePlaylistItemRequest
+	(*RemovePlaylistItemResponse)(nil),         // 93: catalog.v1.RemovePlaylistItemResponse
+	(*UpdatePlaylistRequest)(nil),              // 94: catalog.v1.UpdatePlaylistRequest
+	(*UpdatePlaylistResponse)(nil),             // 95: catalog.v1.UpdatePlaylistResponse
+	(*DeletePlaylistRequest)(nil),              // 96: catalog.v1.DeletePlaylistRequest
+	(*DeletePlaylistResponse)(nil),             // 97: catalog.v1.DeletePlaylistResponse
+	(*MarkPlaylistUnavailableRequest)(nil),     // 98: catalog.v1.MarkPlaylistUnavailableRequest
+	(*MarkPlaylistUnavailableResponse)(nil),    // 99: catalog.v1.MarkPlaylistUnavailableResponse
+	(*ImportPlaylistItemsRequest)(nil),         // 100: catalog.v1.ImportPlaylistItemsRequest
+	(*ImportPlaylistItemsResponse)(nil),        // 101: catalog.v1.ImportPlaylistItemsResponse
+	(*PruneImportedPlaylistsRequest)(nil),      // 102: catalog.v1.PruneImportedPlaylistsRequest
+	(*PruneImportedPlaylistsResponse)(nil),     // 103: catalog.v1.PruneImportedPlaylistsResponse
+	(*ListUnreadPlaylistsRequest)(nil),         // 104: catalog.v1.ListUnreadPlaylistsRequest
+	(*ListUnreadPlaylistsResponse)(nil),        // 105: catalog.v1.ListUnreadPlaylistsResponse
+	(*ListStalePlaylistsRequest)(nil),          // 106: catalog.v1.ListStalePlaylistsRequest
+	(*ListStalePlaylistsResponse)(nil),         // 107: catalog.v1.ListStalePlaylistsResponse
+	(*StalePlaylist)(nil),                      // 108: catalog.v1.StalePlaylist
+	(*ImportWatchLaterRequest)(nil),            // 109: catalog.v1.ImportWatchLaterRequest
+	(*ImportWatchLaterResponse)(nil),           // 110: catalog.v1.ImportWatchLaterResponse
+	(*ListWatchLaterRequest)(nil),              // 111: catalog.v1.ListWatchLaterRequest
+	(*ListWatchLaterResponse)(nil),             // 112: catalog.v1.ListWatchLaterResponse
+	(*ListPinnedVideosRequest)(nil),            // 113: catalog.v1.ListPinnedVideosRequest
+	(*ListPinnedVideosResponse)(nil),           // 114: catalog.v1.ListPinnedVideosResponse
+	nil,                                        // 115: catalog.v1.ListChannelSpokenLanguagesResponse.LanguagesEntry
+	(*timestamppb.Timestamp)(nil),              // 116: google.protobuf.Timestamp
 }
 var file_catalog_v1_catalog_proto_depIdxs = []int32{
 	5,   // 0: catalog.v1.Video.channel:type_name -> catalog.v1.Channel
-	113, // 1: catalog.v1.Video.published_at:type_name -> google.protobuf.Timestamp
-	113, // 2: catalog.v1.Video.added_at:type_name -> google.protobuf.Timestamp
+	116, // 1: catalog.v1.Video.published_at:type_name -> google.protobuf.Timestamp
+	116, // 2: catalog.v1.Video.added_at:type_name -> google.protobuf.Timestamp
 	0,   // 3: catalog.v1.Video.media_state:type_name -> catalog.v1.MediaState
 	8,   // 4: catalog.v1.Video.user_state:type_name -> catalog.v1.VideoUserState
 	7,   // 5: catalog.v1.Video.subtitles:type_name -> catalog.v1.SubtitleTrack
 	1,   // 6: catalog.v1.Video.kind:type_name -> catalog.v1.VideoKind
-	113, // 7: catalog.v1.VideoUserState.last_watched_at:type_name -> google.protobuf.Timestamp
+	116, // 7: catalog.v1.VideoUserState.last_watched_at:type_name -> google.protobuf.Timestamp
 	2,   // 8: catalog.v1.VideoUserState.reaction:type_name -> catalog.v1.Reaction
 	9,   // 9: catalog.v1.Comment.author:type_name -> catalog.v1.CommentAuthor
-	113, // 10: catalog.v1.Comment.published_at:type_name -> google.protobuf.Timestamp
+	116, // 10: catalog.v1.Comment.published_at:type_name -> google.protobuf.Timestamp
 	10,  // 11: catalog.v1.Comment.replies:type_name -> catalog.v1.Comment
 	6,   // 12: catalog.v1.GetVideoResponse.video:type_name -> catalog.v1.Video
 	6,   // 13: catalog.v1.BatchGetVideosResponse.videos:type_name -> catalog.v1.Video
@@ -7220,15 +7402,15 @@ var file_catalog_v1_catalog_proto_depIdxs = []int32{
 	5,   // 21: catalog.v1.GetChannelResponse.channel:type_name -> catalog.v1.Channel
 	31,  // 22: catalog.v1.ListTopicsResponse.topics:type_name -> catalog.v1.Topic
 	34,  // 23: catalog.v1.ListVideoFeaturesResponse.videos:type_name -> catalog.v1.VideoFeatures
-	113, // 24: catalog.v1.VideoFeatures.published_at:type_name -> google.protobuf.Timestamp
-	113, // 25: catalog.v1.VideoFeatures.added_at:type_name -> google.protobuf.Timestamp
+	116, // 24: catalog.v1.VideoFeatures.published_at:type_name -> google.protobuf.Timestamp
+	116, // 25: catalog.v1.VideoFeatures.added_at:type_name -> google.protobuf.Timestamp
 	0,   // 26: catalog.v1.VideoFeatures.media_state:type_name -> catalog.v1.MediaState
 	5,   // 27: catalog.v1.UpsertChannelRequest.channel:type_name -> catalog.v1.Channel
 	5,   // 28: catalog.v1.UpsertChannelResponse.channel:type_name -> catalog.v1.Channel
 	6,   // 29: catalog.v1.ListLiveResponse.videos:type_name -> catalog.v1.Video
 	6,   // 30: catalog.v1.UpsertVideoRequest.video:type_name -> catalog.v1.Video
 	6,   // 31: catalog.v1.UpsertVideoResponse.video:type_name -> catalog.v1.Video
-	112, // 32: catalog.v1.ListChannelSpokenLanguagesResponse.languages:type_name -> catalog.v1.ListChannelSpokenLanguagesResponse.LanguagesEntry
+	115, // 32: catalog.v1.ListChannelSpokenLanguagesResponse.languages:type_name -> catalog.v1.ListChannelSpokenLanguagesResponse.LanguagesEntry
 	0,   // 33: catalog.v1.SetMediaStateRequest.media_state:type_name -> catalog.v1.MediaState
 	7,   // 34: catalog.v1.SetMediaStateRequest.subtitles:type_name -> catalog.v1.SubtitleTrack
 	6,   // 35: catalog.v1.FindBySourceURLResponse.video:type_name -> catalog.v1.Video
@@ -7239,116 +7421,120 @@ var file_catalog_v1_catalog_proto_depIdxs = []int32{
 	2,   // 40: catalog.v1.SetReactionRequest.reaction:type_name -> catalog.v1.Reaction
 	5,   // 41: catalog.v1.ListSubscriptionsResponse.channels:type_name -> catalog.v1.Channel
 	6,   // 42: catalog.v1.ListHistoryResponse.videos:type_name -> catalog.v1.Video
-	6,   // 43: catalog.v1.GetStorageUsageResponse.eviction_candidates:type_name -> catalog.v1.Video
-	113, // 44: catalog.v1.Playlist.updated_at:type_name -> google.protobuf.Timestamp
-	80,  // 45: catalog.v1.ListPlaylistsResponse.playlists:type_name -> catalog.v1.Playlist
-	80,  // 46: catalog.v1.GetPlaylistResponse.playlist:type_name -> catalog.v1.Playlist
-	6,   // 47: catalog.v1.GetPlaylistResponse.videos:type_name -> catalog.v1.Video
-	80,  // 48: catalog.v1.CreatePlaylistResponse.playlist:type_name -> catalog.v1.Playlist
-	80,  // 49: catalog.v1.UpdatePlaylistResponse.playlist:type_name -> catalog.v1.Playlist
-	105, // 50: catalog.v1.ListUnreadPlaylistsResponse.playlists:type_name -> catalog.v1.StalePlaylist
-	105, // 51: catalog.v1.ListStalePlaylistsResponse.playlists:type_name -> catalog.v1.StalePlaylist
-	6,   // 52: catalog.v1.ListWatchLaterResponse.videos:type_name -> catalog.v1.Video
-	6,   // 53: catalog.v1.ListPinnedVideosResponse.videos:type_name -> catalog.v1.Video
-	11,  // 54: catalog.v1.CatalogService.GetVideo:input_type -> catalog.v1.GetVideoRequest
-	13,  // 55: catalog.v1.CatalogService.BatchGetVideos:input_type -> catalog.v1.BatchGetVideosRequest
-	15,  // 56: catalog.v1.CatalogService.SearchVideos:input_type -> catalog.v1.SearchVideosRequest
-	17,  // 57: catalog.v1.CatalogService.HybridSearchVideos:input_type -> catalog.v1.HybridSearchVideosRequest
-	19,  // 58: catalog.v1.CatalogService.SearchTranscripts:input_type -> catalog.v1.SearchTranscriptsRequest
-	22,  // 59: catalog.v1.CatalogService.Suggest:input_type -> catalog.v1.SuggestRequest
-	25,  // 60: catalog.v1.CatalogService.ListChannelVideos:input_type -> catalog.v1.ListChannelVideosRequest
-	27,  // 61: catalog.v1.CatalogService.GetChannel:input_type -> catalog.v1.GetChannelRequest
-	29,  // 62: catalog.v1.CatalogService.ListTopics:input_type -> catalog.v1.ListTopicsRequest
-	32,  // 63: catalog.v1.CatalogService.ListVideoFeatures:input_type -> catalog.v1.ListVideoFeaturesRequest
-	35,  // 64: catalog.v1.CatalogService.UpsertChannel:input_type -> catalog.v1.UpsertChannelRequest
-	37,  // 65: catalog.v1.CatalogService.DeleteUserData:input_type -> catalog.v1.DeleteUserDataRequest
-	41,  // 66: catalog.v1.CatalogService.UpsertVideo:input_type -> catalog.v1.UpsertVideoRequest
-	53,  // 67: catalog.v1.CatalogService.SetMediaState:input_type -> catalog.v1.SetMediaStateRequest
-	43,  // 68: catalog.v1.CatalogService.SetShort:input_type -> catalog.v1.SetShortRequest
-	45,  // 69: catalog.v1.CatalogService.SetSpokenLanguage:input_type -> catalog.v1.SetSpokenLanguageRequest
-	47,  // 70: catalog.v1.CatalogService.ListChannelSpokenLanguages:input_type -> catalog.v1.ListChannelSpokenLanguagesRequest
-	49,  // 71: catalog.v1.CatalogService.ListUncheckedShorts:input_type -> catalog.v1.ListUncheckedShortsRequest
-	39,  // 72: catalog.v1.CatalogService.ListLive:input_type -> catalog.v1.ListLiveRequest
-	51,  // 73: catalog.v1.CatalogService.ListStaleLive:input_type -> catalog.v1.ListStaleLiveRequest
-	55,  // 74: catalog.v1.CatalogService.FindBySourceURL:input_type -> catalog.v1.FindBySourceURLRequest
-	57,  // 75: catalog.v1.CatalogService.ListComments:input_type -> catalog.v1.ListCommentsRequest
-	59,  // 76: catalog.v1.CatalogService.CreateComment:input_type -> catalog.v1.CreateCommentRequest
-	62,  // 77: catalog.v1.CatalogService.ImportComments:input_type -> catalog.v1.ImportCommentsRequest
-	64,  // 78: catalog.v1.CatalogService.RecordWatchProgress:input_type -> catalog.v1.RecordWatchProgressRequest
-	66,  // 79: catalog.v1.CatalogService.ForgetWatchProgress:input_type -> catalog.v1.ForgetWatchProgressRequest
-	68,  // 80: catalog.v1.CatalogService.SetReaction:input_type -> catalog.v1.SetReactionRequest
-	70,  // 81: catalog.v1.CatalogService.SetSubscription:input_type -> catalog.v1.SetSubscriptionRequest
-	72,  // 82: catalog.v1.CatalogService.ListSubscriptions:input_type -> catalog.v1.ListSubscriptionsRequest
-	74,  // 83: catalog.v1.CatalogService.ListHistory:input_type -> catalog.v1.ListHistoryRequest
-	108, // 84: catalog.v1.CatalogService.ListWatchLater:input_type -> catalog.v1.ListWatchLaterRequest
-	106, // 85: catalog.v1.CatalogService.ImportWatchLater:input_type -> catalog.v1.ImportWatchLaterRequest
-	81,  // 86: catalog.v1.CatalogService.ListPlaylists:input_type -> catalog.v1.ListPlaylistsRequest
-	83,  // 87: catalog.v1.CatalogService.GetPlaylist:input_type -> catalog.v1.GetPlaylistRequest
-	85,  // 88: catalog.v1.CatalogService.CreatePlaylist:input_type -> catalog.v1.CreatePlaylistRequest
-	87,  // 89: catalog.v1.CatalogService.AddPlaylistItem:input_type -> catalog.v1.AddPlaylistItemRequest
-	89,  // 90: catalog.v1.CatalogService.RemovePlaylistItem:input_type -> catalog.v1.RemovePlaylistItemRequest
-	91,  // 91: catalog.v1.CatalogService.UpdatePlaylist:input_type -> catalog.v1.UpdatePlaylistRequest
-	93,  // 92: catalog.v1.CatalogService.DeletePlaylist:input_type -> catalog.v1.DeletePlaylistRequest
-	97,  // 93: catalog.v1.CatalogService.ImportPlaylistItems:input_type -> catalog.v1.ImportPlaylistItemsRequest
-	103, // 94: catalog.v1.CatalogService.ListStalePlaylists:input_type -> catalog.v1.ListStalePlaylistsRequest
-	101, // 95: catalog.v1.CatalogService.ListUnreadPlaylists:input_type -> catalog.v1.ListUnreadPlaylistsRequest
-	95,  // 96: catalog.v1.CatalogService.MarkPlaylistUnavailable:input_type -> catalog.v1.MarkPlaylistUnavailableRequest
-	99,  // 97: catalog.v1.CatalogService.PruneImportedPlaylists:input_type -> catalog.v1.PruneImportedPlaylistsRequest
-	76,  // 98: catalog.v1.CatalogService.GetStorageUsage:input_type -> catalog.v1.GetStorageUsageRequest
-	78,  // 99: catalog.v1.CatalogService.SetPinned:input_type -> catalog.v1.SetPinnedRequest
-	110, // 100: catalog.v1.CatalogService.ListPinnedVideos:input_type -> catalog.v1.ListPinnedVideosRequest
-	12,  // 101: catalog.v1.CatalogService.GetVideo:output_type -> catalog.v1.GetVideoResponse
-	14,  // 102: catalog.v1.CatalogService.BatchGetVideos:output_type -> catalog.v1.BatchGetVideosResponse
-	16,  // 103: catalog.v1.CatalogService.SearchVideos:output_type -> catalog.v1.SearchVideosResponse
-	18,  // 104: catalog.v1.CatalogService.HybridSearchVideos:output_type -> catalog.v1.HybridSearchVideosResponse
-	21,  // 105: catalog.v1.CatalogService.SearchTranscripts:output_type -> catalog.v1.SearchTranscriptsResponse
-	23,  // 106: catalog.v1.CatalogService.Suggest:output_type -> catalog.v1.SuggestResponse
-	26,  // 107: catalog.v1.CatalogService.ListChannelVideos:output_type -> catalog.v1.ListChannelVideosResponse
-	28,  // 108: catalog.v1.CatalogService.GetChannel:output_type -> catalog.v1.GetChannelResponse
-	30,  // 109: catalog.v1.CatalogService.ListTopics:output_type -> catalog.v1.ListTopicsResponse
-	33,  // 110: catalog.v1.CatalogService.ListVideoFeatures:output_type -> catalog.v1.ListVideoFeaturesResponse
-	36,  // 111: catalog.v1.CatalogService.UpsertChannel:output_type -> catalog.v1.UpsertChannelResponse
-	38,  // 112: catalog.v1.CatalogService.DeleteUserData:output_type -> catalog.v1.DeleteUserDataResponse
-	42,  // 113: catalog.v1.CatalogService.UpsertVideo:output_type -> catalog.v1.UpsertVideoResponse
-	54,  // 114: catalog.v1.CatalogService.SetMediaState:output_type -> catalog.v1.SetMediaStateResponse
-	44,  // 115: catalog.v1.CatalogService.SetShort:output_type -> catalog.v1.SetShortResponse
-	46,  // 116: catalog.v1.CatalogService.SetSpokenLanguage:output_type -> catalog.v1.SetSpokenLanguageResponse
-	48,  // 117: catalog.v1.CatalogService.ListChannelSpokenLanguages:output_type -> catalog.v1.ListChannelSpokenLanguagesResponse
-	50,  // 118: catalog.v1.CatalogService.ListUncheckedShorts:output_type -> catalog.v1.ListUncheckedShortsResponse
-	40,  // 119: catalog.v1.CatalogService.ListLive:output_type -> catalog.v1.ListLiveResponse
-	52,  // 120: catalog.v1.CatalogService.ListStaleLive:output_type -> catalog.v1.ListStaleLiveResponse
-	56,  // 121: catalog.v1.CatalogService.FindBySourceURL:output_type -> catalog.v1.FindBySourceURLResponse
-	58,  // 122: catalog.v1.CatalogService.ListComments:output_type -> catalog.v1.ListCommentsResponse
-	60,  // 123: catalog.v1.CatalogService.CreateComment:output_type -> catalog.v1.CreateCommentResponse
-	63,  // 124: catalog.v1.CatalogService.ImportComments:output_type -> catalog.v1.ImportCommentsResponse
-	65,  // 125: catalog.v1.CatalogService.RecordWatchProgress:output_type -> catalog.v1.RecordWatchProgressResponse
-	67,  // 126: catalog.v1.CatalogService.ForgetWatchProgress:output_type -> catalog.v1.ForgetWatchProgressResponse
-	69,  // 127: catalog.v1.CatalogService.SetReaction:output_type -> catalog.v1.SetReactionResponse
-	71,  // 128: catalog.v1.CatalogService.SetSubscription:output_type -> catalog.v1.SetSubscriptionResponse
-	73,  // 129: catalog.v1.CatalogService.ListSubscriptions:output_type -> catalog.v1.ListSubscriptionsResponse
-	75,  // 130: catalog.v1.CatalogService.ListHistory:output_type -> catalog.v1.ListHistoryResponse
-	109, // 131: catalog.v1.CatalogService.ListWatchLater:output_type -> catalog.v1.ListWatchLaterResponse
-	107, // 132: catalog.v1.CatalogService.ImportWatchLater:output_type -> catalog.v1.ImportWatchLaterResponse
-	82,  // 133: catalog.v1.CatalogService.ListPlaylists:output_type -> catalog.v1.ListPlaylistsResponse
-	84,  // 134: catalog.v1.CatalogService.GetPlaylist:output_type -> catalog.v1.GetPlaylistResponse
-	86,  // 135: catalog.v1.CatalogService.CreatePlaylist:output_type -> catalog.v1.CreatePlaylistResponse
-	88,  // 136: catalog.v1.CatalogService.AddPlaylistItem:output_type -> catalog.v1.AddPlaylistItemResponse
-	90,  // 137: catalog.v1.CatalogService.RemovePlaylistItem:output_type -> catalog.v1.RemovePlaylistItemResponse
-	92,  // 138: catalog.v1.CatalogService.UpdatePlaylist:output_type -> catalog.v1.UpdatePlaylistResponse
-	94,  // 139: catalog.v1.CatalogService.DeletePlaylist:output_type -> catalog.v1.DeletePlaylistResponse
-	98,  // 140: catalog.v1.CatalogService.ImportPlaylistItems:output_type -> catalog.v1.ImportPlaylistItemsResponse
-	104, // 141: catalog.v1.CatalogService.ListStalePlaylists:output_type -> catalog.v1.ListStalePlaylistsResponse
-	102, // 142: catalog.v1.CatalogService.ListUnreadPlaylists:output_type -> catalog.v1.ListUnreadPlaylistsResponse
-	96,  // 143: catalog.v1.CatalogService.MarkPlaylistUnavailable:output_type -> catalog.v1.MarkPlaylistUnavailableResponse
-	100, // 144: catalog.v1.CatalogService.PruneImportedPlaylists:output_type -> catalog.v1.PruneImportedPlaylistsResponse
-	77,  // 145: catalog.v1.CatalogService.GetStorageUsage:output_type -> catalog.v1.GetStorageUsageResponse
-	79,  // 146: catalog.v1.CatalogService.SetPinned:output_type -> catalog.v1.SetPinnedResponse
-	111, // 147: catalog.v1.CatalogService.ListPinnedVideos:output_type -> catalog.v1.ListPinnedVideosResponse
-	101, // [101:148] is the sub-list for method output_type
-	54,  // [54:101] is the sub-list for method input_type
-	54,  // [54:54] is the sub-list for extension type_name
-	54,  // [54:54] is the sub-list for extension extendee
-	0,   // [0:54] is the sub-list for field type_name
+	5,   // 43: catalog.v1.WatchedChannel.channel:type_name -> catalog.v1.Channel
+	77,  // 44: catalog.v1.ListMostWatchedChannelsResponse.channels:type_name -> catalog.v1.WatchedChannel
+	6,   // 45: catalog.v1.GetStorageUsageResponse.eviction_candidates:type_name -> catalog.v1.Video
+	116, // 46: catalog.v1.Playlist.updated_at:type_name -> google.protobuf.Timestamp
+	83,  // 47: catalog.v1.ListPlaylistsResponse.playlists:type_name -> catalog.v1.Playlist
+	83,  // 48: catalog.v1.GetPlaylistResponse.playlist:type_name -> catalog.v1.Playlist
+	6,   // 49: catalog.v1.GetPlaylistResponse.videos:type_name -> catalog.v1.Video
+	83,  // 50: catalog.v1.CreatePlaylistResponse.playlist:type_name -> catalog.v1.Playlist
+	83,  // 51: catalog.v1.UpdatePlaylistResponse.playlist:type_name -> catalog.v1.Playlist
+	108, // 52: catalog.v1.ListUnreadPlaylistsResponse.playlists:type_name -> catalog.v1.StalePlaylist
+	108, // 53: catalog.v1.ListStalePlaylistsResponse.playlists:type_name -> catalog.v1.StalePlaylist
+	6,   // 54: catalog.v1.ListWatchLaterResponse.videos:type_name -> catalog.v1.Video
+	6,   // 55: catalog.v1.ListPinnedVideosResponse.videos:type_name -> catalog.v1.Video
+	11,  // 56: catalog.v1.CatalogService.GetVideo:input_type -> catalog.v1.GetVideoRequest
+	13,  // 57: catalog.v1.CatalogService.BatchGetVideos:input_type -> catalog.v1.BatchGetVideosRequest
+	15,  // 58: catalog.v1.CatalogService.SearchVideos:input_type -> catalog.v1.SearchVideosRequest
+	17,  // 59: catalog.v1.CatalogService.HybridSearchVideos:input_type -> catalog.v1.HybridSearchVideosRequest
+	19,  // 60: catalog.v1.CatalogService.SearchTranscripts:input_type -> catalog.v1.SearchTranscriptsRequest
+	22,  // 61: catalog.v1.CatalogService.Suggest:input_type -> catalog.v1.SuggestRequest
+	25,  // 62: catalog.v1.CatalogService.ListChannelVideos:input_type -> catalog.v1.ListChannelVideosRequest
+	27,  // 63: catalog.v1.CatalogService.GetChannel:input_type -> catalog.v1.GetChannelRequest
+	29,  // 64: catalog.v1.CatalogService.ListTopics:input_type -> catalog.v1.ListTopicsRequest
+	32,  // 65: catalog.v1.CatalogService.ListVideoFeatures:input_type -> catalog.v1.ListVideoFeaturesRequest
+	35,  // 66: catalog.v1.CatalogService.UpsertChannel:input_type -> catalog.v1.UpsertChannelRequest
+	37,  // 67: catalog.v1.CatalogService.DeleteUserData:input_type -> catalog.v1.DeleteUserDataRequest
+	41,  // 68: catalog.v1.CatalogService.UpsertVideo:input_type -> catalog.v1.UpsertVideoRequest
+	53,  // 69: catalog.v1.CatalogService.SetMediaState:input_type -> catalog.v1.SetMediaStateRequest
+	43,  // 70: catalog.v1.CatalogService.SetShort:input_type -> catalog.v1.SetShortRequest
+	45,  // 71: catalog.v1.CatalogService.SetSpokenLanguage:input_type -> catalog.v1.SetSpokenLanguageRequest
+	47,  // 72: catalog.v1.CatalogService.ListChannelSpokenLanguages:input_type -> catalog.v1.ListChannelSpokenLanguagesRequest
+	49,  // 73: catalog.v1.CatalogService.ListUncheckedShorts:input_type -> catalog.v1.ListUncheckedShortsRequest
+	39,  // 74: catalog.v1.CatalogService.ListLive:input_type -> catalog.v1.ListLiveRequest
+	51,  // 75: catalog.v1.CatalogService.ListStaleLive:input_type -> catalog.v1.ListStaleLiveRequest
+	55,  // 76: catalog.v1.CatalogService.FindBySourceURL:input_type -> catalog.v1.FindBySourceURLRequest
+	57,  // 77: catalog.v1.CatalogService.ListComments:input_type -> catalog.v1.ListCommentsRequest
+	59,  // 78: catalog.v1.CatalogService.CreateComment:input_type -> catalog.v1.CreateCommentRequest
+	62,  // 79: catalog.v1.CatalogService.ImportComments:input_type -> catalog.v1.ImportCommentsRequest
+	64,  // 80: catalog.v1.CatalogService.RecordWatchProgress:input_type -> catalog.v1.RecordWatchProgressRequest
+	66,  // 81: catalog.v1.CatalogService.ForgetWatchProgress:input_type -> catalog.v1.ForgetWatchProgressRequest
+	68,  // 82: catalog.v1.CatalogService.SetReaction:input_type -> catalog.v1.SetReactionRequest
+	70,  // 83: catalog.v1.CatalogService.SetSubscription:input_type -> catalog.v1.SetSubscriptionRequest
+	72,  // 84: catalog.v1.CatalogService.ListSubscriptions:input_type -> catalog.v1.ListSubscriptionsRequest
+	74,  // 85: catalog.v1.CatalogService.ListHistory:input_type -> catalog.v1.ListHistoryRequest
+	76,  // 86: catalog.v1.CatalogService.ListMostWatchedChannels:input_type -> catalog.v1.ListMostWatchedChannelsRequest
+	111, // 87: catalog.v1.CatalogService.ListWatchLater:input_type -> catalog.v1.ListWatchLaterRequest
+	109, // 88: catalog.v1.CatalogService.ImportWatchLater:input_type -> catalog.v1.ImportWatchLaterRequest
+	84,  // 89: catalog.v1.CatalogService.ListPlaylists:input_type -> catalog.v1.ListPlaylistsRequest
+	86,  // 90: catalog.v1.CatalogService.GetPlaylist:input_type -> catalog.v1.GetPlaylistRequest
+	88,  // 91: catalog.v1.CatalogService.CreatePlaylist:input_type -> catalog.v1.CreatePlaylistRequest
+	90,  // 92: catalog.v1.CatalogService.AddPlaylistItem:input_type -> catalog.v1.AddPlaylistItemRequest
+	92,  // 93: catalog.v1.CatalogService.RemovePlaylistItem:input_type -> catalog.v1.RemovePlaylistItemRequest
+	94,  // 94: catalog.v1.CatalogService.UpdatePlaylist:input_type -> catalog.v1.UpdatePlaylistRequest
+	96,  // 95: catalog.v1.CatalogService.DeletePlaylist:input_type -> catalog.v1.DeletePlaylistRequest
+	100, // 96: catalog.v1.CatalogService.ImportPlaylistItems:input_type -> catalog.v1.ImportPlaylistItemsRequest
+	106, // 97: catalog.v1.CatalogService.ListStalePlaylists:input_type -> catalog.v1.ListStalePlaylistsRequest
+	104, // 98: catalog.v1.CatalogService.ListUnreadPlaylists:input_type -> catalog.v1.ListUnreadPlaylistsRequest
+	98,  // 99: catalog.v1.CatalogService.MarkPlaylistUnavailable:input_type -> catalog.v1.MarkPlaylistUnavailableRequest
+	102, // 100: catalog.v1.CatalogService.PruneImportedPlaylists:input_type -> catalog.v1.PruneImportedPlaylistsRequest
+	79,  // 101: catalog.v1.CatalogService.GetStorageUsage:input_type -> catalog.v1.GetStorageUsageRequest
+	81,  // 102: catalog.v1.CatalogService.SetPinned:input_type -> catalog.v1.SetPinnedRequest
+	113, // 103: catalog.v1.CatalogService.ListPinnedVideos:input_type -> catalog.v1.ListPinnedVideosRequest
+	12,  // 104: catalog.v1.CatalogService.GetVideo:output_type -> catalog.v1.GetVideoResponse
+	14,  // 105: catalog.v1.CatalogService.BatchGetVideos:output_type -> catalog.v1.BatchGetVideosResponse
+	16,  // 106: catalog.v1.CatalogService.SearchVideos:output_type -> catalog.v1.SearchVideosResponse
+	18,  // 107: catalog.v1.CatalogService.HybridSearchVideos:output_type -> catalog.v1.HybridSearchVideosResponse
+	21,  // 108: catalog.v1.CatalogService.SearchTranscripts:output_type -> catalog.v1.SearchTranscriptsResponse
+	23,  // 109: catalog.v1.CatalogService.Suggest:output_type -> catalog.v1.SuggestResponse
+	26,  // 110: catalog.v1.CatalogService.ListChannelVideos:output_type -> catalog.v1.ListChannelVideosResponse
+	28,  // 111: catalog.v1.CatalogService.GetChannel:output_type -> catalog.v1.GetChannelResponse
+	30,  // 112: catalog.v1.CatalogService.ListTopics:output_type -> catalog.v1.ListTopicsResponse
+	33,  // 113: catalog.v1.CatalogService.ListVideoFeatures:output_type -> catalog.v1.ListVideoFeaturesResponse
+	36,  // 114: catalog.v1.CatalogService.UpsertChannel:output_type -> catalog.v1.UpsertChannelResponse
+	38,  // 115: catalog.v1.CatalogService.DeleteUserData:output_type -> catalog.v1.DeleteUserDataResponse
+	42,  // 116: catalog.v1.CatalogService.UpsertVideo:output_type -> catalog.v1.UpsertVideoResponse
+	54,  // 117: catalog.v1.CatalogService.SetMediaState:output_type -> catalog.v1.SetMediaStateResponse
+	44,  // 118: catalog.v1.CatalogService.SetShort:output_type -> catalog.v1.SetShortResponse
+	46,  // 119: catalog.v1.CatalogService.SetSpokenLanguage:output_type -> catalog.v1.SetSpokenLanguageResponse
+	48,  // 120: catalog.v1.CatalogService.ListChannelSpokenLanguages:output_type -> catalog.v1.ListChannelSpokenLanguagesResponse
+	50,  // 121: catalog.v1.CatalogService.ListUncheckedShorts:output_type -> catalog.v1.ListUncheckedShortsResponse
+	40,  // 122: catalog.v1.CatalogService.ListLive:output_type -> catalog.v1.ListLiveResponse
+	52,  // 123: catalog.v1.CatalogService.ListStaleLive:output_type -> catalog.v1.ListStaleLiveResponse
+	56,  // 124: catalog.v1.CatalogService.FindBySourceURL:output_type -> catalog.v1.FindBySourceURLResponse
+	58,  // 125: catalog.v1.CatalogService.ListComments:output_type -> catalog.v1.ListCommentsResponse
+	60,  // 126: catalog.v1.CatalogService.CreateComment:output_type -> catalog.v1.CreateCommentResponse
+	63,  // 127: catalog.v1.CatalogService.ImportComments:output_type -> catalog.v1.ImportCommentsResponse
+	65,  // 128: catalog.v1.CatalogService.RecordWatchProgress:output_type -> catalog.v1.RecordWatchProgressResponse
+	67,  // 129: catalog.v1.CatalogService.ForgetWatchProgress:output_type -> catalog.v1.ForgetWatchProgressResponse
+	69,  // 130: catalog.v1.CatalogService.SetReaction:output_type -> catalog.v1.SetReactionResponse
+	71,  // 131: catalog.v1.CatalogService.SetSubscription:output_type -> catalog.v1.SetSubscriptionResponse
+	73,  // 132: catalog.v1.CatalogService.ListSubscriptions:output_type -> catalog.v1.ListSubscriptionsResponse
+	75,  // 133: catalog.v1.CatalogService.ListHistory:output_type -> catalog.v1.ListHistoryResponse
+	78,  // 134: catalog.v1.CatalogService.ListMostWatchedChannels:output_type -> catalog.v1.ListMostWatchedChannelsResponse
+	112, // 135: catalog.v1.CatalogService.ListWatchLater:output_type -> catalog.v1.ListWatchLaterResponse
+	110, // 136: catalog.v1.CatalogService.ImportWatchLater:output_type -> catalog.v1.ImportWatchLaterResponse
+	85,  // 137: catalog.v1.CatalogService.ListPlaylists:output_type -> catalog.v1.ListPlaylistsResponse
+	87,  // 138: catalog.v1.CatalogService.GetPlaylist:output_type -> catalog.v1.GetPlaylistResponse
+	89,  // 139: catalog.v1.CatalogService.CreatePlaylist:output_type -> catalog.v1.CreatePlaylistResponse
+	91,  // 140: catalog.v1.CatalogService.AddPlaylistItem:output_type -> catalog.v1.AddPlaylistItemResponse
+	93,  // 141: catalog.v1.CatalogService.RemovePlaylistItem:output_type -> catalog.v1.RemovePlaylistItemResponse
+	95,  // 142: catalog.v1.CatalogService.UpdatePlaylist:output_type -> catalog.v1.UpdatePlaylistResponse
+	97,  // 143: catalog.v1.CatalogService.DeletePlaylist:output_type -> catalog.v1.DeletePlaylistResponse
+	101, // 144: catalog.v1.CatalogService.ImportPlaylistItems:output_type -> catalog.v1.ImportPlaylistItemsResponse
+	107, // 145: catalog.v1.CatalogService.ListStalePlaylists:output_type -> catalog.v1.ListStalePlaylistsResponse
+	105, // 146: catalog.v1.CatalogService.ListUnreadPlaylists:output_type -> catalog.v1.ListUnreadPlaylistsResponse
+	99,  // 147: catalog.v1.CatalogService.MarkPlaylistUnavailable:output_type -> catalog.v1.MarkPlaylistUnavailableResponse
+	103, // 148: catalog.v1.CatalogService.PruneImportedPlaylists:output_type -> catalog.v1.PruneImportedPlaylistsResponse
+	80,  // 149: catalog.v1.CatalogService.GetStorageUsage:output_type -> catalog.v1.GetStorageUsageResponse
+	82,  // 150: catalog.v1.CatalogService.SetPinned:output_type -> catalog.v1.SetPinnedResponse
+	114, // 151: catalog.v1.CatalogService.ListPinnedVideos:output_type -> catalog.v1.ListPinnedVideosResponse
+	104, // [104:152] is the sub-list for method output_type
+	56,  // [56:104] is the sub-list for method input_type
+	56,  // [56:56] is the sub-list for extension type_name
+	56,  // [56:56] is the sub-list for extension extendee
+	0,   // [0:56] is the sub-list for field type_name
 }
 
 func init() { file_catalog_v1_catalog_proto_init() }
@@ -7368,7 +7554,7 @@ func file_catalog_v1_catalog_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_catalog_v1_catalog_proto_rawDesc), len(file_catalog_v1_catalog_proto_rawDesc)),
 			NumEnums:      5,
-			NumMessages:   108,
+			NumMessages:   111,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

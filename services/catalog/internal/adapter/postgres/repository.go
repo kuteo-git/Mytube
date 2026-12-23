@@ -432,6 +432,49 @@ func (r *Repository) ListSubscriptions(ctx context.Context, userID string) ([]do
 		ORDER BY s.created_at DESC`, userID)
 }
 
+// ListMostWatchedChannels counts a member's watches per channel over the last
+// days. Films are left out: their "channel" is the Plex library, which nobody
+// would call a channel they watch.
+func (r *Repository) ListMostWatchedChannels(ctx context.Context, userID string, days, limit int32) ([]domain.WatchedChannel, error) {
+	rows, err := r.pool.Query(ctx, `
+		WITH watched AS (
+		  SELECT v.channel_id, count(*) AS n, max(wp.last_watched_at) AS last
+		  FROM watch_progress wp
+		  JOIN videos v ON v.id = wp.video_id
+		  WHERE wp.user_id = $1
+		    AND wp.last_watched_at > now() - make_interval(days => $2)
+		    AND v.kind = 'youtube'
+		  GROUP BY v.channel_id
+		)
+		SELECT c.id, c.name, c.handle, c.avatar_path, c.banner_path,
+		       c.subscriber_count, c.verified, (s.user_id IS NOT NULL),
+		       w.n,
+		       EXISTS (SELECT 1 FROM videos nv
+		                WHERE nv.channel_id = c.id AND nv.kind = 'youtube'
+		                  AND nv.published_at > w.last)
+		FROM watched w
+		JOIN channels c ON c.id = w.channel_id
+		LEFT JOIN subscriptions s ON s.channel_id = c.id AND s.user_id = $1
+		ORDER BY w.n DESC, w.last DESC
+		LIMIT $3`, userID, days, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var out []domain.WatchedChannel
+	for rows.Next() {
+		var w domain.WatchedChannel
+		c := &w.Channel
+		if err := rows.Scan(&c.ID, &c.Name, &c.Handle, &c.AvatarPath, &c.BannerPath,
+			&c.SubscriberCount, &c.Verified, &c.Subscribed, &w.VideosWatched, &w.HasNew); err != nil {
+			return nil, err
+		}
+		out = append(out, w)
+	}
+	return out, rows.Err()
+}
+
 // queryChannels runs any query returning the seven channel columns, in that
 // order. Every row it yields came out of subscriptions, so Subscribed is true.
 func (r *Repository) queryChannels(ctx context.Context, query string, args ...any) ([]domain.Channel, error) {

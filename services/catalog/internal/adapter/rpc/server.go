@@ -639,6 +639,22 @@ func (s *Server) ListSubscriptions(ctx context.Context, req *connect.Request[cat
 	return connect.NewResponse(&catalogv1.ListSubscriptionsResponse{Channels: out}), nil
 }
 
+func (s *Server) ListMostWatchedChannels(ctx context.Context, req *connect.Request[catalogv1.ListMostWatchedChannelsRequest]) (*connect.Response[catalogv1.ListMostWatchedChannelsResponse], error) {
+	channels, err := s.catalog.ListMostWatchedChannels(ctx, req.Msg.GetUserId(), req.Msg.GetDays(), req.Msg.GetLimit())
+	if err != nil {
+		return nil, toConnectErr(err)
+	}
+	out := make([]*catalogv1.WatchedChannel, 0, len(channels))
+	for _, w := range channels {
+		out = append(out, &catalogv1.WatchedChannel{
+			Channel:       channelToProto(w.Channel),
+			VideosWatched: w.VideosWatched,
+			HasNew:        w.HasNew,
+		})
+	}
+	return connect.NewResponse(&catalogv1.ListMostWatchedChannelsResponse{Channels: out}), nil
+}
+
 func (s *Server) ListWatchLater(ctx context.Context, req *connect.Request[catalogv1.ListWatchLaterRequest]) (*connect.Response[catalogv1.ListWatchLaterResponse], error) {
 	offset := decodePageToken(req.Msg.GetPageToken())
 	vs, err := s.catalog.ListWatchLater(ctx, req.Msg.GetUserId(), req.Msg.GetPageSize(), offset)

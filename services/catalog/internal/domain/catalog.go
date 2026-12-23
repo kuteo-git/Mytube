@@ -61,6 +61,15 @@ type Channel struct {
 	Subscribed      bool
 }
 
+// WatchedChannel is a channel one member watched in a window of days.
+type WatchedChannel struct {
+	Channel Channel
+	// Distinct videos of the channel the member watched in the window.
+	VideosWatched int32
+	// The channel has a video published after the member last watched it.
+	HasNew bool
+}
+
 type Video struct {
 	ID              string
 	Title           string
@@ -356,6 +365,9 @@ type Repository interface {
 	// follows it, not because a particular member does.
 	ListAllSubscribedChannels(ctx context.Context) ([]Channel, error)
 	ListHistory(ctx context.Context, userID string, page Page) ([]Video, error)
+	// ListMostWatchedChannels is the member's channels watched in the last
+	// days, most videos first, a tie to the more recently watched.
+	ListMostWatchedChannels(ctx context.Context, userID string, days, limit int32) ([]WatchedChannel, error)
 
 	GetStorageUsage(ctx context.Context, budgetBytes int64) (StorageUsage, error)
 	SetPinned(ctx context.Context, userID, videoID string, pinned bool) error

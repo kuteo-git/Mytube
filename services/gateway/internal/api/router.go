@@ -311,6 +311,7 @@ func (g *Gateway) Routes() http.Handler {
 
 	// Before the {id} route, or "resolve" would be read as a channel id.
 	mux.HandleFunc("GET /api/channels/resolve", g.handleResolveChannel)
+	mux.HandleFunc("GET /api/channels/most-watched", g.handleMostWatchedChannels)
 	mux.HandleFunc("GET /api/channels/{id}", g.handleGetChannel)
 	mux.HandleFunc("GET /api/channels/{id}/videos", g.handleChannelVideos)
 	mux.HandleFunc("GET /api/channels/{id}/playlists", g.handleChannelPlaylists)
@@ -1427,6 +1428,31 @@ func (g *Gateway) handleListSubscriptions(w http.ResponseWriter, r *http.Request
 	out := make([]channelDTO, 0, len(resp.Msg.GetChannels()))
 	for _, c := range resp.Msg.GetChannels() {
 		out = append(out, toChannelDTO(c))
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"channels": out})
+}
+
+// handleMostWatchedChannels is the caller's channels watched most over the
+// last `days`, each with whether it has posted since: the television's shelf
+// of familiar channels. An unset window is left to the catalogue, which owns
+// the shelf's numbers.
+func (g *Gateway) handleMostWatchedChannels(w http.ResponseWriter, r *http.Request) {
+	resp, err := g.catalog.ListMostWatchedChannels(r.Context(), connect.NewRequest(&catalogv1.ListMostWatchedChannelsRequest{
+		UserId: g.userID(r),
+		Days:   intParam(r, "days", 0),
+		Limit:  intParam(r, "limit", 0),
+	}))
+	if err != nil {
+		g.writeErr(w, r, err)
+		return
+	}
+	out := make([]watchedChannelDTO, 0, len(resp.Msg.GetChannels()))
+	for _, c := range resp.Msg.GetChannels() {
+		out = append(out, watchedChannelDTO{
+			channelDTO:    toChannelDTO(c.GetChannel()),
+			VideosWatched: c.GetVideosWatched(),
+			HasNew:        c.GetHasNew(),
+		})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"channels": out})
 }

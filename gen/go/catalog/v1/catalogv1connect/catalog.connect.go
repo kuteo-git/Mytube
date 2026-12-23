@@ -119,6 +119,9 @@ const (
 	// CatalogServiceListHistoryProcedure is the fully-qualified name of the CatalogService's
 	// ListHistory RPC.
 	CatalogServiceListHistoryProcedure = "/catalog.v1.CatalogService/ListHistory"
+	// CatalogServiceListMostWatchedChannelsProcedure is the fully-qualified name of the
+	// CatalogService's ListMostWatchedChannels RPC.
+	CatalogServiceListMostWatchedChannelsProcedure = "/catalog.v1.CatalogService/ListMostWatchedChannels"
 	// CatalogServiceListWatchLaterProcedure is the fully-qualified name of the CatalogService's
 	// ListWatchLater RPC.
 	CatalogServiceListWatchLaterProcedure = "/catalog.v1.CatalogService/ListWatchLater"
@@ -268,6 +271,10 @@ type CatalogServiceClient interface {
 	SetSubscription(context.Context, *connect.Request[v1.SetSubscriptionRequest]) (*connect.Response[v1.SetSubscriptionResponse], error)
 	ListSubscriptions(context.Context, *connect.Request[v1.ListSubscriptionsRequest]) (*connect.Response[v1.ListSubscriptionsResponse], error)
 	ListHistory(context.Context, *connect.Request[v1.ListHistoryRequest]) (*connect.Response[v1.ListHistoryResponse], error)
+	// The channels a member watched most over the last days, with whether each
+	// has posted since that member last watched it: the television's shelf of
+	// familiar channels.
+	ListMostWatchedChannels(context.Context, *connect.Request[v1.ListMostWatchedChannelsRequest]) (*connect.Response[v1.ListMostWatchedChannelsResponse], error)
 	// Watch Later. The table and the read have existed since 0001_init — every
 	// video already reports user_state.in_watch_later — but nothing could ever
 	// write it, so it answered false for everybody, forever.
@@ -510,6 +517,12 @@ func NewCatalogServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(catalogServiceMethods.ByName("ListHistory")),
 			connect.WithClientOptions(opts...),
 		),
+		listMostWatchedChannels: connect.NewClient[v1.ListMostWatchedChannelsRequest, v1.ListMostWatchedChannelsResponse](
+			httpClient,
+			baseURL+CatalogServiceListMostWatchedChannelsProcedure,
+			connect.WithSchema(catalogServiceMethods.ByName("ListMostWatchedChannels")),
+			connect.WithClientOptions(opts...),
+		),
 		listWatchLater: connect.NewClient[v1.ListWatchLaterRequest, v1.ListWatchLaterResponse](
 			httpClient,
 			baseURL+CatalogServiceListWatchLaterProcedure,
@@ -647,6 +660,7 @@ type catalogServiceClient struct {
 	setSubscription            *connect.Client[v1.SetSubscriptionRequest, v1.SetSubscriptionResponse]
 	listSubscriptions          *connect.Client[v1.ListSubscriptionsRequest, v1.ListSubscriptionsResponse]
 	listHistory                *connect.Client[v1.ListHistoryRequest, v1.ListHistoryResponse]
+	listMostWatchedChannels    *connect.Client[v1.ListMostWatchedChannelsRequest, v1.ListMostWatchedChannelsResponse]
 	listWatchLater             *connect.Client[v1.ListWatchLaterRequest, v1.ListWatchLaterResponse]
 	importWatchLater           *connect.Client[v1.ImportWatchLaterRequest, v1.ImportWatchLaterResponse]
 	listPlaylists              *connect.Client[v1.ListPlaylistsRequest, v1.ListPlaylistsResponse]
@@ -814,6 +828,11 @@ func (c *catalogServiceClient) ListSubscriptions(ctx context.Context, req *conne
 // ListHistory calls catalog.v1.CatalogService.ListHistory.
 func (c *catalogServiceClient) ListHistory(ctx context.Context, req *connect.Request[v1.ListHistoryRequest]) (*connect.Response[v1.ListHistoryResponse], error) {
 	return c.listHistory.CallUnary(ctx, req)
+}
+
+// ListMostWatchedChannels calls catalog.v1.CatalogService.ListMostWatchedChannels.
+func (c *catalogServiceClient) ListMostWatchedChannels(ctx context.Context, req *connect.Request[v1.ListMostWatchedChannelsRequest]) (*connect.Response[v1.ListMostWatchedChannelsResponse], error) {
+	return c.listMostWatchedChannels.CallUnary(ctx, req)
 }
 
 // ListWatchLater calls catalog.v1.CatalogService.ListWatchLater.
@@ -997,6 +1016,10 @@ type CatalogServiceHandler interface {
 	SetSubscription(context.Context, *connect.Request[v1.SetSubscriptionRequest]) (*connect.Response[v1.SetSubscriptionResponse], error)
 	ListSubscriptions(context.Context, *connect.Request[v1.ListSubscriptionsRequest]) (*connect.Response[v1.ListSubscriptionsResponse], error)
 	ListHistory(context.Context, *connect.Request[v1.ListHistoryRequest]) (*connect.Response[v1.ListHistoryResponse], error)
+	// The channels a member watched most over the last days, with whether each
+	// has posted since that member last watched it: the television's shelf of
+	// familiar channels.
+	ListMostWatchedChannels(context.Context, *connect.Request[v1.ListMostWatchedChannelsRequest]) (*connect.Response[v1.ListMostWatchedChannelsResponse], error)
 	// Watch Later. The table and the read have existed since 0001_init — every
 	// video already reports user_state.in_watch_later — but nothing could ever
 	// write it, so it answered false for everybody, forever.
@@ -1235,6 +1258,12 @@ func NewCatalogServiceHandler(svc CatalogServiceHandler, opts ...connect.Handler
 		connect.WithSchema(catalogServiceMethods.ByName("ListHistory")),
 		connect.WithHandlerOptions(opts...),
 	)
+	catalogServiceListMostWatchedChannelsHandler := connect.NewUnaryHandler(
+		CatalogServiceListMostWatchedChannelsProcedure,
+		svc.ListMostWatchedChannels,
+		connect.WithSchema(catalogServiceMethods.ByName("ListMostWatchedChannels")),
+		connect.WithHandlerOptions(opts...),
+	)
 	catalogServiceListWatchLaterHandler := connect.NewUnaryHandler(
 		CatalogServiceListWatchLaterProcedure,
 		svc.ListWatchLater,
@@ -1399,6 +1428,8 @@ func NewCatalogServiceHandler(svc CatalogServiceHandler, opts ...connect.Handler
 			catalogServiceListSubscriptionsHandler.ServeHTTP(w, r)
 		case CatalogServiceListHistoryProcedure:
 			catalogServiceListHistoryHandler.ServeHTTP(w, r)
+		case CatalogServiceListMostWatchedChannelsProcedure:
+			catalogServiceListMostWatchedChannelsHandler.ServeHTTP(w, r)
 		case CatalogServiceListWatchLaterProcedure:
 			catalogServiceListWatchLaterHandler.ServeHTTP(w, r)
 		case CatalogServiceImportWatchLaterProcedure:
@@ -1560,6 +1591,10 @@ func (UnimplementedCatalogServiceHandler) ListSubscriptions(context.Context, *co
 
 func (UnimplementedCatalogServiceHandler) ListHistory(context.Context, *connect.Request[v1.ListHistoryRequest]) (*connect.Response[v1.ListHistoryResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("catalog.v1.CatalogService.ListHistory is not implemented"))
+}
+
+func (UnimplementedCatalogServiceHandler) ListMostWatchedChannels(context.Context, *connect.Request[v1.ListMostWatchedChannelsRequest]) (*connect.Response[v1.ListMostWatchedChannelsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("catalog.v1.CatalogService.ListMostWatchedChannels is not implemented"))
 }
 
 func (UnimplementedCatalogServiceHandler) ListWatchLater(context.Context, *connect.Request[v1.ListWatchLaterRequest]) (*connect.Response[v1.ListWatchLaterResponse], error) {

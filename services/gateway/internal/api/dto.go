@@ -27,11 +27,19 @@ type channelDTO struct {
 	Subscribed      bool   `json:"subscribed"`
 }
 
+type watchedChannelDTO struct {
+	channelDTO
+	VideosWatched int32 `json:"videosWatched"`
+	HasNew        bool  `json:"hasNew"`
+}
+
 type userStateDTO struct {
 	WatchProgress        float32 `json:"watchProgress"`
 	WatchPositionSeconds int32   `json:"watchPositionSeconds"`
 	Reaction             string  `json:"reaction"`
 	InWatchLater         bool    `json:"inWatchLater"`
+	// Empty, and left out, for a row never watched (saved for later only).
+	LastWatchedAt string `json:"lastWatchedAt,omitempty"`
 }
 
 type videoDTO struct {
@@ -216,6 +224,9 @@ func toVideoDTO(v *catalogv1.Video) videoDTO {
 			WatchPositionSeconds: us.GetWatchPositionSeconds(),
 			Reaction:             trimEnumPrefix(us.GetReaction().String(), "REACTION_"),
 			InWatchLater:         us.GetInWatchLater(),
+		}
+		if at := us.GetLastWatchedAt(); at != nil && at.GetSeconds() > 0 {
+			dto.UserState.LastWatchedAt = at.AsTime().UTC().Format("2006-01-02T15:04:05Z")
 		}
 	}
 	return dto
