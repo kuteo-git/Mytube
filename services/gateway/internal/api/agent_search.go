@@ -1105,6 +1105,9 @@ func (g *Gateway) handleAgentSearch(w http.ResponseWriter, r *http.Request) {
 		rec = g.runAgentV1(r, question, records, tools, emit)
 	} else {
 		q := agentQuestion{Question: question, Records: records, English: wantsEnglish(r), Now: start, Taste: tools.taste(r.Context()), Video: video}
+		if known {
+			q.Earlier = earlierAsks(g.conversations().recent(profile, agentRecordsRead+agentEarlierAsks*2), agentRecordsRead)
+		}
 		rec = runAgentV2(r.Context(), q, tools, tools, emit)
 	}
 	if err := r.Context().Err(); err != nil {

@@ -30,6 +30,9 @@ type agentQuestion struct {
 	English  bool
 	Now      time.Time
 	Taste    string
+	// Earlier is what the profile asked to be found before Records
+	// (earlierAsks).
+	Earlier string
 	// Video is the video the question is asked over, or nil.
 	Video *watchedVideo
 }
@@ -71,6 +74,14 @@ var kindIntent = map[string]string{
 // runAgentV2 answers one question through emit and returns the turn to keep.
 func runAgentV2(ctx context.Context, q agentQuestion, src agentTools, brain agentBrain, emit func(agentEvent)) agentRecord {
 	rec := agentRecord{At: q.Now, Question: q.Question, Kind: "videos"}
+
+	if q.Video != nil && playsOn(q.Question) {
+		at := q.Video.Position
+		rec.Kind, rec.Calls, rec.Answer = "chat", []agentCallNote{{Name: "play_on", Args: clock(at)}}, playOnWords(q.English)
+		emit(agentEvent{Type: "answer", Delta: rec.Answer})
+		emit(agentEvent{Type: "done", Intent: intentChat, Seek: &at, MoreQuery: q.Question})
+		return rec
+	}
 
 	if card, ok := yesTo(q.Question, q.Records); ok {
 		kind := "videos"
@@ -145,6 +156,12 @@ func runAgentV2(ctx context.Context, q agentQuestion, src agentTools, brain agen
 	}
 	rec.toolTimes = strings.Join(took, ", ")
 	candidates := candidatesOf(q.Question, results)
+	if len(reply.Calls) == 0 {
+		// Nothing looked up: what was shown last is what a reply can be
+		// about. Without it, a request taken for small talk answered "first
+		// [c1], then [c2]" with no candidates, read out as empty names.
+		candidates = shownBefore(q.Records, 0)
+	}
 	texts := textsOf(results)
 
 	picked := pickAndAnswer(ctx, q, rec.Calls, candidates, texts, brain, emit)

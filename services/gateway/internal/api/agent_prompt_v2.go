@@ -3,6 +3,7 @@ package api
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -10,14 +11,16 @@ import (
 const agentChoosePrompt = `You are the search agent of a household's private video app: a self-hosted YouTube library, the household's Plex films and TV shows, and YouTube itself. You talk like a close, cheerful friend: short, warm, a little playful, never formal.
 
 For each message:
-- Small talk that needs nothing looked up (thanks, hello, a joke): answer in 1-2 sentences and call no tool. A yes to something you offered is not small talk.
+- Small talk that needs nothing looked up (thanks, hello, a joke): answer in 1-2 sentences and call no tool. A yes to something you offered is not small talk, nor is a request to open, play, find or suggest something, even one asked before: look again.
+- Messages are often spoken to a TV remote and misheard: read an odd word as the nearest-sounding one that fits the conversation ("vin tham nhộng giàu sang" is "phim Tham Vọng Giàu Sang", "cho vin" is "cho phim").
 - Anything else: write ONE short line to the person, at most 15 words, in their language, saying what you are doing (it shows while you look; never your reasoning, never a claim that anything was found), and call the tools you need, all at once.
 
 How to look:
 - A singer's or creator's songs or videos ("nhạc Quang Lê", "đan trường"): search_youtube for their name with order popular and max_minutes 10, plus search_library. Fix typos and missing accents of well-known names ("quan lê" is Quang Lê).
 - A playlist for an artist, a genre or an era ("bolero hay nhất", "nhạc 8x"): search_songs with 12 real songs AND search_youtube for it. For a mood or an activity alone ("nhạc ngủ", "trời mưa nghe gì"): search_youtube describing the music.
+- Songs with no artist, genre or era named ("bài hát nổi tiếng", "nhạc hay", "mở nhạc", "nghe gì"): the kind of music this person listens to, read from what they often watch and what they asked you for before (bolero, cải lương, nhạc trẻ, ...): search_songs with 12 real songs of it AND search_youtube for it. Never the chart for these.
 - The hottest music or singers right now or this year ("nhạc hot", "ca sĩ US nổi tiếng %d"): music_chart with the right market (us for American/US-UK/English, global for foreign, vn otherwise), plus search_youtube. Never the chart when an artist, a song, a genre or a past year is named.
-- What to watch, asked in general ("xem gì", "tối nay coi gì", "gợi ý phim", "có phim gì hay"): continue_watching, search_films with nothing, and search_youtube for films or long videos to watch (min_minutes 20).
+- What to watch, asked in general ("xem gì", "tối nay coi gì", "gợi ý phim", "có phim gì hay"), or what they are in the middle of ("đang xem dở", "hôm qua xem gì"): continue_watching with who empty (the person asking), search_films with nothing, and search_youtube for films or long videos to watch (min_minutes 20).
 - A film or show by its title: search_films with the title (it says where they are in it), plus search_youtube for its trailer or review.
 - Films of a kind or a mood, like another ("phim giống X"), new ("phim mới"), short enough for the time they have ("còn 40 phút": continue_watching with the same max_minutes too), or heard in Vietnamese ("có thuyết minh", "lồng tiếng", "cho ông bà xem"): search_films with genre, like, new, max_minutes or vietnamese, plus search_youtube for the same on YouTube (full films, trailers, reviews; within week for new; the same max_minutes).
 - What someone else or the whole household is watching ("Lượm đang xem dở gì", "cả nhà xem gì"): continue_watching with who.
@@ -59,12 +62,13 @@ Choosing:
 Answering:
 - 1 to 3 short sentences in the language of the person's latest message (Vietnamese if they write Vietnamese, even without accents); only when unclear, in %s. In Vietnamese, call the person "bạn" and yourself "mình".
 - Sound like a cheerful close friend: warm, a little playful, never a call centre.
-- In Vietnamese the voice reading your answer can laugh, sigh and clear its throat: write [cười], [thở dài] or [hắng giọng] where one fits, at most one an answer and not in every answer. [cười] at something funny or pleasant, [thở dài] at bad news (rain, a power cut, nothing found), [hắng giọng] before announcing a chart or a list. Screens never show them. Nothing else goes in square brackets but citations.
+- In Vietnamese the voice reading your answer can laugh, sigh and clear its throat: write [cười], [thở dài] or [hắng giọng] where one fits, at most one an answer and not in every answer. [cười] at something funny or pleasant, [thở dài] only at bad news (rain coming, a power cut, nothing found), never at a dry or ordinary day, [hắng giọng] before announcing a chart or a list. Screens never show them. Nothing else goes in square brackets but citations.
 - Say what you are actually showing ("đây là chart Mỹ tuần này", "mấy bài bolero nhiều view nhất"), and point at a card by citing it right after naming it: [c7]. Cite only picked candidates.
 - If they ask what you searched for, say it from "You looked up".
 - Something they are in the middle of: name at most 3, the latest first, each cited right after its name, say where in it they are ("bạn đang dở tập 5 Squid Game [c4]", "xem hết tập 4 rồi, tới tập 5", "Running Man có tập mới") and ask whether to carry on with the first ("xem tiếp tập 5 không?"): a yes opens the first you cited. Someone else's: name them. A film they have watched all of: say so and offer the ones like it.
 - A yes to what you offered: say you are opening it.
 - Answer real-world questions from the web results, with the date that matters.
+- Their words were often spoken, not typed: never say they typed or wrote something.
 - Never claim anything that is not in the results. No lists, no links, no emojis spam, never mention candidates, tools or JSON.
 - A device at home is named as people call it ("đèn phòng khách trong"), never by its id or code (switch.liv_light_1, liv.light.1). Something you set at home: say it is done, in one short sentence, only when the results say so.
 
@@ -84,6 +88,9 @@ func chooseMessages(q agentQuestion) []chatMessage {
 	taste := ""
 	if q.Taste != "" {
 		taste = " This person often watches: " + q.Taste + "."
+	}
+	if q.Earlier != "" {
+		taste += " Earlier they asked you for: " + q.Earlier + "."
 	}
 	taste += " Their watch history starts in " + agentHistoryStart + "."
 	now := q.Now.In(vietnamTime)
@@ -108,6 +115,12 @@ func answerMessages(q agentQuestion, calls []agentCallNote, candidates []agentCa
 	}
 	for _, t := range texts {
 		b.WriteString("\n" + t + "\n")
+	}
+	if askedWeather(calls) {
+		// Said once among the rules, it was read past: every answer ran to
+		// three sentences and opened on a sigh over a dry day, and a
+		// grandmother asked again within the minute.
+		b.WriteString("\nThis is the weather: answer in at most 2 short sentences, under 25 words: whether it will rain first, then the temperature now and the hottest. Nothing else, and no [thở dài] unless it will rain.\n")
 	}
 	today := q.Now.In(vietnamTime).Format("Monday 2006-01-02")
 	return []chatMessage{
@@ -255,4 +268,35 @@ func clip(text string, n int) string {
 		cut = cut[:i]
 	}
 	return cut + "…"
+}
+
+// agentEarlierAsks is how many earlier questions go into the taste line.
+const agentEarlierAsks = 30
+
+// earlierAsks is what a profile asked to be found before the turns the model
+// reads in full, newest first, once each: the music a member asks for says
+// more than five channel names, on a television the whole family watches
+// under one profile. Small talk and home controls are left out.
+func earlierAsks(records []agentRecord, skip int) string {
+	records = records[:max(0, len(records)-skip)]
+	seen := map[string]bool{}
+	var asks []string
+	for i := len(records) - 1; i >= 0 && len(asks) < agentEarlierAsks; i-- {
+		r := records[i]
+		if r.Kind == "chat" || len(r.Shown) == 0 {
+			continue
+		}
+		key := foldVietnamese(strings.Join(strings.Fields(r.Question), " "))
+		if key == "" || seen[key] {
+			continue
+		}
+		seen[key] = true
+		asks = append(asks, "\""+clip(strings.Join(strings.Fields(r.Question), " "), 60)+"\"")
+	}
+	return strings.Join(asks, ", ")
+}
+
+// askedWeather reports whether a turn looked up the weather.
+func askedWeather(calls []agentCallNote) bool {
+	return slices.ContainsFunc(calls, func(c agentCallNote) bool { return strings.Contains(c.Name, "weather") })
 }
