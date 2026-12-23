@@ -374,6 +374,31 @@ func (c *Catalog) ListSubscriptions(ctx context.Context, userID string) ([]domai
 	return c.repo.ListSubscriptions(ctx, userID)
 }
 
+// The shelf's window when the caller leaves it unset, and the most it may ask.
+const (
+	mostWatchedDays     = 30
+	mostWatchedMaxDays  = 365
+	mostWatchedLimit    = 12
+	mostWatchedMaxLimit = 50
+)
+
+func (c *Catalog) ListMostWatchedChannels(ctx context.Context, userID string, days, limit int32) ([]domain.WatchedChannel, error) {
+	if userID == "" {
+		return nil, fmt.Errorf("%w: user_id is required", domain.ErrInvalid)
+	}
+	return c.repo.ListMostWatchedChannels(ctx, userID,
+		bounded(days, mostWatchedDays, mostWatchedMaxDays),
+		bounded(limit, mostWatchedLimit, mostWatchedMaxLimit))
+}
+
+// bounded is n, or fallback when n is unset or negative, and never past most.
+func bounded(n, fallback, most int32) int32 {
+	if n <= 0 {
+		return fallback
+	}
+	return min(n, most)
+}
+
 func (c *Catalog) ListAllSubscribedChannels(ctx context.Context) ([]domain.Channel, error) {
 	return c.repo.ListAllSubscribedChannels(ctx)
 }
