@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.61 — 2026-12-23: the television laid out as YouTube's
+
+- **History says when each video was last watched**
+  (`userState.lastWatchedAt`, left out for a row never watched). The
+  television's Home weighs a member's taste over the last 15 days with it.
+- **`GET /api/channels/most-watched?days=&limit=`** (30 days and 12
+  channels by default, at most 365 and 50): the caller's channels by
+  videos watched, each with `hasNew` when a video came out after the
+  member last watched one. Films are not channels here. The app's TV Home
+  shows them as a shelf of circles (app v0.3.25).
+
 ## 0.1.60 — 2026-12-22: comments a page at a time
 
 - **Comments are read twenty at a time, as they are scrolled to** (the
