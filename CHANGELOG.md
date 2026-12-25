@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.1.64 — 2026-12-25: every episode in a list, and what a morning of questions got wrong
+
+### Every episode of a series, in order
+
+- **"Toàn bộ danh sách của phim X"** (`all_episodes`): every episode from Plex
+  or from the channel that has the most of it, in order and numbered, on the
+  phone, the TV and the web. A series YouTube left out of one answer is
+  searched once more before it is said not to be there.
+- **"Liêu Trai hai", "II" and "2" are one number** (`withDigits`): a remote's
+  microphone writes the number as it is said.
+
+### What a morning of questions got wrong
+
+Read from 37 questions of 2026-12-25, then asked again of the real model.
+
+- **Channels looked up are always shown** (`unpickedChannels`): "có cái kênh
+  hài nào hay không" named them in a sentence with none to press. With no
+  topic ("các kênh hay coi") they are the ones this member watches most.
+- **A result named is a card**: cited with nothing picked, it is shown as it
+  is cited. The names went, and left "các tập lẻ như và".
+- **"Mở toàn bộ những bài hát này" opens the first and the rest follow.** It
+  said ten songs were opening and opened none.
+- **The answer knows the hour**, not only the date.
+- **"Thời tiết tuần này" is the week's** (`period` on the household's weather
+  tool), days named in words: T4 was read as thứ Năm.
+- **What was searched for is told as a guess**: "phim còn các tập 6 đến 10"
+  came from the search's own words. The episodes found are the ones
+  uploaded, never said to be the whole series.
+- A doubt about an answer ("tập 5 là tập cuối hả") is answered, not met with
+  the list again, and "cho danh sách đi" is the last answer's.
+
 ## 0.1.63 — 2026-12-25: the agent carries on, and knows which day
 
 ### The agent carries on, and knows which day
