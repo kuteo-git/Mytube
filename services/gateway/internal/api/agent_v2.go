@@ -84,16 +84,16 @@ func runAgentV2(ctx context.Context, q agentQuestion, src agentTools, brain agen
 	}
 
 	if card, ok := yesTo(q.Question, q.Records); ok {
-		kind := "videos"
-		if card.Film != nil {
-			kind = "films"
+		return openOffered(rec, q, card, "open_offered", openingWords(card, q.English), emit)
+	}
+
+	if q.Video == nil && carriesOn(q.Question) {
+		lookCtx, cancel := context.WithTimeout(ctx, agentToolBudget)
+		cards, _, err := src.continuing(lookCtx, "", 0)
+		cancel()
+		if card, ok := carriedOn(cards); err == nil && ok {
+			return openOffered(rec, q, card, "carry_on", carryingOnWords(card, q.English), emit)
 		}
-		rec.Kind, rec.Shown, rec.Calls = kind, []agentCard{card}, []agentCallNote{{Name: "open_offered", Args: card.id()}}
-		rec.Answer = openingWords(card, q.English)
-		emit(agentEvent{Type: "cards", Cards: rec.Shown, Intent: kindIntent[kind]})
-		emit(agentEvent{Type: "answer", Delta: rec.Answer})
-		emit(agentEvent{Type: "done", Intent: kindIntent[kind], OpenID: card.id(), MoreQuery: q.Question})
-		return rec
 	}
 
 	if cards, kind, call, ok := exactAnswer(ctx, q.Question, src); ok {
@@ -236,16 +236,51 @@ func hasMarks(s string) bool {
 	return false
 }
 
-// openingWords is what a yes to an offer is answered with, as the card is opened.
-func openingWords(c agentCard, english bool) string {
-	name := c.title()
+// openOffered answers by opening one card, with no model.
+func openOffered(rec agentRecord, q agentQuestion, card agentCard, call, words string, emit func(agentEvent)) agentRecord {
+	kind := "videos"
+	if card.Film != nil {
+		kind = "films"
+	}
+	rec.Kind, rec.Shown, rec.Calls = kind, []agentCard{card}, []agentCallNote{{Name: call, Args: card.id()}}
+	rec.Answer = words
+	emit(agentEvent{Type: "cards", Cards: rec.Shown, Intent: kindIntent[kind]})
+	emit(agentEvent{Type: "answer", Delta: rec.Answer})
+	emit(agentEvent{Type: "done", Intent: kindIntent[kind], OpenID: card.id(), MoreQuery: q.Question})
+	return rec
+}
+
+// spokenName is a card's name as somebody says it: a show's episode by its
+// number, a series' video without what its title says after the episode.
+func spokenName(c agentCard, english bool) string {
 	if f := c.Film; f != nil && f.Kind == string(plex.KindEpisode) {
 		if english {
-			name = fmt.Sprintf("%s, episode %d", f.Title, f.Episode)
-		} else {
-			name = fmt.Sprintf("%s tập %d", f.Title, f.Episode)
+			return fmt.Sprintf("%s, episode %d", f.Title, f.Episode)
+		}
+		return fmt.Sprintf("%s tập %d", f.Title, f.Episode)
+	}
+	name := c.title()
+	if c.Video != nil && seriesOf(name) != "" {
+		for part := range strings.SplitSeq(name, "|") {
+			if partNumber.MatchString(part) && seriesOf(part) == seriesOf(name) {
+				return strings.TrimSpace(part)
+			}
 		}
 	}
+	return name
+}
+
+// carryingOnWords is what "tiếp bộ phim" is answered with, as it opens.
+func carryingOnWords(c agentCard, english bool) string {
+	if english {
+		return "Carrying on with " + spokenName(c, true) + " ⟦1⟧."
+	}
+	return "Mở tiếp " + spokenName(c, false) + " ⟦1⟧ nha."
+}
+
+// openingWords is what a yes to an offer is answered with, as the card is opened.
+func openingWords(c agentCard, english bool) string {
+	name := spokenName(c, english)
 	if english {
 		return "Opening " + name + " ⟦1⟧."
 	}
@@ -663,8 +698,10 @@ type citer struct {
 }
 
 var (
-	citation        = regexp.MustCompile(`\[\s*c?\d+(?:\s*,\s*c?\d+)*\s*\]`)
-	citationPartial = regexp.MustCompile(`\[\s*(?:c?\d*(?:\s*,\s*c?\d*)*)?\s*$`)
+	// Both take the space before: a citation of a card not shown goes with
+	// it, or "tập 19 [c2], còn" was read as "tập 19 , còn".
+	citation        = regexp.MustCompile(`[ \t]*\[\s*c?\d+(?:\s*,\s*c?\d+)*\s*\]`)
+	citationPartial = regexp.MustCompile(`[ \t]*(?:\[\s*(?:c?\d*(?:\s*,\s*c?\d*)*)?\s*)?$`)
 )
 
 func (c *citer) feed(text string) string {
@@ -683,12 +720,15 @@ func (c *citer) feed(text string) string {
 	}
 	return citation.ReplaceAllStringFunc(text, func(m string) string {
 		var b strings.Builder
-		for _, part := range strings.Split(strings.Trim(m, "[] "), ",") {
+		for _, part := range strings.Split(strings.Trim(m, "[] \t"), ",") {
 			if n, ok := candidateNumber(part); ok && c.display[n] > 0 {
 				fmt.Fprintf(&b, "⟦%d⟧", c.display[n])
 			}
 		}
-		return b.String()
+		if b.Len() == 0 {
+			return ""
+		}
+		return m[:strings.Index(m, "[")] + b.String()
 	})
 }
 
@@ -698,5 +738,5 @@ func (c *citer) flush() string {
 	if citation.MatchString(held) || (c.video != nil && videoTime.MatchString(held)) {
 		return c.feed(held)
 	}
-	return held
+	return strings.TrimRight(held, " \t")
 }

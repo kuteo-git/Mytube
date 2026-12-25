@@ -7,6 +7,7 @@ import (
 	ingestv1 "github.com/lucnguyen/local-youtube/gen/go/ingest/v1"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -49,6 +50,11 @@ type fakeTools struct {
 	// continuingOut is what anyone is in the middle of, and who was asked about.
 	continuingOut []agentCard
 	continuingWho []string
+	// continuingCtx, when set, is given the context it was asked under.
+	continuingCtx func(context.Context)
+	// historyOut, and the days it was last asked for.
+	historyOut                 []agentCard
+	historySince, historyUntil time.Time
 	// stopped is every title stop_reminding was given.
 	stopped []string
 	// filmAsks is every search_films ask past a title or a genre.
@@ -61,7 +67,10 @@ func (f *fakeTools) filmsAsked(_ context.Context, ask filmAsk) ([]agentCard, str
 	return f.filmsAskedOut, "", nil
 }
 
-func (f *fakeTools) continuing(_ context.Context, who string, _ int) ([]agentCard, string, error) {
+func (f *fakeTools) continuing(ctx context.Context, who string, _ int) ([]agentCard, string, error) {
+	if f.continuingCtx != nil {
+		f.continuingCtx(ctx)
+	}
 	f.continuingWho = append(f.continuingWho, who)
 	return f.continuingOut, "", nil
 }
@@ -151,7 +160,11 @@ func (f *fakeTools) channel(_ context.Context, name, _ string) ([]agentCard, boo
 	cards, ok := f.channels[name]
 	return cards, ok, nil
 }
-func (f *fakeTools) history(context.Context) ([]agentCard, error) { return nil, nil }
+func (f *fakeTools) history(_ context.Context, since, until time.Time) ([]agentCard, error) {
+	f.historySince, f.historyUntil = since, until
+	return slices.Clone(f.historyOut), nil
+}
+
 func (f *fakeTools) chart(_ context.Context, region chartRegion) ([]agentCard, error) {
 	f.chartRegion = region
 	chart := agentVideo(sourceChart, "c1", "Chart song")

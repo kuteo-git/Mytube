@@ -108,7 +108,7 @@ func TestTheAnswerShowsTheCardsTheModelChoseOnceInItsOrder(t *testing.T) {
 	if len(cards) != 1 || agentIDs(cards[0].Cards) != "b,a" || cards[0].Intent != intentPlaylist {
 		t.Fatalf("one cards event with the picks in order, got %+v", cards)
 	}
-	if got := answerOf(events); got != "Bài này ⟦1⟧ hay, còn ⟦2⟧ nữa,  thì không." {
+	if got := answerOf(events); got != "Bài này ⟦1⟧ hay, còn ⟦2⟧ nữa, thì không." {
 		t.Fatalf("citations become shown numbers and an unpicked one is dropped: %q", got)
 	}
 	reply := eventsOf(events, "reply")

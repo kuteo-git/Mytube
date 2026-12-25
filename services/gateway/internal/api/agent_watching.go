@@ -86,8 +86,14 @@ func (n watchNote) line(now time.Time) string {
 	return ""
 }
 
+// agoText is how many days ago at was by the calendar at home: an episode
+// finished yesterday afternoon was "today" to somebody asking this morning.
 func agoText(now, at time.Time) string {
-	d := int(now.Sub(at).Hours() / 24)
+	day := func(t time.Time) time.Time {
+		y, m, d := t.In(vietnamTime).Date()
+		return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
+	}
+	d := int(day(now).Sub(day(at)).Hours() / 24)
 	switch {
 	case d <= 0:
 		return "today"
@@ -138,6 +144,7 @@ func showNote(episodes []plex.Item, states map[string]filmState) (plex.Item, wat
 // noted is a card with its note written.
 func noted(c agentCard, n watchNote, now time.Time) agentCard {
 	c.note, c.watchedAt = n.line(now), n.at
+	c.NextPart = n.kind == watchNextPart
 	if n.kind == watchResume {
 		c.leftSeconds = max(0, n.duration-n.position)
 	}
@@ -267,9 +274,139 @@ func partOf(title string) (string, int, bool) {
 
 // isNextPart reports a title that is the part right after another's, of the same series.
 func isNextPart(finished, candidate string) bool {
-	s1, n1, ok1 := partOf(finished)
-	s2, n2, ok2 := partOf(candidate)
-	return ok1 && ok2 && s1 == s2 && n2 == n1+1
+	_, n1, ok1 := partOf(finished)
+	_, n2, ok2 := partOf(candidate)
+	return ok1 && ok2 && seriesOf(finished) == seriesOf(candidate) && n2 == n1+1
+}
+
+// seriesOf is the series a title's part belongs to: its words before the
+// part, since what follows changes with the episode ("Tập 47 Cuối"), or the
+// words after when it opens with the part. Empty when it names no part.
+func seriesOf(title string) string {
+	m := partNumber.FindStringSubmatchIndex(title)
+	if m == nil {
+		return ""
+	}
+	if before, _, _ := partOf(title[:m[5]]); before != "" {
+		return before
+	}
+	whole, _, _ := partOf(title)
+	return whole
+}
+
+// channelSeries is seriesOf within its channel: two channels each have a
+// "Vlog #4". Empty when the title names no part.
+func channelSeries(channel, title string) string {
+	if s := seriesOf(title); s != "" {
+		return channel + "\x00" + s
+	}
+	return ""
+}
+
+// latestOfEach is the cards latest first, each series once, at its latest:
+// an episode opened out of turn days ago is not a second thing being watched.
+func latestOfEach(cards []agentCard) []agentCard {
+	sorted := slices.Clone(cards)
+	sort.SliceStable(sorted, func(i, j int) bool { return sorted[i].watchedAt.After(sorted[j].watchedAt) })
+	seen := map[string]bool{}
+	return slices.DeleteFunc(sorted, func(c agentCard) bool {
+		if c.Video == nil {
+			return false
+		}
+		series := channelSeries(c.Video.ChannelName, c.Video.Title)
+		if series == "" {
+			return false
+		}
+		if seen[series] {
+			return true
+		}
+		seen[series] = true
+		return false
+	})
+}
+
+// bySeries is a day's cards with each series together, its episodes in
+// order, the longest watched first, and a line saying which episodes of each:
+// counting them from the cards, the model said "tập 11 tới 15" of a day that
+// began at 10.
+func bySeries(cards []agentCard) ([]agentCard, string) {
+	type run struct {
+		name  string
+		parts []int
+		cards []agentCard
+		spent time.Duration
+	}
+	var runs []*run
+	bySeries := map[string]*run{}
+	for _, c := range cards {
+		var key string
+		var part int
+		if c.Video != nil {
+			key = channelSeries(c.Video.ChannelName, c.Video.Title)
+			_, part, _ = partOf(c.Video.Title)
+		}
+		r := bySeries[key]
+		if key == "" || r == nil {
+			r = &run{}
+			runs = append(runs, r)
+			if key != "" {
+				bySeries[key] = r
+				r.name = strings.TrimRight(c.Video.Title[:partNumber.FindStringIndex(c.Video.Title)[0]], " -–—:|")
+			}
+		}
+		r.parts, r.cards, r.spent = append(r.parts, part), append(r.cards, c), r.spent+c.spent
+	}
+	sort.SliceStable(runs, func(i, j int) bool { return runs[i].spent > runs[j].spent })
+	var out []agentCard
+	var lines []string
+	for _, r := range runs {
+		sort.SliceStable(r.cards, func(i, j int) bool {
+			_, a, _ := partOf(r.cards[i].title())
+			_, b, _ := partOf(r.cards[j].title())
+			return a < b
+		})
+		out = append(out, r.cards...)
+		if r.name != "" && len(r.cards) > 1 {
+			lines = append(lines, fmt.Sprintf("%s: episodes %s, about %d min in all", r.name, numberRuns(r.parts), int(r.spent.Minutes())))
+		}
+	}
+	return out, strings.Join(lines, "\n")
+}
+
+// numberRuns is numbers as "10-12, 47".
+func numberRuns(numbers []int) string {
+	sorted := slices.Clone(numbers)
+	slices.Sort(sorted)
+	sorted = slices.Compact(sorted)
+	var out []string
+	for i := 0; i < len(sorted); {
+		j := i
+		for j+1 < len(sorted) && sorted[j+1] == sorted[j]+1 {
+			j++
+		}
+		text := strconv.Itoa(sorted[i])
+		if j > i {
+			text += "-" + strconv.Itoa(sorted[j])
+		}
+		out = append(out, text)
+		i = j + 1
+	}
+	return strings.Join(out, ", ")
+}
+
+// nextInHistory is the part after finished among what they have opened,
+// when they have not watched it, and whether they have opened it at all.
+func nextInHistory(finished *catalogv1.Video, history []*catalogv1.Video) (*catalogv1.Video, bool) {
+	for _, v := range history {
+		if v.GetChannel().GetName() != finished.GetChannel().GetName() || !isNextPart(finished.GetTitle(), v.GetTitle()) {
+			continue
+		}
+		if v.GetUserState().GetWatchProgress() > filmStartedFraction {
+			return nil, true
+		}
+		return v, true
+	}
+	return nil, false
 }
 
 // nextPartTitle is the title the next part would most likely have.
@@ -283,9 +420,11 @@ func nextPartTitle(title string) string {
 }
 
 // finishedParts is the long videos finished within agentWatchingWindow
-// whose titles name a part, newest first, at most agentPartsLooked.
+// whose titles name a part, the latest of each series, newest first, at most
+// agentPartsLooked.
 func finishedParts(history []*catalogv1.Video, now time.Time) []*catalogv1.Video {
 	var out []*catalogv1.Video
+	seen := map[string]bool{}
 	for _, v := range history {
 		us := v.GetUserState()
 		if !isLongWatch(v) || us == nil || us.GetWatchProgress() <= filmFinishedFraction {
@@ -294,7 +433,9 @@ func finishedParts(history []*catalogv1.Video, now time.Time) []*catalogv1.Video
 		if now.Sub(us.GetLastWatchedAt().AsTime()) > agentWatchingWindow {
 			continue
 		}
-		if _, _, ok := partOf(v.GetTitle()); ok {
+		series := channelSeries(v.GetChannel().GetName(), v.GetTitle())
+		if series != "" && !seen[series] {
+			seen[series] = true
 			out = append(out, v)
 			if len(out) == agentPartsLooked {
 				break
@@ -433,16 +574,53 @@ var bareYes = map[string]bool{
 	"ok xem tiep": true, "u mo di": true, "co mo di": true, "xem luon": true, "mo luon": true, "u di": true, "sure": true, "play it": true,
 }
 
+// carryOnWords is every word a request to carry on with what they are
+// watching is made of; one more names something, and is the model's. "vin"
+// is "phim" as the remote's microphone hears it.
+var carryOnWords = map[string]bool{}
+
+func init() {
+	for _, w := range strings.Fields("tiep tuc xem coi mo phat chay cho bat bo phim vin cai dang do hom qua do nay luon di nha nhe nhen nghe a oi u ok roi thoi tao toi minh con chau em me giup gium dum lai") {
+		carryOnWords[w] = true
+	}
+}
+
+// carriesOn reports a request to play on what they are in the middle of,
+// naming nothing ("tiếp bộ phim", "xem tiếp đi"). A bare "tiếp tục" may be
+// about what was just said.
+func carriesOn(question string) bool {
+	next, watching := false, false
+	for _, w := range strings.FieldsFunc(foldVietnamese(question), func(r rune) bool { return !(r >= 'a' && r <= 'z' || r >= '0' && r <= '9') }) {
+		if !carryOnWords[w] {
+			return false
+		}
+		next = next || w == "tiep"
+		watching = watching || slices.Contains([]string{"xem", "coi", "phim", "vin"}, w)
+	}
+	return next && watching
+}
+
+// carriedOn is which of what they are in the middle of "tiếp bộ phim" means:
+// the latest film or episode, never the news left half way after it.
+func carriedOn(cards []agentCard) (agentCard, bool) {
+	for _, c := range cards {
+		if c.Film != nil || c.Video != nil && seriesOf(c.Video.Title) != "" {
+			return c, true
+		}
+	}
+	return agentCard{}, false
+}
+
 var citedCard = regexp.MustCompile(`⟦(\d+)⟧`)
 
 // halfWatched reports a card the answer offered to carry on: an episode,
-// a film with progress, a video that opens part way and was not found in
+// a film with progress, the next part of a series, a video that opens part way and was not found in
 // its captions (a kept card loses its passage, never its source).
 func halfWatched(c agentCard) bool {
 	if f := c.Film; f != nil {
 		return f.Kind == string(plex.KindEpisode) || f.Progress > 0
 	}
-	return c.Video != nil && c.StartSeconds > 0 && c.Source != sourceTranscript
+	return c.Video != nil && (c.NextPart || c.StartSeconds > 0 && c.Source != sourceTranscript)
 }
 
 // yesTo is what a bare yes opens: of the last answer's cards, the first it

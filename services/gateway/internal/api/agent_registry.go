@@ -362,15 +362,58 @@ var agentRegistry = []agentTool{
 		},
 	},
 	{
-		name:        "watch_history",
-		description: "What this person watched lately, newest first (the history starts in July 2026).",
-		properties:  map[string]any{},
-		run: func(ctx context.Context, env agentEnv, _ json.RawMessage) toolResult {
-			cards, err := env.src.history(ctx)
-			if err != nil {
-				return toolResult{Text: "watch_history failed"}
+		name: "watch_history",
+		description: "What this person already watched (the history starts in July 2026): on one day (\"hôm qua xem gì\", \"hôm kia coi phim gì\", \"thứ hai xem gì\", \"ngày 20 xem gì\"), " +
+			"over a few days (\"cuối tuần rồi xem gì\"), or lately, newest first, with both dates empty. Whenever they name a day, give it.",
+		properties: map[string]any{
+			"day":      str("the day, or the first of several, YYYY-MM-DD, or empty for lately"),
+			"last_day": str("the last of several days, YYYY-MM-DD, or empty for the one day"),
+		},
+		run: func(ctx context.Context, env agentEnv, raw json.RawMessage) toolResult {
+			var a struct {
+				Day     string `json:"day"`
+				LastDay string `json:"last_day"`
 			}
-			return toolResult{Cards: cards}
+			_ = json.Unmarshal(raw, &a)
+			now := env.q.Now.In(vietnamTime)
+			since, last := dayOf(a.Day, now), dayOf(a.LastDay, now)
+			if since.IsZero() && strings.TrimSpace(a.Day+a.LastDay) != "" {
+				return toolResult{Text: "watch_history could not read that day: say you could not tell which day they mean"}
+			}
+			var until time.Time
+			when := "lately, the latest first"
+			if !since.IsZero() {
+				if last.Before(since) {
+					last = since
+				}
+				until = last.AddDate(0, 0, 1)
+				when = "on " + since.Format("Monday 2006-01-02")
+				if last.After(since) {
+					when += " to " + last.Format("Monday 2006-01-02")
+				}
+			}
+			cards, err := env.src.history(ctx, since, until)
+			switch {
+			case err != nil:
+				return toolResult{Text: "watch_history failed"}
+			case len(cards) == 0:
+				return toolResult{Text: "watch_history: they watched nothing " + when}
+			case !since.IsZero():
+				var runs string
+				cards, runs = bySeries(cards)
+				when += ", each with how long it was watched"
+				if runs != "" {
+					when += "\nEvery episode of a series watched then, to say in the person's language as they are, each series with one citation, its first card's:\n" + runs
+				}
+			}
+			if v := env.q.Video; v != nil {
+				for i := range cards {
+					if cards[i].id() == v.ID {
+						cards[i].note = strings.TrimPrefix(cards[i].note+", playing now", ", ")
+					}
+				}
+			}
+			return toolResult{Cards: cards, Text: "watch_history is what they watched " + when}
 		},
 	},
 	{

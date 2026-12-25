@@ -386,12 +386,60 @@ func (t *gatewayAgentTools) historyVideos(ctx context.Context, size int32) []*ca
 	return resp.Msg.GetVideos()
 }
 
-func (t *gatewayAgentTools) history(ctx context.Context) ([]agentCard, error) {
-	return libraryCards(sourceHistory, t.historyVideos(ctx, agentCardLimit)), nil
+func (t *gatewayAgentTools) history(ctx context.Context, since, until time.Time) ([]agentCard, error) {
+	if since.IsZero() && until.IsZero() {
+		now := time.Now()
+		videos := t.historyVideos(ctx, agentCardLimit)
+		cards := libraryCards(sourceHistory, videos)
+		for i, v := range videos {
+			if at := v.GetUserState().GetLastWatchedAt(); at != nil && i < len(cards) {
+				cards[i].note = "last watched " + at.AsTime().In(vietnamTime).Format("Monday 2006-01-02 15:04") + " (" + agoText(now, at.AsTime()) + ")"
+			}
+		}
+		return cards, nil
+	}
+	// Room for every episode of a week, and what else was watched in it.
+	cards, reports, err := t.watchedBetween(ctx, since, until, agentCandidates)
+	if err != nil {
+		return nil, err
+	}
+	return withTimeWatched(cards, reports), nil
+}
+
+// watchReportSeconds is how often a player reports a video being watched.
+const watchReportSeconds = 10
+
+// withTimeWatched notes how long each was watched, and leaves out what was
+// only opened, under half a minute, unless that is all there is.
+func withTimeWatched(cards []agentCard, reports map[string]float64) []agentCard {
+	var out, glimpsed []agentCard
+	for _, c := range cards {
+		spent := time.Duration(reports[c.id()]) * watchReportSeconds * time.Second
+		c.spent = spent
+		c.note = fmt.Sprintf("watched for about %d min", max(1, int(spent.Minutes())))
+		if spent < 30*time.Second {
+			c.note = "only opened"
+			glimpsed = append(glimpsed, c)
+			continue
+		}
+		out = append(out, c)
+	}
+	if len(out) == 0 {
+		return glimpsed
+	}
+	return out
 }
 
 func (t *gatewayAgentTools) mostWatched(ctx context.Context, since, until time.Time) ([]agentCard, error) {
-	req := &recsysv1.GetMostWatchedRequest{UserId: t.userID, Limit: agentPlaylistSize}
+	cards, _, err := t.watchedBetween(ctx, since, until, agentPlaylistSize)
+	return cards, err
+}
+
+// watchedBetween is what was watched between since and until (a zero time
+// leaves that side open), at most limit, the longest first, with how many times the player
+// reported each.
+func (t *gatewayAgentTools) watchedBetween(ctx context.Context, since, until time.Time, limit int32) ([]agentCard, map[string]float64, error) {
+	req := &recsysv1.GetMostWatchedRequest{UserId: t.userID, Limit: limit}
 	if !since.IsZero() {
 		req.Since = since.Unix()
 	}
@@ -400,20 +448,22 @@ func (t *gatewayAgentTools) mostWatched(ctx context.Context, since, until time.T
 	}
 	ranked, err := t.g.recsys.GetMostWatched(ctx, connect.NewRequest(req))
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	ids := make([]string, 0, len(ranked.Msg.GetVideos()))
+	reports := map[string]float64{}
 	for _, v := range ranked.Msg.GetVideos() {
 		ids = append(ids, v.GetVideoId())
+		reports[v.GetVideoId()] = float64(v.GetScore())
 	}
 	if len(ids) == 0 {
-		return nil, nil
+		return nil, nil, nil
 	}
 	resp, err := t.g.catalog.BatchGetVideos(ctx, connect.NewRequest(&catalogv1.BatchGetVideosRequest{VideoIds: ids, UserId: t.userID}))
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return libraryCards(sourceHistory, resp.Msg.GetVideos()), nil
+	return libraryCards(sourceHistory, resp.Msg.GetVideos()), reports, nil
 }
 
 func (t *gatewayAgentTools) plugins(ctx context.Context) []pluginTool {

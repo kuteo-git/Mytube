@@ -714,6 +714,16 @@ the gateway; the plan, its review and what was built are in
   household's speech-to-text service, the R1's on :8001 unless
   `data/agent-hear.json` names another; the app says the answer through
   `POST /api/tts`. A phone dictates on itself.
+- **"Tiếp bộ phim" plays at once, with no model** (`carriesOn`,
+  `carriedOn`): the latest film or episode they are in the middle of. A
+  series is one thing being watched, at its latest (`latestOfEach`,
+  `seriesOf`: the words before "Tập N", as a last episode is "Tập 47 Cuối"),
+  and the episode after the one just finished counts from when that ended.
+- **What was watched on a day is read from the day's watch reports**
+  (`watch_history` with `day`, over recsys's signals), never from the
+  history, which keeps only the last time each video was seen. Days are the
+  calendar's at home (`agoText`), and which episodes of a series is counted
+  here (`bySeries`): the model counted them wrong.
 - **Plugins are MCP servers** listed in `data/agent-plugins.json`. A tool
   that changes something at home is kept as an action and runs only on the
   person's yes in the next turn, within 5 minutes, taken from the store before it

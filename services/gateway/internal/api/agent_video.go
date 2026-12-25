@@ -360,7 +360,7 @@ func playsOn(question string) bool {
 	if slices.Contains([]string{"continue", "resume", "play"}, words[0]) {
 		return true
 	}
-	return len(words) >= 2 && slices.Contains([]string{"tiep tuc", "xem tiep", "phat tiep", "chay tiep", "mo tiep", "cho chay"}, words[0]+" "+words[1])
+	return len(words) >= 2 && slices.Contains([]string{"tiep tuc", "xem tiep", "coi tiep", "phat tiep", "chay tiep", "mo tiep", "cho chay"}, words[0]+" "+words[1])
 }
 
 // playOnWords is the answer to playsOn.
@@ -416,6 +416,7 @@ const videoAnswerRules = `
 - Whether it is good or worth watching on is judged on the whole of it, from what you read and the comments: say what makes it worth it or not, and what is still ahead by its time and how it feels, never by what happens.
 - Where they are is where they are in it, not you: you read what read_video gave you. Never say you watched it, or got only so far.
 - If it has no captions, say so in a few words and answer from its title, description and comments only, with no times.
+- What they watched on a day, or lately, is not about this video: its rules above hold, picks and all.
 - "seek" in line 1: the time of the one moment they asked to go to or see ("tới đoạn X", "đoạn Y ở đâu"), when what you read clearly shows it; else "".
 - Square brackets also hold times of this video.`
 
@@ -448,7 +449,7 @@ var (
 	// the start is the moment.
 	videoTime = regexp.MustCompile(`\[\s*((?:\d{1,2}:)?\d{1,2}:\d{2})(?:\s*[-–—]\s*(?:\d{1,2}:)?\d{1,2}:\d{2})?\s*\]`)
 	// videoTimePartial is the start of one not yet whole.
-	videoTimePartial = regexp.MustCompile(`\[[\s\dc:,\-–—]*$`)
+	videoTimePartial = regexp.MustCompile(`[ \t]*(?:\[[\s\dc:,\-–—]*)?$`)
 	// displayTime is a time as the app reads it: ⟦@754⟧ is 12:34.
 	displayTime = regexp.MustCompile(`⟦@(\d+)⟧`)
 )
