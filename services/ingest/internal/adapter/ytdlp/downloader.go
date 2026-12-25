@@ -9,6 +9,7 @@ import (
 	"context"
 	"encoding/json"
 	"encoding/xml"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -1035,20 +1036,25 @@ func (d *Downloader) saveChannelImage(ctx context.Context, url, channelID, kind 
 // writePicture replaces a picture and keeps the date of the one it replaces.
 // The catalog removes the cache's least recently used files by that date, and
 // a scan rewriting a picture nobody looked at is not a use of it.
+//
+// It is moved into place whole: half a picture still begins as one, so nothing
+// that reads it later could tell.
 func writePicture(path string, body io.Reader) error {
-	before, statErr := os.Stat(path)
-	file, err := os.Create(path)
+	tmp, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".*.tmp")
 	if err != nil {
 		return err
 	}
-	_, err = io.Copy(file, body)
-	if closeErr := file.Close(); err == nil {
-		err = closeErr
+	defer func() { _ = os.Remove(tmp.Name()) }()
+	_, err = io.Copy(tmp, body)
+	if err := errors.Join(err, tmp.Chmod(0o644), tmp.Close()); err != nil {
+		return err
 	}
-	if err == nil && statErr == nil {
-		err = os.Chtimes(path, before.ModTime(), before.ModTime())
+	if before, err := os.Stat(path); err == nil {
+		if err := os.Chtimes(tmp.Name(), before.ModTime(), before.ModTime()); err != nil {
+			return err
+		}
 	}
-	return err
+	return os.Rename(tmp.Name(), path)
 }
 
 // saveThumbnail downloads the best available thumbnail for a video.

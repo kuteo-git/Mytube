@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/iotest"
 	"time"
 )
 
@@ -65,5 +66,25 @@ func TestAScanRefreshesAPictureWithoutMakingItLookUsed(t *testing.T) {
 				t.Errorf("holds %q, want the refreshed picture", got)
 			}
 		})
+	}
+}
+
+// A restart in the middle of a scan left half a picture, which still begins as
+// a JPEG does, so nothing downstream could tell that it was broken.
+func TestAnInterruptedDownloadLeavesTheOldPictureWhole(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "KIvToUOc2Tc.jpg")
+	if err := os.WriteFile(path, []byte("old picture"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cut := io.MultiReader(strings.NewReader("new pic"), iotest.ErrReader(context.Canceled))
+	if err := writePicture(path, cut); err == nil {
+		t.Fatal("an interrupted download was reported as saved")
+	}
+	if got, _ := os.ReadFile(path); string(got) != "old picture" {
+		t.Errorf("holds %q, want the picture that was there", got)
+	}
+	if left, _ := os.ReadDir(dir); len(left) != 1 {
+		t.Errorf("%d files left behind, want only the picture", len(left))
 	}
 }
