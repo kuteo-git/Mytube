@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.66 — 2026-12-25: an answer's times are said right
 
 - **A broadcast with captions starts on AVPlayer** (`liveCaptions`): while
   nobody speaks YouTube sends a caption segment of no bytes, which is no
