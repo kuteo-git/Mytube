@@ -35,7 +35,13 @@ func TestAMomentInAnAnswerIsSaidInMinutesAndSeconds(t *testing.T) {
 		"màn hình 16:9":                   "màn hình 16:9",
 		"bản 1.12:10 và 12:75":            "bản 1.12:10 và 12:75",
 		"cúp điện từ 8:00 đến 11:30 sáng": "cúp điện từ 8:00 đến 11:30 sáng",
-		"Không có mốc nào":                "Không có mốc nào",
+		"Lịch sắp tới là ngày 21 và 22/12/2026, từ 7:30 đến 16:30, để thí nghiệm.": "Lịch sắp tới là ngày 21 và 22/12/2026, từ 7:30 đến 16:30, để thí nghiệm.",
+		"Chiều nay mưa từ 14:00 đến 16:00.":                                        "Chiều nay mưa từ 14:00 đến 16:00.",
+		"Trận đấu bắt đầu lúc 19:00.":                                              "Trận đấu bắt đầu lúc 19:00.",
+		"Trời đang mưa. Bạn đang ở 1:03 nha.":                                      "Trời đang mưa. Bạn đang ở 1 phút 3 giây nha.",
+		"Đoạn trời mưa ở 12:10 hay lắm.":                                           "Đoạn trời mưa ở 12 phút 10 giây hay lắm.",
+		"Bạn đang ở 1:03, phần sau tiếp tục trận đấu.":                             "Bạn đang ở 1 phút 3 giây, phần sau tiếp tục trận đấu.",
+		"Không có mốc nào":                                                         "Không có mốc nào",
 	}
 	for in, want := range cases {
 		if got := spokenMoments(in); got != want {

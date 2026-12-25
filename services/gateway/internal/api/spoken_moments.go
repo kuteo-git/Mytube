@@ -12,7 +12,13 @@ var (
 	// hourBefore and hourAfter are what makes a 12:34 the hour of a day.
 	hourBefore = regexp.MustCompile(`(?i)(?:bây giờ|hiện tại|hiện giờ|giờ)(?: (?:đang|đã|mới|là|khoảng|tầm))*\s*$`)
 	hourAfter  = regexp.MustCompile(`(?i)^\s*(?:giờ|h|am|pm|sáng|trưa|chiều|tối|đêm|khuya|hôm nay|ngày mai|ngày \d+)(?:[^\p{L}]|$)`)
-	rangeLink  = regexp.MustCompile(`(?i)^\s*(?:đến|tới|-|–)\s*$`)
+	// dayTalk is a sentence about the day outside, whose times are hours, and
+	// videoTalk one about a video, whose times are not, whatever happens in it.
+	dayTalk     = regexp.MustCompile(`(?i)mưa|nắng|tạnh|dự báo|(?:cúp|cắt|mất|có) điện|lịch|bắt đầu lúc|khởi chiếu|phát sóng|hôm nay|ngày mai|ngày mốt|(?:sáng|trưa|chiều|tối|đêm) (?:nay|mai|mốt|qua)|\d{1,2}/\d{1,2}`)
+	videoTalk   = regexp.MustCompile(`(?i)đoạn|mốc|khúc|cảnh|video|phụ đề|đang ở|dừng ở|xem (?:tới|đến)|nghe (?:tới|đến)`)
+	sentenceEnd = regexp.MustCompile(`[.!?]\s|\n`)
+
+	rangeLink = regexp.MustCompile(`(?i)^\s*(?:đến|tới|-|–)\s*$`)
 )
 
 // spokenMoments is an answer of the agent's with its moments of a video in
@@ -30,7 +36,7 @@ func spokenMoments(text string) string {
 		m := found[i]
 		linked := i+1 < len(found) && rangeLink.MatchString(text[m[1]:found[i+1][0]])
 		hours[i] = (linked && hours[i+1]) || (m[6] < 0 &&
-			(hourBefore.MatchString(text[:m[0]]) || hourAfter.MatchString(text[m[1]:])))
+			(hourBefore.MatchString(text[:m[0]]) || hourAfter.MatchString(text[m[1]:]) || saysTheDay(text, m[0], m[1])))
 	}
 	var out strings.Builder
 	at := 0
@@ -49,6 +55,18 @@ func spokenMoments(text string) string {
 	}
 	out.WriteString(text[at:])
 	return out.String()
+}
+
+// saysTheDay reports whether the sentence around text[from:to] is about the
+// day outside: a power cut "từ 7:30 đến 16:30", rain at 15:30.
+func saysTheDay(text string, from, to int) bool {
+	if ends := sentenceEnd.FindAllStringIndex(text[:from], -1); ends != nil {
+		text, to = text[ends[len(ends)-1][1]:], to-ends[len(ends)-1][1]
+	}
+	if end := sentenceEnd.FindStringIndex(text[to:]); end != nil {
+		text = text[:to+end[0]]
+	}
+	return dayTalk.MatchString(text) && !videoTalk.MatchString(text)
 }
 
 // standsAlone is false for digits cut out of something longer: a version, a
