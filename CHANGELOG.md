@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+- **A broadcast with captions starts on AVPlayer** (`liveCaptions`): while
+  nobody speaks YouTube sends a caption segment of no bytes, which is no
+  WebVTT file, and AVPlayer waited on it for ever, captions on or off (NORAD's
+  Santa tracker: 25 s and nothing; 0.4 s with the captions left out). Such a
+  segment is an empty WebVTT file now.
+- **A moment of a video in an answer is said in minutes and seconds**
+  (`spokenMoments`): "12:10" was read "mười hai giờ mười phút", the speech
+  service taking every time for the hour. Put into words here, since that
+  service is shared. The hour of a day is still the hour ("bây giờ là 15:30",
+  "9:20 tối"), as is every time in a sentence about the day outside (a power
+  cut "từ 7:30 đến 16:30", rain, a match; `saysTheDay`), and the agent is told
+  to write hours with "giờ"; a video's own lines are left alone: 219 of the household's
+  translated lines hold such a time and nearly all mean the hour.
+
 ## 0.1.65 — 2026-12-25: music asked to play is played
 
 - **"Mở những bài hay của X", "phát nhạc bolero"** (`asksToPlayMusic`) open
