@@ -255,6 +255,8 @@ export interface StreamSource {
  * player knows either.
  */
 export interface StreamSources {
+  /** The household's downloaded file. When it is there, the gateway offers nothing beside it. */
+  local?: StreamSource
   /**
    * Progressive upstream: starts in milliseconds and seeks properly, but capped
    * at 360p by what YouTube still publishes muxed. Absent when the video offers
