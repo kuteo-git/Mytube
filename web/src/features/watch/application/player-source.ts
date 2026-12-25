@@ -40,8 +40,11 @@ import { shouldUseHLS } from '@/features/watch/application/hls-source'
  * nobody here owns.
  */
 
-/** `film` is a film from the household's Plex, played through hls.js everywhere. */
-export type TierName = 'hls' | 'live' | 'film'
+/**
+ * `film` is a film from the household's Plex, played through hls.js everywhere;
+ * `local` is a downloaded file, an ordinary seekable mp4.
+ */
+export type TierName = 'hls' | 'live' | 'film' | 'local'
 
 export interface Tier {
   name: TierName
@@ -102,6 +105,12 @@ export function availableTiers(
     })
   }
 
+  // The gateway answers a downloaded video with its file and nothing beside it,
+  // so without this the video has no source at all.
+  if (tiers.length === 0 && sources.local) {
+    tiers.push({ name: 'local', url: sources.local.url })
+  }
+
   return tiers
 }
 
@@ -137,6 +146,7 @@ export function tierLabel(tier: Tier | undefined, playingHeight?: number): strin
   // exists precisely so a viewer can tell a soft picture that will improve from
   // one that is broken.
   // A film's quality is in its menu; a letterboxed film's height (534p) says nothing.
-  if (tier.name === 'film') return ''
+  // A downloaded file is not live, and its answer carries no height.
+  if (tier.name === 'film' || tier.name === 'local') return ''
   return `${labelForHeight(playingHeight ?? tier.height ?? DEFAULT_LIVE_HEIGHT)} live`
 }

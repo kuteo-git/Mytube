@@ -56,6 +56,16 @@ describe('availableTiers', () => {
     expect(availableTiers({ hls, local } as never, 'auto').map((t) => t.name)).toEqual(['hls'])
   })
 
+  /** What the gateway answers for a downloaded video: the file, and nothing beside it. */
+  it('plays the file on disk when it is the only source', () => {
+    const local = { url: '/media/KIvToUOc2Tc/1080p.mp4', mimeType: 'video/mp4', seekable: true }
+    expect(openingTier(availableTiers({ local }, 'auto', 720))).toEqual({ name: 'local', url: local.url })
+  })
+
+  it('does not call a file on disk live', () => {
+    expect(tierLabel({ name: 'local', url: '/media/a/1080p.mp4' })).toBe('')
+  })
+
   it('is empty when the answer carries nothing', () => {
     expect(availableTiers(undefined, 'auto')).toEqual([])
     expect(availableTiers({}, 'auto')).toEqual([])
