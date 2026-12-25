@@ -1,5 +1,29 @@
 # Changelog
 
+## Unreleased
+
+### One budget for the whole cache
+
+- **Everything cached is under MEDIA_ROOT and shares one budget** (20 GB,
+  Settings → Storage → Cache budget, `data/cache.json`): videos, pictures,
+  narration, captions, translations, storyboards, chapters and voice samples.
+  Over it, what was used longest ago goes first, down to 90%. Never removed:
+  anything used in the last three hours, a saved video's file, a film's
+  pictures and subtitles, and files the sweep does not recognise. The 30-day
+  sweep of narration clips and the `STORAGE_BUDGET_BYTES` / `EVICTION_*`
+  variables are gone.
+- **A scan is not a use** (`writePicture`): each scan rewrote every thumbnail
+  it listed (10,223 files in the two hours before the restart), so pictures
+  were always the newest files and videos would have gone in their place. A
+  rewritten picture keeps its date, and is moved into place whole.
+
+### A picture deleted from disk is fetched again
+
+- `/media/` fetches a missing or broken thumbnail, avatar or banner from
+  YouTube and keeps it (`artwork.go`); it answered 404 until a scan happened
+  to meet that video again. A refusal is not asked again for ten minutes.
+  `maxresdefault` is tried too: some videos answer 404 at every other size.
+
 ## 0.1.66 — 2026-12-25: an answer's times are said right
 
 - **A broadcast with captions starts on AVPlayer** (`liveCaptions`): while
