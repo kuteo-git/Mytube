@@ -507,6 +507,9 @@ func pickAndAnswer(ctx context.Context, q agentQuestion, calls []agentCallNote, 
 		}
 		out.cards, display = picksOf(h.Picks, candidates, out.kind, ok)
 		out.openID = openOf(h.Open, candidates, out.cards)
+		if out.openID == "" && len(out.cards) > 0 && out.cards[0].Video != nil && asksToPlayMusic(q.Question) {
+			out.openID = out.cards[0].id()
+		}
 		if s, ok := seekOf(h.Seek, q.Video); ok {
 			out.seek = &s
 		}
@@ -630,6 +633,25 @@ func picksOf(picks []string, candidates []agentCard, kind string, ok bool) ([]ag
 		display[n] = len(cards)
 	}
 	return cards, display
+}
+
+var (
+	playWords  = []string{"mở", "phát", "bật", "mo", "phat", "bat", "play"}
+	musicWords = []string{"nhạc", "bài", "nhac", "bai", "music", "song", "songs", "playlist"}
+)
+
+// asksToPlayMusic is "mở những bài hay của X", "phát nhạc bolero": the verb
+// among the first words, then the music. Such a question is played, not asked
+// back about.
+func asksToPlayMusic(question string) bool {
+	words := strings.Fields(strings.ToLower(question))
+	verb := slices.IndexFunc(words, func(w string) bool { return slices.Contains(playWords, w) })
+	if verb < 0 || verb > 2 || slices.ContainsFunc(words[:verb], func(w string) bool {
+		return slices.Contains(musicWords, w) || w == "đừng" || w == "dung" || w == "don't"
+	}) {
+		return false
+	}
+	return slices.ContainsFunc(words[verb+1:], func(w string) bool { return slices.Contains(musicWords, w) })
 }
 
 // unpickedChannels is the channels looked up for this question when none was

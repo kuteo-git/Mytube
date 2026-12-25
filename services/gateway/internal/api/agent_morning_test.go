@@ -66,3 +66,39 @@ func TestASeriesNumberSaidIsTheOneWritten(t *testing.T) {
 		t.Fatal("III is another series")
 	}
 }
+
+// "mở những bài hay của Tăng Duy Tân" was answered, one time in two, with the
+// list and "bạn muốn mình mở luôn không?".
+func TestMusicAskedToPlayIsPlayed(t *testing.T) {
+	for question, want := range map[string]bool{
+		"mở những bài hay của Tăng Duy Tân":      true,
+		"mo nhung bai hay cua Tang Duy Tan":      true,
+		"mở giùm tao những bài hát của Tân":      true,
+		"Mở toàn bộ những bài hát này đi":        true,
+		"phát nhạc bolero đi":                    true,
+		"play some music by Adele":               true,
+		"bài nào hay của Tăng Duy Tân":           false,
+		"nhạc phim giấc mơ trưa":                 false,
+		"có cái kênh hài nào hay không":          false,
+		"mở phim cổ trang":                       false,
+		"thôi đừng mở nhạc nữa":                  false,
+		"tìm bài bật tình yêu lên của Hòa Minzy": false,
+	} {
+		if got := asksToPlayMusic(question); got != want {
+			t.Errorf("%q: %v", question, got)
+		}
+	}
+
+	tools := &fakeTools{youtubeOut: map[string][]agentCard{"tân": {viewed("a", "A", 10), viewed("b", "B", 20)}}}
+	brain := &fakeBrain{
+		reply:  toolReply{Calls: []toolCall{call("search_youtube", map[string]any{"query": "tân"})}},
+		pieces: []string{`{"kind":"playlist","title":"","picks":["c2","c1"],"open":""}` + "\nĐây [c2]."},
+	}
+	events, _ := ask2(t, tools, brain, "mở nhạc Tăng Duy Tân")
+	if done := events[len(events)-1]; done.OpenID != "b" {
+		t.Fatalf("done = %+v", done)
+	}
+	if said := brain.answered[len(brain.answered)-1].Content; !strings.Contains(said, "They asked you to play it") {
+		t.Fatalf("the model is told it is opening: %s", said)
+	}
+}
