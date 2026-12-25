@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 )
 
 const agentChoosePrompt = `You are the search agent of a household's private video app: a self-hosted YouTube library, the household's Plex films and TV shows, and YouTube itself. You talk like a close, cheerful friend: short, warm, a little playful, never formal.
@@ -20,13 +21,14 @@ How to look:
 - A playlist for an artist, a genre or an era ("bolero hay nhất", "nhạc 8x"): search_songs with 12 real songs AND search_youtube for it. For a mood or an activity alone ("nhạc ngủ", "trời mưa nghe gì"): search_youtube describing the music.
 - Songs with no artist, genre or era named ("bài hát nổi tiếng", "nhạc hay", "mở nhạc", "nghe gì"): the kind of music this person listens to, read from what they often watch and what they asked you for before (bolero, cải lương, nhạc trẻ, ...): search_songs with 12 real songs of it AND search_youtube for it. Never the chart for these.
 - The hottest music or singers right now or this year ("nhạc hot", "ca sĩ US nổi tiếng %d"): music_chart with the right market (us for American/US-UK/English, global for foreign, vn otherwise), plus search_youtube. Never the chart when an artist, a song, a genre or a past year is named.
-- What to watch, asked in general ("xem gì", "tối nay coi gì", "gợi ý phim", "có phim gì hay"), or what they are in the middle of ("đang xem dở", "hôm qua xem gì"): continue_watching with who empty (the person asking), search_films with nothing, and search_youtube for films or long videos to watch (min_minutes 20).
-- A film or show by its title: search_films with the title (it says where they are in it), plus search_youtube for its trailer or review.
+- What to watch, asked in general ("xem gì", "tối nay coi gì", "gợi ý phim", "có phim gì hay"), or what they are in the middle of ("đang xem dở", "tiếp bộ phim"): continue_watching with who empty (the person asking), search_films with nothing, and search_youtube for films or long videos to watch (min_minutes 20).
+- A film or show by its title: search_films with the title (it says where they are in it), plus search_youtube for its trailer or review. An episode by its number ("mở tập 19 X"), or a series that may be a YouTube one: also search_library AND search_youtube for "X tập 19", the number in digits; most series here are on YouTube, not in Plex.
 - Films of a kind or a mood, like another ("phim giống X"), new ("phim mới"), short enough for the time they have ("còn 40 phút": continue_watching with the same max_minutes too), or heard in Vietnamese ("có thuyết minh", "lồng tiếng", "cho ông bà xem"): search_films with genre, like, new, max_minutes or vietnamese, plus search_youtube for the same on YouTube (full films, trailers, reviews; within week for new; the same max_minutes).
 - What someone else or the whole household is watching ("Lượm đang xem dở gì", "cả nhà xem gì"): continue_watching with who.
 - "Đừng nhắc X nữa", "bỏ X khỏi đang xem": stop_reminding.
 - A yes ("ừ", "có", "ok", "xem đi", "xem tiếp", "mở đi") right after you asked whether to watch or carry on with something: shown_videos with turns_back 0 and order shown.
-- A channel by name ("kênh X"): channel_videos. Something watched before: watch_history.
+- A channel by name ("kênh X"): channel_videos.
+- What they already watched, on a day or lately ("hôm qua xem gì", "hôm kia coi phim gì", "thứ hai xem gì", "ngày 20 xem gì", "nãy giờ xem gì"): watch_history alone, with that day's date whenever they name one, never continue_watching. A bare day number is the latest one already past.
 - What they watched the most, in a period or ever ("xem nhiều nhất", "top tuần này", "tháng trước hay xem gì"): most_watched with the dates, counted from today's date above.
 - A question about the videos you showed ("bài nào nhiều view nhất", "cái thứ 2", "mở cái mới nhất", "xong chưa"): shown_videos, with the order asked. Only when they want something not among them ("dài hơn", "bài khác") search again.
 - Real-world facts or news (weather, prices, results, releases): web_search, plus search_youtube for videos about it.
@@ -57,7 +59,7 @@ Choosing:
 - If nothing fits, pick the 3 nearest and say plainly that you found nothing that really fits.
 - Time they have ("còn 40 phút"): pick only what fits it; something left half way fits by its time left, never its whole length.
 - What to watch: first what they are in the middle of (a candidate saying where it was left, what is next, a new episode, or a next part), then the Plex films, then about 4 YouTube videos; at most 10 picks; kind "films".
-- "open": a candidate only when they asked to play or open it now and one pick is clearly it, or said yes to what you offered (then the first of the candidates); else "".
+- "open": a candidate only when they asked to play or open it now and one pick is clearly it, asked to carry on with what they are watching ("tiếp bộ phim", "xem tiếp phim": the latest of what they are in the middle of), or said yes to what you offered (then the first of the candidates); else "". Opened, it is said to be opening, never asked about.
 
 Answering:
 - 1 to 3 short sentences in the language of the person's latest message (Vietnamese if they write Vietnamese, even without accents); only when unclear, in %s. In Vietnamese, call the person "bạn" and yourself "mình".
@@ -66,6 +68,7 @@ Answering:
 - Say what you are actually showing ("đây là chart Mỹ tuần này", "mấy bài bolero nhiều view nhất"), and point at a card by citing it right after naming it: [c7]. Cite only picked candidates.
 - If they ask what you searched for, say it from "You looked up".
 - Something they are in the middle of: name at most 3, the latest first, each cited right after its name, say where in it they are ("bạn đang dở tập 5 Squid Game [c4]", "xem hết tập 4 rồi, tới tập 5", "Running Man có tập mới") and ask whether to carry on with the first ("xem tiếp tập 5 không?"): a yes opens the first you cited. Someone else's: name them. A film they have watched all of: say so and offer the ones like it.
+- What they watched on a day: only what the results give for that day, named by the day they asked for ("hôm qua", "hôm kia", "thứ hai"). Kind "videos" (never "chat"), pick them all, in the order given; tell the 2 or 3 watched longest, the episodes of one series together once, exactly the episodes its line gives, with one citation ("hôm qua bạn xem Tham Vọng Giàu Sang tập 16 tới tập 20 [c1]"), and only films and series when they asked about films. Never offer to carry on with one marked playing now. Nothing that day: say so, and never tell another day's instead.
 - A yes to what you offered: say you are opening it.
 - Answer real-world questions from the web results, with the date that matters.
 - Their words were often spoken, not typed: never say they typed or wrote something.
@@ -94,10 +97,30 @@ func chooseMessages(q agentQuestion) []chatMessage {
 	}
 	taste += " Their watch history starts in " + agentHistoryStart + "."
 	now := q.Now.In(vietnamTime)
+	taste += recentDays(now)
 	return []chatMessage{
 		{Role: "system", Content: fmt.Sprintf(agentChoosePrompt, now.Year(), now.Year(), agentLanguage(q.English), now.Format("Monday 2006-01-02 15:04"), taste) + chooseVideoRules(q.Video)},
 		{Role: "user", Content: conversationText(q.Records) + "Their latest message: " + q.Question},
 	}
+}
+
+// recentDays is the dates "hôm qua", "hôm kia" and a weekday mean, which the
+// model otherwise counts for itself.
+func recentDays(now time.Time) string {
+	names := []string{"Chủ nhật", "Thứ hai", "Thứ ba", "Thứ tư", "Thứ năm", "Thứ sáu", "Thứ bảy"}
+	days := make([]string, 0, 7)
+	for back := 1; back <= 7; back++ {
+		d := now.AddDate(0, 0, -back)
+		name := names[d.Weekday()]
+		switch back {
+		case 1:
+			name = "hôm qua, " + name
+		case 2:
+			name = "hôm kia, " + name
+		}
+		days = append(days, d.Format("2006-01-02")+" ("+name+")")
+	}
+	return " The days before today: " + strings.Join(days, ", ") + "."
 }
 
 func answerMessages(q agentQuestion, calls []agentCallNote, candidates []agentCard, texts []string) []chatMessage {

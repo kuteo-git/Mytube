@@ -86,6 +86,9 @@ type agentCard struct {
 	Channel *agentChannelDTO `json:"channel,omitempty"`
 	// StartSeconds: a passage found in the captions opens where it is said.
 	StartSeconds int `json:"startSeconds,omitempty"`
+	// NextPart: the episode after one they finished. Kept with the turn, so
+	// a yes to "xem tiếp tập 26 không?" opens it though it has no progress.
+	NextPart bool `json:"nextPart,omitempty"`
 	// passage is what is said there, for the model to read.
 	passage string
 	// note is where this member, or another, is in it (watchNote.line),
@@ -95,6 +98,8 @@ type agentCard struct {
 	// leftSeconds is what is left of something stopped part way; 0 when
 	// all of it is to watch.
 	leftSeconds int
+	// spent is how long it was watched in the days asked about.
+	spent time.Duration
 	// mix is a video past a song's length the question never named: kept
 	// only when the whole answer has too few songs.
 	mix bool
@@ -218,7 +223,10 @@ type agentTools interface {
 	exactChannel(ctx context.Context, question string) (string, bool)
 	// channel is a channel's videos; false when no channel goes by that name.
 	channel(ctx context.Context, name, order string) ([]agentCard, bool, error)
-	history(ctx context.Context) ([]agentCard, error)
+	// history is what they watched: between since and until, the longest
+	// first, each with the time spent on it; or lately, the latest first,
+	// when both are zero.
+	history(ctx context.Context, since, until time.Time) ([]agentCard, error)
 	// plugins is the MCP plugins' tools; runPlugin runs one by its wire name.
 	plugins(ctx context.Context) []pluginTool
 	runPlugin(ctx context.Context, wire string, args json.RawMessage) (string, error)
@@ -370,7 +378,7 @@ func runAgent(ctx context.Context, ask agentAsk, tools agentTools, emit func(age
 	}
 	if plan.History {
 		launch(sourceHistory, func(c context.Context) ([]agentCard, bool, error) {
-			cards, err := tools.history(c)
+			cards, err := tools.history(c, time.Time{}, time.Time{})
 			return cards, true, err
 		})
 	}

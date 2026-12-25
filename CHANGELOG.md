@@ -1,5 +1,40 @@
 # Changelog
 
+## Unreleased
+
+### The agent carries on, and knows which day
+
+Read from what was asked at the Xiaomi TV on 2026-12-24, then measured by
+asking the same questions of the real model over the real history.
+
+- **"Tiếp bộ phim" plays at once** (`carriesOn`, no model, misheard "bộ vin"
+  too): the latest film or episode they are in the middle of. It listed
+  three episodes and asked. A yes to "xem tiếp tập 26 không?" opens that
+  next episode (`nextPart` on the card), which has no progress to go by.
+- **A series is one thing being watched, at its latest** (`latestOfEach`):
+  episodes 47 and 43, opened out of turn, were offered beside 20. The next
+  episode counts from when the one before it ended, is found in the library
+  before YouTube, and may be the last ("Tập 47 Cuối").
+- **"Hôm qua", "hôm kia", "thứ hai", "ngày 22 xem gì" are that day's**:
+  `watch_history` takes a day or several and reads the watch reports of it.
+  It gave the latest videos with no dates, so the one playing was
+  "yesterday". Days are the calendar's at home, not 24 hours, and which
+  episodes were watched is counted here, not by the model.
+- **"Mở tập 19 X" looks in the library and on YouTube too**, not Plex alone.
+- A citation of a card not shown leaves no gap ("tập 19 , còn").
+
+### A video whose file YouTube replaced plays on, on the web
+
+ZAR4DpkabIg spun near its end: YouTube wrote its files again within hours of
+publishing, and the old ones answered 404 for some ranges while every reload
+read the same cached resolve.
+
+- **404 resolves the video again**, as 403 does, and each segment names the
+  file its playlist was cut from (`v=<itag>-<lmt>`); a segment of a file
+  since replaced is **410**.
+- **The web player opens the playlist again on 410**, once, where the viewer
+  is and playing or paused as it was. A second failure is said on screen.
+
 ## 0.1.62 — 2026-12-23: the agent answers a grandmother's remote
 
 Read from one profile's 133 kept turns and the gateway's `agent hear` log

@@ -199,18 +199,13 @@ func (t *gatewayAgentTools) continuingOf(ctx context.Context, ix *filmIndex, use
 		}
 	}
 	history := t.historyOf(ctx, userID)
-	cards = append(cards, continuingVideos(history, now, member)...)
-	sort.SliceStable(cards, func(i, j int) bool { return cards[i].watchedAt.After(cards[j].watchedAt) })
-	return cards, history
+	return latestOfEach(append(cards, continuingVideos(history, now, member)...)), history
 }
 
 // nextParts is the next part of each long video the asker finished lately
-// whose title names a part, found on YouTube from the same channel.
+// whose title names a part, from the same channel: among what they have
+// opened, then in the library, then on YouTube.
 func (t *gatewayAgentTools) nextParts(ctx context.Context, history []*catalogv1.Video, now time.Time) []agentCard {
-	seen := map[string]bool{}
-	for _, v := range history {
-		seen[v.GetId()] = true
-	}
 	finished := finishedParts(history, now)
 	found := make([]agentCard, len(finished))
 	var wg sync.WaitGroup
@@ -218,16 +213,28 @@ func (t *gatewayAgentTools) nextParts(ctx context.Context, history []*catalogv1.
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			cards, err := t.youtube(ctx, nextPartTitle(v.GetTitle()), ingestv1.UploadedWithin_UPLOADED_WITHIN_UNSPECIFIED, 10)
-			if err != nil {
+			next := func(cards []agentCard) bool {
+				for _, c := range cards {
+					if c.Video == nil || !strings.EqualFold(c.Video.ChannelName, v.GetChannel().GetName()) || !isNextPart(v.GetTitle(), c.Video.Title) {
+						continue
+					}
+					found[i] = noted(c, watchNote{kind: watchNextPart, of: v.GetTitle(), at: v.GetUserState().GetLastWatchedAt().AsTime()}, now)
+					return true
+				}
+				return false
+			}
+			if opened, seen := nextInHistory(v, history); seen {
+				if opened != nil {
+					next(libraryCards(sourceHistory, []*catalogv1.Video{opened}))
+				}
 				return
 			}
-			for _, c := range cards {
-				if c.Video == nil || seen[c.Video.ID] || !strings.EqualFold(c.Video.ChannelName, v.GetChannel().GetName()) || !isNextPart(v.GetTitle(), c.Video.Title) {
-					continue
-				}
-				found[i] = noted(c, watchNote{kind: watchNextPart, of: v.GetTitle(), at: v.GetUserState().GetLastWatchedAt().AsTime()}, now)
+			title := nextPartTitle(v.GetTitle())
+			if cards, err := t.library(ctx, title); err == nil && next(cards) {
 				return
+			}
+			if cards, err := t.youtube(ctx, title, ingestv1.UploadedWithin_UPLOADED_WITHIN_UNSPECIFIED, 10); err == nil {
+				next(cards)
 			}
 		}()
 	}
@@ -265,7 +272,7 @@ func (t *gatewayAgentTools) continuingAnyLength(ctx context.Context, who string)
 	switch {
 	case who == "" || foldVietnamese(who) == "me":
 		cards, history := t.continuingOf(ctx, ix, t.userID, "", now)
-		cards = append(cards, t.nextParts(ctx, history, now)...)
+		cards = latestOfEach(append(cards, t.nextParts(ctx, history, now)...))
 		if len(cards) == 0 {
 			return nil, "continue_watching: they are in the middle of nothing from the last 15 days", nil
 		}
