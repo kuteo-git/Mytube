@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- **A moment of a video in an answer is said in minutes and seconds**
+  (`spokenMoments`): "12:10" was read "mười hai giờ mười phút", the speech
+  service taking every time for the hour. Put into words here, since that
+  service is shared. The hour of a day is still the hour ("bây giờ là 15:30",
+  "9:20 tối"), and a video's own lines are left alone: 219 of the household's
+  translated lines hold such a time and nearly all mean the hour.
+
 ## 0.1.65 — 2026-12-25: music asked to play is played
 
 - **"Mở những bài hay của X", "phát nhạc bolero"** (`asksToPlayMusic`) open

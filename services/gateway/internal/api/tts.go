@@ -71,6 +71,9 @@ func (g *Gateway) handleTTS(w http.ResponseWriter, r *http.Request) {
 	}
 
 	start := time.Now()
+	if req.priority() == ttsHeard {
+		req.Text = spokenMoments(req.Text)
+	}
 
 	if req.Stream && req.VideoID == "" && req.SlotSeconds == 0 && (req.Speed == 0 || req.Speed == 1) {
 		g.serveStreamed(w, r, req, start)
