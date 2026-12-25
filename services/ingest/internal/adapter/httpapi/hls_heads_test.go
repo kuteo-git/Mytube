@@ -20,22 +20,25 @@ import (
 type upstream struct {
 	mu      sync.Mutex
 	bodies  map[string][]byte
-	refused map[string]bool
-	asked   []string // "path range"
+	refused map[string]int // path to the status it is refused with
+	asked   []string       // "path range"
 	srv     *httptest.Server
 }
 
 func newUpstream(t *testing.T, bodies map[string][]byte) *upstream {
 	t.Helper()
-	u := &upstream{bodies: bodies, refused: map[string]bool{}}
+	u := &upstream{bodies: bodies, refused: map[string]int{}}
 	u.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		u.mu.Lock()
 		u.asked = append(u.asked, r.URL.Path+" "+r.Header.Get("Range"))
 		refused := u.refused[r.URL.Path]
 		body, ok := u.bodies[r.URL.Path]
 		u.mu.Unlock()
-		if refused || !ok {
-			http.Error(w, "no", http.StatusForbidden)
+		if refused == 0 && !ok {
+			refused = http.StatusForbidden
+		}
+		if refused != 0 {
+			http.Error(w, "no", refused)
 			return
 		}
 		start, end, ok := parseByteRange(r.Header.Get("Range"))
@@ -55,10 +58,12 @@ func newUpstream(t *testing.T, bodies map[string][]byte) *upstream {
 
 func (u *upstream) url(path string) string { return u.srv.URL + path }
 
-func (u *upstream) refuse(path string) {
+func (u *upstream) refuse(path string) { u.refuseWith(path, http.StatusForbidden) }
+
+func (u *upstream) refuseWith(path string, status int) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
-	u.refused[path] = true
+	u.refused[path] = status
 }
 
 func (u *upstream) requests(path string) []string {

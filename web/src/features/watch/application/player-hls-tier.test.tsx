@@ -27,6 +27,8 @@ const REMUX_URL = '/api/videos/abc/remux'
 const loadSource = vi.fn()
 const attachMedia = vi.fn()
 const destroy = vi.fn()
+/** Reports an error from the attachment made last, as hls.js would. */
+let reportError: (data: unknown) => void = () => {}
 /** The rung hls.js was told to play; -1 is automatic. */
 let currentLevel = -1
 /** The ladder this video publishes, so a test can give one that lacks 4K. */
@@ -73,6 +75,9 @@ vi.mock('hls.js', () => {
     private handlers: Record<string, Array<(event: string, data: unknown) => void>> = {}
     on(event: string, cb: (event: string, data: unknown) => void) {
       ;(this.handlers[event] ??= []).push(cb)
+    }
+    constructor() {
+      reportError = (data) => this.emit(FakeHls.Events.ERROR, data)
     }
     private emit(event: string, data: unknown) {
       for (const cb of this.handlers[event] ?? []) cb(event, data)
@@ -371,5 +376,93 @@ describe('the quality control where a rendition can actually be chosen', () => {
     // at a soft picture cannot tell a ladder that dropped for a slow minute from
     // a video that is simply broken — both are "Auto" over a blurry frame.
     expect(screen.getByText('Auto (720p)')).toBeTruthy()
+  })
+})
+
+describe('a stream that stops being readable part way', () => {
+  const gone = { fatal: false, type: 'networkError', details: 'fragLoadError', response: { code: 410 } }
+  const fatal = { fatal: true, type: 'networkError', details: 'fragLoadError', response: { code: 502 } }
+
+  async function playingAt(seconds: number, paused: boolean) {
+    const [el] = await mounted()
+    await waitFor(() => expect(loadSource).toHaveBeenCalledTimes(1))
+    let at = 0
+    let stopped = paused
+    Object.defineProperty(el, 'currentTime', { configurable: true, get: () => at, set: (v: number) => (at = v) })
+    Object.defineProperty(el, 'duration', { configurable: true, get: () => 640 })
+    Object.defineProperty(el, 'paused', { configurable: true, get: () => stopped })
+    const play = vi.spyOn(el, 'play').mockResolvedValue(undefined)
+    fireEvent.loadedMetadata(el)
+    // Sought there, with no timeupdate yet: nothing there has loaded.
+    at = seconds
+    // Detaching empties the element, as the browser does when its source goes.
+    destroy.mockImplementationOnce(() => {
+      at = 0
+      stopped = true
+    })
+    return { el, play, position: () => at }
+  }
+
+  // 410 is the gateway saying the playlist is of a file YouTube has replaced:
+  // every range in it is wrong, so no retry and no other rung helps.
+  it.each([['a replaced file', gone], ['a fatal error', fatal]])(
+    'opens the playlist again where the viewer was, after %s',
+    async (_name, error) => {
+      const { el, play, position } = await playingAt(300, false)
+
+      await act(async () => reportError(error))
+      await waitFor(() => expect(loadSource).toHaveBeenCalledTimes(2))
+      expect(destroy).toHaveBeenCalled()
+
+      // The element starts from nothing, and says so before its new metadata.
+      fireEvent.timeUpdate(el)
+      play.mockClear()
+      fireEvent.loadedMetadata(el)
+      expect(position()).toBe(300)
+      expect(play).toHaveBeenCalled()
+    },
+  )
+
+  it('leaves a paused video paused', async () => {
+    const { el, play } = await playingAt(300, true)
+    await act(async () => reportError(gone))
+    await waitFor(() => expect(loadSource).toHaveBeenCalledTimes(2))
+    play.mockClear()
+    fireEvent.loadedMetadata(el)
+    expect(play).not.toHaveBeenCalled()
+  })
+
+  it('says it cannot play when the second opening fails too', async () => {
+    await playingAt(300, false)
+    await act(async () => reportError(fatal))
+    await waitFor(() => expect(loadSource).toHaveBeenCalledTimes(2))
+    await act(async () => reportError(fatal))
+    await settle()
+    expect(loadSource).toHaveBeenCalledTimes(2)
+    expect(screen.getByText('The stream could not be loaded.')).toBeTruthy()
+  })
+
+  it('keeps the saved position of a video that fails before it has loaded', async () => {
+    video.userState.watchPositionSeconds = 200
+    try {
+      const [el] = await mounted()
+      await waitFor(() => expect(loadSource).toHaveBeenCalledTimes(1))
+      await act(async () => reportError(fatal))
+      await waitFor(() => expect(loadSource).toHaveBeenCalledTimes(2))
+      Object.defineProperty(el, 'duration', { configurable: true, get: () => 640 })
+      vi.spyOn(el, 'play').mockResolvedValue(undefined)
+      fireEvent.loadedMetadata(el)
+      expect(el.currentTime).toBe(200)
+    } finally {
+      video.userState.watchPositionSeconds = 0
+    }
+  })
+
+  it('leaves what hls.js recovers from alone', async () => {
+    await playingAt(300, false)
+    await act(async () => reportError({ ...fatal, fatal: false }))
+    await settle()
+    expect(loadSource).toHaveBeenCalledTimes(1)
+    expect(destroy).not.toHaveBeenCalled()
   })
 })

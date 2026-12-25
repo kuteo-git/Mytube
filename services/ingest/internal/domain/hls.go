@@ -253,7 +253,7 @@ func parseSegmentIndex(box []byte, boxEnd int64) ([]Segment, error) {
 // on the household's Chromecast wrote that header with garbage in its upper
 // 32 bits, and every segment came back 416. The URI is the caller's: these
 // files are signed to the address that resolved them (CLAUDE.md §4), so it has
-// to point at something of ours that proxies them.
+// to point at something of ours that proxies them. It may carry a query already.
 func MediaPlaylist(t Track, uri string) string {
 	var b strings.Builder
 	b.WriteString("#EXTM3U\n")
@@ -283,7 +283,11 @@ func MediaPlaylist(t Track, uri string) string {
 // rangeURI names length bytes from offset of uri, inclusive at both ends as an
 // HTTP range is.
 func rangeURI(uri string, offset, length int64) string {
-	return fmt.Sprintf("%s?bytes=%d-%d", uri, offset, offset+length-1)
+	sep := "?"
+	if strings.Contains(uri, "?") {
+		sep = "&"
+	}
+	return fmt.Sprintf("%s%sbytes=%d-%d", uri, sep, offset, offset+length-1)
 }
 
 // Rendition is one video quality offered in the master playlist.

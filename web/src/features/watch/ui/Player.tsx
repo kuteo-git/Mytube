@@ -283,6 +283,8 @@ function useAttachedHLS(
    * children and never reach the library. @see captionTracksFor
    */
   captionLanguage: string | undefined,
+  /** Changed to open the same playlist again. */
+  reopens: number,
 ): { levels: number[]; playing: number | undefined } {
   const attachment = useRef<HLSAttachment | undefined>(undefined)
   // What the ladder turned out to be, and which rung is on screen. State rather
@@ -326,7 +328,7 @@ function useAttachedHLS(
       setLevels([])
       setPlaying(undefined)
     }
-  }, [ref, src])
+  }, [ref, src, reopens])
 
   // Kept in a ref as well, so the attachment above can read the current choice
   // without this effect being torn down and rebuilt every time it changes —
@@ -716,6 +718,10 @@ export function Player({
   // the common failure and it fixes itself; anything that survives a fresh URL
   // is a real failure and must be shown rather than retried forever.
   const retriedRef = useRef(false)
+  // How many times the source has been opened again after failing.
+  const [reopens, setReopens] = useState(0)
+  // Whether a source being opened again was playing; undefined for a first opening.
+  const reopenPlayingRef = useRef<boolean | undefined>(undefined)
   // Absolute position in the video, offset included. Read by the effect that
   // opens a muxed stream, which needs to know where the viewer is without
   // taking position as a dependency and restarting on every tick.
@@ -1234,6 +1240,7 @@ export function Player({
   // jumps to where it was last saved, part way through watching it.
   useLayoutEffect(() => {
     retriedRef.current = false
+    reopenPlayingRef.current = undefined
     setLoadFailed(false)
     // Otherwise the previous video's length would draw this one's progress bar
     // until the element got around to reporting its own.
@@ -1281,7 +1288,7 @@ export function Player({
   // The height is what the quality menu chose, or undefined for automatic.
   // Changing it moves the ladder without reloading anything: hls.js switches
   // rendition at the next segment boundary.
-  const hlsFront = useAttachedHLS(videoRef, frontSrc, pinnedHeight, manifestCaptions)
+  const hlsFront = useAttachedHLS(videoRef, frontSrc, pinnedHeight, manifestCaptions, reopens)
 
   // What this browser says it can play, said once.
   //
@@ -2436,7 +2443,9 @@ export function Player({
           // And a video restored from a previous visit does not start at
           // all: it is an offer, and an offer that begins playing on its
           // own is not an offer.
-          if (autoplay) {
+          const reopenPlaying = reopenPlayingRef.current
+          reopenPlayingRef.current = undefined
+          if (reopenPlaying ?? autoplay) {
             element
               .play()
               .catch((err) =>
@@ -2519,6 +2528,20 @@ export function Player({
             return
           }
           retriedRef.current = true
+          // The answer usually names the same playlist, so the source is also
+          // opened again by hand, where the viewer is. A broadcast opens at
+          // its live edge.
+          //
+          // Read from the element, not from the last timeupdate: a seek into
+          // the part that failed has not reported one. A source that failed
+          // before it was in place keeps the position it was opened for.
+          if (!swappingRef.current) {
+            resumeAtRef.current = isLive ? 0 : e.currentTarget.currentTime + offsetRef.current
+            reopenPlayingRef.current = !e.currentTarget.paused
+            swappingRef.current = true
+          }
+          if (needsHLSLibrary(frontSrc)) setReopens((n) => n + 1)
+          else e.currentTarget.load()
           void queryClient.invalidateQueries({ queryKey: ['stream', videoId] })
         }}
       >

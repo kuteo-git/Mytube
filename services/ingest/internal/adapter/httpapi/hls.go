@@ -441,6 +441,9 @@ func (h *Handler) writeMediaPlaylist(
 	if strings.HasPrefix(kind, "video-") {
 		name = videoTrackName(track)
 	}
+	if v := fileVersion(track.URL); v != "" {
+		name += "?v=" + v
+	}
 	writePlaylist(w, domain.MediaPlaylist(indexed, name))
 }
 
@@ -516,9 +519,9 @@ func (h *Handler) proxyTrackBytes(
 	w http.ResponseWriter, r *http.Request, videoID, key string, tracks domain.MediaTracks, kind string,
 	resolver TrackResolver, sourceURL string,
 ) {
-	track, ok := trackOf(tracks, kind)
+	version := r.URL.Query().Get("v")
+	track, ok := segmentTrack(w, tracks, kind, version)
 	if !ok {
-		http.Error(w, "unknown track", http.StatusNotFound)
 		return
 	}
 
@@ -556,8 +559,7 @@ func (h *Handler) proxyTrackBytes(
 			http.Error(w, "cannot read media", http.StatusBadGateway)
 			return
 		}
-		if track, ok = trackOf(fresh, kind); !ok {
-			http.Error(w, "unknown track", http.StatusNotFound)
+		if track, ok = segmentTrack(w, fresh, kind, version); !ok {
 			return
 		}
 		body, status, header, err = openRange(r.Context(), track.URL, start, end)
@@ -589,6 +591,41 @@ func (h *Handler) proxyTrackBytes(
 	w.Header().Set("Accept-Ranges", "bytes")
 	w.WriteHeader(status)
 	_, _ = io.Copy(w, body)
+}
+
+// segmentTrack is the track a segment is cut from, or the refusal it answers
+// with when there is none.
+//
+// The byte ranges in a playlist belong to the file it was indexed from. When
+// the resolve now held names another file, or no such rung, the player is told
+// the playlist is gone (410) and opens it again; cutting the new file at the
+// old offsets would answer 200 with bytes that decode to nothing.
+func segmentTrack(w http.ResponseWriter, tracks domain.MediaTracks, kind, version string) (domain.MediaTrack, bool) {
+	track, ok := trackOf(tracks, kind)
+	switch {
+	case version != "" && (!ok || fileVersion(track.URL) != version):
+		http.Error(w, "the file behind this playlist was replaced", http.StatusGone)
+		return domain.MediaTrack{}, false
+	case !ok:
+		http.Error(w, "unknown track", http.StatusNotFound)
+		return domain.MediaTrack{}, false
+	}
+	return track, true
+}
+
+// fileVersion names the file a googlevideo URL points at, whatever host and
+// signature it came with: the format, and when YouTube wrote it (`lmt`). Empty
+// when the URL does not say.
+func fileVersion(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return ""
+	}
+	q := u.Query()
+	if q.Get("lmt") == "" {
+		return ""
+	}
+	return url.QueryEscape(q.Get("itag") + "-" + q.Get("lmt"))
 }
 
 // segmentRange is the bytes a segment request asks for: the range its URL
@@ -779,8 +816,14 @@ func (e upstreamStatus) Error() string { return fmt.Sprintf("upstream answered %
 // from one host wants. Not free — see resolveCooldown — but a stall that fixes
 // itself only when the viewer reloads is not free either.
 //
-// Deliberately not 404 or 416: those are about what was asked for rather than
-// about the URL, and re-resolving would ask again identically.
+// 404 is a file YouTube has written again. It does so for a young upload,
+// within hours of publishing, and the URLs of the old file then answer 404 for
+// some of their ranges until they expire (ZAR4DpkabIg, 2026-12-24: 38 of them
+// in forty minutes, and a reload read the same cached resolve). The new file's
+// ranges are not the old one's, which segmentTrack sees to.
+//
+// Deliberately not 416: that is about what was asked for rather than about the
+// URL, and re-resolving would ask again identically.
 func refusedUpstream(err error) bool {
 	var status upstreamStatus
 	if !errors.As(err, &status) {
@@ -788,6 +831,7 @@ func refusedUpstream(err error) bool {
 	}
 	return status.code == http.StatusUnauthorized ||
 		status.code == http.StatusForbidden ||
+		status.code == http.StatusNotFound ||
 		status.code == http.StatusGone ||
 		status.code >= http.StatusInternalServerError
 }
