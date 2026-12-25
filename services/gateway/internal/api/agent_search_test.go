@@ -60,6 +60,14 @@ type fakeTools struct {
 	// filmAsks is every search_films ask past a title or a genre.
 	filmAsks      []filmAsk
 	filmsAskedOut []agentCard
+	// episodesOut is the series all_episodes finds, and the titles asked.
+	episodesOut   episodeList
+	episodesAsked []string
+}
+
+func (f *fakeTools) episodes(_ context.Context, title string, season int) (episodeList, error) {
+	f.episodesAsked = append(f.episodesAsked, title)
+	return f.episodesOut, nil
 }
 
 func (f *fakeTools) filmsAsked(_ context.Context, ask filmAsk) ([]agentCard, string, error) {

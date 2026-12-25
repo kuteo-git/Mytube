@@ -16,6 +16,10 @@ service IngestService {
   // Searches upstream. Topics decide what the feed offers; search is how the
   // user goes looking for something the topics were never going to surface.
   rpc Search(SearchRequest) returns (SearchResponse);
+  // Searches one channel's own videos, as its page's search box does: a whole
+  // series in one listing, which searching all of YouTube finds a few
+  // episodes at a time.
+  rpc SearchChannel(SearchChannelRequest) returns (SearchChannelResponse);
   // Creates the catalog row for a video found by search, so it can be opened
   // like any other. No media is fetched: pressing play does that.
   rpc EnsureVideo(EnsureVideoRequest) returns (EnsureVideoResponse);
@@ -502,6 +506,16 @@ enum UploadedWithin {
   UPLOADED_WITHIN_WEEK = 2;
   UPLOADED_WITHIN_MONTH = 3;
   UPLOADED_WITHIN_YEAR = 4;
+}
+
+message SearchChannelRequest {
+  string channel_id = 1;
+  string query = 2;
+  int32 limit = 3;
+}
+
+message SearchChannelResponse {
+  repeated ExternalVideo videos = 1;
 }
 
 message SearchResponse {

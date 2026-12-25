@@ -49,6 +49,8 @@ export interface AgentCardWire {
   video?: ExternalVideoWire | null
   film?: FilmCardWire | null
   startSeconds?: number
+  /** The episode it is in a series' list. */
+  number?: number
   channel?: AgentChannelWire | null
 }
 
@@ -120,14 +122,15 @@ export function toAgentCard(w: AgentCardWire): AgentCard | undefined {
     }
   }
   const film = w.film ? toFilmCard(w.film) : undefined
-  if (film) return { kind: 'film', id: film.id, film }
+  const number = w.number || undefined
+  if (film) return { kind: 'film', id: film.id, film, number }
   const video = w.video ? toVideo(w.video) : undefined
   if (!video) return undefined
   const source = sourceOf(w.source)
   // A passage opens where it is said, zero included (the gateway leaves a zero out).
   return source === 'transcript'
-    ? { kind: 'video', id: video.id, video, source, startSeconds: w.startSeconds ?? 0 }
-    : { kind: 'video', id: video.id, video, source }
+    ? { kind: 'video', id: video.id, video, source, startSeconds: w.startSeconds ?? 0, number }
+    : { kind: 'video', id: video.id, video, source, number }
 }
 
 export function toAgentCards(items: AgentCardWire[] | null | undefined): AgentCard[] {

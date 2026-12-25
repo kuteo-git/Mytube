@@ -23,8 +23,10 @@ export type AgentCard =
       source: AgentSource
       /** A passage found in the captions opens at the second it is said. */
       startSeconds?: number
+      /** Its episode in a whole series' list, worn in place of its position. */
+      number?: number
     }
-  | { kind: 'film'; id: string; film: FilmCard }
+  | { kind: 'film'; id: string; film: FilmCard; number?: number }
   | {
       kind: 'channel'
       id: string
@@ -127,6 +129,15 @@ export function exchangeAfter(exchange: AgentExchange, event: AgentEvent): Agent
   }
 }
 
+/**
+ * The number each card wears, 0 for none: its episode in a series' list, else
+ * its position when the answer points at cards by it.
+ */
+export function cardNumbers(exchange: Pick<AgentExchange, 'answer' | 'cards'>): number[] {
+  const cited = cites(exchange)
+  return exchange.cards.map((card, i) => (card.kind !== 'channel' && card.number) || (cited ? i + 1 : 0))
+}
+
 /** The card the agent said to open, when it is among the cards. */
 export function autoOpened(cards: AgentCard[], openId: string): AgentCard | undefined {
   return openId ? cards.find((c) => c.id === openId) : undefined
@@ -201,7 +212,7 @@ export function answerParts(text: string, cards: number): AnswerPart[] {
 }
 
 /** Whether the answer points at its cards by number, so the cards wear theirs. */
-export const cites = (exchange: AgentExchange) => exchange.answer.includes('⟦')
+export const cites = (exchange: Pick<AgentExchange, 'answer'>) => exchange.answer.includes('⟦')
 
 /** The circled number a card wears: ① to ⑳, then the plain number. */
 export function circled(number: number): string {

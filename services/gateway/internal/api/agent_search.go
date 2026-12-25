@@ -89,6 +89,9 @@ type agentCard struct {
 	// NextPart: the episode after one they finished. Kept with the turn, so
 	// a yes to "xem tiếp tập 26 không?" opens it though it has no progress.
 	NextPart bool `json:"nextPart,omitempty"`
+	// Number is the episode this card is in a whole series' list, worn in
+	// place of its position: with an episode missing the two differ.
+	Number int `json:"number,omitempty"`
 	// passage is what is said there, for the model to read.
 	passage string
 	// note is where this member, or another, is in it (watchNote.line),
@@ -217,6 +220,9 @@ type agentTools interface {
 	// stopReminding marks what the asker is in the middle of and named as
 	// watched, and says what was done.
 	stopReminding(ctx context.Context, title string) (string, error)
+	// episodes is every episode of a series in order, of the one they are
+	// watching when title is empty; season 0 is all of them.
+	episodes(ctx context.Context, title string, season int) (episodeList, error)
 	// exactFilm is every film whose title is the question, accents or not.
 	exactFilm(ctx context.Context, question string) []agentCard
 	// exactChannel is the name of a subscribed channel the question is.

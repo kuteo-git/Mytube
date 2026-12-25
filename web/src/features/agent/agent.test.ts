@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { searchPath, searchPress } from '@/features/agent/application/search-mode'
 import {
   answerParts,
+  cardNumbers,
   circled,
   exchangeAfter,
   newExchange,
@@ -115,6 +116,13 @@ describe('the way in and out', () => {
     expect(openingSecond(null)).toBeUndefined()
     expect(openingSecond('abc')).toBeUndefined()
     expect(openingSecond('-4')).toBeUndefined()
+  })
+
+  it('numbers a series by its episodes, any other answer by position once cited', () => {
+    const wire = [{ video: { id: 'a' }, number: 1 }, { video: { id: 'b' }, number: 47 }, { film: undefined, video: { id: 'c' } }]
+    const cards = wire.flatMap((w) => toAgentCard({ source: 'youtube', ...w }) ?? [])
+    expect(cardNumbers({ answer: 'Danh sách đây', cards })).toEqual([1, 47, 0])
+    expect(cardNumbers({ answer: 'Bài ⟦3⟧ nha', cards: [cards[2], cards[2]] })).toEqual([1, 2])
   })
 
   it('numbers a card as the answer cites it', () => {

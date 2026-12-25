@@ -87,6 +87,12 @@ func runAgentV2(ctx context.Context, q agentQuestion, src agentTools, brain agen
 		return openOffered(rec, q, card, "open_offered", openingWords(card, q.English), emit)
 	}
 
+	if picked := episodePicked(q.Question, q.Records); len(picked) == 1 {
+		return openOffered(rec, q, picked[0], openEpisodeCall, openingWords(picked[0], q.English), emit)
+	} else if len(picked) > 1 {
+		return askWhichSeason(rec, q, picked, emit)
+	}
+
 	if q.Video == nil && carriesOn(q.Question) {
 		lookCtx, cancel := context.WithTimeout(ctx, agentToolBudget)
 		cards, _, err := src.continuing(lookCtx, "", 0)
@@ -155,6 +161,11 @@ func runAgentV2(ctx context.Context, q agentQuestion, src agentTools, brain agen
 		took = append(took, fmt.Sprintf("%s %dms", c.Name, results[i].took.Milliseconds()))
 	}
 	rec.toolTimes = strings.Join(took, ", ")
+	for _, r := range results {
+		if r.Episodes != nil {
+			return tellEpisodes(rec, q, *r.Episodes, emit)
+		}
+	}
 	candidates := candidatesOf(q.Question, results)
 	if len(reply.Calls) == 0 {
 		// Nothing looked up: what was shown last is what a reply can be
@@ -320,11 +331,9 @@ func isPrimaryModel(model string) bool {
 	return m == "" || strings.Contains(m, "claude") || strings.Contains(m, "haiku")
 }
 
-// runTools runs every call side by side, each under the tools' deadline, and
+// runTools runs every call side by side, each under its own deadline, and
 // returns the results in the order the calls were made.
 func runTools(ctx context.Context, env agentEnv, calls []toolCall) []toolResult {
-	toolCtx, cancel := context.WithTimeout(ctx, agentToolBudget)
-	defer cancel()
 	results := make([]toolResult, len(calls))
 	var wg sync.WaitGroup
 	for i, c := range calls {
@@ -336,6 +345,12 @@ func runTools(ctx context.Context, env agentEnv, calls []toolCall) []toolResult 
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
+			budget := tool.budget
+			if budget == 0 {
+				budget = agentToolBudget
+			}
+			toolCtx, cancel := context.WithTimeout(ctx, budget)
+			defer cancel()
 			began := time.Now()
 			done := make(chan toolResult, 1)
 			go func() { done <- tool.run(toolCtx, env, json.RawMessage(c.Args)) }()

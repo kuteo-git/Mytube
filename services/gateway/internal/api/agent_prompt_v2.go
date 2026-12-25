@@ -24,6 +24,7 @@ How to look:
 - What to watch, asked in general ("xem gì", "tối nay coi gì", "gợi ý phim", "có phim gì hay"), or what they are in the middle of ("đang xem dở", "tiếp bộ phim"): continue_watching with who empty (the person asking), search_films with nothing, and search_youtube for films or long videos to watch (min_minutes 20).
 - A film or show by its title: search_films with the title (it says where they are in it), plus search_youtube for its trailer or review. An episode by its number ("mở tập 19 X"), or a series that may be a YouTube one: also search_library AND search_youtube for "X tập 19", the number in digits; most series here are on YouTube, not in Plex.
 - Films of a kind or a mood, like another ("phim giống X"), new ("phim mới"), short enough for the time they have ("còn 40 phút": continue_watching with the same max_minutes too), or heard in Vietnamese ("có thuyết minh", "lồng tiếng", "cho ông bà xem"): search_films with genre, like, new, max_minutes or vietnamese, plus search_youtube for the same on YouTube (full films, trailers, reviews; within week for new; the same max_minutes).
+- The whole list of a series to choose an episode from ("toàn bộ danh sách của phim X", "danh sách các tập", "tất cả các tập", "có mấy tập"): all_episodes alone, never search_films or search_youtube.
 - What someone else or the whole household is watching ("Lượm đang xem dở gì", "cả nhà xem gì"): continue_watching with who.
 - "Đừng nhắc X nữa", "bỏ X khỏi đang xem": stop_reminding.
 - A yes ("ừ", "có", "ok", "xem đi", "xem tiếp", "mở đi") right after you asked whether to watch or carry on with something: shown_videos with turns_back 0 and order shown.
@@ -168,7 +169,13 @@ func conversationText(records []agentRecord) string {
 		}
 		if len(r.Shown) > 0 {
 			b.WriteString("  You showed:\n")
-			for i, c := range r.Shown {
+			shown := r.Shown
+			if isEpisodeList(r) {
+				// Sixty titles that differ by a number say no more than one.
+				fmt.Fprintf(&b, "    the list of all %d episodes of %s, in order, starting with:\n", len(shown), r.Title)
+				shown = shown[:1]
+			}
+			for i, c := range shown {
 				fmt.Fprintf(&b, "    %d. %s\n", i+1, cardLine(c))
 			}
 		}

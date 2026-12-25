@@ -219,6 +219,8 @@ const (
 // what lets the use cases be exercised without touching the network.
 type Downloader interface {
 	Search(ctx context.Context, query string, limit int32, within UploadWindow) ([]ExternalVideo, error)
+	// SearchChannel searches one channel's own videos.
+	SearchChannel(ctx context.Context, channelID, query string, limit int32) ([]ExternalVideo, error)
 	Preview(ctx context.Context, url string) (ExternalVideo, error)
 	// Storyboard copies a video's scrub-preview sheets into the media root, or
 	// answers with the ones already copied.
