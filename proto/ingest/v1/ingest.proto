@@ -343,6 +343,7 @@ message ResolveChannelResponse {
   string handle = 3;
   string avatar_url = 4;
   int64 subscriber_count = 5;
+  string banner_url = 6;
 }
 
 message SetAccountCookiesRequest {

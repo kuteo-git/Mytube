@@ -88,6 +88,8 @@ type Gateway struct {
 	// changes, because a forgotten flag here looks exactly like a serious bug —
 	// a library full of downloaded videos that all insist on streaming.
 	skipLocalTier bool
+	// Pictures put back after somebody cleared the disk; see artwork.go.
+	artwork *artworkFetcher
 	// narration holds the passes translating and speaking each video, one per
 	// video. In memory on purpose: a pass cannot survive a restart, so neither
 	// should the claim that one is running. What is expensive — the
@@ -179,6 +181,7 @@ func NewGateway(
 		related:          newRelatedCache(time.Now),
 		filmKick:         make(chan struct{}, 1),
 		skipLocalTier:    skipLocal,
+		artwork:          newArtworkFetcher(),
 		narration:        newNarrationRegistry(),
 		coldTranslate:    newColdRegistry(),
 		hot:              newHotActivity(),
