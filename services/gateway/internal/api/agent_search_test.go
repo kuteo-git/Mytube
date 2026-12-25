@@ -21,8 +21,9 @@ type fakeTools struct {
 	planCalls  int
 	libraryOut map[string][]agentCard
 	// transcriptOut is what the captions say, by query.
-	transcriptOut map[string][]agentCard
-	channelsOut   map[string][]agentCard
+	transcriptOut      map[string][]agentCard
+	channelsOut        map[string][]agentCard
+	watchedChannelsOut []agentCard
 	// pluginTools are offered; pluginRuns is every plugin call made.
 	pluginTools []pluginTool
 	pluginRuns  []string
@@ -111,6 +112,10 @@ func (f *fakeTools) mostWatched(_ context.Context, since, until time.Time) ([]ag
 
 func (f *fakeTools) topicChannels(_ context.Context, topic string) ([]agentCard, error) {
 	return f.channelsOut[topic], nil
+}
+
+func (f *fakeTools) watchedChannels(context.Context) ([]agentCard, error) {
+	return f.watchedChannelsOut, nil
 }
 
 func (f *fakeTools) plugins(context.Context) []pluginTool { return f.pluginTools }

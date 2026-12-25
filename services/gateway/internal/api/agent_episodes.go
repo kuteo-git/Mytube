@@ -157,7 +157,25 @@ func plainWords(text string) string {
 }
 
 func holdsWords(text, words string) bool {
-	return words != "" && strings.Contains(" "+plainWords(text)+" ", " "+words+" ")
+	return words != "" && strings.Contains(" "+withDigits(plainWords(text))+" ", " "+withDigits(words)+" ")
+}
+
+// numberWords is a series' number as it is written or said, folded.
+var numberWords = map[string]string{
+	"ii": "2", "iii": "3", "iv": "4", "hai": "2", "ba": "3", "bon": "4",
+	"two": "2", "three": "3", "four": "4",
+}
+
+// withDigits is folded words with those numbers as digits: a remote's
+// microphone hears "Liêu Trai II" as "liêu trai hai".
+func withDigits(words string) string {
+	parts := strings.Fields(words)
+	for i, w := range parts {
+		if d, ok := numberWords[w]; ok {
+			parts[i] = d
+		}
+	}
+	return strings.Join(parts, " ")
 }
 
 // seriesName is a title's series as it is written, before its episode; empty
@@ -268,24 +286,29 @@ func (t *gatewayAgentTools) episodes(ctx context.Context, title string, season i
 	if !kept {
 		searchCtx, cancel := context.WithTimeout(ctx, agentEpisodesSearch)
 		defer cancel()
-		found := libraryCards(sourceHistory, history)
-		if cards, err := t.library(searchCtx, title); err == nil {
-			found = append(found, cards...)
-		}
-		asked := title
-		if season > 0 {
-			asked = fmt.Sprintf("%s phần %d", title, season)
-		}
-		found = append(found, t.whoseSeries(searchCtx, asked)...)
 		searched := true
-		list = wholeSeries(found, title, season, watchedOn, func(channelID string, limit int32) []agentCard {
-			cards, err := t.channelSearch(searchCtx, channelID, asked, limit)
-			if err != nil {
-				searched = false
-				t.g.logger.Warn("agent episodes: channel search failed", "channel", channelID, "err", err)
+		// YouTube answers one search in different ways: a series it left out is
+		// often there when asked again.
+		for try := 0; try < 2 && len(list) < 2 && searchCtx.Err() == nil; try++ {
+			found := libraryCards(sourceHistory, history)
+			if cards, err := t.library(searchCtx, title); err == nil {
+				found = append(found, cards...)
 			}
-			return cards
-		})
+			asked := title
+			if season > 0 {
+				asked = fmt.Sprintf("%s phần %d", title, season)
+			}
+			found = append(found, t.whoseSeries(searchCtx, asked)...)
+			searched = true
+			list = wholeSeries(found, title, season, watchedOn, func(channelID string, limit int32) []agentCard {
+				cards, err := t.channelSearch(searchCtx, channelID, asked, limit)
+				if err != nil {
+					searched = false
+					t.g.logger.Warn("agent episodes: channel search failed", "channel", channelID, "err", err)
+				}
+				return cards
+			})
+		}
 		// Without the channel's own answer it is not the series: asked again, it
 		// is looked for again.
 		if searched && len(list) > 1 {

@@ -353,17 +353,21 @@ var agentRegistry = []agentTool{
 	{
 		name: "find_channels",
 		description: "Suggest channels for a topic or a kind of content (\"kênh nào hay về công nghệ\", \"kênh nấu ăn\", \"có kênh nào review xe\"), " +
-			"from the household's library. Not for one named channel: channel_videos opens that.",
-		properties: map[string]any{"topic": str("the topic, as search words")},
+			"from the household's library; or, with topic empty, the channels they watch most (\"các kênh hay coi\", \"mình hay xem kênh nào\"). Not for one named channel: channel_videos opens that.",
+		properties: map[string]any{"topic": str("the topic, as search words; empty for the channels they watch most")},
 		required:   []string{"topic"},
 		run: func(ctx context.Context, env agentEnv, raw json.RawMessage) toolResult {
 			var a struct {
 				Topic string `json:"topic"`
 			}
-			if json.Unmarshal(raw, &a) != nil || strings.TrimSpace(a.Topic) == "" {
+			if json.Unmarshal(raw, &a) != nil {
 				return toolResult{Text: "find_channels: no topic"}
 			}
-			cards, err := env.src.topicChannels(ctx, a.Topic)
+			look := func() ([]agentCard, error) { return env.src.topicChannels(ctx, a.Topic) }
+			if strings.TrimSpace(a.Topic) == "" {
+				look = func() ([]agentCard, error) { return env.src.watchedChannels(ctx) }
+			}
+			cards, err := look()
 			if err != nil {
 				return toolResult{Text: "find_channels failed"}
 			}

@@ -198,6 +198,8 @@ type agentTools interface {
 	transcripts(ctx context.Context, query string) ([]agentCard, error)
 	// topicChannels is the library's channels with the most videos on a topic.
 	topicChannels(ctx context.Context, topic string) ([]agentCard, error)
+	// watchedChannels is the channels this member has watched most lately.
+	watchedChannels(ctx context.Context) ([]agentCard, error)
 	youtube(ctx context.Context, query string, within ingestv1.UploadedWithin, limit int) ([]agentCard, error)
 	address(ctx context.Context, videoID string) ([]agentCard, error)
 	films(ctx context.Context, query string) ([]agentCard, error)

@@ -128,6 +128,30 @@ func (t *gatewayAgentTools) topicChannels(ctx context.Context, topic string) ([]
 	return channelsOf(resp.Msg.GetVideos(), agentChannelLimit), nil
 }
 
+func (t *gatewayAgentTools) watchedChannels(ctx context.Context) ([]agentCard, error) {
+	resp, err := t.g.catalog.ListMostWatchedChannels(ctx, connect.NewRequest(&catalogv1.ListMostWatchedChannelsRequest{
+		UserId: t.userID,
+		Limit:  agentChannelLimit,
+	}))
+	if err != nil {
+		return nil, err
+	}
+	cards := make([]agentCard, 0, len(resp.Msg.GetChannels()))
+	for _, w := range resp.Msg.GetChannels() {
+		c := channelCard(w.GetChannel())
+		c.note = fmt.Sprintf("they watched %d of its videos lately", w.GetVideosWatched())
+		cards = append(cards, c)
+	}
+	return cards, nil
+}
+
+func channelCard(c *catalogv1.Channel) agentCard {
+	return agentCard{Source: sourceChannels, Channel: &agentChannelDTO{
+		ID: c.GetId(), Name: c.GetName(), Handle: c.GetHandle(), AvatarPath: c.GetAvatarPath(),
+		SubscriberCount: c.GetSubscriberCount(), Subscribed: c.GetSubscribed(),
+	}}
+}
+
 // channelsOf ranks the channels of a topic's videos: the most videos on it
 // first, then the most subscribers.
 func channelsOf(videos []*catalogv1.Video, limit int) []agentCard {
@@ -142,10 +166,8 @@ func channelsOf(videos []*catalogv1.Video, limit int) []agentCard {
 			got.Videos++
 			continue
 		}
-		dto := &agentChannelDTO{
-			ID: c.GetId(), Name: c.GetName(), Handle: c.GetHandle(), AvatarPath: c.GetAvatarPath(),
-			SubscriberCount: c.GetSubscriberCount(), Subscribed: c.GetSubscribed(), Videos: 1,
-		}
+		dto := channelCard(c).Channel
+		dto.Videos = 1
 		byID[c.GetId()] = dto
 		order = append(order, dto)
 	}
