@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **A broadcast with captions starts on AVPlayer** (`liveCaptions`): while
+  nobody speaks YouTube sends a caption segment of no bytes, which is no
+  WebVTT file, and AVPlayer waited on it for ever, captions on or off (NORAD's
+  Santa tracker: 25 s and nothing; 0.4 s with the captions left out). Such a
+  segment is an empty WebVTT file now.
 - **A moment of a video in an answer is said in minutes and seconds**
   (`spokenMoments`): "12:10" was read "mười hai giờ mười phút", the speech
   service taking every time for the hour. Put into words here, since that

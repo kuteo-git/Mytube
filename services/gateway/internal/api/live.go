@@ -1,6 +1,7 @@
 package api
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"fmt"
@@ -199,6 +200,18 @@ func (g *Gateway) handleLiveSegment(w http.ResponseWriter, r *http.Request) {
 	}
 	defer func() { _ = body.Close() }()
 
+	if status == http.StatusOK && strings.HasPrefix(header.Get("Content-Type"), "text/vtt") {
+		words, err := io.ReadAll(body)
+		if err != nil {
+			http.Error(w, "cannot read broadcast", http.StatusBadGateway)
+			return
+		}
+		w.Header().Set("Content-Type", "text/vtt")
+		w.Header().Set("Cache-Control", "no-store")
+		_, _ = w.Write(liveCaptions(words))
+		return
+	}
+
 	for _, name := range []string{"Content-Type", "Content-Length"} {
 		if v := header.Get(name); v != "" {
 			w.Header().Set(name, v)
@@ -207,6 +220,17 @@ func (g *Gateway) handleLiveSegment(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(status)
 	copyStream(w, body)
+}
+
+// liveCaptions is a segment of a broadcast's captions as a player will take it.
+// While nobody speaks YouTube sends no bytes at all, which is no WebVTT file:
+// AVPlayer waited on it for ever, captions chosen or not, and the broadcast
+// never started on an iPhone.
+func liveCaptions(segment []byte) []byte {
+	if len(bytes.TrimSpace(segment)) == 0 {
+		return []byte("WEBVTT\n\n")
+	}
+	return segment
 }
 
 // The playlist media type, and no caching. Both matter: a live playlist is a
