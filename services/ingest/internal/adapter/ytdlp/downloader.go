@@ -1026,16 +1026,29 @@ func (d *Downloader) saveChannelImage(ctx context.Context, url, channelID, kind 
 	}
 
 	name := kind + ".jpg"
-	file, err := os.Create(filepath.Join(dir, name))
-	if err != nil {
-		return ""
-	}
-	defer func() { _ = file.Close() }()
-
-	if _, err := io.Copy(file, resp.Body); err != nil {
+	if err := writePicture(filepath.Join(dir, name), resp.Body); err != nil {
 		return ""
 	}
 	return filepath.Join("channels", channelID, name)
+}
+
+// writePicture replaces a picture and keeps the date of the one it replaces.
+// The catalog removes the cache's least recently used files by that date, and
+// a scan rewriting a picture nobody looked at is not a use of it.
+func writePicture(path string, body io.Reader) error {
+	before, statErr := os.Stat(path)
+	file, err := os.Create(path)
+	if err != nil {
+		return err
+	}
+	_, err = io.Copy(file, body)
+	if closeErr := file.Close(); err == nil {
+		err = closeErr
+	}
+	if err == nil && statErr == nil {
+		err = os.Chtimes(path, before.ModTime(), before.ModTime())
+	}
+	return err
 }
 
 // saveThumbnail downloads the best available thumbnail for a video.
@@ -1075,19 +1088,11 @@ func (d *Downloader) saveThumbnail(ctx context.Context, url, videoID string) str
 			continue
 		}
 
-		dst := filepath.Join(dir, videoID+".jpg")
-		file, err := os.Create(dst)
-		if err != nil {
-			resp.Body.Close()
-			continue
-		}
-		if _, err := io.Copy(file, resp.Body); err != nil {
-			file.Close()
-			resp.Body.Close()
-			continue
-		}
-		file.Close()
+		err = writePicture(filepath.Join(dir, videoID+".jpg"), resp.Body)
 		resp.Body.Close()
+		if err != nil {
+			continue
+		}
 		return filepath.Join("thumbnails", videoID+".jpg")
 	}
 	return ""

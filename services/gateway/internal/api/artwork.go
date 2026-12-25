@@ -114,7 +114,7 @@ func (g *Gateway) restoreArtwork(ctx context.Context, rel string) bool {
 func (g *Gateway) fetchArtwork(ctx context.Context, rel string) ([]byte, error) {
 	if m := thumbnailFile.FindStringSubmatch(rel); m != nil {
 		var errs error
-		for _, size := range []string{"hq720", "sddefault", "hqdefault"} {
+		for _, size := range []string{"hq720", "maxresdefault", "sddefault", "hqdefault"} {
 			picture, err := g.artwork.download(ctx, "https://i.ytimg.com/vi/"+m[1]+"/"+size+".jpg")
 			if err == nil {
 				return picture, nil

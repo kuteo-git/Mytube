@@ -155,16 +155,21 @@ func TestAPictureOnDiskAsksNothingUpstream(t *testing.T) {
 	}
 }
 
-func TestASmallerThumbnailStandsInForAMissingOne(t *testing.T) {
-	up := &upstream{serve: map[string]string{
-		"https://i.ytimg.com/vi/" + artVideo + "/hqdefault.jpg": jpegBytes}}
-	g, _ := artGateway(t, up, &artIngest{})
-	wantPicture(t, getMedia(g, "thumbnails/"+artVideo+".jpg"))
+func TestAnotherSizeStandsInForAMissingThumbnail(t *testing.T) {
+	// Some videos answer 404 at every size but the largest.
+	for _, size := range []string{"maxresdefault", "sddefault", "hqdefault"} {
+		t.Run(size, func(t *testing.T) {
+			up := &upstream{serve: map[string]string{
+				"https://i.ytimg.com/vi/" + artVideo + "/" + size + ".jpg": jpegBytes}}
+			g, _ := artGateway(t, up, &artIngest{})
+			wantPicture(t, getMedia(g, "thumbnails/"+artVideo+".jpg"))
+		})
+	}
 }
 
 func TestAnUpstreamPageIsNeverKeptAsAPicture(t *testing.T) {
 	up := &upstream{serve: map[string]string{}}
-	for _, size := range []string{"hq720", "sddefault", "hqdefault"} {
+	for _, size := range []string{"hq720", "maxresdefault", "sddefault", "hqdefault"} {
 		up.serve["https://i.ytimg.com/vi/"+artVideo+"/"+size+".jpg"] = "<html>consent</html>"
 	}
 	g, root := artGateway(t, up, &artIngest{})
