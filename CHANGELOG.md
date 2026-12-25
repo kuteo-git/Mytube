@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.65 — 2026-12-25: music asked to play is played
+
+- **"Mở những bài hay của X", "phát nhạc bolero"** (`asksToPlayMusic`) open
+  the first song, the rest up next, whatever the model's choice line says.
+  Left to the model it asked "mở luôn không?" one time in two. A question
+  that only asks ("bài nào hay của X") still opens nothing.
+
 ## 0.1.64 — 2026-12-25: every episode in a list, and what a morning of questions got wrong
 
 ### Every episode of a series, in order
