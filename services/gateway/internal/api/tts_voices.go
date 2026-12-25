@@ -85,7 +85,7 @@ func (g *Gateway) speechVoices(ctx context.Context, cfg ttsConfig) []string {
 // answered with the last one's recording.
 func (g *Gateway) voiceSamplePath(cfg ttsConfig, voice string) string {
 	sum := sha1.Sum([]byte(strings.Join([]string{speechURL(cfg.BaseURL), cfg.Model, voice, voiceSampleText}, "\x00")))
-	return filepath.Join(g.configDir, "voice-samples", fmt.Sprintf("%x.wav", sum))
+	return filepath.Join(g.mediaRoot, "voice-samples", fmt.Sprintf("%x.wav", sum))
 }
 
 // voiceSample answers the voice's sample, synthesising it once. Urgent is a

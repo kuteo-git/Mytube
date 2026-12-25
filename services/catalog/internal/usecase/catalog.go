@@ -39,18 +39,19 @@ const (
 )
 
 type Catalog struct {
-	repo        domain.Repository
-	budgetBytes int64
-	now         func() time.Time
-	newID       func() string
+	repo domain.Repository
+	// What the cache holds and may hold; the Evictor knows.
+	cache func() (used, budget int64)
+	now   func() time.Time
+	newID func() string
 }
 
-func NewCatalog(repo domain.Repository, budgetBytes int64) *Catalog {
+func NewCatalog(repo domain.Repository, cache func() (used, budget int64)) *Catalog {
 	return &Catalog{
-		repo:        repo,
-		budgetBytes: budgetBytes,
-		now:         time.Now,
-		newID:       func() string { return uuid.NewString() },
+		repo:  repo,
+		cache: cache,
+		now:   time.Now,
+		newID: func() string { return uuid.NewString() },
 	}
 }
 
@@ -411,7 +412,9 @@ func (c *Catalog) ListHistory(ctx context.Context, userID string, size, offset i
 }
 
 func (c *Catalog) GetStorageUsage(ctx context.Context) (domain.StorageUsage, error) {
-	return c.repo.GetStorageUsage(ctx, c.budgetBytes)
+	usage, err := c.repo.GetStorageUsage(ctx)
+	usage.UsedBytes, usage.BudgetBytes = c.cache()
+	return usage, err
 }
 
 func (c *Catalog) SetPinned(ctx context.Context, userID, videoID string, pinned bool) error {

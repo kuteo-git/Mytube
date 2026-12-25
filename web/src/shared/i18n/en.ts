@@ -322,7 +322,7 @@ export const en = {
       neverScanned: 'No scan has run yet.',
     },
     storage: {
-      softCeiling: 'Soft ceiling for autoremoval',
+      softCeiling: 'Oldest removed first when full',
       freeOnDisk: 'Free on disk',
       videosOnDisk: 'Videos on disk',
       nextRemoved: 'Next to be removed',
@@ -425,6 +425,13 @@ export const en = {
       couldNotReach: 'Could not reach the server to check that folder.',
       savedRestart:
         'Saved. Restart the app for it to take effect — three services read this when they start.',
+      budgetTitle: 'Cache budget',
+      budgetDescription:
+        'The most all cached files may take together: videos, thumbnails, narration, captions and translations. When it is full, whatever was used longest ago is removed first, and fetched again when needed.',
+      budgetSize: 'Size (GB)',
+      budgetInvalid: 'Enter a number of at least 1.',
+      budgetSaved: 'Saved. It takes effect within a minute.',
+      budgetFailed: 'Could not save the budget.',
       couldNotSaveFolder: 'Could not save that folder.',
       savedHere: 'Saved here.',
     },
@@ -765,16 +772,16 @@ export const en = {
     saved: 'No saved videos yet. Keep a video from its menu or the Storage page.',
     subscriptions: 'No subscriptions yet. Open a channel and press Subscribe to follow it.',
     noEvictable:
-      'No videos are currently eligible for automatic removal. Every downloaded video is either pinned or recently watched.',
+      'No downloaded videos to remove. Pictures, captions and narration are removed on their own when the cache is full.',
     couldNotLoad: 'Could not load {{what}}. Is the gateway running?',
     couldNotReachLibrary: 'Could not reach the library service. Is the gateway running?',
   },
 
   storagePage: {
     fillsPast:
-      'When storage fills past {{budget}}, the least recently watched unpinned videos are removed from disk. Their metadata and history are kept.',
+      'When the cache fills, whatever was used longest ago is removed first. These are the downloaded videos next in line; metadata and history are kept.',
     bannerFull:
-      'Storage is {{percent}}% full ({{used}} of {{budget}}). The least recently watched videos will be removed from disk automatically; their metadata and history are kept.',
+      'The cache holds {{used}}, over its {{budget}} budget, and what is left is saved or in use. Raise the budget or remove some saved videos.',
     manage: 'Manage storage',
     addSomeone: 'Add someone',
   },

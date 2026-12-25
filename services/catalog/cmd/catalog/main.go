@@ -12,11 +12,11 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
-	"strconv"
 	"syscall"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/lucnguyen/local-youtube/internal/cachesettings"
 	"github.com/lucnguyen/local-youtube/internal/mediaroot"
 	"golang.org/x/net/http2"
 	"golang.org/x/net/http2/h2c"
@@ -52,16 +52,6 @@ func main() {
 	mediaRoot, mediaRootFrom := mediaroot.Resolve(configDir, env("MEDIA_ROOT", "./media"))
 	logger.Info("media root", "path", mediaRoot, "from", mediaRootFrom)
 
-	budgetBytes := int64(25) << 30 // 25 GiB, per the storage budget in CLAUDE.md
-	if raw := os.Getenv("STORAGE_BUDGET_BYTES"); raw != "" {
-		parsed, err := strconv.ParseInt(raw, 10, 64)
-		if err != nil {
-			logger.Error("invalid STORAGE_BUDGET_BYTES", "value", raw, "error", err)
-			os.Exit(1)
-		}
-		budgetBytes = parsed
-	}
-
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
@@ -86,22 +76,6 @@ func main() {
 		os.Exit(1)
 	}
 
-	// Charter §4: sweep above 20 GiB, down to 16 GiB.
-	var (
-		highWatermark int64 = 20 << 30
-		lowWatermark  int64 = 16 << 30
-	)
-	if raw := os.Getenv("EVICTION_HIGH_BYTES"); raw != "" {
-		if v, err := strconv.ParseInt(raw, 10, 64); err == nil && v > 0 {
-			highWatermark = v
-		}
-	}
-	if raw := os.Getenv("EVICTION_LOW_BYTES"); raw != "" {
-		if v, err := strconv.ParseInt(raw, 10, 64); err == nil && v > 0 {
-			lowWatermark = v
-		}
-	}
-
 	repo := postgres.New(pool, mediaRoot)
 
 	// Fix videos whose channel_id is an @handle instead of the canonical UC… id.
@@ -122,10 +96,13 @@ func main() {
 	semantic := usecase.NewSemantic(repo, embed.New(env("EMBED_URL", "http://127.0.0.1:8188")), mediaRoot, logger)
 	go semantic.RunIndexer(ctx)
 
-	server := rpc.NewServer(usecase.NewCatalog(repo, budgetBytes), semantic)
-
-	evictor := usecase.NewEvictor(repo, mediaRoot, highWatermark, lowWatermark, logger)
+	evictor := usecase.NewEvictor(repo, mediaRoot, func() (int64, error) {
+		s, err := cachesettings.Load(configDir)
+		return s.BudgetBytes, err
+	}, logger)
 	go evictor.Run(ctx)
+
+	server := rpc.NewServer(usecase.NewCatalog(repo, evictor.CacheUsage), semantic)
 
 	mux := http.NewServeMux()
 	mux.Handle(catalogv1connect.NewCatalogServiceHandler(server))

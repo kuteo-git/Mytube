@@ -39,7 +39,7 @@ func TestEveryDeclaredMediaStateIsAccepted(t *testing.T) {
 	} {
 		t.Run(string(state), func(t *testing.T) {
 			repo := &stateRecordingRepo{}
-			c := NewCatalog(repo, 0)
+			c := NewCatalog(repo, nil)
 
 			if err := c.SetMediaState(context.Background(), "vid1", state, "", 0, nil); err != nil {
 				t.Fatalf("SetMediaState(%q) = %v, want it accepted", state, err)
@@ -56,7 +56,7 @@ func TestEveryDeclaredMediaStateIsAccepted(t *testing.T) {
 // far worse message.
 func TestAnUndeclaredMediaStateIsRefused(t *testing.T) {
 	repo := &stateRecordingRepo{}
-	c := NewCatalog(repo, 0)
+	c := NewCatalog(repo, nil)
 
 	err := c.SetMediaState(context.Background(), "vid1", domain.MediaState("SOMETHING_ELSE"), "", 0, nil)
 	if !errors.Is(err, domain.ErrInvalid) {
