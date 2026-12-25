@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.63 — 2026-12-25: the agent carries on, and knows which day
 
 ### The agent carries on, and knows which day
 
