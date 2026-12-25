@@ -151,6 +151,9 @@ func answerMessages(q agentQuestion, calls []agentCallNote, candidates []agentCa
 		// grandmother asked again within the minute.
 		b.WriteString("\nThis is the weather: answer in at most 2 short sentences, under 25 words: whether it will rain first, then the temperature now and the hottest. Nothing else, and no [thở dài] unless it will rain.\n")
 	}
+	if asksToPlayMusic(q.Question) && len(candidates) > 0 {
+		b.WriteString("\nThey asked you to play it: \"open\" is your first pick, and you say it is opening and the rest play after it. Never ask whether to open it.\n")
+	}
 	now := q.Now.In(vietnamTime).Format("Monday 2006-01-02 15:04")
 	return []chatMessage{
 		{Role: "system", Content: fmt.Sprintf(agentAnswerPromptV2, agentLanguage(q.English), now) + answerVideoRules(q.Video, toldWhole(calls))},
