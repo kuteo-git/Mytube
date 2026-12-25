@@ -201,6 +201,9 @@ export interface HLSAttachment {
   selectCaptions: (language: string | undefined) => void
 }
 
+/** What the gateway answers for a segment of a file YouTube has replaced. */
+const PLAYLIST_REPLACED = 410
+
 /**
  * Can a rendition be chosen by hand on this browser?
  *
@@ -271,13 +274,29 @@ export async function attachHLS(el: HTMLVideoElement, url: string): Promise<HLSA
     lowLatencyMode: false,
   })
 
+  let gaveUp = false
+  let detached = false
+  const detach = () => {
+    if (detached) return
+    detached = true
+    hls.destroy()
+  }
+
   hls.on(Hls.Events.ERROR, (_event, data) => {
     // Only a fatal error is the player's business. hls.js recovers from the
     // rest on its own, and reporting those would retreat from a tier that is
     // still working.
-    if (!data.fatal) return
-    console.error('[debug] hls.js fatal', data.type, data.details)
+    //
+    // 410 is the exception: YouTube replaced the file this playlist was cut
+    // from, so every range in it is wrong and only opening it again helps.
+    if (gaveUp || (!data.fatal && data.response?.code !== PLAYLIST_REPLACED)) return
+    // Once: the requests still in flight would report the same failure again.
+    gaveUp = true
+    console.error('[debug] hls.js gave up', data.type, data.details, data.response?.code)
     el.dispatchEvent(new Event('error'))
+    // After the event: detaching empties the element, and whoever hears it
+    // reads where the viewer was from there.
+    detach()
   })
 
   // What the viewer asked for, remembered until the levels are known.
@@ -346,12 +365,14 @@ export async function attachHLS(el: HTMLVideoElement, url: string): Promise<HLSA
   hls.attachMedia(el)
 
   return {
-    detach: () => hls.destroy(),
+    detach,
     selectHeight: (height) => {
+      if (detached) return
       wanted = height
       if (hls.levels.length > 0) apply()
     },
     selectCaptions: (language) => {
+      if (detached) return
       wantedCaptions = language
       // Turning them off needs no list: -1 is "none" whatever the manifest
       // carries, and every recorded video reaches this line with nothing wanted.
