@@ -2,54 +2,72 @@ package usecase
 
 import (
 	"context"
+	"errors"
+	"io/fs"
 	"log/slog"
 	"os"
 	"path/filepath"
+	"regexp"
+	"slices"
+	"sync/atomic"
 	"time"
 
 	"github.com/lucnguyen/local-youtube/services/catalog/internal/domain"
 )
 
-// sweepInterval is how often disk usage is checked. Hourly is frequent enough
-// that the ceiling is never far away, and rare enough to be invisible.
-const sweepInterval = time.Hour
+const (
+	// A budget lowered in Settings is acted on within a minute; otherwise the
+	// folder is walked every quarter of an hour.
+	budgetCheckEvery = time.Minute
+	sweepEvery       = 15 * time.Minute
+	// What was written or watched this recently may be in use.
+	inUseFor = 3 * time.Hour
+)
 
-// Evictor keeps the media directory under its budget.
+// Evictor keeps everything under MEDIA_ROOT within one budget, removing what
+// was used longest ago first. All of it can be had again: videos, pictures,
+// captions and storyboards from YouTube, translations and speech by making
+// them anew.
 //
-// The disk is the hardest constraint in this system: 34 GiB total, roughly 25
-// of which is available to media. Everything else in the design assumes
-// something is enforcing that, and until now nothing was.
-//
-// Deleting only the media file — never the catalog row, the thumbnail or the
-// history — is what makes eviction reversible. A reclaimed video keeps its
-// place in the grid and offers to fetch itself again.
+// Only what is recognised is ever removed. MEDIA_ROOT is a path typed by hand
+// and may hold somebody's own files, so the rest is counted and left alone.
 type Evictor struct {
-	repo          domain.EvictionRepository
-	mediaRoot     string
-	highWatermark int64
-	lowWatermark  int64
-	logger        *slog.Logger
+	repo   domain.EvictionRepository
+	root   string
+	budget func() (int64, error)
+	logger *slog.Logger
+	now    func() time.Time
+	used   atomic.Int64
 }
 
-func NewEvictor(repo domain.EvictionRepository, mediaRoot string, highWatermark, lowWatermark int64, logger *slog.Logger) *Evictor {
-	return &Evictor{
-		repo:          repo,
-		mediaRoot:     mediaRoot,
-		highWatermark: highWatermark,
-		lowWatermark:  lowWatermark,
-		logger:        logger,
-	}
+func NewEvictor(repo domain.EvictionRepository, mediaRoot string, budget func() (int64, error), logger *slog.Logger) *Evictor {
+	return &Evictor{repo: repo, root: mediaRoot, budget: budget, logger: logger, now: time.Now}
+}
+
+// CacheUsage is what the last sweep left on the disk, and the budget now.
+func (e *Evictor) CacheUsage() (used, budget int64) {
+	budget, _ = e.budget()
+	return e.used.Load(), budget
 }
 
 func (e *Evictor) Run(ctx context.Context) {
-	ticker := time.NewTicker(sweepInterval)
+	ticker := time.NewTicker(budgetCheckEvery)
 	defer ticker.Stop()
 
+	var sweptAt time.Time
+	var sweptTo int64
 	for {
-		if freed, err := e.SweepOnce(ctx); err != nil {
-			e.logger.Error("eviction sweep", "error", err)
-		} else if freed > 0 {
-			e.logger.Info("eviction sweep freed space", "bytes", freed)
+		budget, err := e.budget()
+		switch {
+		case err != nil:
+			e.logger.Error("cache budget unreadable, nothing swept", "error", err)
+		case budget != sweptTo || e.now().Sub(sweptAt) >= sweepEvery:
+			sweptAt, sweptTo = e.now(), budget
+			if freed, err := e.SweepOnce(ctx); err != nil {
+				e.logger.Error("cache sweep", "error", err)
+			} else if freed > 0 {
+				e.logger.Info("cache sweep freed space", "bytes", freed, "used", e.used.Load(), "budget", budget)
+			}
 		}
 
 		select {
@@ -60,55 +78,242 @@ func (e *Evictor) Run(ctx context.Context) {
 	}
 }
 
-// SweepOnce deletes least-recently-accessed unpinned media until usage is back
-// under the low watermark. Sweeping to a level below the trigger, rather than
-// just under it, is what stops the sweep from running again on the next tick.
+// SweepOnce brings the cache back under its budget, and a tenth below it, so
+// the next file written does not start another sweep.
 func (e *Evictor) SweepOnce(ctx context.Context) (int64, error) {
-	used, err := e.repo.UsedBytes(ctx)
+	budget, err := e.budget()
 	if err != nil {
 		return 0, err
 	}
-	if used <= e.highWatermark {
+	items, used, err := e.scan(ctx)
+	if err != nil {
+		return 0, err
+	}
+	e.used.Store(used)
+	if used <= budget {
 		return 0, nil
 	}
 
-	candidates, err := e.repo.ListEvictionCandidates(ctx, e.lowWatermark)
-	if err != nil {
-		return 0, err
-	}
-
+	slices.SortFunc(items, func(a, b cacheItem) int { return a.usedAt.Compare(b.usedAt) })
+	target := budget / 10 * 9
 	var freed int64
-	for _, c := range candidates {
-		if used-freed <= e.lowWatermark {
+	for _, item := range items {
+		if used-freed <= target || ctx.Err() != nil {
 			break
 		}
-		if c.MediaPath == "" {
+		if e.now().Sub(item.usedAt) < inUseFor {
+			break
+		}
+		if err := e.remove(ctx, item); err != nil {
+			// One bad path must not stop the sweep, or it would let the disk
+			// fill anyway.
+			e.logger.Warn("remove from cache", "path", item.paths[0], "error", err)
 			continue
 		}
-
-		path := filepath.Join(e.mediaRoot, c.MediaPath)
-		if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
-			// A file that cannot be removed must not stop the sweep, or one bad
-			// path would let the disk fill anyway.
-			e.logger.Warn("remove media file", "video", c.VideoID, "path", path, "error", err)
-			continue
-		}
-		// The sound cut from it for a speaker (the gateway's /audio route) is
-		// the same bytes again, and means nothing without it.
-		castAudio := filepath.Join(filepath.Dir(path), CastAudioName)
-		if err := os.Remove(castAudio); err != nil && !os.IsNotExist(err) {
-			e.logger.Warn("remove cast audio", "video", c.VideoID, "path", castAudio, "error", err)
-		}
-
-		if err := e.repo.MarkEvicted(ctx, c.VideoID); err != nil {
-			e.logger.Warn("mark evicted", "video", c.VideoID, "error", err)
-			continue
-		}
-		freed += c.SizeBytes
+		freed += item.bytes
+	}
+	e.used.Store(used - freed)
+	if used-freed > budget {
+		e.logger.Warn("cache still over budget: the rest is in use, saved, or not the cache's",
+			"used", used-freed, "budget", budget)
 	}
 	return freed, nil
 }
 
-// CastAudioName is the file the gateway writes beside a video's media file
-// when a speaker asks for its sound. The gateway names it the same.
-const CastAudioName = "audio.m4a"
+func (e *Evictor) remove(ctx context.Context, item cacheItem) error {
+	for _, path := range item.paths {
+		if err := os.RemoveAll(path); err != nil {
+			return err
+		}
+	}
+	if item.mediaOf != "" {
+		if err := e.repo.MarkEvicted(ctx, item.mediaOf); err != nil {
+			// The bytes are gone either way, and playing the video corrects
+			// its row (the gateway's checkMedia).
+			e.logger.Warn("mark evicted", "video", item.mediaOf, "error", err)
+		}
+	}
+	// Refused unless empty. An empty folder left behind reads as a video whose
+	// captions were already fetched.
+	_ = os.Remove(filepath.Dir(item.paths[0]))
+	return nil
+}
+
+// cacheItem is what is removed together, because part of it is no use without
+// the rest: a storyboard's sheets, a video's clips.
+type cacheItem struct {
+	paths  []string
+	bytes  int64
+	usedAt time.Time
+	// mediaOf is the video whose downloaded file this is.
+	mediaOf string
+}
+
+func (i *cacheItem) add(path string, bytes int64, at time.Time) {
+	i.paths = append(i.paths, path)
+	i.bytes += bytes
+	if at.After(i.usedAt) {
+		i.usedAt = at
+	}
+}
+
+var (
+	thumbnailName = regexp.MustCompile(`^[A-Za-z0-9_-]{11}\.jpg$`)
+	sampleName    = regexp.MustCompile(`^[0-9a-f]{40}\.wav$`)
+	chaptersName  = regexp.MustCompile(`^[0-9a-f]{16}\.json$`)
+	channelName   = regexp.MustCompile(`^UC[A-Za-z0-9_-]{22}$`)
+	artworkName   = regexp.MustCompile(`^(avatar|banner)\.jpg$`)
+	// The file itself, and what an abandoned download leaves beside it.
+	mediaName = regexp.MustCompile(`^(\d+p\.(mp4|f\d+\.\w+|temp\.mp4)(\.part|\.ytdl)?|audio\.m4a)$`)
+	textName  = regexp.MustCompile(`^(.+\.vtt|narration\.vi\.json|narration-cues\.json|\.cold-translated)$`)
+)
+
+// scan reads the whole folder: what may be removed, and how much there is of
+// everything.
+func (e *Evictor) scan(ctx context.Context) ([]cacheItem, int64, error) {
+	entries, err := os.ReadDir(e.root)
+	if err != nil {
+		return nil, 0, err
+	}
+	var items []cacheItem
+	var used int64
+	var folders []string
+	for _, entry := range entries {
+		path := filepath.Join(e.root, entry.Name())
+		switch {
+		case !entry.IsDir():
+			used += treeBytes(path)
+		case entry.Name() == "thumbnails":
+			used += e.files(path, thumbnailName, &items)
+		case entry.Name() == "voice-samples":
+			used += e.files(path, sampleName, &items)
+		case entry.Name() == "chapters":
+			used += e.files(path, chaptersName, &items)
+		case entry.Name() == "channels":
+			channels, err := os.ReadDir(path)
+			if err != nil {
+				return nil, 0, err
+			}
+			for _, channel := range channels {
+				dir := filepath.Join(path, channel.Name())
+				if channel.IsDir() && channelName.MatchString(channel.Name()) {
+					used += e.files(dir, artworkName, &items)
+				} else {
+					used += treeBytes(dir)
+				}
+			}
+		default:
+			folders = append(folders, entry.Name())
+		}
+	}
+
+	// A folder is a video's only when the catalog has that video: "Screenshots"
+	// is eleven characters too.
+	videos, err := e.repo.CachedVideos(ctx, folders)
+	if err != nil {
+		return nil, 0, err
+	}
+	for _, name := range folders {
+		if ctx.Err() != nil {
+			return nil, 0, ctx.Err()
+		}
+		dir := filepath.Join(e.root, name)
+		video, known := videos[name]
+		if !known {
+			used += treeBytes(dir)
+			continue
+		}
+		used += e.videoFolder(dir, video, &items)
+	}
+	return items, used, nil
+}
+
+// files adds each file of dir whose name is known as an item of its own.
+func (e *Evictor) files(dir string, known *regexp.Regexp, items *[]cacheItem) int64 {
+	var used int64
+	entries, _ := os.ReadDir(dir)
+	for _, entry := range entries {
+		path := filepath.Join(dir, entry.Name())
+		info, err := entry.Info()
+		if err != nil {
+			continue
+		}
+		if !info.Mode().IsRegular() || !known.MatchString(entry.Name()) {
+			used += treeBytes(path)
+			continue
+		}
+		var item cacheItem
+		item.add(path, info.Size(), info.ModTime())
+		*items = append(*items, item)
+		used += info.Size()
+	}
+	return used
+}
+
+func (e *Evictor) videoFolder(dir string, video domain.CachedVideo, items *[]cacheItem) int64 {
+	var used int64
+	var media, text cacheItem
+	first := len(*items)
+	entries, _ := os.ReadDir(dir)
+	for _, entry := range entries {
+		path := filepath.Join(dir, entry.Name())
+		info, err := entry.Info()
+		if err != nil {
+			continue
+		}
+		size := treeBytes(path)
+		used += size
+		switch name := entry.Name(); {
+		case entry.IsDir() && (name == "narration-tts" || name == "storyboard"):
+			// The folder's own date: starting a narration moves it, and its
+			// clips keep theirs.
+			var item cacheItem
+			item.add(path, size, info.ModTime())
+			*items = append(*items, item)
+		case !info.Mode().IsRegular() || video.Film:
+			// A film's pictures and subtitles are copied out of Plex for the
+			// whole library at every sync, so removing them only has them made
+			// again a quarter of an hour later.
+		case mediaName.MatchString(name):
+			media.add(path, size, info.ModTime())
+		case textName.MatchString(name):
+			text.add(path, size, info.ModTime())
+		}
+	}
+
+	if len(media.paths) > 0 && !video.Pinned {
+		if video.MediaPath != "" {
+			media.mediaOf = video.ID
+		}
+		*items = append(*items, media)
+	}
+	if len(text.paths) > 0 {
+		*items = append(*items, text)
+	}
+	// Watched is used, whatever the files' dates say.
+	for i := first; i < len(*items); i++ {
+		if item := &(*items)[i]; video.LastAccessed.After(item.usedAt) {
+			item.usedAt = video.LastAccessed
+		}
+	}
+	return used
+}
+
+func treeBytes(path string) int64 {
+	var total int64
+	_ = filepath.WalkDir(path, func(_ string, d fs.DirEntry, err error) error {
+		if err != nil {
+			if errors.Is(err, fs.ErrPermission) && d != nil && d.IsDir() {
+				return fs.SkipDir
+			}
+			return nil
+		}
+		if !d.IsDir() {
+			if info, err := d.Info(); err == nil {
+				total += info.Size()
+			}
+		}
+		return nil
+	})
+	return total
+}

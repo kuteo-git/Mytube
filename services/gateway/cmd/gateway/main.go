@@ -123,7 +123,7 @@ func main() {
 
 	// Served here during development. In the LAN deployment Caddy takes this
 	// route over, since it handles range requests and caching better.
-	mux.Handle("GET /media/", http.StripPrefix("/media/", api.MediaHandler(mediaRoot)))
+	mux.Handle("GET /media/", http.StripPrefix("/media/", gateway.MediaHandler()))
 
 	handler := withCORS(mux, webOrigin)
 
@@ -149,7 +149,6 @@ func main() {
 	// them. Stops with the server's context.
 	go gateway.RunColdTranslateSweep(ctx)
 	go gateway.RunFilmSync(ctx)
-	go gateway.RunNarrationClipSweep(ctx)
 
 	<-ctx.Done()
 	logger.Info("shutting down")

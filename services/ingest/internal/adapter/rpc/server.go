@@ -526,6 +526,7 @@ func (s *Server) ResolveChannel(ctx context.Context, req *connect.Request[ingest
 		Handle:          meta.Handle,
 		AvatarUrl:       meta.AvatarURL,
 		SubscriberCount: meta.SubscriberCount,
+		BannerUrl:       meta.BannerURL,
 	}), nil
 }
 

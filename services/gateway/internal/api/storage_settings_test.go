@@ -1,10 +1,12 @@
 package api
 
 import (
+	"github.com/lucnguyen/local-youtube/internal/cachesettings"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -105,7 +107,8 @@ func TestTheCacheSettingIsReadFreshAndDefaultsToKeeping(t *testing.T) {
 		t.Error("with no setting saved it should keep videos, as it always has")
 	}
 
-	if err := g.setCacheDisabled(true); err != nil {
+	off := true
+	if err := g.saveCacheSettings(&off, nil); err != nil {
 		t.Fatal(err)
 	}
 	if !g.cacheDisabled() {
@@ -114,11 +117,43 @@ func TestTheCacheSettingIsReadFreshAndDefaultsToKeeping(t *testing.T) {
 
 	// A file nobody can parse is not an instruction to stop keeping videos.
 	// Failing towards what the household already had is the safer direction.
-	if err := os.WriteFile(filepath.Join(g.configDir, cacheSettingsFile), []byte("{ not json"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(g.configDir, cachesettings.FileName), []byte("{ not json"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if g.cacheDisabled() {
 		t.Error("a malformed file silently switched caching off")
+	}
+}
+
+func postStorage(g *Gateway, body string) *httptest.ResponseRecorder {
+	w := httptest.NewRecorder()
+	g.handleStorageSettings(w, httptest.NewRequest(http.MethodPost, "/api/settings/storage", strings.NewReader(body)))
+	return w
+}
+
+func TestTheBudgetIsSavedBesideTheStreamingSwitch(t *testing.T) {
+	g := &Gateway{configDir: t.TempDir(), mediaRoot: t.TempDir(), logger: discardLogger()}
+	if w := postStorage(g, `{"cacheDisabled":true}`); w.Code != http.StatusOK {
+		t.Fatal(w.Code, w.Body)
+	}
+	if w := postStorage(g, `{"budgetBytes":53687091200}`); w.Code != http.StatusOK {
+		t.Fatal(w.Code, w.Body)
+	}
+	got, err := cachesettings.Load(g.configDir)
+	if err != nil || !got.CacheDisabled || got.BudgetBytes != 50*cachesettings.GiB {
+		t.Fatalf("got %+v, %v", got, err)
+	}
+}
+
+func TestABudgetTooSmallToWorkWithIsRefused(t *testing.T) {
+	g := &Gateway{configDir: t.TempDir(), mediaRoot: t.TempDir(), logger: discardLogger()}
+	for _, body := range []string{`{"budgetBytes":0}`, `{"budgetBytes":-5}`, `{"budgetBytes":1000}`} {
+		if w := postStorage(g, body); w.Code != http.StatusBadRequest {
+			t.Errorf("%s answered %d", body, w.Code)
+		}
+	}
+	if got, _ := cachesettings.Load(g.configDir); got.BudgetBytes != cachesettings.DefaultBudgetBytes {
+		t.Fatalf("budget became %d", got.BudgetBytes)
 	}
 }
 

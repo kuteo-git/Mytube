@@ -64,9 +64,6 @@ export LIVE_SCAN_INTERVAL="${LIVE_SCAN_INTERVAL:-1h}"
 
 # The household's Plex is set in the app's Settings and kept by the gateway in
 # its config dir (plex.json); nothing about it is read from the environment.
-export STORAGE_BUDGET_BYTES="${STORAGE_BUDGET_BYTES:-322122547200}"    # 300 GiB
-export EVICTION_HIGH_BYTES="${EVICTION_HIGH_BYTES:-375809638400}"      # 350 GiB
-export EVICTION_LOW_BYTES="${EVICTION_LOW_BYTES:-322122547200}"        # 300 GiB
 
 # Where a speaker fetches the sound of what is cast to it: this Mac as the LAN
 # sees it. Never localhost -- on the speaker that is the speaker, and a song it

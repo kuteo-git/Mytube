@@ -1169,16 +1169,15 @@ func (r *Repository) SetSubscription(ctx context.Context, userID, channelID stri
 	return err
 }
 
-func (r *Repository) GetStorageUsage(ctx context.Context, budgetBytes int64) (domain.StorageUsage, error) {
-	usage := domain.StorageUsage{BudgetBytes: budgetBytes}
+func (r *Repository) GetStorageUsage(ctx context.Context) (domain.StorageUsage, error) {
+	var usage domain.StorageUsage
 
 	err := r.pool.QueryRow(ctx, `
-		SELECT coalesce(sum(size_bytes) FILTER (WHERE media_state = 'READY'), 0),
-		       count(*)::int,
+		SELECT count(*) FILTER (WHERE media_state = 'READY' AND kind = 'youtube')::int,
 		       count(*) FILTER (WHERE media_state = 'EVICTED')::int,
 		       count(*) FILTER (WHERE media_state = 'READY' AND pinned)::int
 		FROM videos`).
-		Scan(&usage.UsedBytes, &usage.VideoCount, &usage.EvictedCount, &usage.KeptCount)
+		Scan(&usage.VideoCount, &usage.EvictedCount, &usage.KeptCount)
 	if err != nil {
 		return usage, err
 	}
@@ -1244,34 +1243,24 @@ func (r *Repository) SetPinned(ctx context.Context, userID, videoID string, pinn
 	return tx.Commit(ctx)
 }
 
-func (r *Repository) UsedBytes(ctx context.Context) (int64, error) {
-	var used int64
-	err := r.pool.QueryRow(ctx,
-		`SELECT COALESCE(SUM(size_bytes), 0) FROM videos WHERE media_state = 'READY'`).Scan(&used)
-	return used, err
-}
-
-// ListEvictionCandidates returns unpinned downloaded videos, least recently
-// accessed first. This is the query the partial index in 0001_init.sql exists
-// to serve.
-func (r *Repository) ListEvictionCandidates(ctx context.Context, _ int64) ([]domain.EvictionCandidate, error) {
+// CachedVideos says which of these folder names are videos, and what the sweep
+// needs to know about each.
+func (r *Repository) CachedVideos(ctx context.Context, ids []string) (map[string]domain.CachedVideo, error) {
 	rows, err := r.pool.Query(ctx, `
-		SELECT id, media_path, size_bytes
-		FROM videos
-		WHERE media_state = 'READY' AND NOT pinned AND kind = 'youtube'
-		ORDER BY last_accessed_at ASC`)
+		SELECT id, media_path, pinned, kind <> 'youtube', last_accessed_at
+		FROM videos WHERE id = ANY($1)`, ids)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 
-	var out []domain.EvictionCandidate
+	out := make(map[string]domain.CachedVideo, len(ids))
 	for rows.Next() {
-		var c domain.EvictionCandidate
-		if err := rows.Scan(&c.VideoID, &c.MediaPath, &c.SizeBytes); err != nil {
+		var v domain.CachedVideo
+		if err := rows.Scan(&v.ID, &v.MediaPath, &v.Pinned, &v.Film, &v.LastAccessed); err != nil {
 			return nil, err
 		}
-		out = append(out, c)
+		out[v.ID] = v
 	}
 	return out, rows.Err()
 }

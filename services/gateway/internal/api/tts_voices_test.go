@@ -27,11 +27,11 @@ func voiceService(t *testing.T, lists bool) (*httptest.Server, *atomic.Int32) {
 }
 
 func voiceGateway(t *testing.T, base string) *Gateway {
-	g := &Gateway{logger: discardLogger(), configDir: t.TempDir(), streamClient: &http.Client{}}
+	g := &Gateway{logger: discardLogger(), configDir: t.TempDir(), mediaRoot: t.TempDir(), streamClient: &http.Client{}}
 	if err := saveTTSConfig(g.ttsConfigPath(), ttsConfig{BaseURL: base + "/v1", Voice: "Đức Trí"}); err != nil {
 		t.Fatal(err)
 	}
-	// Listing starts sampling every voice in the background, into configDir.
+	// Listing starts sampling every voice in the background, into mediaRoot.
 	// Registered after TempDir, so it runs before TempDir's removal: a sample
 	// written after it was "directory not empty".
 	t.Cleanup(func() {

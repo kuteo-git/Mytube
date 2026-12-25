@@ -1,4 +1,5 @@
 import { HardDrive } from 'lucide-react'
+import { CacheBudgetSettings } from '@/features/settings/ui/CacheBudgetSettings'
 import { StorageSettings } from '@/features/settings/ui/StorageSettings'
 import { useStorage } from '@/features/catalog/application/queries'
 import { VideoCard } from '@/features/catalog/ui/VideoCard'
@@ -43,6 +44,7 @@ export function StoragePage() {
       {/* Above the figures, because the figures describe *that folder* under
           *that mode*. Read first, they are numbers without a subject. */}
       <StorageSettings />
+      <CacheBudgetSettings />
 
       <section className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <StatCard
@@ -83,7 +85,7 @@ export function StoragePage() {
         <section className="mt-8">
           <h2 className="text-lg font-medium">{t('pages.storage.nextRemoved')}</h2>
           <p className="mt-1 text-sm text-text-2">
-            {t('storagePage.fillsPast', { budget: formatBytes(data.budgetBytes) })}
+            {t('storagePage.fillsPast')}
           </p>
           <div className="mt-4 grid grid-cols-1 gap-x-4 gap-y-10 min-[700px]:grid-cols-2 min-[1000px]:grid-cols-3">
             {data.evictionCandidates.map((video) => (

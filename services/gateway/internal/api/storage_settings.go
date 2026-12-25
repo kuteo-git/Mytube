@@ -13,6 +13,7 @@ import (
 
 	catalogv1 "github.com/lucnguyen/local-youtube/gen/go/catalog/v1"
 	ingestv1 "github.com/lucnguyen/local-youtube/gen/go/ingest/v1"
+	"github.com/lucnguyen/local-youtube/internal/cachesettings"
 	"github.com/lucnguyen/local-youtube/internal/mediaroot"
 )
 
@@ -41,6 +42,7 @@ func (g *Gateway) handleStorageSettings(w http.ResponseWriter, r *http.Request) 
 		"mediaRoot":     root,
 		"source":        string(source),
 		"cacheDisabled": g.cacheDisabled(),
+		"budgetBytes":   g.cacheBudget(),
 	})
 }
 
@@ -49,6 +51,8 @@ type storageSettingsBody struct {
 	// Explicit presence, so a request about caching alone does not read as a
 	// request to blank the path.
 	CacheDisabled *bool `json:"cacheDisabled,omitempty"`
+	// The most everything under the media root may take together.
+	BudgetBytes *int64 `json:"budgetBytes,omitempty"`
 	// Acknowledges that the videos at the old root will not be moved.
 	Confirmed bool `json:"confirmed,omitempty"`
 }
@@ -60,8 +64,12 @@ func (g *Gateway) saveStorageSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if body.CacheDisabled != nil {
-		if err := g.setCacheDisabled(*body.CacheDisabled); err != nil {
+	if body.BudgetBytes != nil && *body.BudgetBytes < cachesettings.SmallestBudgetBytes {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "the cache needs at least 1 GB"})
+		return
+	}
+	if body.CacheDisabled != nil || body.BudgetBytes != nil {
+		if err := g.saveCacheSettings(body.CacheDisabled, body.BudgetBytes); err != nil {
 			g.writeErr(w, r, err)
 			return
 		}
@@ -103,6 +111,7 @@ func (g *Gateway) saveStorageSettings(w http.ResponseWriter, r *http.Request) {
 		"mediaRoot":     root,
 		"source":        string(source),
 		"cacheDisabled": g.cacheDisabled(),
+		"budgetBytes":   g.cacheBudget(),
 		// The path is held by three processes; changing it under a running job,
 		// a /media response and an eviction sweep is three things losing their
 		// footing at once. So it is written now and read at the next start.
@@ -198,47 +207,35 @@ func countVideoDirs(path string) int {
 	return n
 }
 
-// Whether new videos are kept.
+// cacheDisabled is whether new videos are streamed rather than kept.
 //
-// Read fresh on every stream request rather than held in memory, which is what
-// lets this take effect without a restart — unlike the path, which three
-// processes hold from start-up. Cheap: one small file, and the request behind it
-// is about to talk to catalog and possibly YouTube.
+// Read fresh on every stream request, so it takes effect without a restart. A
+// file nobody can read is not an instruction to stop keeping videos.
 func (g *Gateway) cacheDisabled() bool {
-	raw, err := os.ReadFile(filepath.Join(g.configDir, cacheSettingsFile))
-	if err != nil {
-		return false
-	}
-	var s struct {
-		CacheDisabled bool `json:"cacheDisabled"`
-	}
-	if err := json.Unmarshal(raw, &s); err != nil {
-		// A file nobody can read is not an instruction to stop keeping videos.
-		// Failing towards the behaviour the household already had is the safer
-		// direction: the alternative silently stops filling the disk.
-		return false
-	}
-	return s.CacheDisabled
+	s, err := cachesettings.Load(g.configDir)
+	return err == nil && s.CacheDisabled
 }
 
-func (g *Gateway) setCacheDisabled(off bool) error {
-	raw, err := json.MarshalIndent(struct {
-		CacheDisabled bool `json:"cacheDisabled"`
-	}{off}, "", "  ")
-	if err != nil {
-		return err
-	}
-	if err := os.MkdirAll(g.configDir, 0o755); err != nil {
-		return err
-	}
-	g.logger.Info("cache setting saved", "disabled", off)
-	return os.WriteFile(filepath.Join(g.configDir, cacheSettingsFile), raw, 0o644)
+func (g *Gateway) cacheBudget() int64 {
+	s, _ := cachesettings.Load(g.configDir)
+	return s.BudgetBytes
 }
 
-// Its own file rather than a field in storage.json, because the two are read by
-// different people at different times: storage.json is read once at start-up by
-// three services, this is read per request by one.
-const cacheSettingsFile = "cache.json"
+// saveCacheSettings changes what the request named and keeps the rest.
+func (g *Gateway) saveCacheSettings(disabled *bool, budgetBytes *int64) error {
+	return withFileLock(filepath.Join(g.configDir, cachesettings.FileName), func() error {
+		// Unreadable is replaced: this is the only screen that can repair it.
+		s, _ := cachesettings.Load(g.configDir)
+		if disabled != nil {
+			s.CacheDisabled = *disabled
+		}
+		if budgetBytes != nil {
+			s.BudgetBytes = *budgetBytes
+		}
+		g.logger.Info("cache settings saved", "disabled", s.CacheDisabled, "budgetBytes", s.BudgetBytes)
+		return cachesettings.Save(g.configDir, s)
+	})
+}
 
 // fetchSubtitlesOnly is what pressing play does when nothing is being kept.
 //

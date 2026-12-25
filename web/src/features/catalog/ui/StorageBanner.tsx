@@ -8,7 +8,7 @@ import { PageLink } from '@/shared/ui/PageLink'
 /**
  * Dismissible alert banner. On youtube.com this slot carries billing notices;
  * here it surfaces the constraint that actually matters for this project —
- * remaining disk budget and the LRU eviction that kicks in (CLAUDE.md §4).
+ * a cache that no longer fits its budget (CLAUDE.md, "Eviction").
  */
 export function StorageBanner({
   usedBytes,
@@ -22,7 +22,9 @@ export function StorageBanner({
   if (dismissed) return null
 
   const ratio = usedBytes / budgetBytes
-  if (ratio < 0.75) return null
+  // The sweep keeps a full cache between nine tenths and all of its budget, so
+  // only past it is there anything to say: what is left may not be removed.
+  if (ratio <= 1.05) return null
 
   return (
     <div className="flex items-start gap-3 py-3">

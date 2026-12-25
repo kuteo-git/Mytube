@@ -1064,6 +1064,7 @@ type ResolveChannelResponse struct {
 	Handle          string                 `protobuf:"bytes,3,opt,name=handle,proto3" json:"handle,omitempty"`
 	AvatarUrl       string                 `protobuf:"bytes,4,opt,name=avatar_url,json=avatarUrl,proto3" json:"avatar_url,omitempty"`
 	SubscriberCount int64                  `protobuf:"varint,5,opt,name=subscriber_count,json=subscriberCount,proto3" json:"subscriber_count,omitempty"`
+	BannerUrl       string                 `protobuf:"bytes,6,opt,name=banner_url,json=bannerUrl,proto3" json:"banner_url,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
@@ -1131,6 +1132,13 @@ func (x *ResolveChannelResponse) GetSubscriberCount() int64 {
 		return x.SubscriberCount
 	}
 	return 0
+}
+
+func (x *ResolveChannelResponse) GetBannerUrl() string {
+	if x != nil {
+		return x.BannerUrl
+	}
+	return ""
 }
 
 type SetAccountCookiesRequest struct {
@@ -4882,7 +4890,7 @@ const file_ingest_v1_ingest_proto_rawDesc = "" +
 	"\fcaptions_url\x18\x03 \x01(\tR\vcaptionsUrl\x12#\n" +
 	"\rcaptions_lang\x18\x04 \x01(\tR\fcaptionsLang\"1\n" +
 	"\x15ResolveChannelRequest\x12\x18\n" +
-	"\achannel\x18\x01 \x01(\tR\achannel\"\xad\x01\n" +
+	"\achannel\x18\x01 \x01(\tR\achannel\"\xcc\x01\n" +
 	"\x16ResolveChannelResponse\x12\x1d\n" +
 	"\n" +
 	"channel_id\x18\x01 \x01(\tR\tchannelId\x12\x12\n" +
@@ -4890,7 +4898,9 @@ const file_ingest_v1_ingest_proto_rawDesc = "" +
 	"\x06handle\x18\x03 \x01(\tR\x06handle\x12\x1d\n" +
 	"\n" +
 	"avatar_url\x18\x04 \x01(\tR\tavatarUrl\x12)\n" +
-	"\x10subscriber_count\x18\x05 \x01(\x03R\x0fsubscriberCount\"c\n" +
+	"\x10subscriber_count\x18\x05 \x01(\x03R\x0fsubscriberCount\x12\x1d\n" +
+	"\n" +
+	"banner_url\x18\x06 \x01(\tR\tbannerUrl\"c\n" +
 	"\x18SetAccountCookiesRequest\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x14\n" +
 	"\x05label\x18\x02 \x01(\tR\x05label\x12\x18\n" +

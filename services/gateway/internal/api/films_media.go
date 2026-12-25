@@ -379,6 +379,13 @@ func (g *Gateway) ensureFilmSubtitles(ctx context.Context, key string) ([]filmSu
 	return v.([]filmSubtitle), nil
 }
 
+func (g *Gateway) filmSubtitlesOnDisk(id string, subs []filmSubtitle) bool {
+	return !slices.ContainsFunc(subs, func(s filmSubtitle) bool {
+		_, err := os.Stat(filepath.Join(g.mediaRoot, id, filmSubtitleName(s.Language)))
+		return err != nil
+	})
+}
+
 func (g *Gateway) makeFilmSubtitles(ctx context.Context, fs *filmStore, key string) ([]filmSubtitle, error) {
 	id := filmID(key)
 	it, err := fs.lib.Item(ctx, key)
@@ -395,7 +402,8 @@ func (g *Gateway) makeFilmSubtitles(ctx context.Context, fs *filmStore, key stri
 		ids = append(ids, t.ID)
 	}
 	marker := g.readFilmMarker(id)
-	if marker.Part == part.ID && marker.Size == part.Size && slices.Equal(marker.Tracks, ids) {
+	if marker.Part == part.ID && marker.Size == part.Size && slices.Equal(marker.Tracks, ids) &&
+		g.filmSubtitlesOnDisk(id, marker.Subtitles) {
 		return marker.Subtitles, nil
 	}
 	ix := fs.index()

@@ -41,12 +41,12 @@ type chapterStore struct {
 	failed map[string]time.Time
 }
 
-func newChapterStore(configDir string) *chapterStore {
-	return &chapterStore{dir: filepath.Join(configDir, "agent", "chapters"), making: map[string]bool{}, failed: map[string]time.Time{}}
+func newChapterStore(mediaRoot string) *chapterStore {
+	return &chapterStore{dir: filepath.Join(mediaRoot, "chapters"), making: map[string]bool{}, failed: map[string]time.Time{}}
 }
 
 func (g *Gateway) chapterStore() *chapterStore {
-	g.chapterStoreOnce.Do(func() { g.chapters = newChapterStore(g.configDir) })
+	g.chapterStoreOnce.Do(func() { g.chapters = newChapterStore(g.mediaRoot) })
 	return g.chapters
 }
 

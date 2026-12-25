@@ -258,21 +258,20 @@ type Page struct {
 	Offset int32
 }
 
-// EvictionCandidate is a downloaded, unpinned video, offered oldest-accessed
-// first. Only the media file is ever removed: metadata, thumbnail and watch
-// history stay, so the grid can offer a one-click re-download rather than
-// pretending the video never existed.
-type EvictionCandidate struct {
-	VideoID   string
-	MediaPath string
-	SizeBytes int64
+// CachedVideo is what the sweep needs to know about a folder under MEDIA_ROOT.
+type CachedVideo struct {
+	ID           string
+	MediaPath    string
+	Pinned       bool
+	Film         bool
+	LastAccessed time.Time
 }
 
 // EvictionRepository is the slice of the repository the sweep needs. Kept
 // narrow so the sweep can be tested without a database.
 type EvictionRepository interface {
-	UsedBytes(ctx context.Context) (int64, error)
-	ListEvictionCandidates(ctx context.Context, downToBytes int64) ([]EvictionCandidate, error)
+	// CachedVideos answers for the ids the catalog has; the rest are absent.
+	CachedVideos(ctx context.Context, ids []string) (map[string]CachedVideo, error)
 	MarkEvicted(ctx context.Context, videoID string) error
 }
 
@@ -369,7 +368,7 @@ type Repository interface {
 	// days, most videos first, a tie to the more recently watched.
 	ListMostWatchedChannels(ctx context.Context, userID string, days, limit int32) ([]WatchedChannel, error)
 
-	GetStorageUsage(ctx context.Context, budgetBytes int64) (StorageUsage, error)
+	GetStorageUsage(ctx context.Context) (StorageUsage, error)
 	SetPinned(ctx context.Context, userID, videoID string, pinned bool) error
 	ListPinnedVideos(ctx context.Context, userID string, page Page) ([]Video, error)
 }

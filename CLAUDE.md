@@ -21,7 +21,7 @@ A **self-hosted** media library running on a Mac M4 at home. `yt-dlp` is an **in
 
 | | |
 |---|---|
-| Disk | External SSD at `/Volumes/Data2/Youtube`, 437 GiB free. `STORAGE_BUDGET_BYTES`/`EVICTION_HIGH_BYTES`/`EVICTION_LOW_BYTES` come from `scripts/dev.sh` (budget 300 GiB, sweep 350→300 GiB). The **folder** is set on the Storage page and saved to `data/storage.json`, which **wins over `MEDIA_ROOT`** — see §4. |
+| Disk | External SSD at `/Volumes/Data2/Youtube`, 437 GiB free. The cache under it has one budget, 20 GiB unless set on the Storage page (see Eviction) |
 | Machine | Apple M4, 10 cores |
 | Installed | `ffmpeg`, `yt-dlp`, `go`, `node`, `python3` |
 | Not installed | `docker`, `postgres`, `redis` (Postgres via Homebrew) |
@@ -553,9 +553,14 @@ there.
 
 ### Eviction
 
-Every video has `last_accessed_at` + `pinned`. Above the high-water mark, the **media file** of the least-recently-used unpinned video is deleted, keeping metadata + thumbnail + history. The UI shows "Removed — press to fetch again". Thresholds are set by `EVICTION_HIGH_BYTES`/`EVICTION_LOW_BYTES`.
+**One budget for the whole cache** (`evict.go`, 2026-12-25): everything under `MEDIA_ROOT` counts, whatever its kind. Default 20 GiB, set on the Storage page, kept in `data/cache.json` (`internal/cachesettings`), and read at every sweep, so a change needs no restart. It replaced three environment variables that counted only what the catalog recorded (thumbnails, clips and captions were never seen) and a separate 30-day rule for narration clips.
 
-**Narration clips are swept by age, not by the catalog** (`narration_sweep.go`). A video's `narration-tts/` folder unused for 30 days is deleted, once a day by the gateway; starting a pass dates it to now, and a running pass's folder is never swept. Its translations (`narration.vi.json`, cues, the `.vi-mt.vtt`) stay: text, and the expensive part. The catalog's eviction never saw these files, since it counts only what the catalogue records, and uncompressed WAV clips were 211 GB of the disk when it filled (2026-12-13). A video narrated again after the month re-synthesises its lines.
+- **The folder is measured, not the database.** The catalog walks it every 15 minutes, or within a minute of the budget changing. Past the budget it removes what was used longest ago until a tenth below it, so the next file does not start another sweep.
+- **Used** is the later of the file's own date and, for a video's folder, the last time anybody watched it. A picture's date is when it was fetched. Starting a narration dates its clips (`markNarrationClipsUsed`).
+- **Never removed, though counted**: anything used in the last three hours, a saved video's media file, a film's pictures and subtitles (every sync copies them again, for the whole library), and anything not recognised as the cache's. The folder is a path typed by hand and may hold somebody's own files, so a folder is a video's only when the catalog has that id.
+- **An unreadable `cache.json`, an unplugged drive or no database means no sweep**, never the default budget.
+- **A cache file that is gone or broken is fetched again when it is asked for**: pictures by `/media/` itself (`artwork.go`), captions and storyboards on playing, a film's subtitles when its marker's files are missing. A new kind of cache file goes under `MEDIA_ROOT`, gets a line in `scan`, and must answer for its own absence.
+- **`data/` holds settings and records only.** Voice samples and chapters moved from it to `MEDIA_ROOT`. The charts stay: each keeps yesterday's order, which cannot be fetched again.
 
 ### A media state describes the disk, not an intention
 

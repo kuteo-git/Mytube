@@ -198,6 +198,29 @@ func TestSubtitlesAreReadOnceAndRecorded(t *testing.T) {
 	}
 }
 
+func TestASubtitleGoneFromTheDiskIsReadAgain(t *testing.T) {
+	g, lib, _, _ := newFilmGateway(t)
+	lib.withStreams("868", sub(3, "en"))
+	ctx := context.Background()
+	if _, err := g.syncFilms(ctx); err != nil {
+		t.Fatal(err)
+	}
+	g.films().sweeps.Wait()
+	if _, err := g.ensureFilmSubtitles(ctx, "868"); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(g.mediaRoot, "plex-868", "film.en.vtt")
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := g.ensureFilmSubtitles(ctx, "868"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(path); err != nil {
+		t.Fatal("the marker's word was taken for a file that is gone:", err)
+	}
+}
+
 func TestASubtitleAddedBesideAFilmIsReadOnTheNextPass(t *testing.T) {
 	g, lib, cat, calls := newFilmGateway(t)
 	lib.withStreams("868", sub(3, "en"))

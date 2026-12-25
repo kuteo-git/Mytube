@@ -336,7 +336,7 @@ export const vi: Dictionary = {
       neverScanned: 'Chưa quét lần nào.',
     },
     storage: {
-      softCeiling: 'Ngưỡng bắt đầu tự xoá',
+      softCeiling: 'Đầy thì xoá cái cũ nhất trước',
       freeOnDisk: 'Còn trống',
       videosOnDisk: 'Video trên đĩa',
       nextRemoved: 'Sẽ xoá tiếp',
@@ -445,6 +445,13 @@ export const vi: Dictionary = {
       couldNotReach: 'Không kết nối được máy chủ để kiểm thư mục đó.',
       savedRestart:
         'Đã lưu. Khởi động lại app thì mới có tác dụng — ba service đọc cái này lúc khởi động.',
+      budgetTitle: 'Giới hạn cache',
+      budgetDescription:
+        'Dung lượng tối đa cho toàn bộ file cache cộng lại: video, ảnh thu nhỏ, thuyết minh, phụ đề và bản dịch. Khi đầy, thứ nào lâu chưa dùng nhất bị xoá trước, và được tải lại khi cần.',
+      budgetSize: 'Dung lượng (GB)',
+      budgetInvalid: 'Nhập một số từ 1 trở lên.',
+      budgetSaved: 'Đã lưu. Có hiệu lực trong vòng một phút.',
+      budgetFailed: 'Không lưu được giới hạn.',
       couldNotSaveFolder: 'Không lưu được thư mục đó.',
       savedHere: 'Đã lưu ở đây.',
     },
@@ -798,16 +805,16 @@ export const vi: Dictionary = {
     saved: 'Chưa lưu video nào. Lưu từ menu của video hoặc từ trang Ổ đĩa.',
     subscriptions: 'Chưa theo dõi kênh nào. Mở một kênh rồi bấm Đăng ký.',
     noEvictable:
-      'Hiện không có video nào thuộc diện tự xoá. Video đã tải hoặc đang được giữ, hoặc vừa xem gần đây.',
+      'Không có video đã tải nào để xoá. Ảnh, phụ đề và thuyết minh tự được xoá khi cache đầy.',
     couldNotLoad: 'Không tải được {{what}}. Gateway có đang chạy không?',
     couldNotReachLibrary: 'Không kết nối được dịch vụ thư viện. Gateway có đang chạy không?',
   },
 
   storagePage: {
     fillsPast:
-      'Khi ổ đĩa đầy quá {{budget}}, những video lâu chưa xem và không được giữ sẽ bị xoá khỏi đĩa. Thông tin và lịch sử xem thì vẫn còn.',
+      'Khi cache đầy, thứ nào lâu chưa dùng nhất bị xoá trước. Đây là những video đã tải sẽ đến lượt; thông tin và lịch sử xem thì vẫn còn.',
     bannerFull:
-      'Ổ đĩa đã đầy {{percent}}% ({{used}} trên {{budget}}). Những video lâu chưa xem sẽ tự bị xoá khỏi đĩa; thông tin và lịch sử xem thì vẫn còn.',
+      'Cache đang chiếm {{used}}, vượt giới hạn {{budget}}, và phần còn lại đang được giữ hoặc đang dùng. Hãy tăng giới hạn hoặc bỏ lưu bớt video.',
     manage: 'Quản lý ổ đĩa',
     addSomeone: 'Thêm người',
   },
