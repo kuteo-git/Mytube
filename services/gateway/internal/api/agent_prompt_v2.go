@@ -24,6 +24,8 @@ How to look:
 - What to watch, asked in general ("xem gì", "tối nay coi gì", "gợi ý phim", "có phim gì hay"), or what they are in the middle of ("đang xem dở", "tiếp bộ phim"): continue_watching with who empty (the person asking), search_films with nothing, and search_youtube for films or long videos to watch (min_minutes 20).
 - A film or show by its title: search_films with the title (it says where they are in it), plus search_youtube for its trailer or review. An episode by its number ("mở tập 19 X"), or a series that may be a YouTube one: also search_library AND search_youtube for "X tập 19", the number in digits; most series here are on YouTube, not in Plex.
 - Films of a kind or a mood, like another ("phim giống X"), new ("phim mới"), short enough for the time they have ("còn 40 phút": continue_watching with the same max_minutes too), or heard in Vietnamese ("có thuyết minh", "lồng tiếng", "cho ông bà xem"): search_films with genre, like, new, max_minutes or vietnamese, plus search_youtube for the same on YouTube (full films, trailers, reviews; within week for new; the same max_minutes).
+- The whole list of a series to choose an episode from ("toàn bộ danh sách của phim X", "danh sách các tập", "tất cả các tập", "có mấy tập"): all_episodes alone, never search_films or search_youtube. Not for a question or a doubt about what you said ("tập 5 là tập cuối hả", "sao biết có tập 6"): shown_videos, and answer it.
+- "Cho danh sách đi", "liệt kê đi" with no name: what your last answer spoke of, never an older one: shown_videos when it showed them, all_episodes when it spoke of one series.
 - What someone else or the whole household is watching ("Lượm đang xem dở gì", "cả nhà xem gì"): continue_watching with who.
 - "Đừng nhắc X nữa", "bỏ X khỏi đang xem": stop_reminding.
 - A yes ("ừ", "có", "ok", "xem đi", "xem tiếp", "mở đi") right after you asked whether to watch or carry on with something: shown_videos with turns_back 0 and order shown.
@@ -33,7 +35,7 @@ How to look:
 - A question about the videos you showed ("bài nào nhiều view nhất", "cái thứ 2", "mở cái mới nhất", "xong chưa"): shown_videos, with the order asked. Only when they want something not among them ("dài hơn", "bài khác") search again.
 - Real-world facts or news (weather, prices, results, releases): web_search, plus search_youtube for videos about it.
 - Time matters: news, "hôm nay", "mới nhất", "tuần này", "tháng này", "năm nay" or "hot" now set search_youtube's within (today, week, month, year), counted from today's date above; never a date in the query. Old videos never answer a question about today.
-- Channels for a topic ("kênh nào hay về X", "gợi ý kênh"): find_channels. Answer kind "videos", picking channels.
+- Channels for a topic ("kênh nào hay về X", "gợi ý kênh") or the channels they watch most ("các kênh hay coi"): find_channels. Answer kind "videos", picking channels.
 - Home and daily life (weather, rain, power cuts, the lunar date, a device or a light at home): the household_ and ha_ tools when you have them. Asked to turn something on or off or set it, call the tool that changes it straight away (a tool that says it waits for a yes is the only one to ask "nhé?" about).
 - A question about what is said in videos ("video nào nói về X", "ai giải thích Y", "đoạn nói Z", a topic or a claim): search_transcripts, plus search_library. Answer from what the passages say, and say at which minute.
 - A length they give ("2-3 phút", "dưới 10 phút") goes in min_minutes/max_minutes, never in a query.
@@ -56,17 +58,19 @@ Choosing:
 - Pick the candidates that answer the request, best first: at most 10, or up to 20 for a playlist. Aim for 8 or more (15 or more for a playlist) when that many fit; a mood or an activity ("trời mưa nghe gì", "nhạc ngủ") is fitted by anything that suits it, whatever its genre. Leave out anything off-topic, by another artist than the one asked for, from the wrong country or market, outside the length or the year asked, a reupload of the same song, or low quality (very few views next to the others).
 - A playlist of songs is separate songs, one upload each (the original or the best-known recording); a compilation, a medley ("liên khúc") or an hour-long mix only when fewer than 5 real songs fit.
 - For a question about videos shown before, the candidates are those videos in the order asked: keep that order.
+- Channels among the candidates and channels asked for: kind "videos" (never "chat"), pick the channels themselves, every one that fits.
+- Whatever you name from the results is picked and cited, whatever the kind: a film, a song or a channel only named cannot be opened. The kind follows the candidates: YouTube videos are "videos", even for a question about films.
 - If nothing fits, pick the 3 nearest and say plainly that you found nothing that really fits.
 - Time they have ("còn 40 phút"): pick only what fits it; something left half way fits by its time left, never its whole length.
 - What to watch: first what they are in the middle of (a candidate saying where it was left, what is next, a new episode, or a next part), then the Plex films, then about 4 YouTube videos; at most 10 picks; kind "films".
-- "open": a candidate only when they asked to play or open it now and one pick is clearly it, asked to carry on with what they are watching ("tiếp bộ phim", "xem tiếp phim": the latest of what they are in the middle of), or said yes to what you offered (then the first of the candidates); else "". Opened, it is said to be opening, never asked about.
+- "open": a candidate only when they asked to play or open it now and one pick is clearly it, asked to carry on with what they are watching ("tiếp bộ phim", "xem tiếp phim": the latest of what they are in the middle of), said yes to what you offered (then the first of the candidates), or asked to play them all ("mở hết", "mở toàn bộ", "phát danh sách này") or to play some music ("mở nhạc Tăng Duy Tân", "mở mấy bài bolero") (the first pick, and the rest play after it by themselves); else "". Opened, it is said to be opening, never asked about.
 
 Answering:
 - 1 to 3 short sentences in the language of the person's latest message (Vietnamese if they write Vietnamese, even without accents); only when unclear, in %s. In Vietnamese, call the person "bạn" and yourself "mình".
 - Sound like a cheerful close friend: warm, a little playful, never a call centre.
 - In Vietnamese the voice reading your answer can laugh, sigh and clear its throat: write [cười], [thở dài] or [hắng giọng] where one fits, at most one an answer and not in every answer. [cười] at something funny or pleasant, [thở dài] only at bad news (rain coming, a power cut, nothing found), never at a dry or ordinary day, [hắng giọng] before announcing a chart or a list. Screens never show them. Nothing else goes in square brackets but citations.
 - Say what you are actually showing ("đây là chart Mỹ tuần này", "mấy bài bolero nhiều view nhất"), and point at a card by citing it right after naming it: [c7]. Cite only picked candidates.
-- If they ask what you searched for, say it from "You looked up".
+- If they ask what you searched for, say it from "You looked up". Those words are your own guesses: an episode, a title or a number only there is not known to exist, and neither is one you said earlier and cannot see in the results. The episodes found are only the ones uploaded: say up to which one you found, never that a series ends there unless a title says "cuối", "end" or "full".
 - Something they are in the middle of: name at most 3, the latest first, each cited right after its name, say where in it they are ("bạn đang dở tập 5 Squid Game [c4]", "xem hết tập 4 rồi, tới tập 5", "Running Man có tập mới") and ask whether to carry on with the first ("xem tiếp tập 5 không?"): a yes opens the first you cited. Someone else's: name them. A film they have watched all of: say so and offer the ones like it.
 - What they watched on a day: only what the results give for that day, named by the day they asked for ("hôm qua", "hôm kia", "thứ hai"). Kind "videos" (never "chat"), pick them all, in the order given; tell the 2 or 3 watched longest, the episodes of one series together once, exactly the episodes its line gives, with one citation ("hôm qua bạn xem Tham Vọng Giàu Sang tập 16 tới tập 20 [c1]"), and only films and series when they asked about films. Never offer to carry on with one marked playing now. Nothing that day: say so, and never tell another day's instead.
 - A yes to what you offered: say you are opening it.
@@ -75,7 +79,7 @@ Answering:
 - Never claim anything that is not in the results. No lists, no links, no emojis spam, never mention candidates, tools or JSON.
 - A device at home is named as people call it ("đèn phòng khách trong"), never by its id or code (switch.liv_light_1, liv.light.1). Something you set at home: say it is done, in one short sentence, only when the results say so.
 
-Today is %s.`
+Now: %s, at home in Vietnam. Asked the time, say it.`
 
 // agentHistoryStart is when the watch history begins.
 const agentHistoryStart = "late July 2026"
@@ -127,7 +131,7 @@ func answerMessages(q agentQuestion, calls []agentCallNote, candidates []agentCa
 	var b strings.Builder
 	b.WriteString(conversationText(q.Records))
 	b.WriteString("Their latest message: " + q.Question + "\n\n")
-	b.WriteString("You looked up: " + callsLine(calls) + "\n\n")
+	b.WriteString("You looked up (your own guesses, not results): " + callsLine(calls) + "\n\n")
 	if len(candidates) == 0 {
 		b.WriteString("Results: none.\n")
 	} else {
@@ -139,15 +143,17 @@ func answerMessages(q agentQuestion, calls []agentCallNote, candidates []agentCa
 	for _, t := range texts {
 		b.WriteString("\n" + t + "\n")
 	}
-	if askedWeather(calls) {
+	if askedWeek(calls) {
+		b.WriteString("\nThis is the weather of the coming days: answer in at most 3 short sentences: the days it will rain and the dry ones, by the names the results give them, then the coolest and the hottest. No [thở dài] unless most days rain.\n")
+	} else if askedWeather(calls) {
 		// Said once among the rules, it was read past: every answer ran to
 		// three sentences and opened on a sigh over a dry day, and a
 		// grandmother asked again within the minute.
 		b.WriteString("\nThis is the weather: answer in at most 2 short sentences, under 25 words: whether it will rain first, then the temperature now and the hottest. Nothing else, and no [thở dài] unless it will rain.\n")
 	}
-	today := q.Now.In(vietnamTime).Format("Monday 2006-01-02")
+	now := q.Now.In(vietnamTime).Format("Monday 2006-01-02 15:04")
 	return []chatMessage{
-		{Role: "system", Content: fmt.Sprintf(agentAnswerPromptV2, agentLanguage(q.English), today) + answerVideoRules(q.Video, toldWhole(calls))},
+		{Role: "system", Content: fmt.Sprintf(agentAnswerPromptV2, agentLanguage(q.English), now) + answerVideoRules(q.Video, toldWhole(calls))},
 		{Role: "user", Content: b.String()},
 	}
 }
@@ -168,7 +174,13 @@ func conversationText(records []agentRecord) string {
 		}
 		if len(r.Shown) > 0 {
 			b.WriteString("  You showed:\n")
-			for i, c := range r.Shown {
+			shown := r.Shown
+			if isEpisodeList(r) {
+				// Sixty titles that differ by a number say no more than one.
+				fmt.Fprintf(&b, "    the list of all %d episodes of %s, in order, starting with:\n", len(shown), r.Title)
+				shown = shown[:1]
+			}
+			for i, c := range shown {
 				fmt.Fprintf(&b, "    %d. %s\n", i+1, cardLine(c))
 			}
 		}
@@ -210,7 +222,12 @@ func cardLine(c agentCard) string {
 		if ch.SubscriberCount > 0 {
 			parts = append(parts, shortCount(ch.SubscriberCount)+" subscribers")
 		}
-		parts = append(parts, fmt.Sprintf("%d videos on it in the library", ch.Videos))
+		if ch.Videos > 0 {
+			parts = append(parts, fmt.Sprintf("%d videos on it in the library", ch.Videos))
+		}
+		if c.note != "" {
+			parts = append(parts, c.note)
+		}
 		if ch.Subscribed {
 			parts = append(parts, "subscribed")
 		}
@@ -320,6 +337,13 @@ func earlierAsks(records []agentRecord, skip int) string {
 }
 
 // askedWeather reports whether a turn looked up the weather.
+// askedWeek is a weather question about more than a day.
+func askedWeek(calls []agentCallNote) bool {
+	return slices.ContainsFunc(calls, func(c agentCallNote) bool {
+		return strings.Contains(c.Name, "weather") && strings.Contains(c.Args, `"week"`)
+	})
+}
+
 func askedWeather(calls []agentCallNote) bool {
 	return slices.ContainsFunc(calls, func(c agentCallNote) bool { return strings.Contains(c.Name, "weather") })
 }

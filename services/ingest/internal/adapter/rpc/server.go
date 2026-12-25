@@ -210,6 +210,18 @@ func (s *Server) Search(ctx context.Context, req *connect.Request[ingestv1.Searc
 	return connect.NewResponse(&ingestv1.SearchResponse{Videos: out}), nil
 }
 
+func (s *Server) SearchChannel(ctx context.Context, req *connect.Request[ingestv1.SearchChannelRequest]) (*connect.Response[ingestv1.SearchChannelResponse], error) {
+	videos, err := s.ingest.SearchChannel(ctx, req.Msg.GetChannelId(), req.Msg.GetQuery(), req.Msg.GetLimit())
+	if err != nil {
+		return nil, toConnectErr(err)
+	}
+	out := make([]*ingestv1.ExternalVideo, 0, len(videos))
+	for _, v := range videos {
+		out = append(out, videoToProto(v))
+	}
+	return connect.NewResponse(&ingestv1.SearchChannelResponse{Videos: out}), nil
+}
+
 func uploadWindow(w ingestv1.UploadedWithin) domain.UploadWindow {
 	switch w {
 	case ingestv1.UploadedWithin_UPLOADED_WITHIN_TODAY:

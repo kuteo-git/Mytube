@@ -28,7 +28,9 @@ type agentTool struct {
 	// A plugin's tool that reads, or changes, something at home: a turn
 	// that only looked gets a second round to change what it found.
 	looksAtHome, changesHome bool
-	run                      func(ctx context.Context, env agentEnv, args json.RawMessage) toolResult
+	// budget is how long the tool may take; 0 is agentToolBudget.
+	budget time.Duration
+	run    func(ctx context.Context, env agentEnv, args json.RawMessage) toolResult
 }
 
 // toolResult is what a tool found: cards to choose from, and words the
@@ -38,6 +40,8 @@ type toolResult struct {
 	Text  string
 	// Pending: a plugin action kept for the person's yes, not run.
 	Pending *agentPending
+	// Episodes: a whole series, told as it is with no second model call.
+	Episodes *episodeList
 	// took is how long the tool ran, for the log.
 	took time.Duration
 }
@@ -296,6 +300,37 @@ var agentRegistry = []agentTool{
 		},
 	},
 	{
+		name: episodesTool,
+		description: "The whole list of a series' episodes, numbered from the first, to pick one from: \"toàn bộ danh sách của phim X\", \"danh sách tập phim X\", " +
+			"\"cho xem tất cả các tập X\", \"phim X có mấy tập\". YouTube series and Plex shows alike. It is shown and told by itself: call no other tool with it.",
+		properties: map[string]any{
+			"title":  str("the series' name alone, spelled right, with no \"phim\", \"tập\" or number; empty for the one they are watching (\"phim này\", \"bộ đang xem\")"),
+			"season": integer("the season (\"phần 2\"), 0 for all"),
+		},
+		required: []string{"title"},
+		budget:   agentEpisodesBudget,
+		run: func(ctx context.Context, env agentEnv, raw json.RawMessage) toolResult {
+			var a struct {
+				Title  string `json:"title"`
+				Season int    `json:"season"`
+			}
+			if json.Unmarshal(raw, &a) != nil {
+				return toolResult{Text: episodesTool + ": no title"}
+			}
+			if strings.TrimSpace(a.Title) == "" && env.q.Video != nil {
+				a.Title = seriesName(env.q.Video.Title)
+			}
+			list, err := env.src.episodes(ctx, a.Title, a.Season)
+			switch {
+			case err != nil:
+				return toolResult{Text: episodesTool + " failed"}
+			case len(list.episodes) == 0:
+				return toolResult{Text: fmt.Sprintf("%s: found no series called %q; say so, and ask for its name again", episodesTool, a.Title)}
+			}
+			return toolResult{Episodes: &list}
+		},
+	},
+	{
 		name: "stop_reminding",
 		description: "Stop offering something they are in the middle of (\"đừng nhắc X nữa\", \"bỏ X khỏi đang xem\"): marks that movie, every episode of that show, " +
 			"or that video as watched, straight away.",
@@ -318,17 +353,21 @@ var agentRegistry = []agentTool{
 	{
 		name: "find_channels",
 		description: "Suggest channels for a topic or a kind of content (\"kênh nào hay về công nghệ\", \"kênh nấu ăn\", \"có kênh nào review xe\"), " +
-			"from the household's library. Not for one named channel: channel_videos opens that.",
-		properties: map[string]any{"topic": str("the topic, as search words")},
+			"from the household's library; or, with topic empty, the channels they watch most (\"các kênh hay coi\", \"mình hay xem kênh nào\"). Not for one named channel: channel_videos opens that.",
+		properties: map[string]any{"topic": str("the topic, as search words; empty for the channels they watch most")},
 		required:   []string{"topic"},
 		run: func(ctx context.Context, env agentEnv, raw json.RawMessage) toolResult {
 			var a struct {
 				Topic string `json:"topic"`
 			}
-			if json.Unmarshal(raw, &a) != nil || strings.TrimSpace(a.Topic) == "" {
+			if json.Unmarshal(raw, &a) != nil {
 				return toolResult{Text: "find_channels: no topic"}
 			}
-			cards, err := env.src.topicChannels(ctx, a.Topic)
+			look := func() ([]agentCard, error) { return env.src.topicChannels(ctx, a.Topic) }
+			if strings.TrimSpace(a.Topic) == "" {
+				look = func() ([]agentCard, error) { return env.src.watchedChannels(ctx) }
+			}
+			cards, err := look()
 			if err != nil {
 				return toolResult{Text: "find_channels failed"}
 			}

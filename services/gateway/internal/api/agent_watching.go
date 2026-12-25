@@ -351,7 +351,7 @@ func bySeries(cards []agentCard) ([]agentCard, string) {
 			runs = append(runs, r)
 			if key != "" {
 				bySeries[key] = r
-				r.name = strings.TrimRight(c.Video.Title[:partNumber.FindStringIndex(c.Video.Title)[0]], " -–—:|")
+				r.name = seriesName(c.Video.Title)
 			}
 		}
 		r.parts, r.cards, r.spent = append(r.parts, part), append(r.cards, c), r.spent+c.spent

@@ -89,6 +89,9 @@ type agentCard struct {
 	// NextPart: the episode after one they finished. Kept with the turn, so
 	// a yes to "xem tiếp tập 26 không?" opens it though it has no progress.
 	NextPart bool `json:"nextPart,omitempty"`
+	// Number is the episode this card is in a whole series' list, worn in
+	// place of its position: with an episode missing the two differ.
+	Number int `json:"number,omitempty"`
 	// passage is what is said there, for the model to read.
 	passage string
 	// note is where this member, or another, is in it (watchNote.line),
@@ -195,6 +198,8 @@ type agentTools interface {
 	transcripts(ctx context.Context, query string) ([]agentCard, error)
 	// topicChannels is the library's channels with the most videos on a topic.
 	topicChannels(ctx context.Context, topic string) ([]agentCard, error)
+	// watchedChannels is the channels this member has watched most lately.
+	watchedChannels(ctx context.Context) ([]agentCard, error)
 	youtube(ctx context.Context, query string, within ingestv1.UploadedWithin, limit int) ([]agentCard, error)
 	address(ctx context.Context, videoID string) ([]agentCard, error)
 	films(ctx context.Context, query string) ([]agentCard, error)
@@ -217,6 +222,9 @@ type agentTools interface {
 	// stopReminding marks what the asker is in the middle of and named as
 	// watched, and says what was done.
 	stopReminding(ctx context.Context, title string) (string, error)
+	// episodes is every episode of a series in order, of the one they are
+	// watching when title is empty; season 0 is all of them.
+	episodes(ctx context.Context, title string, season int) (episodeList, error)
 	// exactFilm is every film whose title is the question, accents or not.
 	exactFilm(ctx context.Context, question string) []agentCard
 	// exactChannel is the name of a subscribed channel the question is.

@@ -35,6 +35,8 @@ type Gateway struct {
 	// A channel's two tabs as YouTube last answered them.
 	channelUploads   keptListings[*ingestv1.ListChannelUploadsResponse]
 	channelPlaylists keptListings[*ingestv1.ListChannelPlaylistsResponse]
+	// episodeLists is the series the agent has listed lately, by name.
+	episodeLists keptListings[[]seriesEpisode]
 	// devUserID is used until the identity service exists. Phase 1 ships two
 	// seeded accounts and no signup screen, so a header is enough.
 	devUserID string

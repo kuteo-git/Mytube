@@ -90,6 +90,13 @@ func TestARecentSearchAsksYouTubeForItsUploadDateFilter(t *testing.T) {
 	}
 }
 
+func TestAChannelIsSearchedByItsOwnSearchBox(t *testing.T) {
+	want := "https://www.youtube.com/channel/UCrS7tv883mVqv07HKgVuwAA/search?query=T%C3%ACm+%26+th%E1%BA%A5y"
+	if got := channelSearchTarget("UCrS7tv883mVqv07HKgVuwAA", "Tìm & thấy"); got != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
+}
+
 func TestCommentArgsAskForTopLevelOnlyInTopOrder(t *testing.T) {
 	if got := commentArgs(40); got != "youtube:max_comments=40,40,0;comment_sort=top" {
 		t.Fatalf("commentArgs(40) = %q", got)

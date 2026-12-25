@@ -132,7 +132,7 @@ func TestTheModelIsShownTheRealResultsNumbered(t *testing.T) {
 	}
 	ask2(t, tools, brain, "nhạc US")
 	shown := brain.answered[len(brain.answered)-1].Content
-	if !strings.Contains(shown, "c1 | Song A |  | 1.5M views | 4:00") || !strings.Contains(shown, `You looked up: search_youtube {"query":"us pop"}`) {
+	if !strings.Contains(shown, "c1 | Song A |  | 1.5M views | 4:00") || !strings.Contains(shown, `search_youtube {"query":"us pop"}`) {
 		t.Fatalf("call 2 sees the numbered candidates and the calls:\n%s", shown)
 	}
 }

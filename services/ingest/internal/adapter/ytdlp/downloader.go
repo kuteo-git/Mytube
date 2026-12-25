@@ -280,6 +280,42 @@ func (d *Downloader) Search(ctx context.Context, query string, limit int32, with
 	return searchResults(infos), nil
 }
 
+// SearchChannel lists what a channel's own search box answers, titles in
+// Vietnamese: with no language asked for, YouTube answered a third of a
+// Vietnamese series with its titles translated into English, and those
+// episodes were not found by their names (2026-12-25: 38 of 47, then 47).
+func (d *Downloader) SearchChannel(ctx context.Context, channelID, query string, limit int32) ([]domain.ExternalVideo, error) {
+	limit = min(max(limit, 1), channelSearchMost)
+	result, err := run(ctx, newCommand(purposeListing, proxycfg.Listings).
+		ExtractorArgs("youtubetab:approximate_date").
+		ExtractorArgs("youtube:lang=vi").
+		FlatPlaylist().
+		DumpJSON().
+		NoWarnings().
+		PlaylistEnd(int(limit)), channelSearchTarget(channelID, query))
+	if err != nil {
+		return nil, fmt.Errorf("search channel %q for %q: %w", channelID, query, err)
+	}
+	infos, err := result.GetExtractedInfo()
+	if err != nil {
+		return nil, err
+	}
+	videos := searchResults(infos)
+	for i := range videos {
+		// An upload shared with another channel names neither or both.
+		videos[i].ChannelID = channelID
+	}
+	return videos, nil
+}
+
+// channelSearchMost is the most one channel search lists: about two seconds
+// for each hundred.
+const channelSearchMost = 300
+
+func channelSearchTarget(channelID, query string) string {
+	return "https://www.youtube.com/channel/" + url.PathEscape(channelID) + "/search?query=" + url.QueryEscape(query)
+}
+
 // uploadFilter is YouTube's `sp` search parameter for videos only, uploaded
 // within the window: a protobuf whose filter field 2 holds the upload date
 // (field 1: 2 today, 3 this week, 4 this month, 5 this year) and the type

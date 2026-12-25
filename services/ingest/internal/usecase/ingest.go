@@ -104,12 +104,30 @@ func (i *Ingest) Search(ctx context.Context, query string, limit int32, within d
 		return nil, err
 	}
 
+	return i.annotated(ctx, videos), nil
+}
+
+// SearchChannel looks among one channel's own videos.
+func (i *Ingest) SearchChannel(ctx context.Context, channelID, query string, limit int32) ([]domain.ExternalVideo, error) {
+	channelID, query = strings.TrimSpace(channelID), strings.TrimSpace(query)
+	if channelID == "" || query == "" {
+		return nil, nil
+	}
+	videos, err := i.downloader.SearchChannel(ctx, channelID, query, limit)
+	if err != nil {
+		return nil, err
+	}
+	return i.annotated(ctx, videos), nil
+}
+
+// annotated says of each video found upstream whether the library has it.
+func (i *Ingest) annotated(ctx context.Context, videos []domain.ExternalVideo) []domain.ExternalVideo {
 	for idx := range videos {
 		if _, found, err := i.library.FindBySourceURL(ctx, videos[idx].SourceURL); err == nil {
 			videos[idx].InLibrary = found
 		}
 	}
-	return videos, nil
+	return videos
 }
 
 // EnsureVideo writes the catalog row for a search result so the watch page can

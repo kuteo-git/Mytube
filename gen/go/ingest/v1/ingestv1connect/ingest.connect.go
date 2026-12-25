@@ -35,6 +35,9 @@ const (
 const (
 	// IngestServiceSearchProcedure is the fully-qualified name of the IngestService's Search RPC.
 	IngestServiceSearchProcedure = "/ingest.v1.IngestService/Search"
+	// IngestServiceSearchChannelProcedure is the fully-qualified name of the IngestService's
+	// SearchChannel RPC.
+	IngestServiceSearchChannelProcedure = "/ingest.v1.IngestService/SearchChannel"
 	// IngestServiceEnsureVideoProcedure is the fully-qualified name of the IngestService's EnsureVideo
 	// RPC.
 	IngestServiceEnsureVideoProcedure = "/ingest.v1.IngestService/EnsureVideo"
@@ -140,6 +143,10 @@ type IngestServiceClient interface {
 	// Searches upstream. Topics decide what the feed offers; search is how the
 	// user goes looking for something the topics were never going to surface.
 	Search(context.Context, *connect.Request[v1.SearchRequest]) (*connect.Response[v1.SearchResponse], error)
+	// Searches one channel's own videos, as its page's search box does: a whole
+	// series in one listing, which searching all of YouTube finds a few
+	// episodes at a time.
+	SearchChannel(context.Context, *connect.Request[v1.SearchChannelRequest]) (*connect.Response[v1.SearchChannelResponse], error)
 	// Creates the catalog row for a video found by search, so it can be opened
 	// like any other. No media is fetched: pressing play does that.
 	EnsureVideo(context.Context, *connect.Request[v1.EnsureVideoRequest]) (*connect.Response[v1.EnsureVideoResponse], error)
@@ -326,6 +333,12 @@ func NewIngestServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			httpClient,
 			baseURL+IngestServiceSearchProcedure,
 			connect.WithSchema(ingestServiceMethods.ByName("Search")),
+			connect.WithClientOptions(opts...),
+		),
+		searchChannel: connect.NewClient[v1.SearchChannelRequest, v1.SearchChannelResponse](
+			httpClient,
+			baseURL+IngestServiceSearchChannelProcedure,
+			connect.WithSchema(ingestServiceMethods.ByName("SearchChannel")),
 			connect.WithClientOptions(opts...),
 		),
 		ensureVideo: connect.NewClient[v1.EnsureVideoRequest, v1.EnsureVideoResponse](
@@ -544,6 +557,7 @@ func NewIngestServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 // ingestServiceClient implements IngestServiceClient.
 type ingestServiceClient struct {
 	search               *connect.Client[v1.SearchRequest, v1.SearchResponse]
+	searchChannel        *connect.Client[v1.SearchChannelRequest, v1.SearchChannelResponse]
 	ensureVideo          *connect.Client[v1.EnsureVideoRequest, v1.EnsureVideoResponse]
 	previewVideo         *connect.Client[v1.PreviewVideoRequest, v1.PreviewVideoResponse]
 	refreshVideoMetadata *connect.Client[v1.RefreshVideoMetadataRequest, v1.RefreshVideoMetadataResponse]
@@ -584,6 +598,11 @@ type ingestServiceClient struct {
 // Search calls ingest.v1.IngestService.Search.
 func (c *ingestServiceClient) Search(ctx context.Context, req *connect.Request[v1.SearchRequest]) (*connect.Response[v1.SearchResponse], error) {
 	return c.search.CallUnary(ctx, req)
+}
+
+// SearchChannel calls ingest.v1.IngestService.SearchChannel.
+func (c *ingestServiceClient) SearchChannel(ctx context.Context, req *connect.Request[v1.SearchChannelRequest]) (*connect.Response[v1.SearchChannelResponse], error) {
+	return c.searchChannel.CallUnary(ctx, req)
 }
 
 // EnsureVideo calls ingest.v1.IngestService.EnsureVideo.
@@ -766,6 +785,10 @@ type IngestServiceHandler interface {
 	// Searches upstream. Topics decide what the feed offers; search is how the
 	// user goes looking for something the topics were never going to surface.
 	Search(context.Context, *connect.Request[v1.SearchRequest]) (*connect.Response[v1.SearchResponse], error)
+	// Searches one channel's own videos, as its page's search box does: a whole
+	// series in one listing, which searching all of YouTube finds a few
+	// episodes at a time.
+	SearchChannel(context.Context, *connect.Request[v1.SearchChannelRequest]) (*connect.Response[v1.SearchChannelResponse], error)
 	// Creates the catalog row for a video found by search, so it can be opened
 	// like any other. No media is fetched: pressing play does that.
 	EnsureVideo(context.Context, *connect.Request[v1.EnsureVideoRequest]) (*connect.Response[v1.EnsureVideoResponse], error)
@@ -948,6 +971,12 @@ func NewIngestServiceHandler(svc IngestServiceHandler, opts ...connect.HandlerOp
 		IngestServiceSearchProcedure,
 		svc.Search,
 		connect.WithSchema(ingestServiceMethods.ByName("Search")),
+		connect.WithHandlerOptions(opts...),
+	)
+	ingestServiceSearchChannelHandler := connect.NewUnaryHandler(
+		IngestServiceSearchChannelProcedure,
+		svc.SearchChannel,
+		connect.WithSchema(ingestServiceMethods.ByName("SearchChannel")),
 		connect.WithHandlerOptions(opts...),
 	)
 	ingestServiceEnsureVideoHandler := connect.NewUnaryHandler(
@@ -1164,6 +1193,8 @@ func NewIngestServiceHandler(svc IngestServiceHandler, opts ...connect.HandlerOp
 		switch r.URL.Path {
 		case IngestServiceSearchProcedure:
 			ingestServiceSearchHandler.ServeHTTP(w, r)
+		case IngestServiceSearchChannelProcedure:
+			ingestServiceSearchChannelHandler.ServeHTTP(w, r)
 		case IngestServiceEnsureVideoProcedure:
 			ingestServiceEnsureVideoHandler.ServeHTTP(w, r)
 		case IngestServicePreviewVideoProcedure:
@@ -1245,6 +1276,10 @@ type UnimplementedIngestServiceHandler struct{}
 
 func (UnimplementedIngestServiceHandler) Search(context.Context, *connect.Request[v1.SearchRequest]) (*connect.Response[v1.SearchResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ingest.v1.IngestService.Search is not implemented"))
+}
+
+func (UnimplementedIngestServiceHandler) SearchChannel(context.Context, *connect.Request[v1.SearchChannelRequest]) (*connect.Response[v1.SearchChannelResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ingest.v1.IngestService.SearchChannel is not implemented"))
 }
 
 func (UnimplementedIngestServiceHandler) EnsureVideo(context.Context, *connect.Request[v1.EnsureVideoRequest]) (*connect.Response[v1.EnsureVideoResponse], error) {

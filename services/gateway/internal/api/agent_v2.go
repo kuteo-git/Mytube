@@ -87,6 +87,12 @@ func runAgentV2(ctx context.Context, q agentQuestion, src agentTools, brain agen
 		return openOffered(rec, q, card, "open_offered", openingWords(card, q.English), emit)
 	}
 
+	if picked := episodePicked(q.Question, q.Records); len(picked) == 1 {
+		return openOffered(rec, q, picked[0], openEpisodeCall, openingWords(picked[0], q.English), emit)
+	} else if len(picked) > 1 {
+		return askWhichSeason(rec, q, picked, emit)
+	}
+
 	if q.Video == nil && carriesOn(q.Question) {
 		lookCtx, cancel := context.WithTimeout(ctx, agentToolBudget)
 		cards, _, err := src.continuing(lookCtx, "", 0)
@@ -155,6 +161,11 @@ func runAgentV2(ctx context.Context, q agentQuestion, src agentTools, brain agen
 		took = append(took, fmt.Sprintf("%s %dms", c.Name, results[i].took.Milliseconds()))
 	}
 	rec.toolTimes = strings.Join(took, ", ")
+	for _, r := range results {
+		if r.Episodes != nil {
+			return tellEpisodes(rec, q, *r.Episodes, emit)
+		}
+	}
 	candidates := candidatesOf(q.Question, results)
 	if len(reply.Calls) == 0 {
 		// Nothing looked up: what was shown last is what a reply can be
@@ -320,11 +331,9 @@ func isPrimaryModel(model string) bool {
 	return m == "" || strings.Contains(m, "claude") || strings.Contains(m, "haiku")
 }
 
-// runTools runs every call side by side, each under the tools' deadline, and
+// runTools runs every call side by side, each under its own deadline, and
 // returns the results in the order the calls were made.
 func runTools(ctx context.Context, env agentEnv, calls []toolCall) []toolResult {
-	toolCtx, cancel := context.WithTimeout(ctx, agentToolBudget)
-	defer cancel()
 	results := make([]toolResult, len(calls))
 	var wg sync.WaitGroup
 	for i, c := range calls {
@@ -336,6 +345,12 @@ func runTools(ctx context.Context, env agentEnv, calls []toolCall) []toolResult 
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
+			budget := tool.budget
+			if budget == 0 {
+				budget = agentToolBudget
+			}
+			toolCtx, cancel := context.WithTimeout(ctx, budget)
+			defer cancel()
 			began := time.Now()
 			done := make(chan toolResult, 1)
 			go func() { done <- tool.run(toolCtx, env, json.RawMessage(c.Args)) }()
@@ -486,12 +501,31 @@ func pickAndAnswer(ctx context.Context, q agentQuestion, calls []agentCallNote, 
 		}
 		out.title = strings.TrimSpace(h.Title)
 		var display map[int]int
+		if channels := unpickedChannels(h.Picks, candidates); ok && len(channels) > 0 {
+			h.Picks = append(channels, h.Picks...)
+			out.kind = "videos"
+		}
 		out.cards, display = picksOf(h.Picks, candidates, out.kind, ok)
 		out.openID = openOf(h.Open, candidates, out.cards)
 		if s, ok := seekOf(h.Seek, q.Video); ok {
 			out.seek = &s
 		}
 		cite = &citer{display: display, video: q.Video}
+		if len(out.cards) == 0 {
+			// Named with nothing picked: shown as it is cited, or the answer
+			// is left with a hole where the name was.
+			cite.unpicked = func(n int) int {
+				if n > len(candidates) || len(out.cards) == cardLimit(kindIntent["videos"]) {
+					return 0
+				}
+				out.cards = append(out.cards, candidates[n-1])
+				if out.kind == "chat" {
+					out.kind = "videos"
+				}
+				emit(agentEvent{Type: "cards", Cards: slices.Clone(out.cards), Intent: kindIntent[out.kind], PlaylistTitle: out.title})
+				return len(out.cards)
+			}
+		}
 		if len(out.cards) > 0 {
 			emit(agentEvent{Type: "cards", Cards: out.cards, Intent: kindIntent[out.kind], PlaylistTitle: out.title})
 		}
@@ -598,6 +632,24 @@ func picksOf(picks []string, candidates []agentCard, kind string, ok bool) ([]ag
 	return cards, display
 }
 
+// unpickedChannels is the channels looked up for this question when none was
+// picked. They are looked up only when channels are asked for, and an answer
+// that names them, or picks videos instead, leaves none to press.
+func unpickedChannels(picks []string, candidates []agentCard) []string {
+	var out []string
+	for i, c := range candidates {
+		if c.Source != sourceChannels {
+			continue
+		}
+		id := "c" + strconv.Itoa(i+1)
+		if slices.Contains(picks, id) {
+			return nil
+		}
+		out = append(out, id)
+	}
+	return out
+}
+
 // candidateNumber reads "c7" (or a bare "7").
 func candidateNumber(s string) (int, bool) {
 	n, err := strconv.Atoi(strings.TrimPrefix(strings.ToLower(strings.TrimSpace(s)), "c"))
@@ -695,6 +747,19 @@ type citer struct {
 	// video, when the question is over one, also turns its times into
 	// ⟦@seconds⟧.
 	video *watchedVideo
+	// unpicked shows a cited candidate that was not picked and answers its
+	// number, 0 to leave it out; nil when the picks stand as they are.
+	unpicked func(n int) int
+}
+
+// number is the shown number of candidate n, 0 for one not shown.
+func (c *citer) number(n int) int {
+	if c.display[n] == 0 && c.unpicked != nil {
+		if shown := c.unpicked(n); shown > 0 {
+			c.display[n] = shown
+		}
+	}
+	return c.display[n]
 }
 
 var (
@@ -721,8 +786,10 @@ func (c *citer) feed(text string) string {
 	return citation.ReplaceAllStringFunc(text, func(m string) string {
 		var b strings.Builder
 		for _, part := range strings.Split(strings.Trim(m, "[] \t"), ",") {
-			if n, ok := candidateNumber(part); ok && c.display[n] > 0 {
-				fmt.Fprintf(&b, "⟦%d⟧", c.display[n])
+			if n, ok := candidateNumber(part); ok {
+				if shown := c.number(n); shown > 0 {
+					fmt.Fprintf(&b, "⟦%d⟧", shown)
+				}
 			}
 		}
 		if b.Len() == 0 {

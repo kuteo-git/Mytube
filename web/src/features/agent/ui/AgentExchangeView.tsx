@@ -8,7 +8,7 @@ import { useNavigate } from 'react-router-dom'
 import {
   answerParts,
   circled,
-  cites,
+  cardNumbers,
   type AgentCard,
   type AgentExchange,
   type AgentFact,
@@ -109,7 +109,6 @@ export function AgentExchangeView({
   const { t } = useTranslation()
   const fmt = useFormat()
   const openCard = useOpenAgentCard()
-  const numbered = cites(exchange)
   const parts = answerParts(exchange.answer, exchange.cards.length)
   const asking = exchange.status === 'asking'
   const showsLine = asking && parts.length === 0
@@ -171,7 +170,7 @@ export function AgentExchangeView({
       ))}
       {exchange.fallback && <p className="text-sm text-text-2">{t('agent.fallback')}</p>}
 
-      <AgentCards exchange={exchange} numbered={numbered} />
+      <AgentCards exchange={exchange} />
 
       {exchange.status === 'failed' && (
         <div className="flex flex-wrap items-center gap-3 text-sm">
@@ -218,10 +217,10 @@ function factText(fact: AgentFact, t: TFunction): string {
 }
 
 /**
- * The answer's cards by kind, each wearing its number when the answer cites
- * them: films as posters, channels as rows, videos as the search page's cards.
+ * The answer's cards by kind, each wearing its number: films as posters,
+ * channels as rows, videos as the search page's cards.
  */
-function AgentCards({ exchange, numbered }: { exchange: AgentExchange; numbered: boolean }) {
+function AgentCards({ exchange }: { exchange: AgentExchange }) {
   const { question, cards } = exchange
   // Kept as the cards are shown, so a card opened from here carries the list.
   // Keyed on the cards, not the exchange: every streamed word is a new
@@ -231,7 +230,7 @@ function AgentCards({ exchange, numbered }: { exchange: AgentExchange; numbered:
   useEffect(() => {
     if (list) keepList(list)
   }, [list])
-  const indexed = cards.map((card, i) => ({ card, number: i + 1 }))
+  const indexed = cardNumbers(exchange).map((number, i) => ({ card: cards[i], number }))
   const films = indexed.filter((c) => c.card.kind === 'film')
   const channels = indexed.filter((c) => c.card.kind === 'channel')
   const videos = indexed.filter((c) => c.card.kind === 'video')
@@ -241,7 +240,7 @@ function AgentCards({ exchange, numbered }: { exchange: AgentExchange; numbered:
         <ScrollRow className="no-scrollbar -mx-3 -mt-3 flex gap-3 overflow-x-auto overscroll-x-contain px-3 pt-3 pb-2">
           {films.map(({ card, number }) =>
             card.kind === 'film' ? (
-              <Numbered key={card.id} number={numbered ? number : 0} className={ROW_POSTER}>
+              <Numbered key={card.id} number={number} className={ROW_POSTER}>
                 <FilmPoster card={card.film} />
               </Numbered>
             ) : null,
@@ -249,13 +248,13 @@ function AgentCards({ exchange, numbered }: { exchange: AgentExchange; numbered:
         </ScrollRow>
       )}
       {channels.map(({ card, number }) =>
-        card.kind === 'channel' ? <ChannelRow key={card.id} card={card} number={numbered ? number : 0} /> : null,
+        card.kind === 'channel' ? <ChannelRow key={card.id} card={card} number={number} /> : null,
       )}
       {videos.length > 0 && (
         <div className="grid grid-cols-1 gap-x-4 gap-y-8 min-[700px]:grid-cols-2 min-[1200px]:grid-cols-3">
           {videos.map(({ card, number }) =>
             card.kind === 'video' ? (
-              <Numbered key={card.id} number={numbered ? number : 0}>
+              <Numbered key={card.id} number={number}>
                 <ExternalVideoCard video={card.video} queueSearch={cardSearch(card, queue)} />
                 {card.startSeconds !== undefined && <SaysAt seconds={card.startSeconds} />}
               </Numbered>
