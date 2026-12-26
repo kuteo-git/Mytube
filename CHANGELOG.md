@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.69 — 2026-12-26: the library is searched by meaning at once
 
 ### The library is searched by meaning at once
 
