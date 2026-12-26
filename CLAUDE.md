@@ -730,6 +730,9 @@ the gateway; the plan, its review and what was built are in
   history, which keeps only the last time each video was seen. Days are the
   calendar's at home (`agoText`), and which episodes of a series is counted
   here (`bySeries`): the model counted them wrong.
+- **No question waits for a plugin to start**: they are started with the
+  gateway (`RunAgentPlugins`), and one not ready is left out of the question
+  (2026-12-26, CHANGELOG).
 - **Plugins are MCP servers** listed in `data/agent-plugins.json`. A tool
   that changes something at home is kept as an action and runs only on the
   person's yes in the next turn, within 5 minutes, taken from the store before it
@@ -1336,6 +1339,9 @@ auto-login as well. Installed and removed by `scripts/install-agent.sh`.
   `scripts/pg-stale-lock.sh` (run by `boot.sh`, tested by
   `test_pg_stale_lock.py`) moves that one lock aside and nothing else
   (2026-10-31, CHANGELOG).
+- **It is `ProcessType Interactive`.** Without one launchd throttles CPU and
+  disk for the whole stack, and a plugin started from a busy Data2 took longer
+  than a question can wait (2026-12-26, CHANGELOG).
 - **`KeepAlive` means `scripts/stop.sh` is undone in thirty seconds.** Stopping
   for real is `launchctl bootout gui/$(id -u)/com.luke.local-mytube`.
 

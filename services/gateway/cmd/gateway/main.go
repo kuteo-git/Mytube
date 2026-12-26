@@ -149,6 +149,7 @@ func main() {
 	// them. Stops with the server's context.
 	go gateway.RunColdTranslateSweep(ctx)
 	go gateway.RunFilmSync(ctx)
+	go gateway.RunAgentPlugins(ctx)
 
 	<-ctx.Done()
 	logger.Info("shutting down")
