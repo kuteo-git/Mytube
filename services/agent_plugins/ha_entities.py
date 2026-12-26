@@ -126,7 +126,7 @@ def ranked(entities: list[dict], areas: dict[str, str], query: str, domain: str,
            named: dict[str, str] | None = None) -> list[dict]:
     """Entities matching the query, the most things said matched first, a
     named device before an unnamed one; noise last."""
-    named = named or {}
+    named = {actual(eid, entities): name for eid, name in (named or {}).items()}
     groups = search_words(query)
     # Most of the house's lights are switches (liv.light.1 is switch.liv_light_1).
     kinds = {domain, "switch"} if domain == "light" else {domain}
@@ -172,6 +172,17 @@ def line(e: dict, areas: dict[str, str], named: dict[str, str] | None = None) ->
     return f"{e['entity_id']} | {name} | {e.get('state')}{area}{more}"
 
 
+def actual(entity_id: str, entities: list[dict]) -> str:
+    """The entity_id of a device called by its display name. The household's
+    list, typed on R1 Control, names seven of its lights so ("bal.light.right"
+    is switch.bal_light_right), and Home Assistant refuses that. A device
+    before its update; as it was when nothing wears the name."""
+    if any(e["entity_id"] == entity_id for e in entities):
+        return entity_id
+    wearing = [e["entity_id"] for e in entities if name_of(e) == entity_id]
+    return min(wearing, key=lambda eid: (eid.split(".", 1)[0] in NOISE, kind_rank(eid.split(".", 1)[0])), default=entity_id)
+
+
 def named_list(named: dict[str, str]) -> str:
     return "\n".join(f"{eid} | {name}" for eid, name in named.items())
 
@@ -197,6 +208,12 @@ class HomeAssistant:
 
     def state(self, entity_id: str) -> dict:
         return self._ask("GET", f"/api/states/{entity_id}")
+
+    def device(self, said: str) -> str:
+        """The entity_id meant. One is domain.object, a single dot; anything
+        else is a display name, looked up among every entity."""
+        said = said.strip()
+        return said if said.count(".") == 1 else actual(said, self.states())
 
     def areas(self) -> dict[str, str]:
         """entity_id -> area name, asked once in a while: areas seldom move."""
@@ -273,7 +290,8 @@ def serve(ha: HomeAssistant, named: dict[str, str]) -> FastMCP:
         found = ranked(entities, areas, query, domain.strip().lower(), named)
         if not found:
             return "No entity matches. Try other words, English ones, or a domain."
-        shown = [line(e, areas, named) for e in found[:FOUND_AT_MOST]]
+        names = {actual(eid, entities): name for eid, name in named.items()}
+        shown = [line(e, areas, names) for e in found[:FOUND_AT_MOST]]
         if len(found) > FOUND_AT_MOST:
             shown.append(f"... and {len(found) - FOUND_AT_MOST} more: narrow the query or the domain.")
         return "\n".join(shown)
@@ -283,7 +301,7 @@ def serve(ha: HomeAssistant, named: dict[str, str]) -> FastMCP:
         """One entity's state and every attribute, by its entity_id: a named
         device (listed under control) at once, or one from find."""
         try:
-            e = ha.state(entity_id.strip())
+            e = ha.state(ha.device(entity_id))
         except Exception as e:  # noqa: BLE001
             return f"Home Assistant did not answer: {e}"
         return json.dumps({"entity_id": e["entity_id"], "state": e.get("state"), "attributes": e.get("attributes", {})},
@@ -291,10 +309,10 @@ def serve(ha: HomeAssistant, named: dict[str, str]) -> FastMCP:
 
     @mcp.tool(annotations=CHANGES, description=control_help(named))
     def control(entity_id: str, service: str, data: dict | None = None) -> str:
-        entity_id = entity_id.strip()
         domain, _, name = service.strip().rpartition(".")
-        domain = domain or entity_id.split(".", 1)[0]
         try:
+            entity_id = ha.device(entity_id)
+            domain = domain or entity_id.split(".", 1)[0]
             ha.call(domain, name, {**(data or {}), "entity_id": entity_id})
             time.sleep(0.7)
             after = ha.state(entity_id)

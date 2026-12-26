@@ -7,6 +7,12 @@
 An agent's playlist of ten was seven on the speaker: the cast service plays
 what the library holds, and three of the songs were not in it.
 
+- **The agent controls the lights listed by their display name.** Seven rows of
+  the household's device list name a light as Home Assistant shows it
+  ("bal.light.right") and not by its entity_id (`switch.bal_light_right`), so
+  "tắt đèn ban công" was refused with a 400. The `ha` plugin now looks the name
+  up. Checked against the household's Home Assistant: 36 of its 44 devices
+  answered before, 43 after; the last, `light.luom`, no longer exists there.
 - **What a client casts is written into the library first** (`writeUnheld`).
   A song the library may not hold comes with what its row says (`title`,
   `channel_id`, `channel`, `duration_s`, `view_count`, `published_at`; all

@@ -1,9 +1,9 @@
-import unittest
-
+import asyncio
 import os
 import tempfile
+import unittest
 
-from ha_entities import control_help, entity_rows, line, load_named, plain, ranked, search_words
+from ha_entities import HomeAssistant, actual, control_help, entity_rows, line, load_named, plain, ranked, search_words, serve
 
 
 def entity(eid, name, state="off", **attributes):
@@ -119,6 +119,64 @@ class Named(unittest.TestCase):
         self.assertIn("switch.shower_toilet_top | Đèn nhà tắm (Nhà tắm)", help)
         self.assertIn("no find first", help)
         self.assertIn("find first", control_help({}))
+
+    def test_a_device_listed_by_its_display_name_is_found_under_it(self):
+        named = {"liv.light.ancestral.4": "Đèn phòng trong (Nhà trên)"}
+        found = ranked(HOUSE, AREAS, "đèn phòng trong nhà trên", "", named)
+        self.assertEqual("switch.sonoff_1001714080_2", found[0]["entity_id"])
+
+
+class FakeHouse(HomeAssistant):
+    """Home Assistant as it answers: 404 for an entity_id it does not have."""
+
+    def __init__(self, entities):
+        super().__init__("http://house", "token")
+        self.by_id = {e["entity_id"]: {**e} for e in entities}
+        self.calls = []
+
+    def _ask(self, method, path, body=None):
+        if path == "/api/states":
+            return list(self.by_id.values())
+        if path.startswith("/api/states/"):
+            return self.by_id[path.removeprefix("/api/states/")]
+        eid = body["entity_id"]
+        self.calls.append((path, eid))
+        self.by_id[eid]["state"] = "on" if path.endswith("turn_on") else "off"
+        return []
+
+
+class DisplayNames(unittest.TestCase):
+    """Reported 2026-12-26: "tắt đèn ban công bên trái" was refused. Seven rows of
+    the household's list name a device by its display name, "bal.light.right",
+    where Home Assistant wants switch.bal_light_right."""
+
+    def setUp(self):
+        self.ha = FakeHouse([
+            entity("update.bal_light_right", "bal.light.right"),
+            entity("switch.bal_light_right", "bal.light.right", "on"),
+            entity("switch.bal_light_right_child_lock", "bal.light.right Child lock"),
+            entity("switch.kit_light_1", "kit.light.1"),
+        ])
+        self.mcp = serve(self.ha, {"bal.light.right": "Đèn ban công (bên trái)"})
+
+    def tool(self, name, **args):
+        return str(asyncio.run(self.mcp.call_tool(name, args)))
+
+    def test_control_sets_the_device_wearing_that_name(self):
+        said = self.tool("control", entity_id="bal.light.right", service="turn_off")
+        self.assertEqual([("/api/services/switch/turn_off", "switch.bal_light_right")], self.ha.calls)
+        self.assertIn("It is now off", said)
+
+    def test_state_reads_it_too(self):
+        self.assertIn("switch.bal_light_right", self.tool("state", entity_id="bal.light.right"))
+
+    def test_an_entity_id_is_used_as_it_is(self):
+        self.tool("control", entity_id="switch.kit_light_1", service="turn_on")
+        self.assertEqual([("/api/services/switch/turn_on", "switch.kit_light_1")], self.ha.calls)
+
+    def test_a_name_nothing_wears_is_left_to_be_refused(self):
+        self.assertEqual("bed.light.9", actual("bed.light.9", HOUSE))
+        self.assertIn("refused", self.tool("control", entity_id="bed.light.9", service="turn_on"))
 
 
 if __name__ == "__main__":
