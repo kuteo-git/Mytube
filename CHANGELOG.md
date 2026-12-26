@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.67 — 2026-12-26: one budget for the whole cache
 
 ### One budget for the whole cache
 
@@ -23,6 +23,12 @@
   YouTube and keeps it (`artwork.go`); it answered 404 until a scan happened
   to meet that video again. A refusal is not asked again for ten minutes.
   `maxresdefault` is tried too: some videos answer 404 at every other size.
+
+### A downloaded video plays its file on the web
+
+- The gateway offers a downloaded video's file and nothing beside it, and the
+  web had stopped reading that source, so those videos said "No media file
+  available yet", refreshed or not.
 
 ## 0.1.66 — 2026-12-25: an answer's times are said right
 
