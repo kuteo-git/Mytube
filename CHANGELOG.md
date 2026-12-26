@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.68 — 2026-12-26: a slow plugin no longer holds the agent
 
 ### A question never waits for a plugin to start
 
