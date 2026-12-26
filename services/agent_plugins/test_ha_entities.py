@@ -133,6 +133,7 @@ class FakeHouse(HomeAssistant):
         super().__init__("http://house", "token")
         self.by_id = {e["entity_id"]: {**e} for e in entities}
         self.calls = []
+        self.sent = []
 
     def _ask(self, method, path, body=None):
         if path == "/api/states":
@@ -141,6 +142,7 @@ class FakeHouse(HomeAssistant):
             return self.by_id[path.removeprefix("/api/states/")]
         eid = body["entity_id"]
         self.calls.append((path, eid))
+        self.sent.append(body)
         self.by_id[eid]["state"] = "on" if path.endswith("turn_on") else "off"
         return []
 
@@ -157,7 +159,8 @@ class DisplayNames(unittest.TestCase):
             entity("switch.bal_light_right_child_lock", "bal.light.right Child lock"),
             entity("switch.kit_light_1", "kit.light.1"),
         ])
-        self.mcp = serve(self.ha, {"bal.light.right": "Đèn ban công (bên trái)"})
+        self.mcp = serve(self.ha, {"bal.light.right": "Đèn ban công (bên trái)", "switch.kit_light_1": "Đèn bếp",
+                                   "bed.light.9": "Đèn phòng ngủ"})
 
     def tool(self, name, **args):
         return str(asyncio.run(self.mcp.call_tool(name, args)))
@@ -177,6 +180,49 @@ class DisplayNames(unittest.TestCase):
     def test_a_name_nothing_wears_is_left_to_be_refused(self):
         self.assertEqual("bed.light.9", actual("bed.light.9", HOUSE))
         self.assertIn("refused", self.tool("control", entity_id="bed.light.9", service="turn_on"))
+
+
+class OnlyTheListedDevices(unittest.TestCase):
+    """The household's word (2026-12-26): the agent uses the devices entered in
+    the list, and nothing else of Home Assistant."""
+
+    def setUp(self):
+        self.ha = FakeHouse([
+            entity("switch.liv_light_1", "liv.light.1", "on"),
+            entity("switch.bal_light_right", "bal.light.right", "on"),
+            entity("switch.pump", "pump", "on"),
+            entity("sensor.kitchen_temperature", "kit.temperature", "31"),
+        ])
+        self.ha.areas = lambda: {}
+        self.listed = {"switch.liv_light_1": "Đèn phòng khách trong (Phòng khách)", "bal.light.right": "Đèn ban công (Nhà trên)"}
+        self.mcp = serve(self.ha, self.listed)
+
+    def tool(self, name, **args):
+        return str(asyncio.run(self.mcp.call_tool(name, args)))
+
+    def test_nothing_else_is_controlled(self):
+        self.assertIn("not in the household's list", self.tool("control", entity_id="switch.pump", service="turn_off"))
+        self.assertEqual([], self.ha.calls)
+
+    def test_nor_reached_through_an_area(self):
+        self.tool("control", entity_id="switch.liv_light_1", service="turn_off", data={"area_id": "garden", "device_id": "x"})
+        self.assertEqual([{"entity_id": "switch.liv_light_1"}], self.ha.sent)
+
+    def test_nothing_else_is_read_or_found(self):
+        self.assertIn("not in the household's list", self.tool("state", entity_id="sensor.kitchen_temperature"))
+        found = self.tool("find")
+        self.assertIn("switch.liv_light_1", found)
+        self.assertIn("switch.bal_light_right", found)
+        self.assertNotIn("switch.pump", found)
+        self.assertNotIn("sensor.kitchen_temperature", found)
+
+    def test_a_listed_device_answers_to_either_of_its_names(self):
+        self.assertIn("It is now off", self.tool("control", entity_id="switch.bal_light_right", service="turn_off"))
+        self.assertIn("It is now on", self.tool("control", entity_id="bal.light.right", service="turn_on"))
+
+    def test_with_no_list_the_whole_house_is_offered(self):
+        self.mcp = serve(self.ha, {})
+        self.assertIn("switch.pump", self.tool("find"))
 
 
 if __name__ == "__main__":

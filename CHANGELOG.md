@@ -4,12 +4,19 @@
 
 ### The agent controls every light of the list
 
-Seven rows of
-the household's device list name a light as Home Assistant shows it
-("bal.light.right") and not by its entity_id (`switch.bal_light_right`), so
-"tắt đèn ban công" was refused with a 400. The `ha` plugin now looks the name
-up. Checked against the household's Home Assistant: 36 of its 44 devices
-answered before, 43 after; the last, `light.luom`, no longer exists there.
+The household's word: the agent uses the devices entered in the list, and
+nothing else of Home Assistant. With a list, the `ha` plugin finds, reads and
+sets only those, and drops an area or a device id from a call's data. With no
+list, every entity is offered, as before.
+
+- **A light listed by its display name works.** Seven rows named a light as Home
+  Assistant shows it ("bal.light.right") and not by its entity_id
+  (`switch.bal_light_right`), so "tắt đèn ban công" was refused with a 400. The
+  name is now looked up. Against the household's Home Assistant, 36 of the 44
+  devices answered before and 43 after.
+- The list was a copy of the R1's, taken on 2026-12-21, and the two do not follow
+  each other: it lacked the living room's lights, so the agent turned to another
+  room's. Taken again from the R1, 45 devices.
 
 ### A speaker plays the list that was showing
 
