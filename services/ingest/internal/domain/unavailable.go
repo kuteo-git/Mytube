@@ -1,8 +1,10 @@
 package domain
 
 import (
+	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -100,9 +102,42 @@ var permanentSignatures = []struct {
 	// temporary because a route or a session answers it. One video, two
 	// messages, and the vaguer one is not evidence of anything.
 	//
-	// A removed video that YouTube declines to explain now costs a few retries
-	// and ends up FAILED with a Retry button, which is the direction this file
-	// says to err in.
+	// The bare forms are unexplainedSignatures, below: a reason to ask YouTube a
+	// second question, never an answer.
+}
+
+// unexplainedSignatures are refusals YouTube gives without a reason: it says
+// them of a video that is gone and of one blocked in this country alike.
+var unexplainedSignatures = []string{
+	"video unavailable",
+	"this video is unavailable",
+	"this video is not available",
+}
+
+// temporarySignatures are refusals for today, whatever else the message
+// happens to contain. Checked before the others because YouTube's throttling
+// page can carry an "unavailable" wording of its own.
+var temporarySignatures = []string{
+	"429",
+	"too many requests",
+	"rate limit",
+	"sign in to confirm you're not a bot",
+	"sign in to confirm your age",
+	"temporarily",
+	"try again later",
+	// Geo-blocking, in YouTube's own words. §4 calls it temporary — a
+	// route or a session answers it — and it was covered only by accident:
+	// nothing matched it, so it fell through to "not recognised". Named
+	// here so it is a decision rather than a gap, and so the test for it
+	// tests the message YouTube actually sends.
+	"available in your country",
+	"not available in your country",
+}
+
+// ExistenceChecker asks YouTube whether it still has a video at all. An error
+// is no answer: only a plain "no such video" may be false.
+type ExistenceChecker interface {
+	Exists(ctx context.Context, videoID string) (bool, error)
 }
 
 // ClassifyUnavailable reads an upstream failure and says whether it is
@@ -114,28 +149,8 @@ var permanentSignatures = []struct {
 // until a person intervenes.
 func ClassifyUnavailable(message string) (UnavailableReason, bool) {
 	lower := strings.ToLower(message)
-	// A refusal that names a rate limit is a refusal for today, whatever else
-	// the message happens to contain. Checked before the signatures because
-	// YouTube's throttling page can carry an "unavailable" wording of its own.
-	for _, temporary := range []string{
-		"429",
-		"too many requests",
-		"rate limit",
-		"sign in to confirm you're not a bot",
-		"sign in to confirm your age",
-		"temporarily",
-		"try again later",
-		// Geo-blocking, in YouTube's own words. §4 calls it temporary — a
-		// route or a session answers it — and it was covered only by accident:
-		// nothing matched it, so it fell through to "not recognised". Named
-		// here so it is a decision rather than a gap, and so the test for it
-		// tests the message YouTube actually sends.
-		"available in your country",
-		"not available in your country",
-	} {
-		if strings.Contains(lower, temporary) {
-			return "", false
-		}
+	if containsAny(lower, temporarySignatures) {
+		return "", false
 	}
 	for _, sig := range permanentSignatures {
 		if strings.Contains(lower, sig.phrase) {
@@ -143,6 +158,22 @@ func ClassifyUnavailable(message string) (UnavailableReason, bool) {
 		}
 	}
 	return "", false
+}
+
+// Unexplained reports whether YouTube refused without saying why, which is
+// when asking whether the video still exists is worth a request.
+func Unexplained(message string) bool {
+	lower := strings.ToLower(message)
+	return !containsAny(lower, temporarySignatures) && containsAny(lower, unexplainedSignatures)
+}
+
+func containsAny(s string, phrases []string) bool {
+	return slices.ContainsFunc(phrases, func(p string) bool { return strings.Contains(s, p) })
+}
+
+// AsRemoved is err as the refusal of a video YouTube no longer has.
+func AsRemoved(err error) error {
+	return NewUnavailable(ReasonRemoved, firstUpstreamLine(err.Error()))
 }
 
 // AsUnavailable returns a permanent-unavailability error when err reads like

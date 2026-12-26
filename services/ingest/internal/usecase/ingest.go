@@ -45,6 +45,16 @@ type Ingest struct {
 	shorts domain.ShortChecker
 	// Gap between Short probes. Zero means the package default.
 	shortDelay time.Duration
+	// Asks YouTube whether a video still exists, when it refused one without
+	// saying why. Optional, like the Short probe: without it such a refusal
+	// stays temporary.
+	existence domain.ExistenceChecker
+}
+
+// WithExistenceChecker attaches the question asked after an unexplained refusal.
+func (i *Ingest) WithExistenceChecker(c domain.ExistenceChecker) *Ingest {
+	i.existence = c
+	return i
 }
 
 // WithShortChecker attaches the Short probe. Without one the pass does nothing,
@@ -437,8 +447,7 @@ func (i *Ingest) ResolveStream(ctx context.Context, videoID string, refresh bool
 
 	location, err := i.downloader.ResolveStream(ctx, sourceURL)
 	if err != nil {
-		i.recordUnavailable(ctx, sourceURL, videoID, err)
-		return domain.StreamLocation{}, domain.AsUnavailable(err)
+		return domain.StreamLocation{}, i.recordUnavailable(ctx, sourceURL, videoID, err)
 	}
 	i.resolved.put(videoID, location)
 	return location, nil
@@ -661,8 +670,7 @@ func (i *Ingest) FetchComments(ctx context.Context, videoID string, max int) ([]
 	if err != nil {
 		// Comments are how this was found: the video had never been downloaded,
 		// so nothing else had ever asked upstream about it.
-		i.recordUnavailable(ctx, sourceURL, videoID, err)
-		return nil, domain.AsUnavailable(err)
+		return nil, i.recordUnavailable(ctx, sourceURL, videoID, err)
 	}
 	return comments, nil
 }
@@ -729,11 +737,14 @@ func categoryTopics(v domain.ExternalVideo) []string {
 // Anything that is not a permanent refusal passes straight through. That is the
 // safe direction: a temporary failure recorded here would take a video out of
 // the library until somebody pressed Retry by hand.
-func (i *Ingest) recordUnavailable(ctx context.Context, sourceURL, videoID string, cause error) {
-	wrapped := domain.AsUnavailable(cause)
+//
+// Returns the cause as it was judged, so a caller answers with the same verdict
+// that was recorded.
+func (i *Ingest) recordUnavailable(ctx context.Context, sourceURL, videoID string, cause error) error {
+	wrapped := i.judged(ctx, videoID, cause)
 	reason, permanent := domain.ReasonOf(wrapped)
 	if !permanent {
-		return
+		return cause
 	}
 	detail := ""
 	var u *domain.Unavailable
@@ -748,12 +759,35 @@ func (i *Ingest) recordUnavailable(ctx context.Context, sourceURL, videoID strin
 		Detail:    detail,
 	}); err != nil {
 		i.logger.Error("record unavailable source", "url", sourceURL, "error", err)
-		return
+		return wrapped
 	}
 	i.logger.Info("upstream refused permanently",
 		"url", sourceURL, "video", videoID, "reason", string(reason))
 
 	i.reportUnavailable(ctx, sourceURL, videoID)
+	return wrapped
+}
+
+// judged reads an upstream failure, asking YouTube once more when it refused
+// without a reason. No answer leaves the failure temporary.
+func (i *Ingest) judged(ctx context.Context, videoID string, cause error) error {
+	wrapped := domain.AsUnavailable(cause)
+	if _, permanent := domain.ReasonOf(wrapped); permanent {
+		return wrapped
+	}
+	if i.existence == nil || videoID == "" || !domain.Unexplained(cause.Error()) {
+		return cause
+	}
+	exists, err := i.existence.Exists(ctx, videoID)
+	if err != nil {
+		i.logger.Warn("ask whether a refused video exists", "video", videoID, "error", err)
+		return cause
+	}
+	i.logger.Info("asked whether a refused video exists", "video", videoID, "exists", exists)
+	if exists {
+		return cause
+	}
+	return domain.AsRemoved(cause)
 }
 
 // reportUnavailable tells the catalogue, and remembers whether it heard.
@@ -807,8 +841,8 @@ func (i *Ingest) ReconcileUnavailable(ctx context.Context) {
 // so it meets upstream on its own — and a members-only video is met there
 // first, because nothing ever downloaded it. Exported for that one caller;
 // everything inside this package uses recordUnavailable directly.
-func (i *Ingest) NoteUpstreamFailure(ctx context.Context, sourceURL, videoID string, cause error) {
-	i.recordUnavailable(ctx, sourceURL, videoID, cause)
+func (i *Ingest) NoteUpstreamFailure(ctx context.Context, sourceURL, videoID string, cause error) error {
+	return i.recordUnavailable(ctx, sourceURL, videoID, cause)
 }
 
 // Refusal reports whether a URL has already been refused permanently.

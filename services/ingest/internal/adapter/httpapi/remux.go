@@ -37,7 +37,9 @@ type SourceLookup interface {
 // has downloaded is met by the player asking for a stream, not by the queue.
 // Whichever request hears the refusal is the one that records it.
 type Refusals interface {
-	NoteUpstreamFailure(ctx context.Context, sourceURL, videoID string, cause error)
+	// NoteUpstreamFailure answers the cause as it was judged: an Unavailable
+	// when upstream's refusal is final, the cause itself when it is not.
+	NoteUpstreamFailure(ctx context.Context, sourceURL, videoID string, cause error) error
 	Refusal(ctx context.Context, sourceURL string) (domain.UnavailableSource, bool)
 }
 
@@ -376,11 +378,10 @@ func (h *Handler) refuse(w http.ResponseWriter, ctx context.Context, sourceURL, 
 	if h.refusals == nil || cause == nil {
 		return false
 	}
-	reason, permanent := domain.ReasonOf(domain.AsUnavailable(cause))
+	reason, permanent := domain.ReasonOf(h.refusals.NoteUpstreamFailure(ctx, sourceURL, videoID, cause))
 	if !permanent {
 		return false
 	}
-	h.refusals.NoteUpstreamFailure(ctx, sourceURL, videoID, cause)
 	writeUnavailable(w, reason)
 	return true
 }

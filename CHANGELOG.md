@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+### A video gone from YouTube is said to be gone
+
+A video opened on the television was refused with "This video is unavailable"
+and no reason. YouTube says those words of a video that is gone and of one
+blocked in this country alike, so the refusal stayed temporary: 20 resolves in
+two openings, no word to the viewer, and the video still offered.
+
+- **An unexplained refusal is followed by one question to YouTube's oEmbed
+  address** (`ExistenceChecker`, 0.12 s measured). Only a 404 records the video
+  as `removed`: it is refused at once with that reason, leaves the feeds, and is
+  not asked for again. 200, 403, an error or no answer leave it temporary, as
+  before. `4H857SWaTHQ`, blocked in this country and once buried by those same
+  words, answers 200; so did 40 videos of 40 that play.
+
 ### The agent controls every light of the list
 
 The household's word: the agent uses the devices entered in the list, and
