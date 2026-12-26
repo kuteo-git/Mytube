@@ -29,9 +29,10 @@ const (
 	indexerIdle = 5 * time.Minute
 	// How long it rests after the embedding service did not answer.
 	indexerBackoff = time.Minute
-	// A question's own vector: past this the search is words alone. Long
-	// enough for the service to load its model after an idle release.
-	queryEmbedTimeout = 4 * time.Second
+	// A question's own vector: past this the search is words alone. Twice the
+	// longest wait measured behind the indexer (0.72 s); a model still loading
+	// takes 17 s, which no question waits for.
+	queryEmbedTimeout = 1500 * time.Millisecond
 	maxSemanticLimit  = 100
 )
 

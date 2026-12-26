@@ -262,8 +262,8 @@ fi
 
 # --- text embeddings for the agent's search ---
 #
-# Stateless: the catalog sends texts and writes the vectors. The model loads on
-# the first request and is dropped after ten idle minutes (embed_server.py).
+# Stateless: the catalog sends texts and writes the vectors. The model is
+# loaded as it starts and kept (embed_server.py).
 EMBED_VENV="${EMBED_VENV:-$(pwd)/.venv-embed}"
 if [ -x "$EMBED_VENV/bin/python" ] && [ -f services/embed_server.py ]; then
   lsof -ti tcp:8188 -sTCP:LISTEN 2>/dev/null | xargs -r kill -9 2>/dev/null || true

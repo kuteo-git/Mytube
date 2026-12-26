@@ -2,9 +2,9 @@
 
 Stateless: POST /embed turns texts into unit vectors and nothing else. The
 catalog owns what is embedded and where the vectors go; this process only
-holds the model, which it loads on the first request and drops after
-EMBED_IDLE_RELEASE_SEC without one, so a library nobody is searching costs
-about 20 MB rather than a model's worth.
+holds the model, loaded once as it starts and kept: about 1 GB. Dropping it
+when idle gave nothing back (589 MB loaded, 612 MB after), grew with each load
+again, and cost the next question its four seconds (2026-12-26).
 
     GET  /health  -> {"service": "embed", "model": ..., "dimensions": ..., "loaded": bool}
     POST /embed   {"texts": [...], "kind": "query" | "passage"} -> {"vectors": [[...], ...]}
@@ -12,11 +12,9 @@ about 20 MB rather than a model's worth.
 Models of the E5 family are trained with "query: " and "passage: " in front
 of the text; the prefix is added here, per model, so no caller knows about it.
 """
-import gc
 import json
 import os
 import threading
-import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 MODEL_NAME = os.environ.get("EMBED_MODEL", "intfloat/multilingual-e5-base")
@@ -25,7 +23,6 @@ HOST = os.environ.get("EMBED_HOST", "127.0.0.1")
 # The CPU: the GPU is yt-dlp's and ffmpeg's, and a small model answers a query
 # on the CPU in a few milliseconds.
 DEVICE = os.environ.get("EMBED_DEVICE", "cpu")
-IDLE_RELEASE_SEC = float(os.environ.get("EMBED_IDLE_RELEASE_SEC", "600"))
 # Threads torch may use: the backfill must leave the voice services room.
 THREADS = int(os.environ.get("EMBED_THREADS", "4"))
 MAX_TEXTS = 256
@@ -38,25 +35,36 @@ def prefixed(texts, kind):
     return [tag + t for t in texts]
 
 
-class LazyModel:
-    """Loads on first use, drops after idle_sec unused. torch is imported on
-    first use too."""
+class Model:
+    """The one model, loaded once: by load() as the service starts, or by a
+    request that comes first."""
 
-    def __init__(self, idle_sec, clock=time.monotonic):
-        self._idle, self._clock = idle_sec, clock
-        self._model, self._last = None, 0.0
+    def __init__(self):
+        self._model = None
         self._lock = threading.Lock()
+        self.dimensions = 0
+
+    def load(self):
+        with self._lock:
+            self._load_locked()
+
+    def _load_locked(self):
+        if self._model is not None:
+            return
+        # Imported here: they take seconds, and the port answers meanwhile.
+        import torch
+        from sentence_transformers import SentenceTransformer
+
+        torch.set_num_threads(THREADS)
+        print(f"[embed] loading {MODEL_NAME} on {DEVICE}", flush=True)
+        loaded = SentenceTransformer(MODEL_NAME, device=DEVICE)
+        self.dimensions = loaded.get_sentence_embedding_dimension()
+        self._model = loaded
+        print("[embed] ready", flush=True)
 
     def encode(self, texts, kind):
         with self._lock:
-            if self._model is None:
-                import torch
-                from sentence_transformers import SentenceTransformer
-
-                torch.set_num_threads(THREADS)
-                print(f"[embed] loading {MODEL_NAME} on {DEVICE}", flush=True)
-                self._model = SentenceTransformer(MODEL_NAME, device=DEVICE)
-            self._last = self._clock()
+            self._load_locked()
             vectors = self._model.encode(prefixed(texts, kind), normalize_embeddings=True,
                                          convert_to_numpy=True, batch_size=32)
             return [[round(float(x), 6) for x in v] for v in vectors]
@@ -65,25 +73,8 @@ class LazyModel:
     def loaded(self):
         return self._model is not None
 
-    def dimensions(self):
-        with self._lock:
-            return self._model.get_sentence_embedding_dimension() if self._model is not None else 0
 
-    def release_if_idle(self):
-        with self._lock:
-            if self._model is not None and self._clock() - self._last >= self._idle:
-                self._model = None
-                gc.collect()
-                print("[embed] model released", flush=True)
-
-
-model = LazyModel(IDLE_RELEASE_SEC)
-
-
-def release_loop(every=30.0):
-    while True:
-        time.sleep(every)
-        model.release_if_idle()
+model = Model()
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -98,7 +89,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path != "/health":
             return self._send(404, {"error": "not found"})
-        self._send(200, {"service": "embed", "model": MODEL_NAME, "dimensions": model.dimensions(), "loaded": model.loaded})
+        self._send(200, {"service": "embed", "model": MODEL_NAME, "dimensions": model.dimensions, "loaded": model.loaded})
 
     def do_POST(self):
         if self.path != "/embed":
@@ -124,6 +115,6 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    threading.Thread(target=release_loop, daemon=True).start()
+    threading.Thread(target=model.load, daemon=True).start()
     print(f"[embed] {MODEL_NAME} on {HOST}:{PORT}", flush=True)
     ThreadingHTTPServer((HOST, PORT), Handler).serve_forever()
