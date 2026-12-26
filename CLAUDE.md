@@ -733,6 +733,9 @@ the gateway; the plan, its review and what was built are in
 - **No question waits for a plugin to start**: they are started with the
   gateway (`RunAgentPlugins`), and one not ready is left out of the question
   (2026-12-26, CHANGELOG).
+- **An answer being made is never silent**: a blank line every three seconds
+  (`agentStream`), since the Android app hangs up after ten without a byte.
+  Nothing writes to the response but the stream (2026-12-26, CHANGELOG).
 - **Plugins are MCP servers** listed in `data/agent-plugins.json`. A tool
   that changes something at home is kept as an action and runs only on the
   person's yes in the next turn, within 5 minutes, taken from the store before it

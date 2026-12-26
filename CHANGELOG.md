@@ -19,6 +19,16 @@
   Starting `household` with its files out of the cache, during that build: 0.6 s
   at normal priority, 4.4 to 5.9 s at `utility` (six runs each).
 
+### An answer being made is never silent
+
+- **A blank line is sent every three seconds until the answer is done**
+  (`agentStream`, `POST /api/agent/search`). The Android app's HTTP client
+  (OkHttp) hangs up after ten seconds without a byte, under the 45 s the app
+  allows, so a slow model or tool read as an agent out of reach. No client
+  changes: the app and the web skip blank lines. Against a model made slow,
+  with the app's OkHttp 5.3.2: "Read timed out" at 10.3 s before, the whole
+  answer at 13.8 s after.
+
 ## 0.1.67 — 2026-12-26: one budget for the whole cache
 
 ### One budget for the whole cache
