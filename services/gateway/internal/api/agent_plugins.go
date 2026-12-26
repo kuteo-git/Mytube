@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net/http"
 	"os"
 	"os/exec"
@@ -44,13 +45,19 @@ import (
 // model; it lives under data/ with mode 0600.
 
 const (
-	pluginConnectBudget = 8 * time.Second
+	// Python read from a busy external disk takes many seconds to start. No
+	// question waits for it, so a slow start is let finish.
+	pluginConnectBudget = 45 * time.Second
+	pluginListBudget    = 15 * time.Second
+	// pluginFirstWait is what a question gives plugins never listed yet:
+	// right after the gateway starts, or after a change in Settings.
+	pluginFirstWait = time.Second
+	// pluginPageWait is what the settings page gives them.
+	pluginPageWait = 15 * time.Second
 	// The tool list is asked again after this, so a plugin added or a server
 	// restarted is found without restarting the gateway.
 	pluginToolsFresh = 10 * time.Minute
-	// pluginRetry is how soon a plugin that did not answer is tried again:
-	// until then questions go on without it instead of each waiting out
-	// its connect.
+	// pluginRetry is how soon a plugin that did not answer is tried again.
 	pluginRetry = time.Minute
 	// A plugin's answer read by the model is cut here.
 	pluginTextLimit = 4000
@@ -101,19 +108,35 @@ type pluginHub struct {
 
 	mu       sync.Mutex
 	sessions map[string]*mcp.ClientSession
-	// tools is every connected plugin's tools, hidden and switched off
-	// included; list hands the agent the rest.
-	tools []pluginTool
+	// connecting is each plugin being started, so nobody starts it twice.
+	connecting map[string]*pluginConnect
+	// tools is every connected plugin's tools by its name, hidden and
+	// switched off included; list hands the agent the rest.
+	tools map[string][]pluginTool
 	// failed is why a plugin did not answer when last asked.
 	failed map[string]string
 	// freshUntil is when the tools are listed again: sooner when a plugin
 	// did not answer. Zero until the first listing and after a drop.
 	freshUntil time.Time
+	// listed is whether every plugin has been asked since the gateway
+	// started or the config last changed.
+	listed bool
+	// refreshing is the listing under way, nil when there is none.
+	refreshing *pluginRefresh
+}
+
+type pluginRefresh struct{ done chan struct{} }
+
+type pluginConnect struct {
+	done    chan struct{}
+	session *mcp.ClientSession
+	err     error
 }
 
 func newPluginHub(configDir string, logger *slog.Logger) *pluginHub {
 	return &pluginHub{configDir: configDir, logger: logger,
-		sessions: map[string]*mcp.ClientSession{}, failed: map[string]string{}}
+		sessions: map[string]*mcp.ClientSession{}, connecting: map[string]*pluginConnect{},
+		tools: map[string][]pluginTool{}, failed: map[string]string{}}
 }
 
 func (h *pluginHub) configPath() string { return filepath.Join(h.configDir, "agent-plugins.json") }
@@ -173,19 +196,24 @@ func (h *pluginHub) update(name string, change func(*pluginsFile) error) error {
 		return err
 	}
 	if s, ok := h.sessions[name]; ok {
-		_ = s.Close()
+		go s.Close()
 		delete(h.sessions, name)
 	}
-	h.freshUntil = time.Time{}
+	// What is under way was started from the old config: its answer is dropped.
+	delete(h.connecting, name)
+	h.refreshing = nil
+	delete(h.tools, name)
+	delete(h.failed, name)
+	h.freshUntil, h.listed = time.Time{}, false
 	return nil
 }
 
-// list is every plugin's tools, connecting to any not yet connected. A plugin
-// that does not answer is left out of this question and tried again on the
-// next.
+// list is the tools the agent is given: the ones known now. A question never
+// waits for a plugin to start, beyond a moment when none was ever listed; one
+// that is not ready is left out of this question and there for a later one.
 func (h *pluginHub) list(ctx context.Context) []pluginTool {
 	var out []pluginTool
-	for _, t := range h.listAll(ctx) {
+	for _, t := range h.listWithin(ctx, pluginFirstWait, false) {
 		if t.forAgent() {
 			out = append(out, t)
 		}
@@ -193,40 +221,131 @@ func (h *pluginHub) list(ctx context.Context) []pluginTool {
 	return out
 }
 
-// listAll is every connected plugin's tools, and why the others did not answer.
+// listAll is every connected plugin's tools for the settings page, which
+// waits for a listing under way.
 func (h *pluginHub) listAll(ctx context.Context) []pluginTool {
+	return h.listWithin(ctx, pluginPageWait, true)
+}
+
+// listWithin starts a listing when the last one is old, and waits for it at
+// most that long: always, or only when the plugins were never listed.
+func (h *pluginHub) listWithin(ctx context.Context, wait time.Duration, always bool) []pluginTool {
+	h.mu.Lock()
+	r := h.refreshLocked()
+	waits := r != nil && (always || !h.listed)
+	h.mu.Unlock()
+	if waits {
+		timer := time.NewTimer(wait)
+		defer timer.Stop()
+		select {
+		case <-r.done:
+		case <-timer.C:
+		case <-ctx.Done():
+		}
+	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	var out []pluginTool
+	for _, name := range slices.Sorted(maps.Keys(h.tools)) {
+		out = append(out, h.tools[name]...)
+	}
+	return out
+}
+
+// refreshLocked is the listing under way, started if the tools are old; nil
+// when they are fresh.
+func (h *pluginHub) refreshLocked() *pluginRefresh {
+	if h.refreshing != nil {
+		return h.refreshing
+	}
 	if time.Now().Before(h.freshUntil) {
-		return h.tools
+		return nil
 	}
-	var tools []pluginTool
+	r := &pluginRefresh{done: make(chan struct{})}
+	h.refreshing = r
+	go h.refresh(r, h.config())
+	return r
+}
+
+// refresh asks every plugin for its tools side by side, each one's kept as
+// it answers.
+func (h *pluginHub) refresh(r *pluginRefresh, configs []pluginConfig) {
+	defer close(r.done)
+	var wg sync.WaitGroup
+	for _, cfg := range configs {
+		wg.Go(func() {
+			tools, err := h.toolsOf(cfg)
+			h.mu.Lock()
+			defer h.mu.Unlock()
+			if h.refreshing != r {
+				return
+			}
+			if err != nil {
+				reason := clip(err.Error(), 200)
+				if h.failed[cfg.Name] != reason {
+					h.logger.Warn("agent plugin unavailable", "plugin", cfg.Name, "err", err)
+				}
+				h.failed[cfg.Name] = reason
+				delete(h.tools, cfg.Name)
+				return
+			}
+			delete(h.failed, cfg.Name)
+			h.tools[cfg.Name] = tools
+		})
+	}
+	wg.Wait()
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.refreshing != r {
+		return
+	}
+	gone := func(name string) bool {
+		return !slices.ContainsFunc(configs, func(c pluginConfig) bool { return c.Name == name })
+	}
+	maps.DeleteFunc(h.tools, func(name string, _ []pluginTool) bool { return gone(name) })
+	maps.DeleteFunc(h.failed, func(name string, _ string) bool { return gone(name) })
 	fresh := pluginToolsFresh
-	for _, cfg := range h.config() {
-		session, err := h.sessionLocked(ctx, cfg)
-		if err != nil {
-			h.logger.Warn("agent plugin unavailable", "plugin", cfg.Name, "err", err)
-			h.failed[cfg.Name] = clip(err.Error(), 200)
-			fresh = pluginRetry
-			continue
-		}
-		listCtx, cancel := context.WithTimeout(ctx, pluginConnectBudget)
-		res, err := session.ListTools(listCtx, &mcp.ListToolsParams{})
-		cancel()
-		if err != nil {
-			h.logger.Warn("agent plugin tools", "plugin", cfg.Name, "err", err)
-			h.failed[cfg.Name] = clip(err.Error(), 200)
-			h.dropLocked(cfg.Name, session)
-			fresh = pluginRetry
-			continue
-		}
-		delete(h.failed, cfg.Name)
-		for _, t := range res.Tools {
-			tools = append(tools, pluginToolOf(cfg, t))
+	if len(h.failed) > 0 {
+		fresh = pluginRetry
+	}
+	h.refreshing, h.listed, h.freshUntil = nil, true, time.Now().Add(fresh)
+}
+
+func (h *pluginHub) toolsOf(cfg pluginConfig) ([]pluginTool, error) {
+	session, err := h.session(context.Background(), cfg)
+	if err != nil {
+		return nil, err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), pluginListBudget)
+	defer cancel()
+	res, err := session.ListTools(ctx, &mcp.ListToolsParams{})
+	if err != nil {
+		h.drop(cfg.Name, session)
+		return nil, err
+	}
+	tools := make([]pluginTool, 0, len(res.Tools))
+	for _, t := range res.Tools {
+		tools = append(tools, pluginToolOf(cfg, t))
+	}
+	return tools, nil
+}
+
+// RunAgentPlugins keeps the agent's plugins started, so they are ready
+// before a question needs them.
+func (g *Gateway) RunAgentPlugins(ctx context.Context) {
+	hub := g.pluginHub()
+	tick := time.NewTicker(pluginRetry)
+	defer tick.Stop()
+	for {
+		hub.mu.Lock()
+		hub.refreshLocked()
+		hub.mu.Unlock()
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
 		}
 	}
-	h.tools, h.freshUntil = tools, time.Now().Add(fresh)
-	return tools
 }
 
 func pluginToolOf(cfg pluginConfig, t *mcp.Tool) pluginTool {
@@ -259,10 +378,50 @@ func pluginWireName(plugin, tool string) string {
 	return name
 }
 
-func (h *pluginHub) sessionLocked(ctx context.Context, cfg pluginConfig) (*mcp.ClientSession, error) {
+// session is the plugin's session, started if there is none. It waits as long
+// as ctx lets it; the start itself goes on for whoever asks next.
+func (h *pluginHub) session(ctx context.Context, cfg pluginConfig) (*mcp.ClientSession, error) {
+	h.mu.Lock()
 	if s, ok := h.sessions[cfg.Name]; ok {
+		h.mu.Unlock()
 		return s, nil
 	}
+	c, ok := h.connecting[cfg.Name]
+	if !ok {
+		c = &pluginConnect{done: make(chan struct{})}
+		h.connecting[cfg.Name] = c
+		go h.connect(c, cfg)
+	}
+	h.mu.Unlock()
+	select {
+	case <-c.done:
+		return c.session, c.err
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
+func (h *pluginHub) connect(c *pluginConnect, cfg pluginConfig) {
+	defer close(c.done)
+	session, err := h.dial(cfg)
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.connecting[cfg.Name] != c {
+		// Its settings changed meanwhile.
+		if session != nil {
+			go session.Close()
+		}
+		c.err = fmt.Errorf("the plugin's settings changed")
+		return
+	}
+	delete(h.connecting, cfg.Name)
+	c.session, c.err = session, err
+	if err == nil {
+		h.sessions[cfg.Name] = session
+	}
+}
+
+func (h *pluginHub) dial(cfg pluginConfig) (*mcp.ClientSession, error) {
 	var transport mcp.Transport
 	switch {
 	case len(cfg.Command) > 0:
@@ -279,25 +438,23 @@ func (h *pluginHub) sessionLocked(ctx context.Context, cfg pluginConfig) (*mcp.C
 		}
 		transport = &mcp.StreamableClientTransport{Endpoint: cfg.URL, HTTPClient: client, MaxRetries: -1}
 	}
-	connectCtx, cancel := context.WithTimeout(context.Background(), pluginConnectBudget)
+	ctx, cancel := context.WithTimeout(context.Background(), pluginConnectBudget)
 	defer cancel()
-	client := mcp.NewClient(&mcp.Implementation{Name: "mytube-agent", Version: "1"}, nil)
-	session, err := client.Connect(connectCtx, transport, nil)
-	if err != nil {
-		return nil, err
-	}
-	h.sessions[cfg.Name] = session
-	return session, nil
+	return mcp.NewClient(&mcp.Implementation{Name: "mytube-agent", Version: "1"}, nil).Connect(ctx, transport, nil)
 }
 
-// dropLocked closes a plugin's session after it failed, unless another
-// request has already replaced it, and lists the tools again next time.
-func (h *pluginHub) dropLocked(name string, failed *mcp.ClientSession) {
+// drop closes a plugin's session after it failed, unless another request has
+// already replaced it, and lists the tools again next time. The tools known
+// stay offered while it starts again.
+func (h *pluginHub) drop(name string, failed *mcp.ClientSession) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
 	if s, ok := h.sessions[name]; ok && s == failed {
-		_ = s.Close()
+		// Closing waits for the process to end.
+		go s.Close()
 		delete(h.sessions, name)
+		h.freshUntil = time.Time{}
 	}
-	h.freshUntil = time.Time{}
 }
 
 // call runs one plugin tool and returns its words, cut to what the model reads.
@@ -312,17 +469,11 @@ func (h *pluginHub) call(ctx context.Context, t pluginTool, args json.RawMessage
 // callWhole runs one plugin tool and returns all its words: the settings
 // page reads a list longer than the model would.
 func (h *pluginHub) callWhole(ctx context.Context, t pluginTool, args json.RawMessage) (string, error) {
-	h.mu.Lock()
 	cfg, ok := h.configNamed(t.plugin)
-	var session *mcp.ClientSession
-	var err error
-	if ok {
-		session, err = h.sessionLocked(ctx, cfg)
-	}
-	h.mu.Unlock()
 	if !ok {
 		return "", fmt.Errorf("no plugin %q", t.plugin)
 	}
+	session, err := h.session(ctx, cfg)
 	if err != nil {
 		return "", err
 	}
@@ -332,9 +483,7 @@ func (h *pluginHub) callWhole(ctx context.Context, t pluginTool, args json.RawMe
 	}
 	res, err := session.CallTool(ctx, &mcp.CallToolParams{Name: t.tool, Arguments: arguments})
 	if err != nil {
-		h.mu.Lock()
-		h.dropLocked(t.plugin, session)
-		h.mu.Unlock()
+		h.drop(t.plugin, session)
 		return "", err
 	}
 	var b strings.Builder

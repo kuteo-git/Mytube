@@ -1,5 +1,34 @@
 # Changelog
 
+## Unreleased
+
+### A question never waits for a plugin to start
+
+- **The agent's plugins are started with the gateway and kept started**
+  (`RunAgentPlugins`), side by side, each one's tools kept as it answers. They
+  were started one after the other by the first question, which waited: on
+  2026-12-26, with a large build writing to Data2, `household` and `ha` each
+  ran out of 8 s and took 5 s more to end, so a question waited 26 s and the
+  television gave up at ten ("Không hỏi được trợ lý"). A plugin not ready is
+  left out of the question and there for a later one; tools already known stay
+  offered while a dropped plugin starts again.
+- **The model's budget starts after the tools are listed.** The wait above
+  used all 6 s of it, so the question fell back to a plain search as well.
+- **The stack's LaunchAgent is `ProcessType Interactive`**
+  (`install-agent.sh`). Without one, launchd throttles a job's CPU and disk.
+  Starting `household` with its files out of the cache, during that build: 0.6 s
+  at normal priority, 4.4 to 5.9 s at `utility` (six runs each).
+
+### An answer being made is never silent
+
+- **A blank line is sent every three seconds until the answer is done**
+  (`agentStream`, `POST /api/agent/search`). The Android app's HTTP client
+  (OkHttp) hangs up after ten seconds without a byte, under the 45 s the app
+  allows, so a slow model or tool read as an agent out of reach. No client
+  changes: the app and the web skip blank lines. Against a model made slow,
+  with the app's OkHttp 5.3.2: "Read timed out" at 10.3 s before, the whole
+  answer at 13.8 s after.
+
 ## 0.1.67 — 2026-12-26: one budget for the whole cache
 
 ### One budget for the whole cache

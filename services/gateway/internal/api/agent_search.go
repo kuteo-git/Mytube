@@ -1087,6 +1087,8 @@ func (g *Gateway) handleAgentSearch(w http.ResponseWriter, r *http.Request) {
 	tools := g.agentTools(r)
 	thread := agentThread(profile, body.VideoID)
 	tools.thread = thread
+	stream := newAgentStream(w, agentHeartbeat)
+	defer stream.close()
 	var video *watchedVideo
 	if body.VideoID != "" {
 		v, err := g.watchedVideo(r.Context(), body.VideoID, body.PositionSeconds, wantsEnglish(r))
@@ -1097,20 +1099,6 @@ func (g *Gateway) handleAgentSearch(w http.ResponseWriter, r *http.Request) {
 		tools.longAnswer = v != nil
 	}
 
-	w.Header().Set("Content-Type", "application/x-ndjson; charset=utf-8")
-	w.Header().Set("Cache-Control", "no-store")
-	w.WriteHeader(http.StatusOK)
-	flusher, _ := w.(http.Flusher)
-	enc := json.NewEncoder(w)
-	emit := func(e agentEvent) {
-		if err := enc.Encode(e); err != nil {
-			return
-		}
-		if flusher != nil {
-			flusher.Flush()
-		}
-	}
-
 	var records []agentRecord
 	if known {
 		records = g.conversations().recent(thread, agentRecordsRead)
@@ -1118,13 +1106,13 @@ func (g *Gateway) handleAgentSearch(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
 	var rec agentRecord
 	if tools.pipeline.Pipeline == agentPipelineV1 && video == nil {
-		rec = g.runAgentV1(r, question, records, tools, emit)
+		rec = g.runAgentV1(r, question, records, tools, stream.emit)
 	} else {
 		q := agentQuestion{Question: question, Records: records, English: wantsEnglish(r), Now: start, Taste: tools.taste(r.Context()), Video: video}
 		if known {
 			q.Earlier = earlierAsks(g.conversations().recent(profile, agentRecordsRead+agentEarlierAsks*2), agentRecordsRead)
 		}
-		rec = runAgentV2(r.Context(), q, tools, tools, emit)
+		rec = runAgentV2(r.Context(), q, tools, tools, stream.emit)
 	}
 	if err := r.Context().Err(); err != nil {
 		if !errors.Is(err, context.Canceled) {

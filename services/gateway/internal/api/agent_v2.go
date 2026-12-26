@@ -113,8 +113,9 @@ func runAgentV2(ctx context.Context, q agentQuestion, src agentTools, brain agen
 		return rec
 	}
 
-	chooseCtx, cancel := context.WithTimeout(ctx, agentChooseBudget)
+	// Listed before the clock starts: the budget is the model's.
 	tools := toolsFor(ctx, q, src)
+	chooseCtx, cancel := context.WithTimeout(ctx, agentChooseBudget)
 	reply, err := brain.choose(chooseCtx, chooseMessages(q), agentToolSchemas(tools))
 	cancel()
 	fallback := false

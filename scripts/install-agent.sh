@@ -39,6 +39,7 @@ cat > "$PLIST" <<PLIST_EOF
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><true/>
   <key>ThrottleInterval</key><integer>30</integer>
+  <key>ProcessType</key><string>Interactive</string>
   <key>StandardOutPath</key><string>$LOG_DIR/boot.log</string>
   <key>StandardErrorPath</key><string>$LOG_DIR/boot.log</string>
   <key>EnvironmentVariables</key>
