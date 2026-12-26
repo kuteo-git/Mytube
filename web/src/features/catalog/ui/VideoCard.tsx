@@ -1,3 +1,4 @@
+import { openedAt } from '@/features/watch/application/queue'
 import clsx from 'clsx'
 import { videoItemBleed, videoItemHover } from '@/features/catalog/ui/video-item-hover'
 import { Bookmark, BookmarkMinus, CheckCircle, EyeOff, ListX, MoreVertical } from 'lucide-react'
@@ -63,6 +64,7 @@ export function VideoCard({
   const { t } = useTranslation()
   const fmt = useFormat()
   const progress = watchProgress(video)
+  const watchLink = `/watch/${video.id}${openedAt(queueSearch, video.id)}`
   const { prefetch, cancel } = useStreamPrefetch()
   const [menuOpen, setMenuOpen] = useState(false)
   // Owned by the card rather than by the menu: the menu closes the moment the
@@ -94,7 +96,7 @@ export function VideoCard({
       onFocus={() => prefetch(video.id)}
       onBlur={cancel}
     >
-      <PageLink to={`/watch/${video.id}${queueSearch}`} tabIndex={-1} aria-hidden className="block">
+      <PageLink to={watchLink} tabIndex={-1} aria-hidden className="block">
         <ThumbnailSurface hue={hueFromId(video.id)} src={mediaURL(video.thumbnailPath)} alt={video.title} channelName={video.channel.name}>
           {video.reason === 'DISCOVERY' && (
             <span className="absolute top-2 left-2 rounded bg-badge px-1.5 py-0.5 text-xs font-medium">
@@ -160,7 +162,7 @@ export function VideoCard({
 
         <div className="min-w-0 flex-1">
           <h3 className="clamp-2 text-sm leading-5 font-medium">
-            <PageLink to={`/watch/${video.id}${queueSearch}`}>{video.title}</PageLink>
+            <PageLink to={watchLink}>{video.title}</PageLink>
           </h3>
           <p className="mt-1 flex items-center gap-1 text-xs text-text-2">
             <PageLink to={`/channel/${video.channel.id}`} className="hover:text-text">

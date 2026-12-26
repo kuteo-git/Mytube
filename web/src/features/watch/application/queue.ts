@@ -5,10 +5,12 @@ import {
   useChart,
   useChannelVideos,
   usePlaylist,
+  useSaved,
   useTopPlayed,
   useWatchLater,
 } from '@/features/catalog/application/queries'
 import type { Video } from '@/features/catalog/domain/video'
+import type { ExternalVideo } from '@/features/catalog/infrastructure/catalogRepository'
 import {
   CHART_KINDS,
   CHART_REGIONS,
@@ -24,9 +26,25 @@ export function fromCatalogVideo(v: Video): QueueItem {
   return {
     id: v.id,
     title: v.title,
+    channelId: v.channel.id,
     channelName: v.channel.name,
     thumbnailUrl: mediaURL(v.thumbnailPath) ?? '',
     durationSeconds: v.durationSeconds,
+    viewCount: v.viewCount,
+    publishedAt: v.publishedAt ?? '',
+  }
+}
+
+/** A row read off YouTube flattened into a queue row. */
+export function fromExternalVideo(v: ExternalVideo, channel?: { id: string; name: string }): QueueItem {
+  return {
+    id: v.id,
+    title: v.title,
+    channelId: v.channelId || channel?.id,
+    channelName: v.channelName || (channel?.name ?? ''),
+    thumbnailUrl: v.thumbnailUrl,
+    durationSeconds: v.durationSeconds,
+    viewCount: v.viewCount,
     publishedAt: v.publishedAt ?? '',
   }
 }
@@ -46,7 +64,11 @@ export function fromCatalogVideo(v: Video): QueueItem {
  *   ?list=top-played                         the most-watched collection
  *   ?list=playlist:<playlistId>              a playlist, in the playlist's order
  *   ?list=watch-later                        the member's Watch later
+ *   ?list=saved                              the member's Saved shelf
  *   ?list=chart:<chart>:<region>             one of YouTube's charts, in rank order
+ *
+ * With `from=<videoId>`, the row it was opened at: the list plays from there to
+ * its end, then the rows above it, so any row pressed plays the whole list.
  *
  * The last two are what makes a playlist a playlist rather than a page of
  * links: opening one of its videos and pressing next has to stay inside the
@@ -56,6 +78,7 @@ export const CHANNEL_LIST_PREFIX = 'channel:'
 export const TOP_PLAYED_LIST = 'top-played'
 export const PLAYLIST_LIST_PREFIX = 'playlist:'
 export const WATCH_LATER_LIST = 'watch-later'
+export const SAVED_LIST = 'saved'
 export const CHART_LIST_PREFIX = 'chart:'
 export const KEPT_LIST_PREFIX = 'kept:'
 const KEPT_KEY = 'yt-kept-list:'
@@ -74,6 +97,9 @@ const QUEUE_PREFETCH_MARGIN = 3
 export interface QueueItem {
   id: string
   title: string
+  /** Its channel and views, for the library to write it by when a speaker is handed it. */
+  channelId?: string
+  viewCount?: number
   channelName: string
   thumbnailUrl: string
   durationSeconds: number
@@ -95,6 +121,10 @@ export interface Queue {
    * once and so tells the viewer nothing about the one they are in.
    */
   label: string
+  /** Rows taken away by hand before this list was kept: not to be suggested either. */
+  removed: readonly string[]
+  /** Its rows are still being read: what follows is not known yet. */
+  pending: boolean
 }
 
 /**
@@ -117,6 +147,7 @@ export function listQuery(search: string): string {
 export interface KeptList {
   label: string
   items: QueueItem[]
+  removed?: string[]
 }
 
 /** The list's name, the same for the same list, so keeping it twice keeps it once. */
@@ -135,12 +166,20 @@ export function keptListToken(list: KeptList): string {
 const KEPT_INDEX_KEY = 'yt-kept-lists'
 const KEPT_LISTS_HELD = 30
 
-/** Keeps the list in this browser and gives the search that plays through it. */
-export function keepList(list: KeptList): string {
+/** The search that plays through a list kept with `keepList`. */
+export const keptSearch = (list: KeptList): string => `?list=${KEPT_LIST_PREFIX}${keptListToken(list)}`
+
+/**
+ * Keeps the list in this browser and gives the search that plays through it.
+ * `instead` is the search of the list it takes the place of, one drag before.
+ */
+export function keepList(list: KeptList, instead = ''): string {
   const token = keptListToken(list)
+  const replaced = keptTokenOf(instead)
   try {
     const held: string[] = JSON.parse(window.localStorage.getItem(KEPT_INDEX_KEY) ?? '[]')
-    const order = [...held.filter((t) => t !== token), token]
+    if (replaced && replaced !== token) window.localStorage.removeItem(KEPT_KEY + replaced)
+    const order = [...held.filter((t) => t !== token && t !== replaced), token]
     for (const old of order.splice(0, Math.max(0, order.length - KEPT_LISTS_HELD))) {
       window.localStorage.removeItem(KEPT_KEY + old)
     }
@@ -149,7 +188,13 @@ export function keepList(list: KeptList): string {
   } catch {
     // Storage refused (a private window): the video still opens, alone.
   }
-  return `?list=${KEPT_LIST_PREFIX}${token}`
+  return keptSearch(list)
+}
+
+/** The kept list a search names, or '' when it names none. */
+export function keptTokenOf(search: string): string {
+  const list = new URLSearchParams(search).get('list') ?? ''
+  return list.startsWith(KEPT_LIST_PREFIX) ? list.slice(KEPT_LIST_PREFIX.length) : ''
 }
 
 function readKeptList(token: string): KeptList | undefined {
@@ -180,6 +225,24 @@ export function watchLaterQueueSearch(): string {
   return `?list=${WATCH_LATER_LIST}`
 }
 
+export function savedQueueSearch(): string {
+  return `?list=${SAVED_LIST}`
+}
+
+/** A list's search for a link to one of its rows: played from there, all of it. */
+export function openedAt(search: string, videoId: string): string {
+  const params = new URLSearchParams(search)
+  if (!params.has('list')) return search
+  params.set('from', videoId)
+  return `?${params.toString()}`
+}
+
+/** The list as it plays from the row it was opened at: that row on, then the ones above it. */
+export function playedFrom<T extends { id: string }>(items: T[], from: string | null): T[] {
+  const at = items.findIndex((it) => it.id === from)
+  return at > 0 ? [...items.slice(at), ...items.slice(0, at)] : items
+}
+
 export function chartQueueSearch(chart: ChartKind, region: ChartRegion): string {
   return `?${new URLSearchParams({ list: `${CHART_LIST_PREFIX}${chart}:${region}` }).toString()}`
 }
@@ -198,6 +261,7 @@ export function useQueue(currentVideoId: string | undefined): Queue {
   const [params] = useSearchParams()
   const list = params.get('list') ?? ''
   const sort = params.get('sort') ?? undefined
+  const from = params.get('from')
 
   const channelId = list.startsWith(CHANNEL_LIST_PREFIX)
     ? list.slice(CHANNEL_LIST_PREFIX.length)
@@ -226,6 +290,7 @@ export function useQueue(currentVideoId: string | undefined): Queue {
   // channel queue already has.
   const playlistQuery = usePlaylist(playlistId)
   const watchLaterQuery = useWatchLater(list === WATCH_LATER_LIST)
+  const savedQuery = useSaved(list === SAVED_LIST)
   // Shares its cache key with the charts page, so opening a row costs nothing.
   const chartQuery = useChart(chart?.chart ?? 'top-videos', chart?.region ?? 'vn', Boolean(chart))
   // The playlist's own name, which arrives with its first page.
@@ -236,14 +301,7 @@ export function useQueue(currentVideoId: string | undefined): Queue {
     if (channelId) {
       items =
         channelQuery.data?.pages.flatMap((page) =>
-          page.videos.map((v) => ({
-            id: v.id,
-            title: v.title,
-            channelName: v.channelName || channelName,
-            thumbnailUrl: v.thumbnailUrl,
-            durationSeconds: v.durationSeconds,
-            publishedAt: v.publishedAt ?? '',
-          })),
+          page.videos.map((v) => fromExternalVideo(v, { id: channelId, name: channelName })),
         ) ?? []
     } else if (playlistId) {
       items =
@@ -251,27 +309,18 @@ export function useQueue(currentVideoId: string | undefined): Queue {
     } else if (list === WATCH_LATER_LIST) {
       items =
         watchLaterQuery.data?.pages.flatMap((page) => page.videos.map(fromCatalogVideo)) ?? []
+    } else if (list === SAVED_LIST) {
+      items = savedQuery.data?.pages.flatMap((page) => page.videos.map(fromCatalogVideo)) ?? []
     } else if (chart) {
-      items = (chartQuery.data?.entries ?? []).map(({ video: v }) => ({
-        id: v.id,
-        title: v.title,
-        channelName: v.channelName,
-        thumbnailUrl: v.thumbnailUrl,
-        durationSeconds: v.durationSeconds,
-        publishedAt: v.publishedAt ?? '',
-      }))
+      items = (chartQuery.data?.entries ?? []).map(({ video }) => fromExternalVideo(video))
     } else if (kept) {
       items = kept.items
     } else if (list === TOP_PLAYED_LIST) {
-      items = (topPlayedQuery.data ?? []).map((v) => ({
-        id: v.id,
-        title: v.title,
-        channelName: v.channel.name,
-        thumbnailUrl: mediaURL(v.thumbnailPath) ?? '',
-        durationSeconds: v.durationSeconds,
-        publishedAt: v.publishedAt ?? '',
-      }))
+      items = (topPlayedQuery.data ?? []).map(fromCatalogVideo)
     }
+
+    const read = items
+    items = playedFrom(read, from)
 
     const currentIndex = currentVideoId ? items.findIndex((i) => i.id === currentVideoId) : -1
     // Only a video actually found in the list has a next one. A queue that
@@ -279,13 +328,14 @@ export function useQueue(currentVideoId: string | undefined): Queue {
     const next = currentIndex >= 0 ? items[currentIndex + 1] : undefined
 
     const search = list
-      ? `?${new URLSearchParams(sort ? { list, sort } : { list }).toString()}`
+      ? `?${new URLSearchParams({ list, ...(sort && { sort }), ...(from && { from }) }).toString()}`
       : ''
 
     let label = ''
     if (channelId) label = channelName
     else if (playlistId) label = playlistTitle
     else if (list === WATCH_LATER_LIST) label = t('queue.watchLater')
+    else if (list === SAVED_LIST) label = t('pages.saved.title')
     else if (list === TOP_PLAYED_LIST) label = t('queue.topPlayed')
     else if (kept) label = kept.label
     else if (chart) {
@@ -295,7 +345,10 @@ export function useQueue(currentVideoId: string | undefined): Queue {
       })
     }
 
-    return { items, currentIndex, next, search, label }
+    // How far down what has been read the video is: a row above the one
+    // opened is far from its end.
+    const readTo = currentVideoId ? read.findIndex((i) => i.id === currentVideoId) : -1
+    return { items, currentIndex, next, search, label, removed: kept?.removed ?? [], readTo }
   }, [
     t,
     channelId,
@@ -304,6 +357,7 @@ export function useQueue(currentVideoId: string | undefined): Queue {
     playlistId,
     playlistTitle,
     sort,
+    from,
     currentVideoId,
     channelQuery.data,
     chart,
@@ -312,6 +366,7 @@ export function useQueue(currentVideoId: string | undefined): Queue {
     topPlayedQuery.data,
     playlistQuery.data,
     watchLaterQuery.data,
+    savedQuery.data,
   ])
 
   // A channel arrives one page at a time, so playing towards the bottom of the
@@ -319,12 +374,29 @@ export function useQueue(currentVideoId: string | undefined): Queue {
   // mid-channel and the rail would look like the channel had ended. Pull the
   // following page while there is still something to play from this one.
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = channelQuery
-  const remaining = queue.currentIndex >= 0 ? queue.items.length - queue.currentIndex - 1 : -1
+  const remaining = queue.readTo >= 0 ? queue.items.length - queue.readTo - 1 : -1
   useEffect(() => {
     if (!channelId || remaining < 0 || remaining > QUEUE_PREFETCH_MARGIN) return
     if (!hasNextPage || isFetchingNextPage) return
     void fetchNextPage()
   }, [channelId, remaining, hasNextPage, isFetchingNextPage, fetchNextPage])
 
-  return queue
+  // The household's own lists are read whole, or the rows above the one opened
+  // would play before the rest of the list, and a speaker be handed a page.
+  const own = playlistId
+    ? playlistQuery
+    : list === WATCH_LATER_LIST
+      ? watchLaterQuery
+      : list === SAVED_LIST
+        ? savedQuery
+        : undefined
+  const moreOfOwn = Boolean(own?.hasNextPage) && !own?.isFetchNextPageError
+  const readOwn = own?.fetchNextPage
+  const readingOwn = own?.isFetchingNextPage
+  useEffect(() => {
+    if (moreOfOwn && !readingOwn) void readOwn?.()
+  }, [moreOfOwn, readingOwn, readOwn])
+
+  const first = own ?? (channelId ? channelQuery : chart ? chartQuery : list === TOP_PLAYED_LIST ? topPlayedQuery : undefined)
+  return { ...queue, pending: Boolean(first?.isPending) || moreOfOwn }
 }

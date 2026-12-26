@@ -1,6 +1,5 @@
 import { ChevronDown, Sparkles } from 'lucide-react'
 import { useCallback, useState, type ReactNode } from 'react'
-import {} from 'react-router-dom'
 import type { Video } from '@/features/catalog/domain/video'
 import { useUpNext } from '@/features/catalog/application/queries'
 import { InfiniteList } from '@/shared/ui/InfiniteList'
@@ -30,7 +29,7 @@ export function UpNextRail({
   onMove,
   onRemove,
   rowSearch,
-  onOpenRow,
+  heading,
   ask,
 }: {
   current: Video
@@ -47,8 +46,8 @@ export function UpNextRail({
   onRemove: (index: number) => void
   /** Carried by a row's link: the arranged list, once there is one. */
   rowSearch: string
-  /** A row pressed, before its link is followed. */
-  onOpenRow?: () => void
+  /** Under a list played through: what these rows are, in place of what is next. */
+  heading?: string
   ask?: RailAsk
 }) {
   const { t } = useTranslation()
@@ -125,9 +124,9 @@ export function UpNextRail({
       <div className="flex items-start gap-2 rounded-xl bg-surface px-3 py-2">
         <div className="min-w-0 flex-1">
           <p className="clamp-1 text-sm font-medium">
-            {t('upNext.nextIn', { title: videos[0]?.title ?? t('upNext.nothingQueued') })}
+            {heading ?? t('upNext.nextIn', { title: videos[0]?.title ?? t('upNext.nothingQueued') })}
           </p>
-          <p className="clamp-1 text-xs text-text-2">{videos[0]?.channel.name}</p>
+          {!heading && <p className="clamp-1 text-xs text-text-2">{videos[0]?.channel.name}</p>}
         </div>
         <button
           type="button"
@@ -165,7 +164,6 @@ export function UpNextRail({
                 }}
                 handle={handle}
                 to={`/watch/${video.id}${rowSearch}`}
-                onOpen={onOpenRow}
                 onRemove={() => onRemove(index)}
               />
             )}

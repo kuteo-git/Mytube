@@ -304,10 +304,11 @@ func (r *Repository) ListHistory(ctx context.Context, userID string, page domain
 func (r *Repository) ListPinnedVideos(ctx context.Context, userID string, page domain.Page) ([]domain.Video, error) {
 	// One member's shelf, newest save first — not the video's added_at, which
 	// ordered the page by when the library got the video rather than by when
-	// this viewer put it there.
+	// this viewer put it there. The id settles videos saved at one moment (an
+	// import), or the order changes between two pages of one list.
 	return r.queryVideos(ctx, videoSelect+`
 		WHERE sv.user_id IS NOT NULL
-		ORDER BY sv.created_at DESC
+		ORDER BY sv.created_at DESC, v.id
 		LIMIT $2 OFFSET $3`,
 		userID, page.Size, page.Offset)
 }
@@ -1131,7 +1132,7 @@ func (r *Repository) ImportWatchLater(
 func (r *Repository) ListWatchLater(ctx context.Context, userID string, page domain.Page) ([]domain.Video, error) {
 	return r.queryVideos(ctx, videoSelect+`
 		WHERE wl.user_id IS NOT NULL
-		ORDER BY wl.created_at DESC
+		ORDER BY wl.created_at DESC, v.id
 		LIMIT $2 OFFSET $3`,
 		userID, page.Size, page.Offset)
 }

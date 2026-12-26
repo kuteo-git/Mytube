@@ -2,6 +2,29 @@
 
 ## Unreleased
 
+### A speaker plays the list that was showing
+
+An agent's playlist of ten was seven on the speaker: the cast service plays
+what the library holds, and three of the songs were not in it.
+
+- **What a client casts is written into the library first** (`writeUnheld`).
+  A song the library may not hold comes with what its row says (`title`,
+  `channel_id`, `channel`, `duration_s`, `view_count`, `published_at`; all
+  optional); its address and picture are made from its id, never taken from the
+  client. A video several channels made has no channel in YouTube's rows and is
+  written as opening it writes it, four at a time, 8 s at most. Starting a cast
+  and changing its queue both do this. An id alone is taken as before.
+- **Films in a list are left out of a speaker's queue**, as broadcasts are.
+- **Web: any row of a list plays the whole list**: that row, the ones after it,
+  the ones above it, then the suggestions, shown as "After this list". For an
+  agent's answer, playlists, channels, charts, Watch later and Saved. Home,
+  search and history open one video and its suggestions, as before.
+- **Web: the speaker gets up next as it is shown**, in full; the list as it was
+  arranged, here or on the speaker, is in the address and kept, so it is the
+  same after a reload, a restarted browser or a cast that ended.
+- Videos saved at the same moment (an import) no longer change places between
+  two pages of Saved or Watch later.
+
 ### The library is walked from where the last page ended
 
 - **`ListVideoFeatures` goes on from the last id, not from an offset.** The

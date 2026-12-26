@@ -405,13 +405,14 @@ export function useHistory() {
   })
 }
 
-export function useSaved() {
+export function useSaved(enabled = true) {
   const me = useProfileScope()
   return useInfiniteQuery({
     queryKey: ['pinned', me],
     queryFn: ({ pageParam }) => repo.listPinned(pageParam),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (lastPage) => lastPage.nextPageToken || undefined,
+    enabled,
   })
 }
 

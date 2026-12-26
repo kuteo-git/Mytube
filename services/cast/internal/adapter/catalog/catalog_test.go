@@ -51,3 +51,15 @@ func TestBroadcastsAndRefusedVideosAreMarked(t *testing.T) {
 		t.Error("an unavailable video was not marked")
 	}
 }
+
+// A playlist or the Saved shelf holds films beside songs; the speaker plays the songs.
+func TestAFilmIsLeftOutOfASpeakersQueue(t *testing.T) {
+	for _, kind := range []catalogv1.VideoKind{catalogv1.VideoKind_VIDEO_KIND_MOVIE, catalogv1.VideoKind_VIDEO_KIND_EPISODE} {
+		if !toCatalogVideo(&catalogv1.Video{Id: "plex-1", Kind: kind}).Unavailable {
+			t.Errorf("%v would be queued on a speaker", kind)
+		}
+	}
+	if toCatalogVideo(&catalogv1.Video{Id: "song", Kind: catalogv1.VideoKind_VIDEO_KIND_YOUTUBE}).Unavailable {
+		t.Error("a song was left out")
+	}
+}

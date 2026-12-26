@@ -4,15 +4,17 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { usePopular, useUpNext, useVideo } from '@/features/catalog/application/queries'
 import {
+  castSongs,
   useCastControls,
   useFilmEndsCast,
+  useKeepSpeakersList,
   useFollowSpeaker,
   useOpenedOnSpeaker,
   useSpeakerPlaying,
 } from '@/features/cast/application/queries'
 import { QueueList } from '@/features/cast/ui/SpeakerControls'
 import { recordAutoplayHop } from '@/features/watch/application/autoplay'
-import { KEPT_LIST_PREFIX, keepList, keptListToken, listQuery, useQueue } from '@/features/watch/application/queue'
+import { fromCatalogVideo, keepList, keptSearch, listQuery, useQueue, type KeptList } from '@/features/watch/application/queue'
 import { useArrangedQueue, useArrangedUpNext } from '@/features/watch/application/up-next-edit'
 import { arrivedByAdvancing, markAdvancedTo, useWatchTrail } from '@/features/watch/application/trail'
 import { usePlayer } from '@/features/watch/application/player-context'
@@ -35,14 +37,13 @@ export function WatchPage() {
   const { t } = useTranslation()
   const { videoId } = useParams()
   const { data: video, isPending, isError } = useVideo(videoId)
-  const { data: upNext, isPending: upNextPending } = useUpNext(videoId)
+  const { data: upNext } = useUpNext(videoId)
   // The last resort behind "next". Cheap and cached, and it is what keeps the
   // button alive once every suggestion has already been played this sitting.
   const { data: popular } = usePopular(50)
   const queue = useQueue(videoId)
   // The list played through, as arranged by hand once it is.
   const list = useArrangedQueue(queue, videoId)
-  const listSearch = list.edited ? `?list=${KEPT_LIST_PREFIX}${keptListToken(list.edited)}` : queue.search
   const trail = useWatchTrail(videoId)
   // Up next's chip, and the rows as arranged by hand under it.
   const [channelFilter, setChannelFilter] = useState<string>()
@@ -79,22 +80,43 @@ export function WatchPage() {
   // next one), never by the YouTube videos that fill in for anyone else.
   const filmId = video ? filmIdOf(video) : undefined
   const fallback = filmId ? undefined : popular
-  const rail = useArrangedUpNext(video, channelFilter, trail)
-  // Once arranged, up next is the list played through: its first row next,
-  // the rows after it next after that, and what a speaker is sent.
-  const edited = queue.items.length === 0 ? rail.edited : undefined
-  const editedSearch = edited ? `?list=${KEPT_LIST_PREFIX}${keptListToken(edited.list)}` : ''
+  // Suggestions follow the list, none of them a row of it: played, passed
+  // over or taken away, it would send autoplay round the list again.
+  const listed = new Set([...queue.items.map((it) => it.id), ...queue.removed])
+  const fresh = (video: { id: string }) => unseen(video) && !listed.has(video.id)
+  const rail = useArrangedUpNext(video, channelFilter, trail, listed)
+  // Once arranged, what is shown is the list played through, suggestions too
+  // when one of them was moved: the next video opens in it, and a speaker is
+  // sent it.
+  const edited: KeptList | undefined =
+    rail.edited && list.items.length > 0
+      ? {
+          label: queue.label,
+          items: [...list.items, ...rail.shown.map(fromCatalogVideo)],
+          removed: [...(list.edited?.removed ?? queue.removed), ...rail.edited.list.removed],
+        }
+      : (rail.edited?.list ?? list.edited)
+  const editedSearch = edited ? keptSearch(edited) : ''
+  const listSearch = editedSearch || queue.search
+  const railSearch = rail.edited ? editedSearch : ''
   const next =
     list.next ??
-    edited?.next ??
-    upNext?.find(unseen) ??
-    fallback?.find(unseen) ??
+    rail.shown.find(fresh) ??
+    upNext?.find(fresh) ??
+    fallback?.find(fresh) ??
     upNext?.find((video) => video.id !== videoId) ??
     fallback?.find((video) => video.id !== videoId)
   const nextInQueue = Boolean(list.next)
-  const castUpcoming = list.currentIndex >= 0 ? list.items.slice(list.currentIndex + 1).map((it) => it.id) : []
-  // What a step to another video carries: the arranged list, kept first.
-  const keptAhead = nextInQueue ? list.edited : edited?.list
+  // An arrangement outlives the tab: kept in this browser, and named by the
+  // address, which a reload or a browser restarted reads. The router is not
+  // told, so nothing on the page starts over while a row is dragged.
+  const lastKept = useRef({ videoId, search: '' })
+  useEffect(() => {
+    if (!edited) return
+    const instead = lastKept.current.videoId === videoId ? lastKept.current.search : ''
+    lastKept.current = { videoId, search: keepList(edited, instead) }
+    window.history.replaceState(window.history.state, '', window.location.pathname + editedSearch)
+  }, [editedSearch, videoId])
 
   // Whether this video was arrived at by advancing rather than by being chosen.
   //
@@ -112,22 +134,21 @@ export function WatchPage() {
   const startAtBeginning = arrivedByAdvancing(videoId)
 
   // While this profile casts, a video chosen here plays on that speaker, with
-  // its list, or opened alone with its up next, as on the phone; never a film
-  // or a broadcast, which a speaker does not play.
+  // its list and the suggestions after it, as the page shows them and as on
+  // the phone; never a film or a broadcast, which a speaker does not play.
   const resumeAt = startAtBeginning
     ? 0
     : resumeFrom(video?.userState?.watchPositionSeconds ?? 0, video?.durationSeconds ?? 0)
   const speakerUpcoming =
-    castUpcoming.length > 0
-      ? castUpcoming
-      : edited
-        ? rail.shown.map((v) => v.id)
-        : upNextPending ? undefined : (upNext ?? []).filter(unseen).map((v) => v.id)
-  // The cast button sends the same: a video opened alone goes with its up
-  // next, as on the phone, or a speaker plays the one song and stops. A
-  // string, so the activation re-runs when the list changes and not on every
+    queue.pending || rail.pending
+      ? undefined
+      : castSongs([
+          ...(list.currentIndex >= 0 ? list.items.slice(list.currentIndex + 1) : []),
+          ...rail.shown.map(fromCatalogVideo),
+        ])
+  // The cast button sends the same. A string, so the activation re-runs when the list changes and not on every
   // render that builds a new array with the same ids.
-  const speakerUpcomingKey = (speakerUpcoming ?? []).join(',')
+  const speakerUpcomingKey = (speakerUpcoming ?? []).map((song) => song.videoId).join(',')
   const onSpeaker = useOpenedOnSpeaker(
     video && { id: video.id, castable: !filmId && !video.isLiveNow },
     speakerUpcoming,
@@ -161,6 +182,7 @@ export function WatchPage() {
     [videoId, playhead, seekTo],
   )
   useFollowSpeaker(videoId ?? '')
+  useKeepSpeakersList(stage, speakerUpcoming, queue.label || t('upNext.title'))
   useFilmEndsCast(filmId)
 
   const [suggestionsHidden] = useSuggestionsHidden()
@@ -179,8 +201,7 @@ export function WatchPage() {
         // Staying inside the queue means carrying it along; a
         // recommendation is a fresh start with no list, unless up next was
         // arranged, which makes it the list.
-        if (keptAhead) keepList(keptAhead)
-        navigate(`/watch/${next.id}${nextInQueue ? listSearch : editedSearch}`)
+        navigate(`/watch/${next.id}${nextInQueue ? listSearch : railSearch}`)
       }
     : undefined
 
@@ -201,8 +222,8 @@ export function WatchPage() {
       thumbnailURL: mediaURL(video.thumbnailPath) || undefined,
       nextVideoTitle: next?.title,
       onPlayNext,
-      castUpcoming: speakerUpcomingKey ? speakerUpcomingKey.split(',') : [],
-      listQuery: query,
+      castUpcoming: speakerUpcoming ?? [],
+      listQuery: editedSearch || query,
     })
   }, [video, isPending, isError, resumeAt, onSpeaker, openAt, next?.title, activate, speakerUpcomingKey, query, editedSearch, listSearch])
 
@@ -351,15 +372,28 @@ export function WatchPage() {
           </section>
         ) : queue.items.length > 0 ? (
           <RailBesideAsk ask={railAsk}>
-            <QueueRail
-              items={list.items}
-              currentIndex={list.currentIndex}
-              search={listSearch}
-              label={queue.label}
-              onMove={list.move}
-              onRemove={list.remove}
-              onOpenRow={list.edited ? () => keepList(list.edited!) : undefined}
-            />
+            <div className="flex flex-col gap-4">
+              <QueueRail
+                items={list.items}
+                currentIndex={list.currentIndex}
+                search={listSearch}
+                label={queue.label}
+                onMove={list.move}
+                onRemove={list.remove}
+              />
+              {!filmId && (
+                <UpNextRail
+                  current={video}
+                  videos={rail.shown}
+                  channelFilter={channelFilter}
+                  onChannelFilter={setChannelFilter}
+                  onMove={rail.move}
+                  onRemove={rail.remove}
+                  rowSearch={railSearch}
+                  heading={t('upNext.afterList')}
+                />
+              )}
+            </div>
           </RailBesideAsk>
         ) : filmId && video.kind === 'episode' ? (
           <RailBesideAsk ask={railAsk}>
@@ -373,8 +407,7 @@ export function WatchPage() {
             onChannelFilter={setChannelFilter}
             onMove={rail.move}
             onRemove={rail.remove}
-            rowSearch={editedSearch}
-            onOpenRow={edited ? () => keepList(edited.list) : undefined}
+            rowSearch={railSearch}
             ask={railAsk}
           />
         )}

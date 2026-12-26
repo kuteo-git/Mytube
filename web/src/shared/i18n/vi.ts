@@ -680,6 +680,7 @@ export const vi: Dictionary = {
     fromChannel: 'Từ {{name}}',
     nextIn: 'Tiếp theo: {{title}}',
     title: 'Tiếp theo',
+    afterList: 'Sau danh sách này',
     nothingQueued: 'Chưa có gì trong hàng chờ',
     expand: 'Mở danh sách tiếp theo',
     collapse: 'Thu danh sách tiếp theo',

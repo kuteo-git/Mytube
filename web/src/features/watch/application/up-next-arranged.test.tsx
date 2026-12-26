@@ -23,7 +23,7 @@ vi.mock('@/features/catalog/application/queries', () => ({
 const ids = (list: { id: string }[]) => list.map((v) => v.id)
 
 function arrange(current = 'first', channel?: string) {
-  return renderHook(({ current, channel }) => useArrangedUpNext(video(current), channel, new Set<string>()), {
+  return renderHook(({ current, channel }) => useArrangedUpNext(video(current), channel, new Set<string>(), new Set<string>()), {
     initialProps: { current, channel },
   })
 }
@@ -66,5 +66,12 @@ describe('up next arranged by hand', () => {
     rerender({ current: 'second', channel: undefined })
     expect(ids(result.current.shown)).toEqual(['a', 'b', 'c'])
     expect(result.current.edited).toBeUndefined()
+  })
+
+  it('never suggests a row of the list being played through', () => {
+    const { result } = renderHook(() =>
+      useArrangedUpNext(video('first'), undefined, new Set<string>(), new Set(['b'])),
+    )
+    expect(ids(result.current.shown)).toEqual(['a', 'c'])
   })
 })

@@ -160,7 +160,7 @@ import type { TFunction } from 'i18next'
 import { useTTSConfig } from '@/features/settings/application/queries'
 import { useSuggestionsHidden, useSuggestionsToggleAvailable } from '@/features/watch/application/suggestions'
 import { useStartCast } from '@/features/cast/application/queries'
-import type { CastDevice } from '@/features/cast/domain/cast'
+import type { CastDevice, CastSong } from '@/features/cast/domain/cast'
 import { CastError } from '@/features/cast/infrastructure/cast-repository'
 import { CastButton } from '@/features/cast/ui/CastButton'
 import { useToast } from '@/shared/ui/toast'
@@ -399,7 +399,7 @@ export function Player({
   nextVideoTitle?: string
   onPlayNext?: () => void
   /** What a speaker plays after this video; see PlayerState.castUpcoming. */
-  castUpcoming?: string[]
+  castUpcoming?: CastSong[]
   /** The video title, shown in the miniplayer overlay on hover. */
   title?: string
   /** Shown beneath the title in the mobile bar, where there is room for it. */
@@ -1760,7 +1760,7 @@ export function Player({
   const castTo = (device: CastDevice) => {
     front()?.pause()
     startCast.mutate(
-      { device, videoIds: [videoId, ...(castUpcoming ?? [])], startPositionSeconds: positionRef.current },
+      { device, songs: [{ videoId }, ...(castUpcoming ?? [])], startPositionSeconds: positionRef.current },
       {
         onError: (err) => {
           const code = err instanceof CastError ? err.code : 'unknown'

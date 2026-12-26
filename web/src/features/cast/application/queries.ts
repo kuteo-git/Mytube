@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { listQuery } from '@/features/watch/application/queue'
+import { keepList, keptTokenOf, listQuery, type QueueItem } from '@/features/watch/application/queue'
 import { useProfileScope } from '@/features/identity/application/use-profile-scope'
 import { useToast } from '@/shared/ui/toast'
 import {
@@ -12,6 +12,7 @@ import {
   withSession,
   type CastDevice,
   type CastSession,
+  type CastSong,
 } from '../domain/cast'
 import { castRepository } from '../infrastructure/cast-repository'
 
@@ -117,6 +118,58 @@ export function useFollowSpeaker(videoId: string) {
   }, [playing, videoId, navigate, search])
 }
 
+/** A list's rows as a speaker is handed them. */
+export const castSongs = (items: readonly QueueItem[]): CastSong[] =>
+  items.map((it) => ({
+    videoId: it.id,
+    title: it.title,
+    channelId: it.channelId,
+    channel: it.channelName,
+    durationSeconds: it.durationSeconds,
+    viewCount: it.viewCount,
+    publishedAt: it.publishedAt,
+  }))
+
+/**
+ * One list, wherever it plays. While the speaker plays this page's video, what
+ * follows it there is what follows it here: a list arranged at the speaker,
+ * started from the phone, or lost with a browser restarted becomes the page's
+ * own, so up next is still it once the cast ends. `upcoming` is what this page
+ * would play next, undefined until known.
+ */
+export function useKeepSpeakersList(
+  stage: CastSession | undefined,
+  upcoming: readonly { videoId: string }[] | undefined,
+  label: string,
+) {
+  const navigate = useNavigate()
+  const { search } = useLocation()
+  const playing = stage ? currentItem(stage)?.videoId : undefined
+  const there = stage?.queue.slice(stage.currentIndex + 1).map((it) => it.videoId).join(',')
+  const here = upcoming?.map((it) => it.videoId).join(',')
+  const latest = useRef({ stage, label })
+  useEffect(() => {
+    latest.current = { stage, label }
+  })
+  useEffect(() => {
+    const { stage: speaker, label: name } = latest.current
+    if (!speaker || !playing || !there || here === undefined || here === there) return
+    const items = speaker.queue.map(
+      (it): QueueItem => ({
+        id: it.videoId,
+        title: it.title,
+        channelName: it.channel,
+        thumbnailUrl: it.thumbnailUrl,
+        durationSeconds: it.durationSeconds,
+        viewCount: it.viewCount,
+        publishedAt: it.publishedAt,
+      }),
+    )
+    const kept = keepList({ label: name, items })
+    if (keptTokenOf(kept) !== keptTokenOf(search)) navigate(`/watch/${encodeURIComponent(playing)}${kept}`, { replace: true })
+  }, [playing, there, here, search, navigate])
+}
+
 function useRemember() {
   const queryClient = useQueryClient()
   return (session: CastSession) => {
@@ -128,7 +181,7 @@ function useRemember() {
 
 export interface StartCastInput {
   device: Pick<CastDevice, 'id'>
-  videoIds: string[]
+  songs: CastSong[]
   startPositionSeconds: number
 }
 
@@ -142,7 +195,7 @@ export function useStartCast() {
     mutationFn: (input: StartCastInput) =>
       castRepository.start({
         deviceId: input.device.id,
-        videoIds: input.videoIds,
+        songs: input.songs,
         startIndex: 0,
         startPositionSeconds: Math.max(0, Math.round(input.startPositionSeconds)),
       }),
@@ -220,7 +273,7 @@ export function useSayWhyCastEnded() {
  */
 export function useOpenedOnSpeaker(
   video: { id: string; castable: boolean } | undefined,
-  upcoming: string[] | undefined,
+  upcoming: CastSong[] | undefined,
   startPositionSeconds: number,
 ): boolean {
   const mine = useMySpeaker()
@@ -241,7 +294,7 @@ export function useOpenedOnSpeaker(
     start.mutate(
       {
         device: speaker.device,
-        videoIds: [video.id, ...upcoming.filter((id) => id !== video.id)],
+        songs: [{ videoId: video.id }, ...upcoming.filter((song) => song.videoId !== video.id)],
         startPositionSeconds,
       },
       { onError: () => toast(t('cast.failedStart')) },

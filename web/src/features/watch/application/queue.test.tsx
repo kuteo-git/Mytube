@@ -6,6 +6,8 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   chartQueueSearch,
   keepList,
+  openedAt,
+  savedQueueSearch,
   playlistQueueSearch,
   useQueue,
   watchLaterQueueSearch,
@@ -65,6 +67,9 @@ vi.mock('@/features/catalog/infrastructure/catalogRepository', () => ({
       videos: [video('x', 'Later one'), video('y', 'Later two')],
     })),
     listChannelVideos: vi.fn(async () => ({ videos: [] })),
+    listPinned: vi.fn(async (token?: string) =>
+      token ? { videos: [video('s3', 'Third'), video('s4', 'Fourth')] } : { videos: [video('s1', 'First'), video('s2', 'Second')], nextPageToken: 'p2' },
+    ),
     getChannel: vi.fn(async () => ({ channel: {}, videoCount: 0 })),
     listTopPlayed: vi.fn(async () => []),
     getChart: vi.fn(async (chart: string, region: string) => ({
@@ -216,5 +221,37 @@ describe("a list kept in this tab (an agent answer's videos)", () => {
   it('is no queue once this tab has forgotten it', () => {
     const { result } = renderQueue('?list=kept:nothing', 'one')
     expect(result.current.items).toEqual([])
+  })
+})
+
+// "bấm bất kì 1 item trong collection": pressed in the middle, the list plays
+// on to its end and then the rows above, as Play all would have played them.
+describe('any row of a list pressed', () => {
+  it('plays the rest of the list, then the rows above it', async () => {
+    const { result } = renderQueue(openedAt(playlistQueueSearch('pl_1'), 'b'), 'b')
+    await waitFor(() => expect(result.current.items.map((i) => i.id)).toEqual(['b', 'c', 'a']))
+    expect(result.current.currentIndex).toBe(0)
+    expect(result.current.next?.id).toBe('c')
+  })
+
+  it('stays the same list as it moves on', async () => {
+    const search = openedAt(playlistQueueSearch('pl_1'), 'b')
+    const { result } = renderQueue(search, 'c')
+    await waitFor(() => expect(result.current.next?.id).toBe('a'))
+    expect(result.current.search).toBe(search)
+  })
+
+  it('names no row for a video opened alone, a second said or not', () => {
+    expect(openedAt('', 'a')).toBe('')
+    expect(openedAt('?t=90', 'a')).toBe('?t=90')
+    expect(openedAt('?list=kept%3Ax&t=90', 'a')).toBe('?list=kept%3Ax&t=90&from=a')
+  })
+
+  it('reads Saved whole before what follows is known', async () => {
+    const { result } = renderQueue(openedAt(savedQueueSearch(), 's2'), 's2')
+    expect(result.current.pending).toBe(true)
+    await waitFor(() => expect(result.current.pending).toBe(false))
+    expect(result.current.items.map((i) => i.id)).toEqual(['s2', 's3', 's4', 's1'])
+    expect(result.current.label).toBe('Saved videos')
   })
 })

@@ -21,6 +21,7 @@ import {
   miniRectDesktop,
   miniRectMobile,
 } from './player-geometry'
+import type { CastSong } from '@/features/cast/domain/cast'
 import {
   type HostPlacement,
   bridgePlacement,
@@ -59,11 +60,10 @@ export interface PlayerState {
   /** False when the player is being restored from a previous visit. */
   autoplay?: boolean
   /**
-   * What follows this video in the list it was opened from, for a speaker to
-   * play after it. Empty outside a list: a cast plays what was queued and then
-   * stops, never a recommendation nobody chose.
+   * What follows this video as up next shows it, for a speaker to play after
+   * it: the list it was opened from, or the recommendations beside it.
    */
-  castUpcoming?: string[]
+  castUpcoming?: CastSong[]
   /** The watch page's list query (`listQuery`), so expanding the miniplayer opens the same list. */
   listQuery?: string
 }

@@ -60,8 +60,10 @@ func toCatalogVideo(v *catalogv1.Video) usecase.CatalogVideo {
 		},
 		// Upcoming as well as on air: neither has an end to play to, and the
 		// gateway refuses both as a file for the same reason.
-		Live:           v.GetIsLiveNow() || v.GetLiveStatus() == "is_live" || v.GetLiveStatus() == "is_upcoming",
-		Unavailable:    v.GetMediaState() == catalogv1.MediaState_MEDIA_STATE_UNAVAILABLE,
+		Live: v.GetIsLiveNow() || v.GetLiveStatus() == "is_live" || v.GetLiveStatus() == "is_upcoming",
+		// A film kept in the same list never goes to a speaker.
+		Unavailable: v.GetMediaState() == catalogv1.MediaState_MEDIA_STATE_UNAVAILABLE ||
+			v.GetKind() == catalogv1.VideoKind_VIDEO_KIND_MOVIE || v.GetKind() == catalogv1.VideoKind_VIDEO_KIND_EPISODE,
 		SpokenLanguage: v.GetSpokenLanguage(),
 	}
 }

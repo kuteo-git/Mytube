@@ -1,5 +1,5 @@
 import { apiJSON, HttpError } from '@/shared/api/http'
-import type { CastDevice, CastItem, CastSession, EndedReason } from '../domain/cast'
+import type { CastDevice, CastItem, CastSession, CastSong, EndedReason } from '../domain/cast'
 
 /** The gateway's shapes, snake_case as the gateway writes them. */
 interface DeviceDTO {
@@ -117,9 +117,19 @@ const post = (body?: unknown): RequestInit => ({
 const session = (id: string, action: string, body?: unknown) =>
   call<SessionDTO>(`/api/cast/sessions/${encodeURIComponent(id)}/${action}`, post(body)).then(toSession)
 
+const toWire = (song: CastSong) => ({
+  video_id: song.videoId,
+  title: song.title,
+  channel_id: song.channelId,
+  channel: song.channel,
+  duration_s: song.durationSeconds,
+  view_count: song.viewCount,
+  published_at: song.publishedAt,
+})
+
 export interface StartCast {
   deviceId: string
-  videoIds: string[]
+  songs: CastSong[]
   startIndex: number
   startPositionSeconds: number
 }
@@ -133,7 +143,7 @@ export const castRepository = {
       '/api/cast/sessions',
       post({
         device_id: req.deviceId,
-        items: req.videoIds.map((video_id) => ({ video_id })),
+        items: req.songs.map(toWire),
         start_index: req.startIndex,
         start_position_s: req.startPositionSeconds,
       }),
