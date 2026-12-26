@@ -336,15 +336,14 @@ func (s *Server) ListTopics(ctx context.Context, req *connect.Request[catalogv1.
 }
 
 func (s *Server) ListVideoFeatures(ctx context.Context, req *connect.Request[catalogv1.ListVideoFeaturesRequest]) (*connect.Response[catalogv1.ListVideoFeaturesResponse], error) {
-	offset := decodePageToken(req.Msg.GetPageToken())
-	fs, err := s.catalog.ListVideoFeatures(ctx, req.Msg.GetPageSize(), offset)
+	fs, next, err := s.catalog.ListVideoFeatures(ctx, req.Msg.GetPageSize(), req.Msg.GetPageToken())
 	if err != nil {
 		return nil, toConnectErr(err)
 	}
 
 	return connect.NewResponse(&catalogv1.ListVideoFeaturesResponse{
 		Videos:        featuresToProto(fs),
-		NextPageToken: nextPageToken(offset, req.Msg.GetPageSize(), len(fs)),
+		NextPageToken: next,
 	}), nil
 }
 

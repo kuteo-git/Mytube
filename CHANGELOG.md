@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+### The library is walked from where the last page ended
+
+- **`ListVideoFeatures` goes on from the last id, not from an offset.** The
+  ranker reads the whole library again about once a minute (its copy is good
+  for 30 s, the translation sweep asks every 60 s), and by offset each page
+  counted past all the ones before it. The same 135,765 videos, every field
+  the same: 9.7 to 10.0 s by offset, 0.7 to 0.9 s now (three walks each).
+- A video deleted while the library is being read no longer hides another.
+- **After a restart, everybody opening Home shares one walk.** Each used to
+  start their own, and one who left cancelled only theirs; now the walk goes on
+  for the others.
+
 ## 0.1.69 — 2026-12-26: the library is searched by meaning at once
 
 ### The library is searched by meaning at once

@@ -855,7 +855,10 @@ func (r *Repository) ListLive(ctx context.Context, userID string) ([]domain.Vide
 	return out, rows.Err()
 }
 
-func (r *Repository) ListVideoFeatures(ctx context.Context, page domain.Page) ([]domain.VideoFeatures, error) {
+// ListVideoFeatures goes on from an id rather than an offset: the whole library
+// is walked once a minute, and by offset each page counted past all the ones
+// before it, 19 million rows read for 135,000 videos.
+func (r *Repository) ListVideoFeatures(ctx context.Context, after string, limit int32) ([]domain.VideoFeatures, error) {
 	rows, err := r.pool.Query(ctx, `
 		SELECT id, channel_id, topics, hashtags, published_at, added_at,
 		       duration_seconds, media_state, language, view_count,
@@ -869,9 +872,9 @@ func (r *Repository) ListVideoFeatures(ctx context.Context, page domain.Page) ([
 		       COALESCE(live_status = 'is_live'
 		                AND live_checked_at > now() - interval '30 minutes', false) AS is_live
 		FROM videos
-		WHERE kind = 'youtube'
+		WHERE kind = 'youtube' AND id > $1
 		ORDER BY id
-		LIMIT $1 OFFSET $2`, page.Size, page.Offset)
+		LIMIT $2`, after, limit)
 	if err != nil {
 		return nil, err
 	}

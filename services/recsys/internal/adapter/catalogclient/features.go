@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"golang.org/x/sync/singleflight"
 
 	catalogv1 "github.com/lucnguyen/local-youtube/gen/go/catalog/v1"
 	"github.com/lucnguyen/local-youtube/gen/go/catalog/v1/catalogv1connect"
@@ -23,7 +24,7 @@ const pageSize = 500
 
 // How long a background refresh may take before it is abandoned. Generous,
 // because nothing is waiting on it; bounded, because a hung catalog must not
-// leave inFlight set for ever and block every refresh after it.
+// hold every refresh after it for ever.
 const refreshTimeout = 2 * time.Minute
 
 type FeatureSource struct {
@@ -34,7 +35,8 @@ type FeatureSource struct {
 	cached   []domain.VideoFeatures
 	cachedAt time.Time
 	loaded   bool
-	inFlight bool
+
+	walk singleflight.Group
 }
 
 func New(httpClient *http.Client, baseURL string, ttl time.Duration) *FeatureSource {
@@ -56,64 +58,47 @@ func New(httpClient *http.Client, baseURL string, ttl time.Duration) *FeatureSou
 //
 // The one caller that still waits is the first after a restart, which has
 // nothing stale to be served.
+//
+// Those who come while nothing is held wait for one walk between them.
 func (f *FeatureSource) ListVideoFeatures(ctx context.Context) ([]domain.VideoFeatures, error) {
 	f.mu.Lock()
-	fresh := time.Since(f.cachedAt) < f.ttl
-	if f.loaded && fresh {
-		cached := f.cached
-		f.mu.Unlock()
+	cached, loaded, fresh := f.cached, f.loaded, time.Since(f.cachedAt) < f.ttl
+	f.mu.Unlock()
+	if loaded && fresh {
 		return cached, nil
 	}
-	if f.loaded {
-		// Stale, and that is good enough to answer with. Start one refresh
-		// behind it — one, however many requests arrive while it runs.
-		cached := f.cached
-		if !f.inFlight {
-			f.inFlight = true
-			go f.refresh()
-		}
-		f.mu.Unlock()
+
+	walked := f.walk.DoChan("library", f.refresh)
+	if loaded {
 		return cached, nil
 	}
-	f.mu.Unlock()
-
-	// Nothing has ever been loaded, so there is nothing to serve but the wait.
-	features, err := f.fetchAll(ctx)
-	if err != nil {
-		// Serve a stale projection rather than an empty feed if catalog blips.
-		f.mu.Lock()
-		defer f.mu.Unlock()
-		if f.loaded {
-			return f.cached, nil
+	select {
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	case r := <-walked:
+		if r.Err != nil {
+			return nil, r.Err
 		}
-		return nil, err
+		return r.Val.([]domain.VideoFeatures), nil
 	}
-
-	f.mu.Lock()
-	f.cached, f.cachedAt, f.loaded = features, time.Now(), true
-	f.mu.Unlock()
-	return features, nil
 }
 
-// refresh replaces the projection out of band. Its context is its own: the
-// request that noticed the staleness has long been answered, and hanging the
-// refresh off that request's context would cancel it the moment the viewer got
-// their page.
-func (f *FeatureSource) refresh() {
+// refresh replaces the projection. Its context is its own: hung off the
+// request that started it, the walk would end for everybody waiting on it the
+// moment that viewer left. A walk that fails leaves what is held, and the next
+// request tries again.
+func (f *FeatureSource) refresh() (any, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), refreshTimeout)
 	defer cancel()
 
 	features, err := f.fetchAll(ctx)
-
+	if err != nil {
+		return nil, err
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.inFlight = false
-	if err != nil {
-		// Keep serving what is held. Leaving cachedAt where it is means the
-		// next request tries again rather than waiting out another TTL.
-		return
-	}
 	f.cached, f.cachedAt, f.loaded = features, time.Now(), true
+	return features, nil
 }
 
 func (f *FeatureSource) fetchAll(ctx context.Context) ([]domain.VideoFeatures, error) {
