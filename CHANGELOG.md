@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### The library is searched by meaning at once
+
+- **The embedding model is loaded as the service starts and kept**
+  (`embed_server.py`). It was dropped after ten idle minutes, so the next
+  question waited out its 4 s for the load and then searched by words alone
+  ("query not embedded"). Dropping it saved nothing: 589 MB loaded, 612 MB
+  after dropping it, 1,581 MB by the third load (macOS `footprint`).
+- `/health` answers while the model loads; it waited for the load.
+
 ## 0.1.68 — 2026-12-26: a slow plugin no longer holds the agent
 
 ### A question never waits for a plugin to start

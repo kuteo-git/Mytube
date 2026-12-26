@@ -707,7 +707,8 @@ the gateway; the plan, its review and what was built are in
   shown), cached in memory and read again when the file changes by hand.
 - **Meaning search lives in the catalog.** pgvector in the `catalog`
   schema (`db/bootstrap.sql`, migration 0022), `services/embed_server.py` on
-  :8188 (multilingual-e5-base, loads on use, released after 10 min idle,
+  :8188 (multilingual-e5-base, loaded at start and kept: dropping it
+  when idle gave no memory back and cost the next question 4 s, 2026-12-26;
   one encode at a time), and a background indexer that embeds titles, then
   one caption track per video, in requests of 16 passages so a person's query
   waits under a second behind it. `hnsw.ef_search` is 200 on every catalog

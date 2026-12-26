@@ -19,9 +19,8 @@ type Client struct {
 	http    *http.Client
 }
 
-// New: the service loads its model on the first request, which can take a
-// while, so a request may wait a minute; a query sets its own shorter
-// deadline.
+// New: a request made while the service is still loading its model may wait a
+// minute; a query sets its own shorter deadline.
 func New(baseURL string) *Client {
 	return &Client{baseURL: strings.TrimRight(baseURL, "/"), http: &http.Client{Timeout: 2 * time.Minute}}
 }
