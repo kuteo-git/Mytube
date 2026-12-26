@@ -2,7 +2,7 @@
 
 Stateless: POST /embed turns texts into unit vectors and nothing else. The
 catalog owns what is embedded and where the vectors go; this process only
-holds the model, loaded once as it starts and kept: about 800 MB. Dropping it
+holds the model, loaded once as it starts and kept: about 1 GB. Dropping it
 when idle gave nothing back (589 MB loaded, 612 MB after), grew with each load
 again, and cost the next question its four seconds (2026-12-26).
 

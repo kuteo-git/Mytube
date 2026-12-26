@@ -9,6 +9,8 @@
   question waited out its 4 s for the load and then searched by words alone
   ("query not embedded"). Dropping it saved nothing: 589 MB loaded, 612 MB
   after dropping it, 1,581 MB by the third load (macOS `footprint`).
+  Kept, it is about 1 GB. The first question after eleven idle minutes: 0.58 s
+  by meaning, where it was 4.0 to 4.2 s by words.
 - `/health` answers while the model loads; it waited for the load.
 - **A question waits 1.5 s at most for its vector**, was 4: a load takes 17 s
   on a restart, so the longer wait never caught one. Behind the indexer's
