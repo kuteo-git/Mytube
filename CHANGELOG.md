@@ -10,6 +10,9 @@
   ("query not embedded"). Dropping it saved nothing: 589 MB loaded, 612 MB
   after dropping it, 1,581 MB by the third load (macOS `footprint`).
 - `/health` answers while the model loads; it waited for the load.
+- **A question waits 1.5 s at most for its vector**, was 4: a load takes 17 s
+  on a restart, so the longer wait never caught one. Behind the indexer's
+  batches a question waited 0.72 s at the longest (43 of them).
 
 ## 0.1.68 — 2026-12-26: a slow plugin no longer holds the agent
 

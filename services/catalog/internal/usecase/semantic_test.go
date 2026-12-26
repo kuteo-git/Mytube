@@ -139,3 +139,24 @@ func TestEditedTitlesAreLookedForAtMostHourly(t *testing.T) {
 		t.Fatalf("asked for edited titles %v, want %v", store.changed, want)
 	}
 }
+
+// stuckEmbedder never answers: the service loading its model, or away.
+type stuckEmbedder struct{ domain.Embedder }
+
+func (stuckEmbedder) Embed(ctx context.Context, _ []string, _ domain.EmbedKind) ([][]float32, error) {
+	<-ctx.Done()
+	return nil, ctx.Err()
+}
+
+func TestAStuckEmbeddingServiceHardlyDelaysASearch(t *testing.T) {
+	store := &fakeSemanticStore{}
+	s := NewSemantic(store, stuckEmbedder{}, "", slog.New(slog.DiscardHandler))
+	started := time.Now()
+	_, semantic, err := s.HybridSearchVideos(t.Context(), "nhạc ru ngủ", "u", 10)
+	if err != nil || semantic {
+		t.Fatalf("semantic %v, err %v: words alone must answer", semantic, err)
+	}
+	if took := time.Since(started); took > 2*time.Second {
+		t.Fatalf("the search waited %v for a vector it never got", took)
+	}
+}
