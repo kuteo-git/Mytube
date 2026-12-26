@@ -84,11 +84,15 @@ func runAgentV2(ctx context.Context, q agentQuestion, src agentTools, brain agen
 	}
 
 	if card, ok := yesTo(q.Question, q.Records); ok {
-		return openOffered(rec, q, card, "open_offered", openingWords(card, q.English), emit)
+		if last := q.Records[len(q.Records)-1]; isEpisodeList(last) {
+			return openEpisodes(rec, q, last.Title, episodesFrom(last.Shown, card), openEpisodeCall, openAsked, emit)
+		}
+		return openCard(ctx, rec, q, src, card, "open_offered", emit)
 	}
 
 	if picked := episodePicked(q.Question, q.Records); len(picked) == 1 {
-		return openOffered(rec, q, picked[0], openEpisodeCall, openingWords(picked[0], q.English), emit)
+		list := lastEpisodeList(q.Records)
+		return openEpisodes(rec, q, list.Title, episodesFrom(list.Shown, picked[0]), openEpisodeCall, openAsked, emit)
 	} else if len(picked) > 1 {
 		return askWhichSeason(rec, q, picked, emit)
 	}
@@ -98,6 +102,10 @@ func runAgentV2(ctx context.Context, q agentQuestion, src agentTools, brain agen
 		cards, _, err := src.continuing(lookCtx, "", 0)
 		cancel()
 		if card, ok := carriedOn(cards); err == nil && ok {
+			if list, ok := seriesFor(ctx, &rec, q, src, card, emit); ok {
+				rec.Calls = append(rec.Calls, agentCallNote{Name: "carry_on"}, agentCallNote{Name: episodesTool, Args: list.name})
+				return openSeries(rec, q, list, list.opening(), emit)
+			}
 			return openOffered(rec, q, card, "carry_on", carryingOnWords(card, q.English), emit)
 		}
 	}
@@ -163,6 +171,9 @@ func runAgentV2(ctx context.Context, q agentQuestion, src agentTools, brain agen
 	}
 	rec.toolTimes = strings.Join(took, ", ")
 	for _, r := range results {
+		if r.Opening != nil {
+			return openSeries(rec, q, *r.Episodes, *r.Opening, emit)
+		}
 		if r.Episodes != nil {
 			return tellEpisodes(rec, q, *r.Episodes, emit)
 		}
@@ -354,7 +365,7 @@ func runTools(ctx context.Context, env agentEnv, calls []toolCall) []toolResult 
 			defer cancel()
 			began := time.Now()
 			done := make(chan toolResult, 1)
-			go func() { done <- tool.run(toolCtx, env, json.RawMessage(c.Args)) }()
+			go func() { done <- tool.run(toolCtx, env, unquotedArgs(c.Args)) }()
 			select {
 			case r := <-done:
 				results[i] = r
@@ -366,6 +377,26 @@ func runTools(ctx context.Context, env agentEnv, calls []toolCall) []toolResult 
 	}
 	wg.Wait()
 	return results
+}
+
+// unquotedArgs is a call's arguments with the empty ones empty: asked to leave
+// a string empty, the model at times sends two quote marks, and a film was
+// looked for in a genre called `""`.
+func unquotedArgs(args string) json.RawMessage {
+	var all map[string]any
+	if json.Unmarshal([]byte(args), &all) != nil {
+		return json.RawMessage(args)
+	}
+	for k, v := range all {
+		if s, ok := v.(string); ok && s != "" && strings.Trim(s, `"' `) == "" {
+			all[k] = ""
+		}
+	}
+	clean, err := json.Marshal(all)
+	if err != nil {
+		return json.RawMessage(args)
+	}
+	return clean
 }
 
 // candidatesOf is every tool's cards merged in call order, each video once,

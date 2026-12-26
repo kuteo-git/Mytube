@@ -185,11 +185,17 @@ func (s filmState) finished() bool { return s.fraction > filmFinishedFraction }
 
 // filmStates reads a member's progress through every playable film.
 func (g *Gateway) filmStates(ctx context.Context, userID string, items []plex.Item) (map[string]filmState, error) {
-	out := map[string]filmState{}
 	ids := make([]string, 0, len(items))
 	for _, it := range items {
 		ids = append(ids, filmID(it.Key))
 	}
+	return g.watchStates(ctx, userID, ids)
+}
+
+// watchStates is a member's progress through each of these videos, by id; one
+// the library does not hold, or never opened, is absent.
+func (g *Gateway) watchStates(ctx context.Context, userID string, ids []string) (map[string]filmState, error) {
+	out := map[string]filmState{}
 	for start := 0; start < len(ids); start += catalogBatchLimit {
 		end := min(start+catalogBatchLimit, len(ids))
 		resp, err := g.catalog.BatchGetVideos(ctx, connect.NewRequest(&catalogv1.BatchGetVideosRequest{VideoIds: ids[start:end], UserId: userID}))

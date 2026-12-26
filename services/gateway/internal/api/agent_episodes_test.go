@@ -132,7 +132,7 @@ func listReply() toolReply {
 
 func TestTheWholeListIsShownInOrderWithNoSecondModelCall(t *testing.T) {
 	list := listOf("THAM VỌNG GIÀU SANG", parts("THVL Phim", "THAM VỌNG GIÀU SANG", append([]int{47}, upTo(43)...)...))
-	list.reached = &seriesEpisode{season: 1, number: 18}
+	list.reached = &seriesPlace{season: 1, number: 18, finished: true}
 	brain := &fakeBrain{reply: listReply()}
 	events, rec := ask2(t, &fakeTools{episodesOut: list}, brain, "toàn bộ danh sách của phim tham vọng giàu sang")
 	if len(rec.Shown) != 44 || !strings.Contains(rec.Shown[43].title(), "Tập 47") {
@@ -164,9 +164,6 @@ func TestANumberAfterTheListOpensThatEpisode(t *testing.T) {
 		if got := events[len(events)-1].OpenID; got != "KX Tập 19 | Phim Bộ Việt Nam" || brain.chooses != 0 {
 			t.Errorf("%q opened %q after %d model calls", said, got, brain.chooses)
 		}
-	}
-	if c := episodePicked("tập 19", []agentRecord{listed}); len(c) != 1 || c[0].Number != 0 {
-		t.Errorf("the opened card must wear no episode beside an answer that says ①: %+v", c)
 	}
 	for _, said := range []string{"tập 3", "tập 19 phim khác", "mở nhạc", "xem 19 phút", "phần 2 tập 19", "phần 2"} {
 		if c := episodePicked(said, []agentRecord{listed}); len(c) > 0 {

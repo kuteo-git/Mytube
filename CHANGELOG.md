@@ -2,6 +2,29 @@
 
 ## Unreleased
 
+### "Mở phim X" opens the episode somebody is at, and the rest play after it
+
+"Mở phim tham vọng giàu sang" opened episode 1 for a profile in the middle of
+37, and what played next was four other channels' first episodes and the last:
+the model chose among search results and was never told where they were.
+
+- **`all_episodes` opens a series too** (`open`, `episode`): at the episode being
+  watched, at the next when that one is finished, at the first when none was, or
+  at the one named. The episodes after it on the same channel are the answer's
+  cards, so they play on. "Tiếp bộ phim", a yes to an offer and "tập 19" after a
+  list play on the same way. Plex shows alike.
+- **Where they are is `placeIn`**, not the last opened: the latest watched whose
+  next is unwatched, and one behind others only when it follows a watched one.
+  Less than a minute does not count. The furthest alone was wrong on real data:
+  that profile had looked at 43 and 47 three days before reaching 37.
+- All watched: said, and asked before the first is opened again.
+- A movie in Plex called by its name, or its first words, is opened with no
+  search for a series. An empty argument sent as two quote marks is empty.
+- **The web opened nothing when the whole answer came in one piece**: it read
+  the cards back from React's state, not written yet. The app was right.
+- Measured with the real model: 8 to 10 s the first time a YouTube series is
+  opened (its list takes 6 to 7.5 s), 3 to 5 s within ten minutes of that.
+
 ### A video gone from YouTube is said to be gone
 
 A video opened on the television was refused with "This video is unavailable"
