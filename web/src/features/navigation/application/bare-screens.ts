@@ -1,5 +1,7 @@
 import { SETTINGS_SECTIONS } from '@/features/settings/application/settings-sections'
 
+const SEARCH_SETTINGS = '/settings/search'
+
 /**
  * Screens that carry their own chrome on a phone.
  *
@@ -56,6 +58,9 @@ const TITLES: Array<[test: (path: string) => boolean, title: string | null]> = [
   // them.
   [(p) => p === '/profile', 'nav.profile'],
   [(p) => p === '/account', 'nav.youtubeAccount'],
+  // The two screens under Search name themselves: a + or a switch sits beside
+  // the name, which the shell's bar has no place for.
+  [(p) => p.startsWith(`${SEARCH_SETTINGS}/`), null],
   ...SETTINGS_SECTIONS.map(
     ({ path, label }): [(p: string) => boolean, string] => [(p) => p === path, label],
   ),
@@ -97,8 +102,9 @@ export function bareTitle(pathname: string): string | null {
 /**
  * Where back goes from a screen opened with nothing behind it (a shared link, a
  * reload): the screen it sits under. A Settings screen's parent is Settings, not
- * Home.
+ * Home, and what hangs under Search goes back to Search.
  */
 export function backFallback(pathname: string): string {
+  if (pathname.startsWith(`${SEARCH_SETTINGS}/`)) return SEARCH_SETTINGS
   return pathname.startsWith('/settings/') ? '/settings' : '/'
 }

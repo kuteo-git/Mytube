@@ -12,10 +12,9 @@ import (
 	"time"
 )
 
-// Settings → Search on the web: the agent's plugins and their tools switched
-// on and off, and the household's Home Assistant set as R1 Control sets it
-// (address, token, the named devices), so nobody edits agent-plugins.json
-// by hand.
+// Settings → Search → Smart home control on the web: the household's Home
+// Assistant, its address, its headers and the named devices, the only ones
+// the agent may read or change, so nobody edits agent-plugins.json by hand.
 //
 // The Home Assistant plugin is a child process because macOS refuses the
 // launchd-started gateway the local network; the device picker asks the
@@ -26,100 +25,11 @@ const (
 	haPluginScript = "ha_entities.py"
 	haDevicesFile  = "ha-devices.txt"
 	haTokenFile    = "plugins/ha.token"
+	// haStateName is no service's id, which holds no "-".
+	haStateName = "home-assistant"
 	// The picker's list is long: 828 entities on the household's server.
 	haEntitiesBudget = 20 * time.Second
 )
-
-type agentPluginToolDTO struct {
-	Name        string `json:"name"`
-	Description string `json:"description"`
-	ReadOnly    bool   `json:"readOnly"`
-	Enabled     bool   `json:"enabled"`
-}
-
-type agentPluginDTO struct {
-	Name      string               `json:"name"`
-	Enabled   bool                 `json:"enabled"`
-	Connected bool                 `json:"connected"`
-	Error     string               `json:"error"`
-	Tools     []agentPluginToolDTO `json:"tools"`
-}
-
-// agentPluginsDTO is every configured plugin with the tools it offers, the
-// ones only the settings page uses left out.
-func agentPluginsDTO(configs []pluginConfig, tools []pluginTool, failed map[string]string) []agentPluginDTO {
-	out := make([]agentPluginDTO, 0, len(configs))
-	for _, cfg := range configs {
-		p := agentPluginDTO{Name: cfg.Name, Enabled: !cfg.Disabled, Tools: []agentPluginToolDTO{}}
-		for _, t := range tools {
-			if t.plugin != cfg.Name || t.hidden {
-				continue
-			}
-			p.Connected = true
-			p.Tools = append(p.Tools, agentPluginToolDTO{
-				Name: t.tool, Description: firstSentence(t.description), ReadOnly: t.readOnly, Enabled: !t.off,
-			})
-		}
-		if !p.Connected && p.Enabled {
-			p.Error = failed[cfg.Name]
-		}
-		out = append(out, p)
-	}
-	return out
-}
-
-// firstSentence is a tool's description as a line under its switch.
-func firstSentence(s string) string {
-	s = strings.Join(strings.Fields(s), " ")
-	if i := strings.Index(s, ". "); i > 0 {
-		return s[:i+1]
-	}
-	return s
-}
-
-func (g *Gateway) handleAgentPlugins(w http.ResponseWriter, r *http.Request) {
-	hub := g.pluginHub()
-	tools := hub.listAll(r.Context())
-	hub.mu.Lock()
-	failed := make(map[string]string, len(hub.failed))
-	for k, v := range hub.failed {
-		failed[k] = v
-	}
-	hub.mu.Unlock()
-	writeJSON(w, http.StatusOK, map[string]any{"plugins": agentPluginsDTO(hub.allConfig(), tools, failed)})
-}
-
-func (g *Gateway) handleSaveAgentPlugin(w http.ResponseWriter, r *http.Request) {
-	name := r.PathValue("name")
-	var in struct {
-		Enabled       bool     `json:"enabled"`
-		DisabledTools []string `json:"disabledTools"`
-	}
-	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "bad request"})
-		return
-	}
-	err := g.pluginHub().update(name, func(f *pluginsFile) error {
-		i := slices.IndexFunc(f.Plugins, func(p pluginConfig) bool { return p.Name == name })
-		if i < 0 {
-			return errNoPlugin
-		}
-		f.Plugins[i].Disabled = !in.Enabled
-		f.Plugins[i].DisabledTools = slices.Compact(slices.Sorted(slices.Values(in.DisabledTools)))
-		return nil
-	})
-	if errors.Is(err, errNoPlugin) {
-		writeJSON(w, http.StatusNotFound, map[string]string{"error": "no such plugin"})
-		return
-	}
-	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
-		return
-	}
-	g.handleAgentPlugins(w, r)
-}
-
-var errNoPlugin = errors.New("no such plugin")
 
 // haDevice is one of the household's named devices, a line of R1 Control's
 // list: "location,name,entity_id".
@@ -194,9 +104,9 @@ func withHaArgs(cfg pluginConfig, a haArgs) pluginConfig {
 	return cfg
 }
 
-// newHaPlugin is the Home Assistant plugin for a gateway that has none yet,
-// started by the Python that starts the household's other plugin.
-func (g *Gateway) newHaPlugin(configs []pluginConfig) pluginConfig {
+// pythonPlugin is the command that starts one of services/agent_plugins,
+// with the Python that starts the household's other plugins.
+func (g *Gateway) pythonPlugin(configs []pluginConfig, script string) []string {
 	python := "python3"
 	for _, c := range configs {
 		if len(c.Command) > 0 && strings.Contains(filepath.Base(c.Command[0]), "python") {
@@ -205,11 +115,7 @@ func (g *Gateway) newHaPlugin(configs []pluginConfig) pluginConfig {
 		}
 	}
 	root, _ := filepath.Abs(filepath.Join(g.configDir, ".."))
-	return pluginConfig{
-		Name:       haPluginName,
-		Command:    []string{python, "-I", filepath.Join(root, "services", "agent_plugins", haPluginScript)},
-		ActsAtOnce: true,
-	}
+	return []string{python, "-I", filepath.Join(root, "services", "agent_plugins", script)}
 }
 
 func (g *Gateway) haPaths(a haArgs) haArgs {
@@ -223,35 +129,65 @@ func (g *Gateway) haPaths(a haArgs) haArgs {
 	return a
 }
 
+// haHome is the Home Assistant plugin as it is set, or as it would start for
+// a gateway that has none yet.
+func (g *Gateway) haHome(configs []pluginConfig) (cfg pluginConfig, args haArgs, set bool) {
+	i := slices.IndexFunc(configs, func(p pluginConfig) bool { return p.Name == haPluginName })
+	if i >= 0 {
+		cfg = configs[i]
+	} else {
+		cfg = pluginConfig{Name: haPluginName, Command: g.pythonPlugin(configs, haPluginScript), ActsAtOnce: true}
+	}
+	args, set = haArgsOf(cfg)
+	return cfg, g.haPaths(args), set && args.url != ""
+}
+
+// haHeaders reads the token file: a token alone, as R1 Control and the first
+// gateways wrote it, or a header a line.
+func haHeaders(path string) []servicePair {
+	raw, _ := os.ReadFile(path)
+	text := strings.TrimSpace(string(raw))
+	if text != "" && !strings.ContainsAny(text, ":\n") {
+		return []servicePair{{Name: "Authorization", Value: "Bearer " + text}}
+	}
+	pairs, _ := headersOf(text)
+	return pairs
+}
+
+func writeHaHeaders(path string, pairs []servicePair) error {
+	var b strings.Builder
+	for _, p := range pairs {
+		b.WriteString(p.Name + ": " + p.Value + "\n")
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return err
+	}
+	return os.WriteFile(path, []byte(b.String()), 0o600)
+}
+
 type haSettingsDTO struct {
 	Configured bool       `json:"configured"`
 	Enabled    bool       `json:"enabled"`
 	URL        string     `json:"url"`
-	HasToken   bool       `json:"hasToken"`
-	TokenHint  string     `json:"tokenHint"`
-	ActsAtOnce bool       `json:"actsAtOnce"`
+	Headers    string     `json:"headers"`
 	Devices    []haDevice `json:"devices"`
+	// CheckedAt is empty until Home Assistant was asked once.
+	CheckedAt string          `json:"checkedAt"`
+	Failure   *serviceFailure `json:"failure"`
 }
 
 func (g *Gateway) haSettings() haSettingsDTO {
-	out := haSettingsDTO{Devices: []haDevice{}}
-	i := slices.IndexFunc(g.pluginHub().allConfig(), func(p pluginConfig) bool { return p.Name == haPluginName })
-	if i < 0 {
+	cfg, args, set := g.haHome(g.pluginHub().allConfig())
+	out := haSettingsDTO{Devices: []haDevice{}, Configured: set, Enabled: set && !cfg.Disabled}
+	if !set {
 		return out
 	}
-	cfg := g.pluginHub().allConfig()[i]
-	args, ok := haArgsOf(cfg)
-	if !ok {
-		return out
-	}
-	args = g.haPaths(args)
-	out.Configured, out.Enabled, out.URL, out.ActsAtOnce = true, !cfg.Disabled, args.url, cfg.ActsAtOnce
-	if raw, err := os.ReadFile(args.tokenFile); err == nil {
-		token := strings.TrimSpace(string(raw))
-		out.HasToken, out.TokenHint = token != "", keyHint(token)
-	}
+	out.URL, out.Headers = args.url, headersText(haHeaders(args.tokenFile))
 	if raw, err := os.ReadFile(args.devicesFile); err == nil {
 		out.Devices = parseHaDevices(string(raw))
+	}
+	if state := g.services().state(haStateName); !state.At.IsZero() {
+		out.CheckedAt, out.Failure = state.At.UTC().Format(time.RFC3339), state.Failure
 	}
 	return out
 }
@@ -260,71 +196,178 @@ func (g *Gateway) handleGetHaSettings(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, g.haSettings())
 }
 
+// haAddress is where Home Assistant is and what is sent with every request.
+type haAddress struct {
+	url     string
+	headers []servicePair
+}
+
+// service is Home Assistant as something to ask whether it answers: its API's
+// own first page, which wants the token and says nothing else.
+func (a haAddress) service() agentService {
+	return agentService{ID: haStateName, Name: "Home Assistant", URL: a.url + "/api/", Headers: a.headers}
+}
+
+// haAddressOf is what the page typed, the masked values put back.
+func (g *Gateway) haAddressOf(address, headers string) (haAddress, error) {
+	out := haAddress{url: strings.TrimRight(strings.TrimSpace(address), "/")}
+	origin, ok := serviceOrigin(out.url)
+	if !ok {
+		return out, serviceFault{Code: faultAddress}
+	}
+	typed, err := headersOf(headers)
+	if err != nil {
+		return out, err
+	}
+	_, args, _ := g.haHome(g.pluginHub().allConfig())
+	var kept bool
+	if out.headers, kept, err = unmasked(typed, haHeaders(args.tokenFile)); err != nil {
+		return out, err
+	}
+	if was, _ := serviceOrigin(args.url); kept && was != origin {
+		return out, serviceFault{Code: faultMoved}
+	}
+	return out, nil
+}
+
+type haAddressDTO struct {
+	URL     string `json:"url"`
+	Headers string `json:"headers"`
+}
+
+func (g *Gateway) typedHaAddress(w http.ResponseWriter, r *http.Request) (haAddress, bool) {
+	var in haAddressDTO
+	if !readServiceDTO(w, r, &in) {
+		return haAddress{}, false
+	}
+	at, err := g.haAddressOf(in.URL, in.Headers)
+	if err != nil {
+		g.refuseService(w, err)
+		return at, false
+	}
+	return at, true
+}
+
 func (g *Gateway) handleSaveHaSettings(w http.ResponseWriter, r *http.Request) {
-	var in struct {
-		URL        string     `json:"url"`
-		Token      string     `json:"token"`
-		ActsAtOnce bool       `json:"actsAtOnce"`
-		Devices    []haDevice `json:"devices"`
-	}
-	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "bad request"})
-		return
-	}
-	url := strings.TrimRight(strings.TrimSpace(in.URL), "/")
-	if !strings.HasPrefix(url, "http://") && !strings.HasPrefix(url, "https://") {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "the address starts with http:// or https://"})
+	at, ok := g.typedHaAddress(w, r)
+	if !ok {
 		return
 	}
 	err := g.pluginHub().update(haPluginName, func(f *pluginsFile) error {
-		i := slices.IndexFunc(f.Plugins, func(p pluginConfig) bool { return p.Name == haPluginName })
-		if i < 0 {
-			f.Plugins = append(f.Plugins, g.newHaPlugin(f.Plugins))
-			i = len(f.Plugins) - 1
-		}
-		args, ok := haArgsOf(f.Plugins[i])
-		if !ok {
+		cfg, args, _ := g.haHome(f.Plugins)
+		if _, ok := haArgsOf(cfg); !ok {
 			return errors.New("the ha plugin does not run " + haPluginScript)
 		}
-		args = g.haPaths(args)
-		args.url = url
-		// An empty token keeps the stored one: it never leaves the server.
-		if token := strings.TrimSpace(in.Token); token != "" {
-			if err := os.MkdirAll(filepath.Dir(args.tokenFile), 0o700); err != nil {
-				return err
-			}
-			if err := os.WriteFile(args.tokenFile, []byte(token+"\n"), 0o600); err != nil {
-				return err
-			}
-		}
-		if err := os.WriteFile(args.devicesFile, []byte(haDevicesText(in.Devices)), 0o600); err != nil {
+		args.url = at.url
+		if err := writeHaHeaders(args.tokenFile, at.headers); err != nil {
 			return err
 		}
-		f.Plugins[i] = withHaArgs(f.Plugins[i], args)
-		f.Plugins[i].ActsAtOnce = in.ActsAtOnce
+		cfg = withHaArgs(cfg, args)
+		// The page has one switch for all of it, and says it acts at once.
+		cfg.ActsAtOnce, cfg.DisabledTools = true, nil
+		if i := slices.IndexFunc(f.Plugins, func(p pluginConfig) bool { return p.Name == haPluginName }); i >= 0 {
+			f.Plugins[i] = cfg
+		} else {
+			f.Plugins = append(f.Plugins, cfg)
+		}
 		return nil
 	})
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		g.refuseService(w, err)
+		return
+	}
+	g.checkService(r.Context(), g.serviceClient(), at.service())
+	writeJSON(w, http.StatusOK, g.haSettings())
+}
+
+// changeHa edits the plugin of a Home Assistant already set.
+func (g *Gateway) changeHa(w http.ResponseWriter, change func(cfg *pluginConfig, args haArgs) error) {
+	err := g.pluginHub().update(haPluginName, func(f *pluginsFile) error {
+		_, args, set := g.haHome(f.Plugins)
+		if !set {
+			return serviceFault{Code: faultGone}
+		}
+		i := slices.IndexFunc(f.Plugins, func(p pluginConfig) bool { return p.Name == haPluginName })
+		return change(&f.Plugins[i], args)
+	})
+	if err != nil {
+		g.refuseService(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, g.haSettings())
 }
 
-// handleHaEntities is every entity of the household's Home Assistant, for
-// the device picker, read by the plugin with the address and token typed
-// (or the stored ones), so Test works before Save, as on R1 Control.
-func (g *Gateway) handleHaEntities(w http.ResponseWriter, r *http.Request) {
+func (g *Gateway) handleSaveHaDevices(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		URL   string `json:"url"`
-		Token string `json:"token"`
+		Devices []haDevice `json:"devices"`
 	}
-	_ = json.NewDecoder(r.Body).Decode(&in)
-	args, _ := json.Marshal(map[string]string{"url": strings.TrimSpace(in.URL), "token": strings.TrimSpace(in.Token)})
+	if readServiceDTO(w, r, &in) {
+		g.changeHa(w, func(cfg *pluginConfig, args haArgs) error {
+			// A plugin set by hand may not name its list yet.
+			*cfg = withHaArgs(*cfg, args)
+			return os.WriteFile(args.devicesFile, []byte(haDevicesText(in.Devices)), 0o600)
+		})
+	}
+}
+
+func (g *Gateway) handleSwitchHa(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Enabled bool `json:"enabled"`
+	}
+	if readServiceDTO(w, r, &in) {
+		g.changeHa(w, func(cfg *pluginConfig, _ haArgs) error {
+			cfg.Disabled, cfg.DisabledTools = !in.Enabled, nil
+			return nil
+		})
+	}
+}
+
+// handleCheckHa asks the Home Assistant that is set, unless it answered a
+// moment ago.
+func (g *Gateway) handleCheckHa(w http.ResponseWriter, r *http.Request) {
+	_, args, set := g.haHome(g.pluginHub().allConfig())
+	if set && time.Since(g.services().state(haStateName).At) > serviceStateFresh {
+		at := haAddress{url: strings.TrimRight(args.url, "/"), headers: haHeaders(args.tokenFile)}
+		g.checkService(r.Context(), g.serviceClient(), at.service())
+	}
+	writeJSON(w, http.StatusOK, g.haSettings())
+}
+
+// handleTryHa asks the address typed, before it is saved.
+func (g *Gateway) handleTryHa(w http.ResponseWriter, r *http.Request) {
+	at, ok := g.typedHaAddress(w, r)
+	if !ok {
+		return
+	}
+	started := time.Now()
+	out := map[string]any{"failure": nil}
+	if err := g.serviceClient().check(r.Context(), at.service()); err != nil {
+		out["failure"] = failureOf(err)
+	}
+	out["ms"] = time.Since(started).Milliseconds()
+	writeJSON(w, http.StatusOK, out)
+}
+
+// handleHaEntities is every entity of the household's Home Assistant, for
+// the device picker, read by the plugin with the address and headers typed,
+// so devices can be looked at before Save, as on R1 Control.
+func (g *Gateway) handleHaEntities(w http.ResponseWriter, r *http.Request) {
+	at, ok := g.typedHaAddress(w, r)
+	if !ok {
+		return
+	}
+	headers := map[string]string{}
+	for _, p := range at.headers {
+		headers[p.Name] = p.Value
+	}
+	cfg, args, _ := g.haHome(g.pluginHub().allConfig())
+	if args.url == "" {
+		args.url = at.url
+	}
+	call, _ := json.Marshal(map[string]any{"url": at.url, "headers": headers})
 	ctx, cancel := context.WithTimeout(r.Context(), haEntitiesBudget)
 	defer cancel()
-	started := time.Now()
-	text, err := g.pluginHub().callWhole(ctx, pluginTool{plugin: haPluginName, tool: "entities"}, args)
+	text, err := g.pluginHub().callOn(ctx, withHaArgs(cfg, args), "entities", call)
 	if err != nil {
 		writeJSON(w, http.StatusBadGateway, map[string]any{"error": clip(err.Error(), 300)})
 		return
@@ -334,5 +377,5 @@ func (g *Gateway) handleHaEntities(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadGateway, map[string]any{"error": clip(text, 300)})
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"entities": entities, "ms": time.Since(started).Milliseconds()})
+	writeJSON(w, http.StatusOK, map[string]any{"entities": entities})
 }

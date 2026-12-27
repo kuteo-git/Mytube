@@ -8,12 +8,12 @@ the REST API instead, and so does this. The household's named devices
 only ones the agent may find, read or change (the household's word,
 2026-12-26). They are listed in control's description, so the model sets one in
 the turn it is asked, as the R1 does, with no search first: the agent has one
-round of tools a question. With no list, every entity is offered.
+round of tools a question. With no list, nothing is read or changed.
 
-    ha_entities.py HA_URL TOKEN_FILE [DEVICES_FILE]
+    ha_entities.py HA_URL TOKEN_FILE DEVICES_FILE
 
-TOKEN_FILE holds a long-lived token (mode 0600); it is read here and never
-printed. Started by the gateway as the "ha" plugin (data/agent-plugins.json):
+TOKEN_FILE holds a long-lived token, or "Name: value" headers one a line (mode
+0600); it is read here and never printed. Started by the gateway as the "ha" plugin (data/agent-plugins.json):
 the launchd-started gateway is refused the LAN, this Python child is not.
 
 Every tool runs at once: the plugin is "actsAtOnce" in the config, so "bật
@@ -123,6 +123,19 @@ def load_named(path: str) -> dict[str, str]:
     return named
 
 
+def load_headers(path: str) -> dict[str, str]:
+    """What is sent with every request: a long-lived token alone in the file,
+    or a header a line."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            rows = [row.strip() for row in f if row.strip()]
+    except OSError:
+        return {}
+    if len(rows) == 1 and ":" not in rows[0]:
+        return {"Authorization": f"Bearer {rows[0]}"}
+    return {name.strip(): value.strip() for name, _, value in (row.partition(":") for row in rows)}
+
+
 def ranked(entities: list[dict], areas: dict[str, str], query: str, domain: str,
            named: dict[str, str] | None = None) -> list[dict]:
     """Entities matching the query, the most things said matched first, a
@@ -185,9 +198,9 @@ def actual(entity_id: str, entities: list[dict]) -> str:
 
 
 def listed(named: dict[str, str], entities: list[dict]) -> list[dict]:
-    """The household's devices among every entity; all of them with no list."""
+    """The household's devices among every entity."""
     theirs = {actual(eid, entities) for eid in named}
-    return [e for e in entities if e["entity_id"] in theirs] if named else entities
+    return [e for e in entities if e["entity_id"] in theirs]
 
 
 def named_list(named: dict[str, str]) -> str:
@@ -195,16 +208,17 @@ def named_list(named: dict[str, str]) -> str:
 
 
 class HomeAssistant:
-    def __init__(self, url: str, token: str):
+    def __init__(self, url: str, headers: dict[str, str]):
         self.url = url.rstrip("/")
-        self.token = token
+        self.headers = headers
         self._areas: dict[str, str] = {}
         self._areas_at = 0.0
 
     def _ask(self, method: str, path: str, body=None):
         data = None if body is None else json.dumps(body).encode()
         req = urllib.request.Request(f"{self.url}{path}", data=data, method=method)
-        req.add_header("Authorization", f"Bearer {self.token}")
+        for name, value in self.headers.items():
+            req.add_header(name, value)
         req.add_header("Content-Type", "application/json")
         with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:
             raw = resp.read().decode("utf-8", errors="replace")
@@ -237,17 +251,16 @@ class HomeAssistant:
 
 def control_help(named: dict[str, str]) -> str:
     """control's description: how to call it, and the named devices to call it on."""
+    if not named:
+        return f"Change a device at home. {NOTHING_NAMED}"
     help = (
         "Change a device: Home Assistant's service on one entity, by its entity_id. "
         "service is the entity's own domain's service (turn_on, turn_off, toggle; "
         "set_percentage for a fan; volume_set, media_pause, media_play, media_next_track "
         "for a speaker; open_cover, close_cover; turn_on for a scene or a script, which "
-        "is how the air conditioners are set; press for a button), or domain.service for "
-        "another domain's. data is the service's fields beyond the entity: "
+        "is how the air conditioners are set; press for a button). data is the service's fields beyond the entity: "
         '{"brightness_pct": 50}, {"percentage": 60}, {"volume_level": 0.3}.'
     )
-    if not named:
-        return help + " Find the entity_id with find first."
     return (help + " Use a device's entity_id below at once, no find first. These are "
             "the only devices there are: when what was asked for is not among them, "
             "change nothing and say it is not in the list.\n\nThe household's devices "
@@ -269,7 +282,22 @@ def entity_rows(entities: list[dict], areas: dict[str, str]) -> list[dict]:
 
 
 # Fields of a service call that reach devices beyond the one entity named.
-WIDER_TARGETS = {"area_id", "device_id", "floor_id", "label_id"}
+WIDER_TARGETS = {"area_id", "device_id", "floor_id", "label_id", "group_members", "entities"}
+
+SWITCHES = {"turn_on", "turn_off", "toggle"}
+
+NOTHING_NAMED = ("The household has named no device yet, so nothing at home can be read or changed. "
+                 "Tell them to add devices in Settings, Search, Smart home control, on the web page.")
+
+
+def reaches_only_it(entity_id: str, domain: str, service: str) -> bool:
+    """Whether a service changes the entity it is called on and nothing else.
+    Home Assistant takes an entity_id with any service and ignores it where it
+    has no use: homeassistant.restart, or another script by its name."""
+    own = entity_id.split(".", 1)[0]
+    if domain == "homeassistant" or own in ("script", "scene"):
+        return domain in (own, "homeassistant") and service in SWITCHES
+    return domain == own and service != "reload"
 
 
 class NotListed(Exception):
@@ -281,8 +309,10 @@ def serve(ha: HomeAssistant, named: dict[str, str]) -> FastMCP:
 
     def device(said: str) -> str:
         """The entity_id of a listed device; NotListed for anything else."""
+        if not named:
+            raise NotListed(NOTHING_NAMED)
         said = said.strip()
-        if not named or said in named:
+        if said in named:
             return ha.device(said)
         entities = ha.states()
         eid = actual(said, entities)
@@ -291,12 +321,12 @@ def serve(ha: HomeAssistant, named: dict[str, str]) -> FastMCP:
         return eid
 
     # The settings page's, never the model's: the gateway hides a tool whose
-    # _meta says "agent": false. url and token are what is typed on the page,
-    # so Test works before Save; empty, the plugin's own.
+    # _meta says "agent": false. url and headers are what is typed on the
+    # page, so devices are picked before Save; empty, the plugin's own.
     @mcp.tool(annotations=READ_ONLY, meta={"agent": False})
-    def entities(url: str = "", token: str = "") -> str:
+    def entities(url: str = "", headers: dict[str, str] | None = None) -> str:
         """Every entity of Home Assistant as JSON, for the settings page."""
-        source = HomeAssistant(url, token or ha.token) if url.strip() else ha
+        source = HomeAssistant(url, headers or {}) if url.strip() else ha
         return json.dumps(entity_rows(source.states(), source.areas()), ensure_ascii=False)
 
     @mcp.tool(annotations=READ_ONLY)
@@ -309,6 +339,8 @@ def serve(ha: HomeAssistant, named: dict[str, str]) -> FastMCP:
         <room>.<device>: liv = phòng khách, kit = bếp, bed = phòng ngủ,
         bal = ban công, mom = phòng mẹ, ancestral = bàn thờ, toilet = nhà vệ
         sinh. Each line: entity_id | name | state [area] (details)."""
+        if not named:
+            return NOTHING_NAMED
         try:
             entities, areas = listed(named, ha.states()), ha.areas()
         except Exception as e:  # noqa: BLE001 - said to the model, not raised
@@ -341,6 +373,8 @@ def serve(ha: HomeAssistant, named: dict[str, str]) -> FastMCP:
         try:
             entity_id = device(entity_id)
             domain = domain or entity_id.split(".", 1)[0]
+            if not reaches_only_it(entity_id, domain, name):
+                return f"{domain}.{name} is not a service of {entity_id} alone. Nothing was done."
             fields = {k: v for k, v in (data or {}).items() if k not in WIDER_TARGETS}
             ha.call(domain, name, {**fields, "entity_id": entity_id})
             time.sleep(0.7)
@@ -356,10 +390,8 @@ def serve(ha: HomeAssistant, named: dict[str, str]) -> FastMCP:
 
 def main() -> None:
     url, token_file = sys.argv[1], sys.argv[2]
-    with open(token_file, encoding="utf-8") as f:
-        token = f.read().strip()
     named = load_named(sys.argv[3]) if len(sys.argv) > 3 else {}
-    serve(HomeAssistant(url, token), named).run()
+    serve(HomeAssistant(url, load_headers(token_file)), named).run()
 
 
 if __name__ == "__main__":

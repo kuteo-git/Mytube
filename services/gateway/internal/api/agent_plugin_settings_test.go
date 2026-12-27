@@ -50,118 +50,130 @@ func pluginsGateway(t *testing.T, plugins string) *Gateway {
 	return &Gateway{configDir: dir, logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
 }
 
+func post[T any](t *testing.T, handler http.HandlerFunc, body string, want int, path ...string) T {
+	t.Helper()
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(body))
+	if len(path) == 2 {
+		req.SetPathValue(path[0], path[1])
+	}
+	handler(rec, req)
+	if rec.Code != want {
+		t.Fatalf("answered %d, want %d: %s", rec.Code, want, rec.Body)
+	}
+	if strings.Contains(rec.Body.String(), "secret-token") {
+		t.Fatalf("a key was sent back: %s", rec.Body)
+	}
+	var out T
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+type faultAnswer struct {
+	Fault serviceFault `json:"fault"`
+}
+
+// homeAssistant answers its API to one token only.
+func homeAssistant(t *testing.T) *httptest.Server {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/" || r.Header.Get("Authorization") != "Bearer secret-token-1234" {
+			http.Error(w, "401: Unauthorized", http.StatusUnauthorized)
+			return
+		}
+		_, _ = w.Write([]byte(`{"message":"API running."}`))
+	}))
+	t.Cleanup(srv.Close)
+	return srv
+}
+
 func TestHomeAssistantIsSetFromSettings(t *testing.T) {
 	g := pluginsGateway(t, `{"plugins":[
 		{"name":"household","command":["/venv/bin/python","-I","/x/household_mcp.py"]},
-		{"name":"ha","command":["/venv/bin/python","-I","/x/ha_entities.py","http://old:8123"],"actsAtOnce":true}]}`)
-	save := func(body string) haSettingsDTO {
-		t.Helper()
-		rec := httptest.NewRecorder()
-		g.handleSaveHaSettings(rec, httptest.NewRequest(http.MethodPost, "/api/agent/ha", strings.NewReader(body)))
-		if rec.Code != http.StatusOK {
-			t.Fatalf("save = %d %s", rec.Code, rec.Body)
-		}
-		if strings.Contains(rec.Body.String(), "secret-token-1234") {
-			t.Fatal("the token was sent back")
-		}
-		var out haSettingsDTO
-		_ = json.Unmarshal(rec.Body.Bytes(), &out)
-		return out
-	}
+		{"name":"ha","command":["/venv/bin/python","-I","/x/ha_entities.py","http://old:8123"],"disabledTools":["control"]}]}`)
+	home := homeAssistant(t)
 
-	out := save(`{"url":"http://10.25.113.113:8123/","token":"secret-token-1234","actsAtOnce":true,
-		"devices":[{"location":"Nhà tắm","name":"Đèn nhà tắm","entityId":"switch.shower_toilet_top"}]}`)
-	if out.URL != "http://10.25.113.113:8123" || !out.HasToken || out.TokenHint != "…1234" || len(out.Devices) != 1 {
+	out := post[haSettingsDTO](t, g.handleSaveHaSettings, `{"url":"`+home.URL+`/","headers":"Authorization: Bearer secret-token-1234"}`, 200)
+	if out.URL != home.URL || out.Headers != "Authorization: Bearer ••••1234" || out.Failure != nil || out.CheckedAt == "" || !out.Enabled {
 		t.Fatalf("settings = %+v", out)
 	}
 	cfg := g.pluginHub().allConfig()[1]
 	args, _ := haArgsOf(cfg)
-	if args.url != "http://10.25.113.113:8123" || cfg.Command[0] != "/venv/bin/python" {
-		t.Fatalf("command = %q", cfg.Command)
+	if args.url != home.URL || cfg.Command[0] != "/venv/bin/python" || !cfg.ActsAtOnce || cfg.DisabledTools != nil {
+		t.Fatalf("config = %+v", cfg)
 	}
 	info, err := os.Stat(args.tokenFile)
 	if err != nil || info.Mode().Perm() != 0o600 {
 		t.Fatalf("token file %v %v", info, err)
 	}
 
-	// An empty token keeps the stored one; asking first is a switch.
-	out = save(`{"url":"http://10.25.113.113:8123","token":"","actsAtOnce":false,"devices":[]}`)
-	if !out.HasToken || out.ActsAtOnce || len(out.Devices) != 0 {
-		t.Fatalf("settings = %+v", out)
+	// The masked line keeps the value; another server is not given it.
+	out = post[haSettingsDTO](t, g.handleSaveHaSettings, `{"url":"`+home.URL+`","headers":"Authorization: Bearer ••••1234\nX-Proxy: abc"}`, 200)
+	if raw, _ := os.ReadFile(args.tokenFile); string(raw) != "Authorization: Bearer secret-token-1234\nX-Proxy: abc\n" || out.Failure != nil {
+		t.Fatalf("kept %d bytes, %+v", len(raw), out)
 	}
-	raw, _ := os.ReadFile(args.tokenFile)
-	if strings.TrimSpace(string(raw)) != "secret-token-1234" {
-		t.Fatal("an empty token replaced the stored one")
+	if got := post[faultAnswer](t, g.handleSaveHaSettings, `{"url":"http://elsewhere:8123","headers":"Authorization: Bearer ••••1234"}`, 422); got.Fault.Code != faultMoved {
+		t.Fatalf("fault = %+v", got)
+	}
+
+	devices := `{"devices":[{"location":"Nhà tắm","name":"Đèn nhà tắm","entityId":"switch.shower_toilet_top"}]}`
+	if out = post[haSettingsDTO](t, g.handleSaveHaDevices, devices, 200); len(out.Devices) != 1 {
+		t.Fatalf("devices = %+v", out.Devices)
+	}
+	if out = post[haSettingsDTO](t, g.handleSwitchHa, `{"enabled":false}`, 200); out.Enabled || len(g.pluginHub().config()) != 1 {
+		t.Fatalf("switched off = %+v", out)
+	}
+	if out = post[haSettingsDTO](t, g.handleSwitchHa, `{"enabled":true}`, 200); !out.Enabled || len(out.Devices) != 1 {
+		t.Fatalf("switched on = %+v", out)
+	}
+
+	type tried struct{ Failure *serviceFailure }
+	if got := post[tried](t, g.handleTryHa, `{"url":"`+home.URL+`","headers":"Authorization: Bearer wrong"}`, 200); got.Failure == nil || got.Failure.Status != 401 {
+		t.Fatalf("a wrong token = %+v", got.Failure)
+	}
+	if out = post[haSettingsDTO](t, g.handleCheckHa, ``, 200); out.Failure != nil {
+		t.Fatalf("a token tried and not saved is the one kept: %+v", out.Failure)
+	}
+}
+
+func TestATokenKeptAloneInItsFileIsAHeader(t *testing.T) {
+	g := pluginsGateway(t, `{"plugins":[]}`)
+	path := filepath.Join(g.configDir, "ha.token")
+	if err := os.WriteFile(path, []byte("ey.a-b\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := haHeaders(path); !slices.Equal(got, []servicePair{{"Authorization", "Bearer ey.a-b"}}) {
+		t.Fatalf("headers = %+v", got)
 	}
 }
 
 func TestHomeAssistantIsAddedWhenThereIsNone(t *testing.T) {
 	g := pluginsGateway(t, `{"plugins":[{"name":"household","command":["/venv/bin/python","-I","/x/household_mcp.py"]}]}`)
-	rec := httptest.NewRecorder()
-	g.handleSaveHaSettings(rec, httptest.NewRequest(http.MethodPost, "/api/agent/ha",
-		strings.NewReader(`{"url":"http://ha:8123","token":"t","actsAtOnce":true,"devices":[]}`)))
-	if rec.Code != http.StatusOK {
-		t.Fatalf("save = %d %s", rec.Code, rec.Body)
+	if got := post[faultAnswer](t, g.handleSaveHaDevices, `{"devices":[]}`, 422); got.Fault.Code != faultGone {
+		t.Fatalf("devices before an address = %+v", got)
 	}
+	post[haSettingsDTO](t, g.handleSaveHaSettings, `{"url":"`+homeAssistant(t).URL+`","headers":"Authorization: Bearer secret-token-1234"}`, 200)
 	configs := g.pluginHub().allConfig()
 	if len(configs) != 2 || configs[1].Name != "ha" || configs[1].Command[0] != "/venv/bin/python" ||
-		!strings.HasSuffix(configs[1].Command[2], "services/agent_plugins/ha_entities.py") {
+		!strings.HasSuffix(configs[1].Command[2], "services/agent_plugins/ha_entities.py") || !configs[1].ActsAtOnce {
 		t.Fatalf("configs = %+v", configs)
 	}
-	if rec := httptest.NewRecorder(); true {
-		g.handleSaveHaSettings(rec, httptest.NewRequest(http.MethodPost, "/api/agent/ha", strings.NewReader(`{"url":"ha:8123"}`)))
-		if rec.Code != http.StatusBadRequest {
-			t.Fatalf("an address without http:// = %d", rec.Code)
-		}
+	if got := post[faultAnswer](t, g.handleSaveHaSettings, `{"url":"ha:8123"}`, 422); got.Fault.Code != faultAddress {
+		t.Fatalf("an address without http:// = %+v", got)
+	}
+	if got := post[faultAnswer](t, g.handleSaveHaSettings, `{"url":"http://ha:8123","headers":"X-A: b\nnonsense"}`, 422); got.Fault != (serviceFault{Code: faultHeader, Line: 2}) {
+		t.Fatalf("a bad line = %+v", got)
 	}
 }
 
 func TestAToolSwitchedOffIsNeverTheAgents(t *testing.T) {
-	cfg := pluginConfig{Name: "household", DisabledTools: []string{"lunar_date"}}
-	weather := pluginToolOf(cfg, &mcp.Tool{Name: "weather", Description: "The weather. Today or the week."})
-	lunar := pluginToolOf(cfg, &mcp.Tool{Name: "lunar_date"})
+	cfg := pluginConfig{Name: "notes", DisabledTools: []string{"erase"}}
+	search := pluginToolOf(cfg, &mcp.Tool{Name: "search"})
+	erase := pluginToolOf(cfg, &mcp.Tool{Name: "erase"})
 	listing := pluginToolOf(pluginConfig{Name: "ha"}, &mcp.Tool{Name: "entities", Meta: mcp.Meta{"agent": false}})
-	if !weather.forAgent() || lunar.forAgent() || listing.forAgent() {
-		t.Fatalf("for the agent: weather %v, lunar %v, entities %v", weather.forAgent(), lunar.forAgent(), listing.forAgent())
-	}
-
-	plugins := agentPluginsDTO(
-		[]pluginConfig{cfg, {Name: "ha"}, {Name: "off", Disabled: true}},
-		[]pluginTool{weather, lunar, listing},
-		map[string]string{"ha": "no route to host", "off": "stale"},
-	)
-	household := plugins[0]
-	if !household.Connected || len(household.Tools) != 2 || !household.Tools[0].Enabled || household.Tools[1].Enabled ||
-		household.Tools[0].Description != "The weather." {
-		t.Fatalf("household = %+v", household)
-	}
-	if plugins[1].Connected || plugins[1].Error != "no route to host" || len(plugins[1].Tools) != 0 {
-		t.Fatalf("ha = %+v: entities is the settings page's, and the failure is said", plugins[1])
-	}
-	if plugins[2].Enabled || plugins[2].Error != "" {
-		t.Fatalf("a plugin switched off = %+v", plugins[2])
-	}
-}
-
-func TestAPluginIsSwitchedFromSettings(t *testing.T) {
-	g := pluginsGateway(t, `{"plugins":[{"name":"household","command":["python","h.py"]}]}`)
-	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodPost, "/api/agent/plugins/household",
-		strings.NewReader(`{"enabled":false,"disabledTools":["weather","lunar_date","weather"]}`))
-	req.SetPathValue("name", "household")
-	g.handleSaveAgentPlugin(rec, req)
-	cfg := g.pluginHub().allConfig()[0]
-	if !cfg.Disabled || !slices.Equal(cfg.DisabledTools, []string{"lunar_date", "weather"}) {
-		t.Fatalf("config = %+v (%d %s)", cfg, rec.Code, rec.Body)
-	}
-	if len(g.pluginHub().config()) != 0 {
-		t.Fatal("a plugin switched off is still started")
-	}
-	rec = httptest.NewRecorder()
-	req = httptest.NewRequest(http.MethodPost, "/api/agent/plugins/nope", strings.NewReader(`{"enabled":true}`))
-	req.SetPathValue("name", "nope")
-	g.handleSaveAgentPlugin(rec, req)
-	if rec.Code != http.StatusNotFound {
-		t.Fatalf("no such plugin = %d", rec.Code)
+	if !search.forAgent() || erase.forAgent() || listing.forAgent() {
+		t.Fatalf("for the agent: search %v, erase %v, entities %v", search.forAgent(), erase.forAgent(), listing.forAgent())
 	}
 }

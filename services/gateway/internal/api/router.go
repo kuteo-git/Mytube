@@ -125,10 +125,13 @@ type Gateway struct {
 	charts *chartStore
 	// The agent's conversations, per profile, made on first use; see
 	// agent_store.go.
-	agentStoreOnce sync.Once
-	pluginHubOnce  sync.Once
-	plugins        *pluginHub
-	agentStore     *agentStore
+	agentStoreOnce  sync.Once
+	pluginHubOnce   sync.Once
+	plugins         *pluginHub
+	serviceBookOnce sync.Once
+	serviceBook     *serviceBook
+	agentHealth     agentHealth
+	agentStore      *agentStore
 	// Long videos' chapters, made by the model; see agent_chapters.go.
 	chapterStoreOnce sync.Once
 	chapters         *chapterStore
@@ -225,10 +228,20 @@ func (g *Gateway) Routes() http.Handler {
 	mux.HandleFunc("POST /api/agent/config", g.handleSaveAgentConfig)
 	mux.HandleFunc("GET /api/agent/models", g.handleAgentModels)
 	mux.HandleFunc("POST /api/agent/test", g.handleAgentTest)
-	mux.HandleFunc("GET /api/agent/plugins", g.handleAgentPlugins)
-	mux.HandleFunc("POST /api/agent/plugins/{name}", g.handleSaveAgentPlugin)
+	mux.HandleFunc("GET /api/agent/status", g.handleAgentStatus)
+	mux.HandleFunc("GET /api/agent/services", g.handleServices)
+	mux.HandleFunc("POST /api/agent/services", g.handleSaveService)
+	mux.HandleFunc("POST /api/agent/services/check", g.handleCheckServices)
+	mux.HandleFunc("POST /api/agent/services/try", g.handleTryService)
+	mux.HandleFunc("POST /api/agent/services/draft-read", g.handleDraftServiceRead)
+	mux.HandleFunc("POST /api/agent/services/{id}/switch", g.handleSwitchService)
+	mux.HandleFunc("DELETE /api/agent/services/{id}", g.handleDeleteService)
 	mux.HandleFunc("GET /api/agent/ha", g.handleGetHaSettings)
 	mux.HandleFunc("POST /api/agent/ha", g.handleSaveHaSettings)
+	mux.HandleFunc("POST /api/agent/ha/check", g.handleCheckHa)
+	mux.HandleFunc("POST /api/agent/ha/try", g.handleTryHa)
+	mux.HandleFunc("POST /api/agent/ha/switch", g.handleSwitchHa)
+	mux.HandleFunc("POST /api/agent/ha/devices", g.handleSaveHaDevices)
 	mux.HandleFunc("POST /api/agent/ha/entities", g.handleHaEntities)
 	mux.HandleFunc("POST /api/videos/external", g.handleEnsureExternal)
 	mux.HandleFunc("GET /api/topics", g.handleTopics)

@@ -27,6 +27,9 @@ type fakeTools struct {
 	// pluginTools are offered; pluginRuns is every plugin call made.
 	pluginTools []pluginTool
 	pluginRuns  []string
+	// serviceList is the household's services, serviceSays what each answers.
+	serviceList []agentService
+	serviceSays string
 	// waiting is the actions the store holds for a yes, taken once.
 	waiting []agentPending
 	// mostWatchedOut, and the range it was last asked for.
@@ -129,6 +132,13 @@ func (f *fakeTools) takePending() ([]agentPending, bool) {
 func (f *fakeTools) runPlugin(_ context.Context, wire string, args json.RawMessage) (string, error) {
 	f.pluginRuns = append(f.pluginRuns, wire+" "+string(args))
 	return "done", nil
+}
+
+func (f *fakeTools) services() []agentService { return f.serviceList }
+
+func (f *fakeTools) runService(_ context.Context, id string, args json.RawMessage) (string, error) {
+	f.pluginRuns = append(f.pluginRuns, "service_"+id+" "+string(args))
+	return f.serviceSays, nil
 }
 
 func (f *fakeTools) filmsOfGenre(context.Context, string) ([]agentCard, error) { return nil, nil }

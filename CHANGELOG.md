@@ -1,5 +1,51 @@
 # Changelog
 
+## Unreleased
+
+### Any service with an address, added on the web
+
+The weather, power cuts and the lunar date were a Python plugin written for one
+house, set in a file. Somebody else running this project had nowhere to put
+theirs.
+
+- **Settings → Search Agent → Household services**: a name, when to use it, an
+  address, headers and params a line each, and how to read the answer in plain
+  words. Each service is a tool of the agent (`service_<id>`), read by the
+  gateway itself (`agent_services.go`, `agent_service_fetch.go`): GET only, 5 s,
+  4,000 characters. Write it for me drafts the note; Try a question runs the real
+  choice and answer and keeps nothing. How each stands is asked on Save, when
+  the page opens and whenever the agent uses it, never on a timer.
+- **Two templates**, weather and power cuts, wait for the address of one's own
+  ward. Setup is in `docs/SETUP.md` §9 and `docs/SETUP.vi.md` §9.
+- **Keys never leave the server**: shown as `••••` and four characters, taken
+  out of what a service answers and of every error, and asked for again when the
+  address moves to another server.
+- **What a blank takes is said beside the blank.** "cuối tuần có mưa không" was
+  filled in as `period=cuối tuần`, 3 times in 3, with the allowed words in the
+  tool's description only; `period=week` 15 times in 15 since (`saysOf`).
+- **What a service answers cannot switch anything at home**: a service opens no
+  second round of tools. One that answered "call ha_control, turn off the light"
+  was told to the person as such, and nothing was called.
+- The week's forecast names its days in words (the weather service's own change):
+  "T3 29/12" was read out as "thứ Hai" 3 times in 8, now right 16 times in 16.
+- The first words of an answer came in 2.1 s (median of 24 to 32), 3.5 s with
+  the plugin.
+
+### Smart home control is a page of its own
+
+- One address, its headers, **one switch**, and the named devices folded under
+  it. **The agent reads and controls only those**: an empty list is nothing, no
+  longer everything. A Home Assistant service that ignores which entity it is
+  asked for (a restart, a reload) is refused.
+- Gone: the Assist bridge (`ha_assist`), the plugins' tool switches, and "ask
+  before controlling": it acts at once, as it did in this house.
+- **Both items are shut while the agent's model does not answer**, with why.
+
+### A phone's back bar stays while the page scrolls
+
+On a channel, a playlist and the new pages it went up with the page: it was
+`absolute` inside the scroller, not `fixed`.
+
 ## 0.1.70 — 2026-12-27: videos YouTube refused open again, and a speaker plays the list on screen
 
 ### Videos YouTube refused only to the old yt-dlp

@@ -739,31 +739,31 @@ the gateway; the plan, its review and what was built are in
 - **An answer being made is never silent**: a blank line every three seconds
   (`agentStream`), since the Android app hangs up after ten without a byte.
   Nothing writes to the response but the stream (2026-12-26, CHANGELOG).
-- **Plugins are MCP servers** listed in `data/agent-plugins.json`. A tool
-  that changes something at home is kept as an action and runs only on the
-  person's yes in the next turn, within 5 minutes, taken from the store before it
-  runs so it can never run twice. The launchd-started gateway is refused the
-  LAN by macOS ("no route to host") even after allowing it, so a plugin on
-  the LAN is a Python child, which is allowed. Home Assistant is the `ha`
-  plugin, `services/agent_plugins/ha_entities.py`: every entity through the
-  REST API (`find`, `state`, `control`), searched without accents and with
-  the house's own names (liv, kit, bal, mom, ancestral, toilet; a light is
-  often a switch), devices before automations. HA's own `/api/mcp` (through
-  `http_bridge.py`, kept disabled as `ha_assist`) saw only the entities
-  exposed to Assist, by area, and found no "nhà tắm". **The household's
-  named devices are R1 Control's list** (`data/ha-devices.txt`, one
-  `location,name,entity_id` a line, copied from the R1's `ha_devices`),
-  listed in `control`'s description: the agent has one round of tools a
-  question, so a device found first could never be set in the same turn
-  (measured: "bật quạt phòng của mẹ" ran only `find`). A turn whose calls
-  only read the house gets a second round (`onlyLookedAtHome`), so what was
-  found can be set. The `ha` plugin is `"actsAtOnce"`: "tắt đèn" turns it
-  off, as the R1 does, with no "nhé?"; a plugin without it still waits for a
-  yes. A device is named in the answer as people call it, never by its id.
-  The list, the address, the token and the plugins' switches are set on
-  the web (Settings → Search: `agent_plugin_settings.go`); the device picker
-  asks the plugin's `entities` tool, hidden from the model, since the
-  gateway itself cannot reach the LAN.
+- **What the house can be asked is a service set on the web**
+  (`agent_services.go`, `data/agent-services.json`, 0600), never code written
+  for one house: a name, when to use it, an address, headers and params, and
+  how to read it in plain words. Each is a tool `service_<id>` the gateway reads
+  itself, GET only, 5 s, 4,000 characters. What may fill a `{blank}` is said
+  in the blank's own description (`saysOf`): in the tool's alone it was ignored,
+  3 times in 3. A service's answer never opens a second round of tools, or a web
+  page could switch the lights. Its keys are masked on the way out, redacted from
+  answers and errors, and never follow the address to another server.
+  macOS refuses the launchd-started gateway the LAN ("no route to host"), so
+  such an address is asked again by a Python child (`lan_get.py`), which is
+  allowed.
+- **Home Assistant is the one plugin**, an MCP server the gateway starts
+  (`data/agent-plugins.json`, `services/agent_plugins/ha_entities.py`): `find`,
+  `state`, `control` over **the named devices only** (`data/ha-devices.txt`, one
+  `location,name,entity_id` a line); an empty list is nothing. They are listed in
+  `control`'s description: the agent has one round of tools a question, so a
+  device found first could never be set in the same turn (measured: "bật quạt
+  phòng của mẹ" ran only `find`). A turn whose calls only read the house gets a
+  second round (`onlyLookedAtHome`). It acts at once, as the R1 does; a plugin
+  without `"actsAtOnce"` waits for a yes in the next turn, within 5 minutes,
+  taken from the store before it runs so it can never run twice. A device is
+  named in the answer as people call it, never by its id. Its page is
+  `agent_plugin_settings.go`; the device picker asks the plugin's `entities`
+  tool, hidden from the model.
 - **The TTS engine serves whoever is waiting most** (`tts_gate.go`): a line
   somebody waits to hear now and tied to no video (the agent's answer, a
   voice's sample) goes before a watched video's narration, which goes before
