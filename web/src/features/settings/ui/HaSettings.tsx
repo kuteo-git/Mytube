@@ -161,6 +161,7 @@ function Devices({
   const edit = (entityId: string, change: Partial<HaDevice>) =>
     setDevices((all) => all.map((d) => (d.entityId === entityId ? { ...d, ...change } : d)))
   const changed = devicesChanged(devices, kept)
+  const nameless = devices.some((d) => !d.name.trim())
 
   return (
     <section className="mt-4 overflow-hidden rounded-xl bg-surface">
@@ -235,7 +236,7 @@ function Devices({
                 label={t('common.save')}
                 busyLabel={t('ui.saving')}
                 busy={save.isPending}
-                disabled={!ready || !changed || save.isPending}
+                disabled={!ready || !changed || nameless || save.isPending}
                 onClick={() =>
                   save.mutate(devices, {
                     onSuccess: (saved) => {
@@ -246,7 +247,7 @@ function Devices({
                 }
               />
               {changed ? (
-                <p className="text-xs text-text-2">{t('smartHome.unsaved')}</p>
+                <p className="text-xs text-text-2">{t(nameless ? 'smartHome.nameless' : 'smartHome.unsaved')}</p>
               ) : (
                 save.isSuccess && <p className="text-xs text-text-2">{t('agentServices.saved')}</p>
               )}

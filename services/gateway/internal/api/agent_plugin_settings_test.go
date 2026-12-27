@@ -36,7 +36,7 @@ func TestR1ControlsListIsReadAndWrittenByItsColumns(t *testing.T) {
 		t.Fatalf("round trip = %+v", got)
 	}
 	written := haDevicesText([]haDevice{{"Phòng, khách", " Đèn  ngủ ", "switch.liv_light_2"}, {"x", "", "switch.a"}, {"x", "y", "nope"}})
-	if written != "Phòng  khách,Đèn ngủ,switch.liv_light_2\n" {
+	if written != "Phòng khách,Đèn ngủ,switch.liv_light_2\n" {
 		t.Fatalf("written = %q: a comma in a location moves the columns", written)
 	}
 }

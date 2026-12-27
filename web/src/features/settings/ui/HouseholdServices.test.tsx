@@ -184,6 +184,30 @@ describe('the household services', () => {
     expect(field('How to read it').value).toBe('mine')
   })
 
+  it('brings a new form into sight: "+" may be pressed from the bottom of the page', async () => {
+    const seen = vi.fn()
+    Element.prototype.scrollIntoView = seen
+    show(<Page />)
+    await screen.findByText('Gold')
+    expect(seen).not.toHaveBeenCalled()
+    fireEvent.click(button('plus'))
+    expect(seen.mock.contexts[0]).toBe(screen.getByText('New service').closest('li'))
+  })
+
+  it('says beside Save that what was saved does not answer', async () => {
+    const save = repo.saveService.getMockImplementation()!
+    repo.saveService.mockImplementation(async (draft: ServiceDraft) => {
+      const { id } = await save(draft)
+      kept = kept.map((s) => ({ ...s, failure: { code: 'status', status: 401 } }))
+      return { id, services: kept }
+    })
+    show(<Page />)
+    await open(/^Gold/)
+    fireEvent.click(button('Save'))
+    expect(await screen.findByText(/^Saved, but/)).toBeTruthy()
+    expect(screen.queryByText(/^Saved\./)).toBeNull()
+  })
+
   it('says how each stands, and what to fix once opened', async () => {
     kept = [{ ...gold, failure: { code: 'status', status: 401 } }, { ...gold, id: 'off', name: 'Off one', enabled: false }]
     show(<Page />)
@@ -307,6 +331,14 @@ describe('smart home control', () => {
     fireEvent.click(saveDevices())
     await waitFor(() => expect(repo.saveHaDevices).toHaveBeenCalledWith([{ location: 'Mom', name: 'Fan', entityId: 'fan.mom' }]))
     expect(repo.saveHaSettings).not.toHaveBeenCalled()
+  })
+
+  it('never drops a device whose name was cleared', async () => {
+    show(<HaSettings />)
+    await open(/^Named devices/)
+    type('Name', ' ')
+    expect((screen.getAllByRole('button', { name: 'Save' })[1] as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.getByText(/needs a name/)).toBeTruthy()
   })
 
   it('says nothing can be controlled with no devices', async () => {

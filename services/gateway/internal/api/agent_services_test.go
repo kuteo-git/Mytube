@@ -407,3 +407,21 @@ func TestAnEchoedKeyIsHiddenHoweverItIsWritten(t *testing.T) {
 		t.Fatalf("got %q, %v", got.Text, err)
 	}
 }
+
+func TestOnlyAKeyIsTakenOutOfTheAnswer(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(r.URL.RawQuery + ` {"relative_humidity_2m":81,"city":"Cần Thơ"}`))
+	}))
+	defer srv.Close()
+	s := agentService{ID: "x", URL: srv.URL, Params: []servicePair{
+		{"current", "relative_humidity_2m"}, {"city", "Cần Thơ"},
+		{"apikey", "abcdefgh"}, {"q1", "9f8e7d6c5b4a39281706"},
+	}}
+	got, err := serviceClient{next: http.DefaultTransport}.ask(t.Context(), s, nil)
+	if err != nil || !strings.Contains(got.Text, `"relative_humidity_2m":81,"city":"Cần Thơ"`) {
+		t.Fatalf("got %q, %v: what was asked for was taken out", got.Text, err)
+	}
+	if strings.Contains(got.Text, "abcdefgh") || strings.Contains(got.Text, "9f8e7d") {
+		t.Fatalf("a key was left in: %q", got.Text)
+	}
+}

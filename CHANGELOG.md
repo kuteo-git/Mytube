@@ -60,6 +60,20 @@ theirs.
 - Home Assistant answering while the plugin that controls it cannot start said
   "Connected"; it says what is wrong. The plugin's Python has a setup step.
 
+### What an independent QA pass found
+
+- Only a key is taken out of what a service answers, told by its param's name
+  or by a value nobody writes by hand (`carriesKey`). Every param of eight
+  bytes was: `city=Cần Thơ` came back as "…", and the agent could not read it.
+- "+" brings its new form into sight. Pressed from the bottom of a phone's page
+  it was added 1,300 px above, and seemed to do nothing.
+- Saving a service that does not answer says so beside Save, not only at the
+  top of the form.
+- A named device whose name was cleared was dropped by Save; Save waits for a
+  name. A comma in a room leaves one space, not two.
+- "Nhà có những thiết bị nào" and "cái nào đang bật" list every named device:
+  the words "thiết bị" matched none of 45.
+
 ### A phone's back bar stays while the page scrolls
 
 On a channel, a playlist and the new pages it went up with the page: it was
