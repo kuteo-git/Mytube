@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -82,9 +83,13 @@ const (
 
 const fastSwitchFile = "ytdlp-fast.json"
 
+// fastClient is the YouTube client the fast path asks as. The full path is told
+// the same one (YTDLP_PLAYER_CLIENT in scripts/dev.sh).
+const fastClient = "visionos"
+
 // fastExtractorArgs is the single extractor-args value of the fast path.
 func fastExtractorArgs(visitor string) string {
-	return "youtube:player_client=visionos;player_skip=webpage,configs,js,initial_data;skip=hls;visitor_data=" + visitor
+	return "youtube:player_client=" + fastClient + ";player_skip=webpage,configs,js,initial_data;skip=hls;visitor_data=" + visitor
 }
 
 // A visitor_data goes into an extractor-args value, where ';' and ',' are
@@ -122,7 +127,12 @@ type fastPath struct {
 
 	// shortAgreed holds videos whose fast ladder stopped below 720p and the
 	// full resolve agreed, with when that was learned.
-	shortAgreed map[string]time.Time
+	shortAgreed videoMemory
+
+	// fullOnly holds videos YouTube refused the fast path without a reason and
+	// gave the full resolve. They skip the fast path, so that one of them
+	// opened again and again is not taken for the fast path failing.
+	fullOnly videoMemory
 
 	failures    []time.Time
 	pausedUntil time.Time
@@ -186,7 +196,7 @@ func (f *fastPath) prepare(cfg ytdlpConfig, proxy string) (visitor string, why s
 	switch {
 	case cfg.cookiesFile != "":
 		return "", "cookies configured", false
-	case cfg.playerClient != "":
+	case cfg.playerClient != "" && cfg.playerClient != fastClient:
 		return "", "player client configured", false
 	case proxy != "":
 		return "", "media proxy configured", false
@@ -308,40 +318,33 @@ func (d *Downloader) log() *slog.Logger {
 	return slog.New(slog.DiscardHandler)
 }
 
-// shortAgreedFor is how long a video's agreed short ladder is remembered, and
-// shortAgreedMax how many are.
+// rememberedFor is how long a video is remembered, and rememberedMax how many.
 const (
-	shortAgreedFor = 24 * time.Hour
-	shortAgreedMax = 4096
+	rememberedFor = 24 * time.Hour
+	rememberedMax = 4096
 )
 
-// agreedShort reports whether the full resolve lately confirmed that this
-// video's ladder stops below 720p.
-func (f *fastPath) agreedShort(videoURL string) bool {
+// videoMemory is videos, by address, with when each was learned.
+type videoMemory map[string]time.Time
+
+func (f *fastPath) remembers(m *videoMemory, videoURL string) bool {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	at, ok := f.shortAgreed[videoURL]
-	return ok && f.now().Sub(at) < shortAgreedFor
+	at, ok := (*m)[videoURL]
+	return ok && f.now().Sub(at) < rememberedFor
 }
 
-func (f *fastPath) rememberShort(videoURL string) {
+func (f *fastPath) remember(m *videoMemory, videoURL string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	now := f.now()
-	if f.shortAgreed == nil {
-		f.shortAgreed = map[string]time.Time{}
+	if len(*m) >= rememberedMax {
+		maps.DeleteFunc(*m, func(_ string, at time.Time) bool { return now.Sub(at) >= rememberedFor })
 	}
-	if len(f.shortAgreed) >= shortAgreedMax {
-		for k, at := range f.shortAgreed {
-			if now.Sub(at) >= shortAgreedFor {
-				delete(f.shortAgreed, k)
-			}
-		}
-		if len(f.shortAgreed) >= shortAgreedMax {
-			f.shortAgreed = map[string]time.Time{}
-		}
+	if *m == nil || len(*m) >= rememberedMax {
+		*m = videoMemory{}
 	}
-	f.shortAgreed[videoURL] = now
+	(*m)[videoURL] = now
 }
 
 // fastIssuedFor is how long after the fast path found a video's tracks a

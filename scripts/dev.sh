@@ -115,11 +115,18 @@ export DEBUG_SKIP_LOCAL_TIER="${DEBUG_SKIP_LOCAL_TIER:-}"
 # progressive format that stopped serving — which is the answer §4 already
 # reached, arriving from upstream.
 #
-# The nightly stays installed as the way back, and this variable is the whole
-# of switching:  YTDLP_PATH=$HOME/.local/bin/yt-dlp ./scripts/dev.sh
+# This variable is the whole of switching.
+#
+# 2026.12.12 since 2026-12-27: 2026.8.19 was told "This video is not available"
+# of videos that play on YouTube. The client goes with it. Left to choose, this
+# release asks as a television and all its links answer 403; as visionos they
+# answer 206, like the old release's. The old ones are uninstalled; way back:
+#   pipx install --suffix=-stable "yt-dlp==2026.8.19"
+#   YTDLP_PATH=$HOME/.local/bin/yt-dlp-stable ./scripts/dev.sh
 #
 # Unset, or a path that is not there, falls back to whatever is on PATH.
-export YTDLP_PATH="${YTDLP_PATH:-$HOME/.local/bin/yt-dlp-stable}"
+export YTDLP_PATH="${YTDLP_PATH:-$HOME/.local/bin/yt-dlp-2026.12.12}"
+export YTDLP_PLAYER_CLIENT="${YTDLP_PLAYER_CLIENT:-visionos}"
 
 # Background traffic to YouTube. Zero switches a timer off entirely — and now
 # really does, which it did not before (see cmd/ingest's envDuration).

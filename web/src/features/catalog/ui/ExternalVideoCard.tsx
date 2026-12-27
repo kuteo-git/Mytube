@@ -1,3 +1,4 @@
+import { openedAt } from '@/features/watch/application/queue'
 import clsx from 'clsx'
 import { videoItemBleed, videoItemHover } from '@/features/catalog/ui/video-item-hover'
 import { Bookmark, Loader2, MoreVertical } from 'lucide-react'
@@ -56,7 +57,7 @@ export function ExternalVideoCard({
 
   const go = () =>
     open.mutate(video.sourceUrl, {
-      onSuccess: (videoId) => navigate(`/watch/${videoId}${queueSearch}`),
+      onSuccess: (videoId) => navigate(`/watch/${videoId}${openedAt(queueSearch, videoId)}`),
     })
 
   return (

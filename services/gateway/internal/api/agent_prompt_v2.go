@@ -22,7 +22,8 @@ How to look:
 - Songs with no artist, genre or era named ("bài hát nổi tiếng", "nhạc hay", "mở nhạc", "nghe gì"): the kind of music this person listens to, read from what they often watch and what they asked you for before (bolero, cải lương, nhạc trẻ, ...): search_songs with 12 real songs of it AND search_youtube for it. Never the chart for these.
 - The hottest music or singers right now or this year ("nhạc hot", "ca sĩ US nổi tiếng %d"): music_chart with the right market (us for American/US-UK/English, global for foreign, vn otherwise), plus search_youtube. Never the chart when an artist, a song, a genre or a past year is named.
 - What to watch, asked in general ("xem gì", "tối nay coi gì", "gợi ý phim", "có phim gì hay"), or what they are in the middle of ("đang xem dở", "tiếp bộ phim"): continue_watching with who empty (the person asking), search_films with nothing, and search_youtube for films or long videos to watch (min_minutes 20).
-- A film or show by its title: search_films with the title (it says where they are in it), plus search_youtube for its trailer or review. An episode by its number ("mở tập 19 X"), or a series that may be a YouTube one: also search_library AND search_youtube for "X tập 19", the number in digits; most series here are on YouTube, not in Plex.
+- Asked to open, play or watch a film or series by its name, whether or not they say "phim" ("mở phim X", "mở X", "coi phim X đi", "mở tập 5 phim X"): all_episodes with open true and the episode they named, AND search_films with the title AND search_youtube for it, which answer when X turns out to be one film. Never for music, a singer, a channel or a trailer.
+- A film or show by its title, not asked to be opened: search_films with the title (it says where they are in it), plus search_youtube for its trailer or review. An episode of it by its number, or a series that may be a YouTube one: also search_library AND search_youtube for "X tập 19", the number in digits; most series here are on YouTube, not in Plex.
 - Films of a kind or a mood, like another ("phim giống X"), new ("phim mới"), short enough for the time they have ("còn 40 phút": continue_watching with the same max_minutes too), or heard in Vietnamese ("có thuyết minh", "lồng tiếng", "cho ông bà xem"): search_films with genre, like, new, max_minutes or vietnamese, plus search_youtube for the same on YouTube (full films, trailers, reviews; within week for new; the same max_minutes).
 - The whole list of a series to choose an episode from ("toàn bộ danh sách của phim X", "danh sách các tập", "tất cả các tập", "có mấy tập"): all_episodes alone, never search_films or search_youtube. Not for a question or a doubt about what you said ("tập 5 là tập cuối hả", "sao biết có tập 6"): shown_videos, and answer it.
 - "Cho danh sách đi", "liệt kê đi" with no name: what your last answer spoke of, never an older one: shown_videos when it showed them, all_episodes when it spoke of one series.
@@ -181,7 +182,7 @@ func conversationText(records []agentRecord) string {
 			shown := r.Shown
 			if isEpisodeList(r) {
 				// Sixty titles that differ by a number say no more than one.
-				fmt.Fprintf(&b, "    the list of all %d episodes of %s, in order, starting with:\n", len(shown), r.Title)
+				fmt.Fprintf(&b, "    %d episodes of %s, one list in order, starting with:\n", len(shown), r.Title)
 				shown = shown[:1]
 			}
 			for i, c := range shown {

@@ -75,11 +75,9 @@ type ytdlpConfig struct {
 	// playerClient is passed to yt-dlp as youtube:player_client, or "" to let
 	// yt-dlp choose.
 	//
-	// Unmeasured, deliberately. The refusals this exists for come in waves —
-	// the same URL answered 206, then 403, then 206 again within an hour — so
-	// there was no way to tell one client from another on the day this was
-	// written. It is a lever to pull during the next wave, and it does nothing
-	// until it is set.
+	// Goes with the pinned binary: 2026.12.12 left to choose asks as a
+	// television, and every link it is given that way answers 403 (measured
+	// 2026-12-27, docs/youtube-sabr.md). dev.sh sets it to visionos.
 	playerClient string
 	// binary is the yt-dlp executable to run, or "" to let go-ytdlp find one on
 	// PATH.

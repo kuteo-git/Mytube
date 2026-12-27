@@ -160,3 +160,21 @@ func TestAsUnavailableIsIdempotent(t *testing.T) {
 		t.Fatalf("ReasonOf = %q, %v", reason, ok)
 	}
 }
+
+func TestUnexplainedIsARefusalWithNoReason(t *testing.T) {
+	for message, want := range map[string]bool{
+		"ERROR: [youtube] abc: Video unavailable":                                                     true,
+		"ERROR: [youtube] abc: This video is unavailable":                                             true,
+		"ERROR: [youtube] abc: This video is not available":                                           true,
+		"ERROR: [youtube] abc: Video unavailable. This video is not available in your country":        false,
+		"ERROR: [youtube] abc: Video unavailable. Please try again later":                             false,
+		"ERROR: [youtube] abc: HTTP Error 429: Too Many Requests":                                     false,
+		"ERROR: unable to download video data: HTTP Error 403: Forbidden":                             false,
+		"ERROR: [youtube] abc: Sign in to confirm you’re not a bot. Use --cookies for authentication": false,
+		"": false,
+	} {
+		if got := domain.Unexplained(message); got != want {
+			t.Errorf("Unexplained(%q) = %v, want %v", message, got, want)
+		}
+	}
+}

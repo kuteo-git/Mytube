@@ -242,8 +242,10 @@ Measured across 16 videos of this library, freshly resolved URLs, one request ea
 `YTDLP_PATH` names the binary; `ytdlp/session.go` applies it with `SetExecutable`, before the `purposeListing` return — which binary runs is not a question about credentials, and a listing resolved by a different yt-dlp than the one fetching bytes describes formats nothing here can play.
 
 ```sh
-pipx install "yt-dlp==2026.8.19"
+pipx install --suffix=-2026.12.12 "yt-dlp[default]==2026.12.12"
 ```
+
+**2026.12.12 since 2026-12-27, and never without `YTDLP_PLAYER_CLIENT=visionos`.** Left to choose, it asks as a television and every link it is given answers 403. 2026.8.19 had begun to be refused videos that play on YouTube; it is uninstalled, and the way back is `pipx install --suffix=-stable "yt-dlp==2026.8.19"` with `YTDLP_PATH=$HOME/.local/bin/yt-dlp-stable`. What follows is how 2026.8.19 was chosen. **Before moving the pin again, fetch bytes, not only formats**: the new release listed everything and served nothing.
 
 **A nightly was required and no longer is.** The stable release of the day (2026.07.04) resolved URLs that did not serve, so the pin moved to `2026.8.17.73947.dev0`. `2026.8.19` is stable, postdates that nightly, and carries the same YouTube player-client work (`#17261`, `#17185`, `#17461`, `#17462`).
 
@@ -257,7 +259,7 @@ Measured before switching, both binaries in one sitting, five videos of this lib
 
 - **Stable is equal on everything the tiers rest on**, and it stops offering the progressive format that stopped serving. That is the conclusion "itag 18 stopped serving" reached from measurement, arriving independently from upstream.
 - **Pinned, not tracked**, and now that is free: a nightly that upgrades itself is a stack that breaks on a morning nobody changed anything, and a release does not.
-- **The nightly stays installed as the way back** (`pipx install --suffix=-stable` put them side by side), reachable by one variable: `YTDLP_PATH=$HOME/.local/bin/yt-dlp`.
+- The nightly was kept beside it as the way back until 2026-12-27.
 - **What did *not* change**, recorded so nobody re-runs it: the scanner's `This channel does not have a videos tab` failures are identical on both binaries. `#17386` is not about them. Most of them were not channels with no Videos tab at all, but the scanner asking for the wrong channel (a playlist owner's handle stamped onto other channels, so a subscription was listed by a handle that is not its own); the rest publish only Shorts or broadcasts, and are read from their uploads playlist (`UU…`). A subscribed channel is listed by its ID, never its handle (CHANGELOG, Unreleased).
 - A path that is not there falls back to `PATH`, the same rule as `YTDLP_COOKIES` and for the same reason: a typo must not take down every request in the library.
 - `docs/youtube-sabr.md` carries the measurements and what the earlier, wrong conclusion got wrong.
@@ -329,7 +331,7 @@ Every call into yt-dlp goes through **one builder** (`ytdlp/session.go`, `newCom
 
 - **`purposeMedia`** (resolve, download, subtitles, comments, remux URLs) carries credentials. **`purposeListing`** (search, flat playlists, channel info — the scanner and the backfill) carries none, ever. That traffic is the most bot-like thing here (93 sources an hour, 200 videos a pass) and the least often refused; attaching an account to it is the fastest way to lose the account, and §8 risk 6 is already about exactly that volume.
 - `YTDLP_COOKIES` is a path to a Netscape `cookies.txt`. **A file, not `--cookies-from-browser`**: this runs as a background service on a Mac whose browser a person is using at the same time, and reading Chrome's jar on macOS goes through the Keychain and fails while Chrome holds it. A missing file is dropped rather than passed on — yt-dlp fails the whole request over a jar it cannot find, so a typo would take down every download instead of doing without.
-- `YTDLP_PLAYER_CLIENT` sets `youtube:player_client`. **Unmeasured and off by default**, said plainly: the refusals it exists for come in waves — the same URL answered 206, then 403, then 206 again inside an hour — so on the day it was written there was no way to tell one client from another. It is a lever for the next wave.
+- `YTDLP_PLAYER_CLIENT` sets `youtube:player_client`, `visionos` in `dev.sh`: it goes with the pinned binary (above). Any other value switches the fast path off, which asks as that client.
 - Cookies were considered and *not* switched on: they tie a real YouTube account to every media request, and yt-dlp's own warning about accounts is about traffic that looks like this.
 
 ### A transfer that failed
@@ -820,6 +822,16 @@ src/features/<feature>/
 ```
 
 `ui/` never calls `fetch` directly. That is what makes `/tv` (Phase 3) a rewrite of the `ui/` layer only.
+
+### Checklist: a sideways row reaches the edge
+
+For every new or changed page, sheet or row, before calling it done: scroll each
+row to both ends, on a phone's width and a desktop's, and look at its edges. A
+card is only ever cut by the screen's edge, the sidebar's or the sheet's. The
+page's margin goes **inside** the scroll, and the numbers match the parent's: in
+`px-4 min-[700px]:px-6`, the row is `-mx-4 px-4 min-[700px]:-mx-6
+min-[700px]:px-6`. A `-mx-3 px-3` there left the film rows 4 px short on a phone
+and 12 on a desktop. The app has the same rule for its phone and its television.
 
 ### UI principle: RENDER NO DEAD BUTTONS
 

@@ -168,14 +168,31 @@ Twenty to two hundred times faster than realtime. A `stalled` event seen on the
 phone during linear playback had no `waiting` beside it: that is the network
 going idle once the buffer filled, not a starved picture.
 
+## The pin moved to 2026.12.12, with a client named (2026-12-27)
+
+2026.8.19 answered "This video is not available" for `FYbbOr8ytPI` and
+`ExICeveVlSk`, which play on YouTube. Links fetched at bytes 0 to 1 MiB and
+further in, itags 136, 137, 140, 398 and 399 where published:
+
+| | 2026.8.19 | 2026.12.12, left to choose | 2026.12.12 as `visionos` |
+|---|---|---|---|
+| client in the links | VISIONOS | TVHTML5 | VISIONOS |
+| ordinary videos | 206 | **403, 6 of 6** | 206 |
+| `FYbbOr8ytPI` | refused | 403 | 206 (client IOS_PRODUCER) |
+
+Six videos compared by title, length, dates, category, chapters, description and
+number of captions: no difference. Search, a channel's list, comments and a live
+broadcast: the same. Both August builds were uninstalled the same day.
+
 ## What to watch
 
 - **The probe.** `verifyURL` reads the head only, which is what let dead
   progressive URLs through. It is not currently wrong for the adaptive tracks —
   they answered consistently at both depths — but it is one measurement away
   from being wrong again.
-- **A release is not a promise.** If playback breaks with no change here, roll
-  `YTDLP_PATH` back to the nightly and measure before changing anything else.
+- **A release is not a promise.** If playback breaks with no change here, try
+  the newest release beside the pin, fetching bytes, before changing anything
+  else.
 
 ## Still true from before
 

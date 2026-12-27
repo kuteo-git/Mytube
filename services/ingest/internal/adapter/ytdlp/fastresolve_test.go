@@ -93,6 +93,18 @@ func TestPrepareStaysOffWhenYtdlpIsAskedAsSomebodyElse(t *testing.T) {
 	}
 }
 
+// The live service asks as this client by name, and that must not cost every
+// video its fast opening.
+func TestTheFastPathsOwnClientKeepsItOn(t *testing.T) {
+	c := &clock{t: time.Unix(1_800_000_000, 0)}
+	fetch, _ := countingFetch(goodVisitor, nil)
+	f := newFast(c, fetch)
+	settle(f)
+	if _, why, ok := f.prepare(ytdlpConfig{playerClient: "visionos"}, ""); !ok {
+		t.Fatalf("off: %q", why)
+	}
+}
+
 func TestFailuresInARowPauseTheFastPathForAnHour(t *testing.T) {
 	c := &clock{t: time.Unix(1_800_000_000, 0)}
 	fetch, _ := countingFetch(goodVisitor, nil)
@@ -243,6 +255,30 @@ func TestAFailedFastResolveIsFollowedByTheFullOneInTheSameCall(t *testing.T) {
 	}
 	if botCheck.holds("") {
 		t.Fatal("the fast path's bot check started the address-wide cooldown")
+	}
+}
+
+// FYbbOr8ytPI, 2026-12-27: refused as visionos without its page, answered with
+// it. Opened five times, it would have slowed every other video for an hour.
+func TestAVideoOnlyTheFullPathIsGivenGoesStraightToIt(t *testing.T) {
+	srv := trackServer(t, nil)
+	f, _ := readyFast(t)
+	var n calls
+	d := downloaderWith(f, func(_ context.Context, _, visitor string) (*ytdlp.ExtractedInfo, error) {
+		n.count(visitor)
+		if visitor != "" {
+			return nil, errors.New("ERROR: [youtube] FYbbOr8ytPI: This video is not available")
+		}
+		return infoWith(t, srv.URL, "full"), nil
+	})
+	for range fastTripAfter {
+		settle(f)
+		if _, err := d.FindTracks(context.Background(), "https://www.youtube.com/watch?v=FYbbOr8ytPI", 720); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n.fast != 1 || n.full != fastTripAfter || len(f.failures) != 1 {
+		t.Fatalf("fast=%d full=%d failures=%d, want 1, %d and 1", n.fast, n.full, len(f.failures), fastTripAfter)
 	}
 }
 

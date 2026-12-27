@@ -651,6 +651,7 @@ export const en = {
     fromChannel: 'From {{name}}',
     nextIn: 'Next: {{title}}',
     title: 'Up next',
+    afterList: 'After this list',
     nothingQueued: 'Nothing queued',
     expand: 'Expand up next',
     collapse: 'Collapse up next',

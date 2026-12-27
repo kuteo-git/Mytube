@@ -304,10 +304,11 @@ func (r *Repository) ListHistory(ctx context.Context, userID string, page domain
 func (r *Repository) ListPinnedVideos(ctx context.Context, userID string, page domain.Page) ([]domain.Video, error) {
 	// One member's shelf, newest save first — not the video's added_at, which
 	// ordered the page by when the library got the video rather than by when
-	// this viewer put it there.
+	// this viewer put it there. The id settles videos saved at one moment (an
+	// import), or the order changes between two pages of one list.
 	return r.queryVideos(ctx, videoSelect+`
 		WHERE sv.user_id IS NOT NULL
-		ORDER BY sv.created_at DESC
+		ORDER BY sv.created_at DESC, v.id
 		LIMIT $2 OFFSET $3`,
 		userID, page.Size, page.Offset)
 }
@@ -855,7 +856,10 @@ func (r *Repository) ListLive(ctx context.Context, userID string) ([]domain.Vide
 	return out, rows.Err()
 }
 
-func (r *Repository) ListVideoFeatures(ctx context.Context, page domain.Page) ([]domain.VideoFeatures, error) {
+// ListVideoFeatures goes on from an id rather than an offset: the whole library
+// is walked once a minute, and by offset each page counted past all the ones
+// before it, 19 million rows read for 135,000 videos.
+func (r *Repository) ListVideoFeatures(ctx context.Context, after string, limit int32) ([]domain.VideoFeatures, error) {
 	rows, err := r.pool.Query(ctx, `
 		SELECT id, channel_id, topics, hashtags, published_at, added_at,
 		       duration_seconds, media_state, language, view_count,
@@ -869,9 +873,9 @@ func (r *Repository) ListVideoFeatures(ctx context.Context, page domain.Page) ([
 		       COALESCE(live_status = 'is_live'
 		                AND live_checked_at > now() - interval '30 minutes', false) AS is_live
 		FROM videos
-		WHERE kind = 'youtube'
+		WHERE kind = 'youtube' AND id > $1
 		ORDER BY id
-		LIMIT $1 OFFSET $2`, page.Size, page.Offset)
+		LIMIT $2`, after, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -1128,7 +1132,7 @@ func (r *Repository) ImportWatchLater(
 func (r *Repository) ListWatchLater(ctx context.Context, userID string, page domain.Page) ([]domain.Video, error) {
 	return r.queryVideos(ctx, videoSelect+`
 		WHERE wl.user_id IS NOT NULL
-		ORDER BY wl.created_at DESC
+		ORDER BY wl.created_at DESC, v.id
 		LIMIT $2 OFFSET $3`,
 		userID, page.Size, page.Offset)
 }

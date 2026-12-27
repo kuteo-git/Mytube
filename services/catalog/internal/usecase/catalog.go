@@ -162,14 +162,17 @@ func (c *Catalog) ListTopics(ctx context.Context, minVideoCount int32) ([]domain
 
 // ListVideoFeatures serves the recommendation service. The page cap is higher
 // than the UI default because recsys pulls the whole library in a few calls.
-func (c *Catalog) ListVideoFeatures(ctx context.Context, size, offset int32) ([]domain.VideoFeatures, error) {
+//
+// Answers with the id to go on after, empty once the library is read.
+func (c *Catalog) ListVideoFeatures(ctx context.Context, size int32, after string) ([]domain.VideoFeatures, string, error) {
 	if size <= 0 || size > 1000 {
 		size = 1000
 	}
-	if offset < 0 {
-		offset = 0
+	features, err := c.repo.ListVideoFeatures(ctx, after, size)
+	if err != nil || len(features) < int(size) {
+		return features, "", err
 	}
-	return c.repo.ListVideoFeatures(ctx, domain.Page{Size: size, Offset: offset})
+	return features, features[len(features)-1].VideoID, nil
 }
 
 func (c *Catalog) UpsertChannel(ctx context.Context, ch domain.Channel) (domain.Channel, error) {

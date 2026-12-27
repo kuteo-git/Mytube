@@ -25,6 +25,7 @@ const BASE = '/api/agent'
 interface ExternalVideoWire {
   id?: string
   title?: string
+  channelId?: string
   channelName?: string
   durationSeconds?: number
   viewCount?: number
@@ -92,6 +93,7 @@ function toVideo(w: ExternalVideoWire): ExternalVideo | undefined {
   return {
     id: w.id,
     title: w.title ?? '',
+    channelId: w.channelId,
     channelName: w.channelName ?? '',
     durationSeconds: w.durationSeconds ?? 0,
     viewCount: w.viewCount ?? 0,

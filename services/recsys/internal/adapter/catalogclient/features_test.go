@@ -147,3 +147,48 @@ func TestARefreshedProjectionReplacesTheStaleOne(t *testing.T) {
 	}
 	t.Fatal("the background refresh never replaced the projection")
 }
+
+// After a restart nothing is held, and everybody opening Home at once each
+// walked the whole library for the same answer.
+func TestTheFirstReadersShareOneWalk(t *testing.T) {
+	fake := &fakeCatalog{release: make(chan struct{}), id: "only"}
+	source := newSource(fake, time.Minute)
+
+	gone, leave := context.WithCancel(context.Background())
+	first := make(chan error, 1)
+	go func() {
+		_, err := source.ListVideoFeatures(gone)
+		first <- err
+	}()
+	for fake.calls.Load() == 0 {
+		time.Sleep(time.Millisecond)
+	}
+	others := make(chan int, 5)
+	for range cap(others) {
+		go func() {
+			got, _ := source.ListVideoFeatures(context.Background())
+			others <- len(got)
+		}()
+	}
+	time.Sleep(20 * time.Millisecond)
+
+	// The one who started the walk gives up; the others still get it.
+	leave()
+	select {
+	case err := <-first:
+		if err == nil {
+			t.Fatal("a reader who left was answered")
+		}
+	case <-time.After(time.Second):
+		t.Fatal("a reader who left still waits for the walk")
+	}
+	close(fake.release)
+	for range cap(others) {
+		if n := <-others; n != 1 {
+			t.Fatalf("a reader got %d videos, want 1", n)
+		}
+	}
+	if got := fake.calls.Load(); got != 1 {
+		t.Fatalf("the library was walked %d times, want 1", got)
+	}
+}

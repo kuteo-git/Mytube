@@ -24,11 +24,19 @@ import (
 // panelIngest answers RelatedVideos with the pages a test sets, by token.
 type panelIngest struct {
 	ingestv1connect.IngestServiceClient
-	mu     sync.Mutex
-	pages  map[string]*ingestv1.RelatedVideosResponse
-	fail   error
-	asked  []string
-	stored [][]string
+	mu      sync.Mutex
+	pages   map[string]*ingestv1.RelatedVideosResponse
+	fail    error
+	asked   []string
+	stored  [][]string
+	ensured []string
+}
+
+func (i *panelIngest) EnsureVideo(_ context.Context, req *connect.Request[ingestv1.EnsureVideoRequest]) (*connect.Response[ingestv1.EnsureVideoResponse], error) {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	i.ensured = append(i.ensured, req.Msg.GetUrl())
+	return connect.NewResponse(&ingestv1.EnsureVideoResponse{}), nil
 }
 
 func (i *panelIngest) RelatedVideos(_ context.Context, req *connect.Request[ingestv1.RelatedVideosRequest]) (*connect.Response[ingestv1.RelatedVideosResponse], error) {
@@ -329,6 +337,54 @@ func TestACastOfSuggestionsWritesThemFirst(t *testing.T) {
 	}
 	if got := strings.Join(cast.start.GetVideoIds(), ","); got != "ep1,ep2,held,never" {
 		t.Errorf("speaker handed %s, want the queue as asked", got)
+	}
+}
+
+// A song this gateway never served (an agent's answer read before a restart, a
+// list a browser kept) is written from what the client says of it: without it
+// a playlist of ten reached the speaker as seven (2026-12-26). What the
+// catalogue holds is not touched, and an address is never taken from a client.
+func TestACastWritesTheSongsNewToTheLibrary(t *testing.T) {
+	const fresh = `{"video_id":"zGcx7tW8q1A","title":"Bật Tình Yêu Lên","channel_id":"UChoaminzy","channel":"Hòa Minzy",` +
+		`"thumbnail_url":"https://i.ytimg.com/vi/zGcx7tW8q1A/hq720.jpg","duration_s":221,"view_count":90000000,"published_at":"2026-03-02T00:00:00Z"}`
+	for _, ask := range []struct{ method, path, body string }{
+		{http.MethodPost, "/api/cast/sessions", `{"device_id":"r1-living","items":[{"video_id":"held"},` + fresh + `]}`},
+		{http.MethodPut, "/api/cast/sessions/s1/queue", `{"version":7,"items":[{"video_id":"held"},` + fresh + `],"current_index":0}`},
+	} {
+		p := newPanelGateway(drama(1))
+		p.catalog.progress["held"] = 0
+		p.g.cast = &fakeCast{}
+		req := httptest.NewRequest(ask.method, ask.path, strings.NewReader(ask.body))
+		rec := httptest.NewRecorder()
+		p.g.Routes().ServeHTTP(rec, req)
+
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%s: status %d: %s", ask.path, rec.Code, rec.Body)
+		}
+		if len(p.ingest.stored) != 1 || strings.Join(p.ingest.stored[0], ",") != "zGcx7tW8q1A" {
+			t.Fatalf("%s: written = %v, want the new song", ask.path, p.ingest.stored)
+		}
+	}
+}
+
+// A video several channels made together comes from YouTube with no one
+// channel ("CD Media and 2 more", IdoRD7VmZko in the household's own answers),
+// so it is written as opening it would write it, not left off the speaker.
+func TestACastWritesAVideoOfSeveralChannels(t *testing.T) {
+	p := newPanelGateway(drama(1))
+	p.g.cast = &fakeCast{}
+	body := `{"device_id":"r1-living","items":[{"video_id":"IdoRD7VmZko","title":"Hố Đen","channel":"CD Media and 2 more","duration_s":900}]}`
+	rec := httptest.NewRecorder()
+	p.g.Routes().ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/cast/sessions", strings.NewReader(body)))
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status %d: %s", rec.Code, rec.Body)
+	}
+	if got := strings.Join(p.ingest.ensured, ","); got != "https://www.youtube.com/watch?v=IdoRD7VmZko" {
+		t.Fatalf("opened = %q, want the video's own address", got)
+	}
+	if len(p.ingest.stored) != 0 {
+		t.Fatalf("written with no channel: %v", p.ingest.stored)
 	}
 }
 

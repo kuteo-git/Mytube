@@ -292,7 +292,9 @@ type Repository interface {
 	// dryRun is set. One method for both: see UserDataCounts.
 	DeleteUserData(ctx context.Context, userID string, dryRun bool) (UserDataCounts, error)
 	ListTopics(ctx context.Context, minVideoCount int32) ([]Topic, error)
-	ListVideoFeatures(ctx context.Context, page Page) ([]VideoFeatures, error)
+	// The library in id order, limit at a time: those after the id given, from
+	// the start for "".
+	ListVideoFeatures(ctx context.Context, after string, limit int32) ([]VideoFeatures, error)
 
 	UpsertChannel(ctx context.Context, c Channel) (Channel, error)
 	UpsertVideo(ctx context.Context, v Video) (Video, error)

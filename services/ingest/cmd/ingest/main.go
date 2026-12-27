@@ -199,6 +199,8 @@ func main() {
 	// ingest use cases, while the scanner is what writes it.
 	ingest.SetCaptionSource(captions)
 	ingest.SetScanStore(jobStore)
+	// A viewer is waiting on this one, behind a resolve that has already failed.
+	ingest.WithExistenceChecker(youtube.NewExistenceChecker(4 * time.Second))
 
 	// Reports the catalogue never received, finished now. A refusal is recorded
 	// by whichever request met it, and that can be a moment when catalog is

@@ -1,18 +1,22 @@
 import { QueryClient, QueryClientProvider, focusManager } from '@tanstack/react-query'
 import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ToastProvider } from '@/shared/ui/toast'
 import {
+  castSongs,
   IDLE_POLL_MS,
   REMOTE_POLL_MS,
   useCastSessions,
   useFilmEndsCast,
+  useKeepSpeakersList,
   useMySpeaker,
   useSayWhyCastEnded,
   useStartCast,
 } from './application/queries'
+import { fromExternalVideo, type KeptList } from '@/features/watch/application/queue'
+import type { ExternalVideo } from '@/features/catalog/infrastructure/catalogRepository'
 import { indexAfterEdit, moveItem, type CastSession } from './domain/cast'
 import { CastError, toSession } from './infrastructure/cast-repository'
 import { CastButton } from './ui/CastButton'
@@ -114,9 +118,62 @@ describe('starting a cast', () => {
   it('sends the whole seconds the viewer was at and the items in order', async () => {
     repo.start.mockResolvedValue(session())
     const { result } = renderHook(() => useStartCast(), { wrapper: Providers })
-    act(() => result.current.mutate({ device: R1, videoIds: ['a', 'b'], startPositionSeconds: 89.6 }))
+    act(() => result.current.mutate({ device: R1, songs: [{ videoId: 'a' }, { videoId: 'b' }], startPositionSeconds: 89.6 }))
     await waitFor(() => expect(result.current.isSuccess).toBe(true))
-    expect(repo.start).toHaveBeenCalledWith({ deviceId: 'r1-living', videoIds: ['a', 'b'], startIndex: 0, startPositionSeconds: 90 })
+    expect(repo.start).toHaveBeenCalledWith({ deviceId: 'r1-living', songs: [{ videoId: 'a' }, { videoId: 'b' }], startIndex: 0, startPositionSeconds: 90 })
+  })
+})
+
+describe('the songs a speaker is handed', () => {
+  // The household's recording: an agent's playlist of ten was seven on the
+  // speaker, the three missing never having been in the library.
+  it('say what their rows need, so the server can write the ones it lacks', async () => {
+    const { castRepository } = await vi.importActual<typeof import('./infrastructure/cast-repository')>(
+      './infrastructure/cast-repository',
+    )
+    const fetched = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({ device: {} })))
+    const found: ExternalVideo = {
+      id: 'zGcx7tW8q1A', title: 'Bật Tình Yêu Lên', channelId: 'UChm', channelName: 'Hòa Minzy', durationSeconds: 221,
+      viewCount: 90, thumbnailUrl: '', sourceUrl: '', publishedAt: '2026-03-02T00:00:00Z', inLibrary: false,
+    }
+    await castRepository.start({ deviceId: 'r1', songs: castSongs([fromExternalVideo(found)]), startIndex: 0, startPositionSeconds: 0 })
+    expect(JSON.parse(String(fetched.mock.calls[0][1]?.body)).items).toEqual([
+      {
+        video_id: 'zGcx7tW8q1A', title: 'Bật Tình Yêu Lên', channel_id: 'UChm', channel: 'Hòa Minzy',
+        duration_s: 221, view_count: 90, published_at: '2026-03-02T00:00:00Z',
+      },
+    ])
+    fetched.mockRestore()
+  })
+})
+
+describe("the speaker's list is the page's", () => {
+  const at = (path: string, upcoming: string[] | undefined, stage: CastSession | undefined) =>
+    renderHook(
+      () => {
+        useKeepSpeakersList(stage, upcoming?.map((videoId) => ({ videoId })), 'Tăng Duy Tân')
+        return useLocation()
+      },
+      { wrapper: ({ children }) => <MemoryRouter initialEntries={[path]}>{children}</MemoryRouter> },
+    )
+  const keptAt = (search: string) =>
+    JSON.parse(localStorage.getItem('yt-kept-list:' + search.split('kept:')[1]) ?? '{}') as KeptList
+
+  it('is taken up by a browser restarted while casting, its page knowing none', () => {
+    const { result } = at('/watch/a', ['x', 'y'], session())
+    expect(result.current.pathname).toBe('/watch/a')
+    const kept = keptAt(result.current.search)
+    expect(kept.items.map((it) => it.id)).toEqual(['a', 'b', 'c'])
+    expect(kept.label).toBe('Tăng Duy Tân')
+  })
+
+  it('leaves the page its own list when the same songs follow', () => {
+    expect(at('/watch/a?list=playlist:p1', ['b', 'c'], session()).result.current.search).toBe('?list=playlist:p1')
+  })
+
+  it('waits for a list still being read, and is nothing without a speaker', () => {
+    expect(at('/watch/a?list=playlist:p1', undefined, session()).result.current.search).toBe('?list=playlist:p1')
+    expect(at('/watch/a', ['x'], undefined).result.current.search).toBe('')
   })
 })
 

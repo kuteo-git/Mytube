@@ -126,7 +126,7 @@ export function VideoAgentConversation({
         <div
           ref={list}
           className={clsx(
-            'relative flex flex-col gap-8 overflow-y-auto overscroll-contain px-1',
+            'relative flex flex-col gap-8 overflow-x-hidden overflow-y-auto overscroll-contain px-1',
             fill ? 'min-h-0 flex-1' : CONVERSATION_HEIGHT,
           )}
         >

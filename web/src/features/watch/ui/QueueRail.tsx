@@ -15,7 +15,6 @@ export function QueueRail({
   label = '',
   onMove,
   onRemove,
-  onOpenRow,
 }: {
   items: QueueItem[]
   currentIndex: number
@@ -25,8 +24,6 @@ export function QueueRail({
   label?: string
   onMove: (from: number, to: number) => void
   onRemove: (index: number) => void
-  /** A row pressed, before its link is followed. */
-  onOpenRow?: () => void
 }) {
   const { t } = useTranslation()
   const listRef = useRef<HTMLDivElement>(null)
@@ -68,7 +65,6 @@ export function QueueRail({
                 }}
                 handle={handle}
                 to={`/watch/${item.id}${search}`}
-                onOpen={onOpenRow}
                 onRemove={index === currentIndex ? undefined : () => onRemove(index)}
               />
             </div>

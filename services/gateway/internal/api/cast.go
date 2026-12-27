@@ -5,12 +5,15 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"regexp"
 	"strings"
 	"time"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	castv1 "github.com/lucnguyen/local-youtube/gen/go/cast/v1"
+	ingestv1 "github.com/lucnguyen/local-youtube/gen/go/ingest/v1"
 )
 
 // The cast routes: the household's speakers, and the sessions playing on them.
@@ -202,8 +205,42 @@ func (g *Gateway) handleCastSessions(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, out)
 }
 
+// castItemsBody is a queue as a client names it. A song the library holds is
+// its id; one it may not (a list read off YouTube) also says what its row
+// needs, so it can be written first: see writeUnheld.
 type castItemsBody []struct {
-	VideoID string `json:"video_id"`
+	VideoID     string `json:"video_id"`
+	Title       string `json:"title"`
+	ChannelID   string `json:"channel_id"`
+	Channel     string `json:"channel"`
+	DurationS   int32  `json:"duration_s"`
+	ViewCount   int64  `json:"view_count"`
+	PublishedAt string `json:"published_at"`
+}
+
+var youTubeID = regexp.MustCompile(`^[A-Za-z0-9_-]{11}$`)
+
+// described are the songs a client said enough of to be written, by id; one
+// several channels made together has no channel. The address and the picture
+// are made from the id, never taken from the client.
+func (items castItemsBody) described() map[string]*ingestv1.ExternalVideo {
+	out := map[string]*ingestv1.ExternalVideo{}
+	for _, it := range items {
+		if !youTubeID.MatchString(it.VideoID) || it.Title == "" {
+			continue
+		}
+		v := &ingestv1.ExternalVideo{
+			Id: it.VideoID, Title: it.Title, ChannelId: it.ChannelID, ChannelName: it.Channel,
+			DurationSeconds: it.DurationS, ViewCount: it.ViewCount,
+			ThumbnailUrl: "https://i.ytimg.com/vi/" + it.VideoID + "/hqdefault.jpg",
+			SourceUrl:    "https://www.youtube.com/watch?v=" + it.VideoID,
+		}
+		if at, err := time.Parse(time.RFC3339, it.PublishedAt); err == nil {
+			v.PublishedAt = timestamppb.New(at)
+		}
+		out[it.VideoID] = v
+	}
+	return out
 }
 
 func (items castItemsBody) ids() []string {
@@ -227,7 +264,7 @@ func (g *Gateway) handleStartCast(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid body"})
 		return
 	}
-	g.writeSuggestions(r.Context(), g.userID(r), body.Items.ids())
+	g.writeUnheld(r.Context(), g.userID(r), body.Items)
 	resp, err := g.cast.StartSession(r.Context(), connect.NewRequest(&castv1.StartSessionRequest{
 		DeviceId: body.DeviceID, VideoIds: body.Items.ids(), StartIndex: body.StartIndex,
 		StartPositionSeconds: body.StartPositionS, UserId: g.userID(r), Narration: body.Narration, Voice: strings.TrimSpace(body.Voice),
@@ -380,7 +417,7 @@ func (g *Gateway) castQueue(r *http.Request, id string, body json.RawMessage) (*
 	if err := decode(body, &b); err != nil {
 		return nil, err
 	}
-	g.writeSuggestions(r.Context(), g.userID(r), b.Items.ids())
+	g.writeUnheld(r.Context(), g.userID(r), b.Items)
 	resp, err := g.cast.ReplaceQueue(r.Context(), connect.NewRequest(&castv1.ReplaceQueueRequest{
 		SessionId: id, Version: b.Version, VideoIds: b.Items.ids(), CurrentIndex: b.CurrentIndex,
 	}))

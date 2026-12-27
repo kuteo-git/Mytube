@@ -58,16 +58,18 @@ export function railVideos(data: readonly Video[] | undefined, played: ReadonlyS
  * Up next for [current] under the chip chosen, as it was arranged by hand.
  * Edits are this viewing's: one per chip, kept through switching, gone with
  * the next video. Once touched, every row shown is the list played through
- * ([edited]): its first row next, and a speaker sent the same.
+ * ([edited]): its first row next, and a speaker sent the same. [listed] are
+ * the rows of the list being played through, which it never suggests again.
  */
 export function useArrangedUpNext(
   current: Video | undefined,
   channelFilter: string | undefined,
   played: ReadonlySet<string>,
+  listed: ReadonlySet<string>,
 ) {
   const { t } = useTranslation()
   const videoId = current?.id ?? ''
-  const { data } = useUpNext(current?.id, channelFilter)
+  const { data, isPending } = useUpNext(current?.id, channelFilter)
   const [held, setHeld] = useState<{ videoId: string; edits: Record<string, UpNextEdit<Video>> }>({
     videoId,
     edits: {},
@@ -75,15 +77,20 @@ export function useArrangedUpNext(
   const edits = held.videoId === videoId ? held.edits : {}
   const chip = channelFilter ?? ''
   const edit = edits[chip]
-  const shown = arranged(railVideos(data, played), edit)
+  const shown = arranged(railVideos(data?.filter((v) => !listed.has(v.id)), played), edit)
   const keep = (next: UpNextEdit<Video>) => setHeld({ videoId, edits: { ...edits, [chip]: next } })
   return {
     shown,
+    pending: isPending,
     edited:
       current && edit && shown.length > 0
         ? {
             next: shown[0],
-            list: { label: t('upNext.title'), items: [current, ...shown].map(fromCatalogVideo) } satisfies KeptList,
+            list: {
+              label: t('upNext.title'),
+              items: [current, ...shown].map(fromCatalogVideo),
+              removed: [...edit.removed],
+            } satisfies KeptList,
           }
         : undefined,
     move: (from: number, to: number) => keep(moving(edit, shown, from, to)),
@@ -99,7 +106,7 @@ export function useArrangedUpNext(
  * arrangement belongs to the list opened ([queue.search]).
  */
 export function useArrangedQueue(
-  queue: { items: QueueItem[]; search: string; label: string },
+  queue: { items: QueueItem[]; search: string; label: string; removed?: readonly string[] },
   currentId: string | undefined,
 ) {
   const [held, setHeld] = useState<{ search: string; edit?: UpNextEdit<QueueItem> }>({ search: queue.search })
@@ -111,7 +118,10 @@ export function useArrangedQueue(
     items,
     currentIndex,
     next: currentIndex >= 0 ? items[currentIndex + 1] : undefined,
-    edited: edit && items.length > 0 ? ({ label: queue.label, items } satisfies KeptList) : undefined,
+    edited:
+      edit && items.length > 0
+        ? ({ label: queue.label, items, removed: [...(queue.removed ?? []), ...edit.removed] } satisfies KeptList)
+        : undefined,
     move: (from: number, to: number) => keep(moving(edit, items, from, to)),
     remove: (index: number) => {
       if (index !== currentIndex) keep(removing(edit, items, index))

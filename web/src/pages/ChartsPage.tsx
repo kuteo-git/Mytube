@@ -16,7 +16,7 @@ import {
   type ChartRegion,
   type RankMove,
 } from '@/features/catalog/domain/chart'
-import { chartQueueSearch } from '@/features/watch/application/queue'
+import { chartQueueSearch, openedAt } from '@/features/watch/application/queue'
 import { hueFromId } from '@/shared/lib/hue'
 import { useFormat } from '@/shared/lib/useFormat'
 import { PageHeading } from '@/shared/ui/PageHeading'
@@ -118,7 +118,7 @@ function ChartList({ kind, region }: { kind: ChartKind; region: Chart['region'] 
 
   const play = (entry: ChartEntry) =>
     open.mutate(entry.video.sourceUrl, {
-      onSuccess: (videoId) => navigate(`/watch/${videoId}${chartQueueSearch(kind, region)}`),
+      onSuccess: (videoId) => navigate(`/watch/${videoId}${openedAt(chartQueueSearch(kind, region), videoId)}`),
     })
   const opening = open.isPending ? open.variables : ''
 

@@ -25,11 +25,12 @@ import { PageLink } from '@/shared/ui/PageLink'
 import { Avatar } from '@/shared/ui/primitives'
 import { ScrollRow } from '@/shared/ui/ScrollRow'
 import {
-  KEPT_LIST_PREFIX,
   keepList,
-  keptListToken,
+  keptSearch,
+  openedAt,
   type KeptList,
   type QueueItem,
+  fromExternalVideo,
 } from '@/features/watch/application/queue'
 
 /**
@@ -50,7 +51,7 @@ export function useOpenAgentCard() {
           return
         case 'video':
           open.mutate(card.video.sourceUrl, {
-            onSuccess: (videoId) => navigate(`/watch/${videoId}${cardSearch(card, keepAnswerList(exchange))}`),
+            onSuccess: (videoId) => navigate(`/watch/${videoId}${cardSearch(card, openedAt(keepAnswerList(exchange), videoId))}`),
           })
       }
     },
@@ -61,18 +62,7 @@ export function useOpenAgentCard() {
 /** The answer's videos as a list to play through, when there is more than one. */
 export function answerList({ question, cards }: Pick<AgentExchange, 'question' | 'cards'>): KeptList | undefined {
   const items = cards.flatMap((card): QueueItem[] =>
-    card.kind === 'video'
-      ? [
-          {
-            id: card.video.id,
-            title: card.video.title,
-            channelName: card.video.channelName,
-            thumbnailUrl: card.video.thumbnailUrl,
-            durationSeconds: card.video.durationSeconds,
-            publishedAt: card.video.publishedAt ?? '',
-          },
-        ]
-      : [],
+    card.kind === 'video' ? [fromExternalVideo(card.video)] : [],
   )
   return items.length > 1 ? { label: question, items } : undefined
 }
@@ -226,7 +216,7 @@ function AgentCards({ exchange }: { exchange: AgentExchange }) {
   // Keyed on the cards, not the exchange: every streamed word is a new
   // exchange with the same cards, and each would write the list again.
   const list = useMemo(() => answerList({ question, cards }), [question, cards])
-  const queue = list ? `?list=${KEPT_LIST_PREFIX}${keptListToken(list)}` : ''
+  const queue = list ? keptSearch(list) : ''
   useEffect(() => {
     if (list) keepList(list)
   }, [list])
@@ -237,7 +227,7 @@ function AgentCards({ exchange }: { exchange: AgentExchange }) {
   return (
     <>
       {films.length > 0 && (
-        <ScrollRow className="no-scrollbar -mx-3 -mt-3 flex gap-3 overflow-x-auto overscroll-x-contain px-3 pt-3 pb-2">
+        <ScrollRow className="no-scrollbar -mx-4 -mt-3 flex gap-3 overflow-x-auto overscroll-x-contain px-4 pt-3 pb-2">
           {films.map(({ card, number }) =>
             card.kind === 'film' ? (
               <Numbered key={card.id} number={number} className={ROW_POSTER}>

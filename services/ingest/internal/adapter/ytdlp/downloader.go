@@ -1170,9 +1170,14 @@ func (d *Downloader) FetchChannelFeed(ctx context.Context, channelID string) ([]
 }
 
 // commentArgs asks for the first max top-level comments, YouTube's top ones,
-// and no replies.
-func commentArgs(max int) string {
-	return fmt.Sprintf("youtube:max_comments=%d,%d,0;comment_sort=top", max, max)
+// and no replies. It names the client too: yt-dlp keeps only the last
+// extractor-args given for a site, so newCommand's own is lost beside it.
+func commentArgs(client string, max int) string {
+	args := fmt.Sprintf("youtube:max_comments=%d,%d,0;comment_sort=top", max, max)
+	if client != "" {
+		args += ";player_client=" + client
+	}
+	return args
 }
 
 func (d *Downloader) FetchComments(ctx context.Context, videoURL string, max int) ([]domain.YouTubeComment, error) {
@@ -1181,7 +1186,7 @@ func (d *Downloader) FetchComments(ctx context.Context, videoURL string, max int
 		// yt-dlp cannot carry on from where an earlier run stopped, so a
 		// later page reads the first ones again; top-level only keeps each
 		// run to one request per twenty.
-		cmd = cmd.ExtractorArgs(commentArgs(max))
+		cmd = cmd.ExtractorArgs(commentArgs(loadConfig().playerClient, max))
 	}
 	result, err := run(ctx, cmd.
 		SkipDownload().

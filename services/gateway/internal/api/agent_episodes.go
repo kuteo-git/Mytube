@@ -37,6 +37,9 @@ const (
 	agentEpisodesLeast = 200
 	// agentEpisodesMost is the most.
 	agentEpisodesMost = 300
+	// agentEpisodeWatched is the seconds from which an opened episode counts as
+	// watched: the household's word, a minute.
+	agentEpisodeWatched = 60
 	// agentEpisodesTold is the most missing episodes named one by one.
 	agentEpisodesTold = 6
 )
@@ -51,8 +54,54 @@ type seriesEpisode struct {
 type episodeList struct {
 	name     string
 	episodes []seriesEpisode
-	// reached is the last episode the asker watched, or nil.
-	reached *seriesEpisode
+	// reached is the episode the asker is at (placeIn), or nil.
+	reached *seriesPlace
+}
+
+// seriesPlace is an episode somebody watched, all of it when finished.
+type seriesPlace struct {
+	season, number int
+	finished       bool
+}
+
+// before reports an episode that comes earlier in the series.
+func (p seriesPlace) before(season, number int) bool {
+	return p.season < season || p.season == season && p.number < number
+}
+
+// countsAsWatched is false for an episode opened by a slip: one opened for a
+// moment would otherwise be where somebody is in the series.
+func countsAsWatched(st filmState) bool {
+	return st.finished() || st.position >= agentEpisodeWatched
+}
+
+// episodeKey is an episode's season and number.
+type episodeKey [2]int
+
+// placeIn is the episode somebody is at: the latest watched of those whose
+// next is not watched yet, so an old one opened again is not it. One behind
+// others must follow an episode watched too: neither the first opened by a
+// slip, nor the last looked at days before the middle was reached, is where
+// they are. Nil when they have watched none.
+func placeIn(episodes []seriesEpisode, states map[episodeKey]filmState) *seriesPlace {
+	watched := func(i int) bool {
+		return i >= 0 && i < len(episodes) && countsAsWatched(states[episodeKey{episodes[i].season, episodes[i].number}])
+	}
+	var at *seriesPlace
+	var latest time.Time
+	furthest := true
+	for i := len(episodes) - 1; i >= 0; i-- {
+		if !watched(i) {
+			continue
+		}
+		e := episodes[i]
+		st := states[episodeKey{e.season, e.number}]
+		if !watched(i+1) && (furthest || watched(i-1)) && (at == nil || st.lastWatched.After(latest)) {
+			at, latest = &seriesPlace{season: e.season, number: e.number, finished: st.finished()}, st.lastWatched
+		}
+		furthest = false
+	}
+	return at
 }
 
 func (l episodeList) cards() []agentCard {
@@ -188,6 +237,18 @@ func seriesName(title string) string {
 	return strings.TrimRight(title[:at[0]], " -–—:|([")
 }
 
+// uploadOf is the season and episode an upload is of the series called want
+// (plainWords); false for another series, another season than the one asked
+// (0 for any), and an upload about an episode.
+func uploadOf(title, want string, season int) (s, n int, ok bool) {
+	names, s, n, ok := readEpisode(title)
+	if !ok || season > 0 && s != season || !holdsWords(names, want) {
+		return 0, 0, false
+	}
+	about := plainWords(title)
+	return s, n, !slices.ContainsFunc(notAnEpisode, func(w string) bool { return holdsWords(about, w) })
+}
+
 // episodesAmong is the episodes of the series called name among cards, in
 // order: one channel's, since every popular series is uploaded again by
 // others in pieces. The channel with the most episodes, but the one they
@@ -201,15 +262,11 @@ func episodesAmong(cards []agentCard, name string, season int, watchedOn string)
 		if v == nil || seen[v.ID] {
 			continue
 		}
-		names, s, n, ok := readEpisode(v.Title)
-		if !ok || season > 0 && s != season || !holdsWords(names, want) {
+		s, n, ok := uploadOf(v.Title, want, season)
+		if !ok {
 			continue
 		}
 		seen[v.ID] = true
-		about := plainWords(v.Title)
-		if slices.ContainsFunc(notAnEpisode, func(w string) bool { return holdsWords(about, w) }) {
-			continue
-		}
 		channel := cmp.Or(v.ChannelID, v.ChannelName)
 		in := channels[channel]
 		if in == nil {
@@ -280,7 +337,7 @@ func (t *gatewayAgentTools) episodes(ctx context.Context, title string, season i
 		return list, nil
 	}
 
-	watchedOn, reached := reachedIn(history, title, season)
+	watchedOn, watched := watchedOf(history, title, season)
 	key := plainWords(title) + " " + strconv.Itoa(season) + " " + watchedOn
 	list, kept := t.g.episodeLists.get(key)
 	if !kept {
@@ -318,7 +375,17 @@ func (t *gatewayAgentTools) episodes(ctx context.Context, title string, season i
 	if len(list) < 2 {
 		return episodeList{}, nil
 	}
-	return episodeList{name: listName(list, title), episodes: list, reached: reached}, nil
+	// The history read is short, and an episode of this list may be older.
+	ids := make([]string, 0, len(list))
+	for _, e := range list {
+		ids = append(ids, e.card.id())
+	}
+	if states, err := t.g.watchStates(ctx, t.userID, ids); err == nil {
+		for _, e := range list {
+			keepLatest(watched, episodeKey{e.season, e.number}, states[e.card.id()])
+		}
+	}
+	return episodeList{name: listName(list, title), episodes: list, reached: placeIn(list, watched)}, nil
 }
 
 // whoseSeries is what YouTube finds for a series: by its name, and by its
@@ -367,19 +434,33 @@ func listName(list []seriesEpisode, asked string) string {
 	return best
 }
 
-// reachedIn is the id of the channel they watch a series on and the last
-// episode of it they opened, from a history newest first.
-func reachedIn(history []*catalogv1.Video, title string, season int) (string, *seriesEpisode) {
+// watchedOf is what a history holds of a series: the id of the channel they
+// watch it on, the one with most of the episodes, and where each was left.
+func watchedOf(history []*catalogv1.Video, title string, season int) (channel string, states map[episodeKey]filmState) {
 	want := plainWords(title)
+	states = map[episodeKey]filmState{}
+	on := map[string]int{}
 	for _, v := range history {
-		if !holdsWords(v.GetTitle(), want) {
+		s, n, ok := uploadOf(v.GetTitle(), want, season)
+		if !ok {
 			continue
 		}
-		if s, n, ok := seasonAndNumber(v.GetTitle()); ok && (season == 0 || s == season) {
-			return v.GetChannel().GetId(), &seriesEpisode{season: s, number: n}
+		us := v.GetUserState()
+		keepLatest(states, episodeKey{s, n}, filmState{fraction: us.GetWatchProgress(), position: int(us.GetWatchPositionSeconds()), lastWatched: us.GetLastWatchedAt().AsTime()})
+		id := v.GetChannel().GetId()
+		if on[id]++; channel == "" || on[id] > on[channel] {
+			channel = id
 		}
 	}
-	return "", nil
+	return channel, states
+}
+
+// keepLatest keeps where an episode was left the last time it was watched:
+// it may have been watched as two uploads.
+func keepLatest(states map[episodeKey]filmState, e episodeKey, st filmState) {
+	if had, ok := states[e]; countsAsWatched(st) && (!ok || st.lastWatched.After(had.lastWatched)) {
+		states[e] = st
+	}
 }
 
 // showEpisodes is a Plex show's episodes; false when Plex has no such show.
@@ -403,40 +484,23 @@ func (t *gatewayAgentTools) showEpisodes(ctx context.Context, title string, seas
 		states = map[string]filmState{}
 	}
 	list := episodeList{name: show.Title}
-	var latest time.Time
+	watched := map[episodeKey]filmState{}
 	for _, e := range ix.episodes[show.Key] {
 		if season > 0 && e.Season != season {
 			continue
 		}
 		st := states[filmID(e.Key)]
-		one := seriesEpisode{season: e.Season, number: e.Index, card: agentCard{Source: sourceFilms, Film: filmPtr(episodeCard(show, e, st))}}
-		list.episodes = append(list.episodes, one)
-		if (st.inProgress() || st.finished()) && st.lastWatched.After(latest) {
-			latest, list.reached = st.lastWatched, &one
-		}
+		list.episodes = append(list.episodes, seriesEpisode{season: e.Season, number: e.Index, card: agentCard{Source: sourceFilms, Film: filmPtr(episodeCard(show, e, st))}})
+		keepLatest(watched, episodeKey{e.Season, e.Index}, st)
 	}
+	list.reached = placeIn(list.episodes, watched)
 	return list, len(list.episodes) > 0
 }
 
 // tellEpisodes answers with a whole list: its cards numbered in order, and
 // how to pick one.
 func tellEpisodes(rec agentRecord, q agentQuestion, list episodeList, emit func(agentEvent)) agentRecord {
-	// A playlist is drawn as one, top to bottom, with its number on each row.
-	// The app can play all of a playlist only when it is videos.
-	rec.Kind = "playlist"
-	if list.episodes[0].card.Film != nil {
-		rec.Kind = "films"
-	}
-	rec.Title, rec.Shown, rec.Answer = list.name, list.cards(), episodesWords(list, q.English)
-	intent := kindIntent[rec.Kind]
-	emit(agentEvent{Type: "cards", Cards: rec.Shown, Intent: intent, PlaylistTitle: rec.Title})
-	emit(agentEvent{Type: "answer", Delta: rec.Answer})
-	done := agentEvent{Type: "done", Intent: intent, MoreQuery: list.name}
-	if rec.Kind == "playlist" {
-		done.PlaylistTitle = rec.Title
-	}
-	emit(done)
-	return rec
+	return showEpisodes(rec, q, list.name, list.cards(), episodesWords(list, q.English), "", emit)
 }
 
 // episodesWords says which episodes the list has, what is missing, and where
@@ -445,17 +509,18 @@ func tellEpisodes(rec agentRecord, q agentQuestion, list episodeList, emit func(
 func episodesWords(l episodeList, english bool) string {
 	first, last := l.episodes[0], l.episodes[len(l.episodes)-1]
 	several := l.seasons() > 1
-	name := func(e seriesEpisode) string {
+	name := func(season, number int) string {
 		switch {
 		case english && several:
-			return fmt.Sprintf("season %d episode %d", e.season, e.number)
+			return fmt.Sprintf("season %d episode %d", season, number)
 		case english:
-			return fmt.Sprintf("episode %d", e.number)
+			return fmt.Sprintf("episode %d", number)
 		case several:
-			return fmt.Sprintf("phần %d tập %d", e.season, e.number)
+			return fmt.Sprintf("phần %d tập %d", season, number)
 		}
-		return fmt.Sprintf("tập %d", e.number)
+		return fmt.Sprintf("tập %d", number)
 	}
+	from, to := name(first.season, first.number), name(last.season, last.number)
 	var b strings.Builder
 	missing := l.missing()
 	gaps := ""
@@ -467,25 +532,25 @@ func episodesWords(l episodeList, english bool) string {
 		cited = " ⟦1⟧"
 	}
 	if english {
-		fmt.Fprintf(&b, "Here is %s, %s%s to %s.", l.name, name(first), cited, name(last))
+		fmt.Fprintf(&b, "Here is %s, %s%s to %s.", l.name, from, cited, to)
 		if gaps != "" {
 			fmt.Fprintf(&b, " I could not find episode %s.", gaps)
 		} else if len(missing) > 0 {
 			fmt.Fprintf(&b, " I found only %d of them.", len(l.episodes))
 		}
 		if l.reached != nil {
-			fmt.Fprintf(&b, " You last watched %s.", name(*l.reached))
+			fmt.Fprintf(&b, " You last watched %s.", name(l.reached.season, l.reached.number))
 		}
 		return b.String() + " Pick one, or say its number."
 	}
-	fmt.Fprintf(&b, "Danh sách %s đây, từ %s%s tới %s.", l.name, name(first), cited, name(last))
+	fmt.Fprintf(&b, "Danh sách %s đây, từ %s%s tới %s.", l.name, from, cited, to)
 	if gaps != "" {
 		fmt.Fprintf(&b, " Mình chưa tìm thấy tập %s.", gaps)
 	} else if len(missing) > 0 {
 		fmt.Fprintf(&b, " Trong đó mình chỉ tìm được %d tập.", len(l.episodes))
 	}
 	if l.reached != nil {
-		fmt.Fprintf(&b, " Lần trước bạn xem %s.", name(*l.reached))
+		fmt.Fprintf(&b, " Lần trước bạn xem %s.", name(l.reached.season, l.reached.number))
 	}
 	return b.String() + " Bạn chọn tập nào, hay nói số tập là mình mở nha."
 }
@@ -532,6 +597,18 @@ func episodePicked(question string, records []agentRecord) []agentCard {
 	if !ok {
 		return nil
 	}
+	var picked []agentCard
+	for _, c := range lastEpisodeList(records).Shown {
+		if c.Number == number && (season == 0 || seasonOf(c) == season) {
+			picked = append(picked, c)
+		}
+	}
+	return picked
+}
+
+// lastEpisodeList is the last list of episodes shown, empty when something
+// else was shown since; an episode opened from it is not something else.
+func lastEpisodeList(records []agentRecord) agentRecord {
 	for _, r := range slices.Backward(records) {
 		if len(r.Shown) == 0 || slices.ContainsFunc(r.Calls, func(c agentCallNote) bool {
 			return c.Name == openEpisodeCall || c.Name == whichSeasonCall
@@ -539,19 +616,11 @@ func episodePicked(question string, records []agentRecord) []agentCard {
 			continue
 		}
 		if !isEpisodeList(r) {
-			return nil
+			return agentRecord{}
 		}
-		var picked []agentCard
-		for _, c := range r.Shown {
-			if c.Number == number && (season == 0 || seasonOf(c) == season) {
-				// Few in their answer, they wear their place in it: ①.
-				c.Number = 0
-				picked = append(picked, c)
-			}
-		}
-		return picked
+		return r
 	}
-	return nil
+	return agentRecord{}
 }
 
 func seasonOf(c agentCard) int {
@@ -569,6 +638,10 @@ const (
 
 // askWhichSeason shows the same episode of several seasons to choose from.
 func askWhichSeason(rec agentRecord, q agentQuestion, picked []agentCard, emit func(agentEvent)) agentRecord {
+	// Few in their answer, they wear their place in it: ①.
+	for i := range picked {
+		picked[i].Number = 0
+	}
 	rec.Kind, rec.Shown = "find", picked
 	if picked[0].Film != nil {
 		rec.Kind = "films"
@@ -594,7 +667,8 @@ func askWhichSeason(rec agentRecord, q agentQuestion, picked []agentCard, emit f
 	return rec
 }
 
-// isEpisodeList reports a turn answered with tellEpisodes.
+// isEpisodeList reports a turn answered with a series' episodes in order: the
+// whole list, or the ones from the episode it opened.
 func isEpisodeList(r agentRecord) bool {
 	return len(r.Shown) > 0 && slices.ContainsFunc(r.Calls, func(c agentCallNote) bool { return c.Name == episodesTool })
 }

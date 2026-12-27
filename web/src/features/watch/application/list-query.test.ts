@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { keepList, listQuery } from './queue'
+import { keepList, keptTokenOf, listQuery } from './queue'
 
 describe('listQuery', () => {
   it('keeps the list a video was opened from', () => {
@@ -45,5 +45,13 @@ describe('keepList', () => {
     const token = new URLSearchParams(first).get('list')?.replace('kept:', '')
     expect(window.localStorage.getItem(`yt-kept-list:${token}`)).not.toBeNull()
     expect(held()).toHaveLength(30)
+  })
+
+  it('takes the place of the list one drag before, so dragging does not push others out', () => {
+    keepList(list(0))
+    const first = keepList(list(1))
+    keepList(list(2), first)
+    expect(held()).toHaveLength(2)
+    expect(window.localStorage.getItem(`yt-kept-list:${keptTokenOf(first)}`)).toBeNull()
   })
 })

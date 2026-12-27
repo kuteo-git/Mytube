@@ -41,6 +41,21 @@ export interface CastItem {
   publishedAt: string
 }
 
+/**
+ * A song handed to a speaker: its id, and what its row needs, since a list
+ * read off YouTube holds songs the library does not. The server writes those
+ * first; named by id alone they were left out of the speaker's queue.
+ */
+export interface CastSong {
+  videoId: string
+  title?: string
+  channelId?: string
+  channel?: string
+  durationSeconds?: number
+  viewCount?: number
+  publishedAt?: string
+}
+
 export interface CastSession {
   id: string
   device: { id: string; name: string; kind: DeviceKind }

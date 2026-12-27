@@ -1,5 +1,126 @@
 # Changelog
 
+## Unreleased
+
+### Videos YouTube refused only to the old yt-dlp
+
+"Nghỉ hè nghe gì?" (`FYbbOr8ytPI`) opened to "gateway answered 500", six times
+of six, while it played on YouTube. yt-dlp 2026.08.19 was told "This video is
+not available"; so was it for `ExICeveVlSk`. Three such videos in a week's log.
+
+- **yt-dlp is 2026.12.12, asking as `visionos`** (`YTDLP_PATH`,
+  `YTDLP_PLAYER_CLIENT` in `dev.sh`). The client is not optional: left to
+  choose, this release asks as a television, and its links answered 403 on 7
+  videos of 7. As `visionos`, six videos compared field by field with the old
+  release: the same metadata, formats and captions, every link 206 at its head
+  and further in, the same time. Both videos above open. `docs/youtube-sabr.md`.
+- The fast path stays on when that client is configured: it is its own.
+- Comments name the client in their own arguments: yt-dlp keeps the last
+  `--extractor-args` only, and without it asked as a television too (2.9 s for
+  twenty comments, 1.7 s with it).
+- **A video given only to the full resolve goes straight to it** for a day. Each
+  opening counted as the fast path failing, and five pause it for everyone.
+- **A video refused as it is written in answers 409 with a reason**
+  (`POST /api/videos/external`), not 500: `removed`, `private`, `members_only`,
+  or `unavailable` when YouTube gives none. Nothing is recorded, so the next
+  opening asks again.
+
+### The web's film rows run to the edge
+
+A poster was cut 4 px before the edge of a phone's screen and 12 px before a
+desktop's: the row reached out by less than its page's margin. The shelves on
+Films, a genre's rows, the films a search found, the agent's, and the cast in a
+film's sheet reach it now. Measured in a browser at 390 and 1440 px, Films and
+the sheet: 0 px on both sides. The chart tabs still stop at the country button beside them.
+
+### "Mở phim X" opens the episode somebody is at, and the rest play after it
+
+"Mở phim tham vọng giàu sang" opened episode 1 for a profile in the middle of
+37, and what played next was four other channels' first episodes and the last:
+the model chose among search results and was never told where they were.
+
+- **`all_episodes` opens a series too** (`open`, `episode`): at the episode being
+  watched, at the next when that one is finished, at the first when none was, or
+  at the one named. The episodes after it on the same channel are the answer's
+  cards, so they play on. "Tiếp bộ phim", a yes to an offer and "tập 19" after a
+  list play on the same way. Plex shows alike.
+- **Where they are is `placeIn`**, not the last opened: the latest watched whose
+  next is unwatched, and one behind others only when it follows a watched one.
+  Less than a minute does not count. The furthest alone was wrong on real data:
+  that profile had looked at 43 and 47 three days before reaching 37.
+- All watched: said, and asked before the first is opened again.
+- A movie in Plex called by its name, or its first words, is opened with no
+  search for a series. An empty argument sent as two quote marks is empty.
+- **The web opened nothing when the whole answer came in one piece**: it read
+  the cards back from React's state, not written yet. The app was right.
+- Measured with the real model: 8 to 10 s the first time a YouTube series is
+  opened (its list takes 6 to 7.5 s), 3 to 5 s within ten minutes of that.
+
+### A video gone from YouTube is said to be gone
+
+A video opened on the television was refused with "This video is unavailable"
+and no reason. YouTube says those words of a video that is gone and of one
+blocked in this country alike, so the refusal stayed temporary: 20 resolves in
+two openings, no word to the viewer, and the video still offered.
+
+- **An unexplained refusal is followed by one question to YouTube's oEmbed
+  address** (`ExistenceChecker`, 0.12 s measured). Only a 404 records the video
+  as `removed`: it is refused at once with that reason, leaves the feeds, and is
+  not asked for again. 200, 403, an error or no answer leave it temporary, as
+  before. `4H857SWaTHQ`, blocked in this country and once buried by those same
+  words, answers 200; so did 40 videos of 40 that play.
+
+### The agent controls every light of the list
+
+The household's word: the agent uses the devices entered in the list, and
+nothing else of Home Assistant. With a list, the `ha` plugin finds, reads and
+sets only those, and drops an area or a device id from a call's data. With no
+list, every entity is offered, as before.
+
+- **A light listed by its display name works.** Seven rows named a light as Home
+  Assistant shows it ("bal.light.right") and not by its entity_id
+  (`switch.bal_light_right`), so "tắt đèn ban công" was refused with a 400. The
+  name is now looked up. Against the household's Home Assistant, 36 of the 44
+  devices answered before and 43 after.
+- The list was a copy of the R1's, taken on 2026-12-21, and the two do not follow
+  each other: it lacked the living room's lights, so the agent turned to another
+  room's. Taken again from the R1, 45 devices.
+
+### A speaker plays the list that was showing
+
+An agent's playlist of ten was seven on the speaker: the cast service plays
+what the library holds, and three of the songs were not in it.
+
+- **What a client casts is written into the library first** (`writeUnheld`).
+  A song the library may not hold comes with what its row says (`title`,
+  `channel_id`, `channel`, `duration_s`, `view_count`, `published_at`; all
+  optional); its address and picture are made from its id, never taken from the
+  client. A video several channels made has no channel in YouTube's rows and is
+  written as opening it writes it, four at a time, 8 s at most. Starting a cast
+  and changing its queue both do this. An id alone is taken as before.
+- **Films in a list are left out of a speaker's queue**, as broadcasts are.
+- **Web: any row of a list plays the whole list**: that row, the ones after it,
+  the ones above it, then the suggestions, shown as "After this list". For an
+  agent's answer, playlists, channels, charts, Watch later and Saved. Home,
+  search and history open one video and its suggestions, as before.
+- **Web: the speaker gets up next as it is shown**, in full; the list as it was
+  arranged, here or on the speaker, is in the address and kept, so it is the
+  same after a reload, a restarted browser or a cast that ended.
+- Videos saved at the same moment (an import) no longer change places between
+  two pages of Saved or Watch later.
+
+### The library is walked from where the last page ended
+
+- **`ListVideoFeatures` goes on from the last id, not from an offset.** The
+  ranker reads the whole library again about once a minute (its copy is good
+  for 30 s, the translation sweep asks every 60 s), and by offset each page
+  counted past all the ones before it. The same 135,765 videos, every field
+  the same: 9.7 to 10.0 s by offset, 0.7 to 0.9 s now (three walks each).
+- A video deleted while the library is being read no longer hides another.
+- **After a restart, everybody opening Home shares one walk.** Each used to
+  start their own, and one who left cancelled only theirs; now the walk goes on
+  for the others.
+
 ## 0.1.69 — 2026-12-26: the library is searched by meaning at once
 
 ### The library is searched by meaning at once

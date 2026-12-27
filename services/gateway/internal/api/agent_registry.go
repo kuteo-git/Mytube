@@ -42,6 +42,8 @@ type toolResult struct {
 	Pending *agentPending
 	// Episodes: a whole series, told as it is with no second model call.
 	Episodes *episodeList
+	// Opening: which of Episodes is opened, when they asked to open it.
+	Opening *episodeOpening
 	// took is how long the tool ran, for the log.
 	took time.Duration
 }
@@ -302,17 +304,22 @@ var agentRegistry = []agentTool{
 	{
 		name: episodesTool,
 		description: "The whole list of a series' episodes, numbered from the first, to pick one from: \"toàn bộ danh sách của phim X\", \"danh sách tập phim X\", " +
-			"\"cho xem tất cả các tập X\", \"phim X có mấy tập\". YouTube series and Plex shows alike. It is shown and told by itself: call no other tool with it.",
+			"\"cho xem tất cả các tập X\", \"phim X có mấy tập\". YouTube series and Plex shows alike. It is shown and told by itself: call no other tool with it. " +
+			"With open true it opens the series instead, at the episode they are in, the next ones playing after it: \"mở phim X\", \"coi X\", \"mở tập 5 phim X\".",
 		properties: map[string]any{
-			"title":  str("the series' name alone, spelled right, with no \"phim\", \"tập\" or number; empty for the one they are watching (\"phim này\", \"bộ đang xem\")"),
-			"season": integer("the season (\"phần 2\"), 0 for all"),
+			"title":   str("the series' name alone, spelled right, with no \"phim\", \"tập\" or number; empty for the one they are watching (\"phim này\", \"bộ đang xem\")"),
+			"season":  integer("the season (\"phần 2\"), 0 for all"),
+			"open":    map[string]any{"type": "boolean", "description": "true when they asked to open, play or watch it; false for its list"},
+			"episode": integer("with open, the episode they named (\"tập 5\"), 0 when they named none"),
 		},
 		required: []string{"title"},
 		budget:   agentEpisodesBudget,
 		run: func(ctx context.Context, env agentEnv, raw json.RawMessage) toolResult {
 			var a struct {
-				Title  string `json:"title"`
-				Season int    `json:"season"`
+				Title   string `json:"title"`
+				Season  int    `json:"season"`
+				Open    bool   `json:"open"`
+				Episode int    `json:"episode"`
 			}
 			if json.Unmarshal(raw, &a) != nil {
 				return toolResult{Text: episodesTool + ": no title"}
@@ -320,14 +327,32 @@ var agentRegistry = []agentTool{
 			if strings.TrimSpace(a.Title) == "" && env.q.Video != nil {
 				a.Title = seriesName(env.q.Video.Title)
 			}
+			if a.Open {
+				if films := moviesCalled(ctx, env.src, a.Title); len(films) > 0 {
+					return toolResult{Cards: films, Text: fmt.Sprintf("%s: %q is one film, in the household's Plex: open it", episodesTool, a.Title)}
+				}
+			}
 			list, err := env.src.episodes(ctx, a.Title, a.Season)
 			switch {
 			case err != nil:
 				return toolResult{Text: episodesTool + " failed"}
+			case len(list.episodes) == 0 && a.Open:
+				return toolResult{Text: fmt.Sprintf("%s: %q is not a series with episodes; answer from the other results", episodesTool, a.Title)}
 			case len(list.episodes) == 0:
 				return toolResult{Text: fmt.Sprintf("%s: found no series called %q; say so, and ask for its name again", episodesTool, a.Title)}
 			}
-			return toolResult{Episodes: &list}
+			if !a.Open {
+				return toolResult{Episodes: &list}
+			}
+			opening := list.opening()
+			if a.Episode > 0 {
+				var found bool
+				if opening, found = list.openingAt(a.Season, a.Episode); !found {
+					last := list.episodes[len(list.episodes)-1]
+					return toolResult{Text: fmt.Sprintf("%s: found %s only up to episode %d, and no episode %d; say so", episodesTool, list.name, last.number, a.Episode)}
+				}
+			}
+			return toolResult{Episodes: &list, Opening: &opening}
 		},
 	},
 	{

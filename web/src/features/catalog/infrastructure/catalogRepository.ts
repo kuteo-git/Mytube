@@ -201,6 +201,7 @@ export interface CommentPage {
 export interface ExternalVideo {
   id: string
   title: string
+  channelId?: string
   channelName: string
   durationSeconds: number
   viewCount: number

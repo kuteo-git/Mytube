@@ -136,11 +136,10 @@ export function useAgentConversation(
           language,
           (event) => {
             if (controller.signal.aborted) return
-            update((e) => {
-              const next = exchangeAfter(e, event)
-              cards = next.cards
-              return next
-            })
+            update((e) => exchangeAfter(e, event))
+            // Kept here and not read back from the state, which React may not
+            // have written yet when the end arrives in the same piece.
+            if (event.type === 'cards') cards = event.cards
             if (event.type === 'done') {
               if (over && event.seekSeconds !== undefined) over.onSeek(event.seekSeconds)
               const card = autoOpened(cards, event.openId)

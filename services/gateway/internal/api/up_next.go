@@ -10,6 +10,7 @@ import (
 	"unicode"
 
 	"connectrpc.com/connect"
+	"golang.org/x/sync/errgroup"
 
 	catalogv1 "github.com/lucnguyen/local-youtube/gen/go/catalog/v1"
 	ingestv1 "github.com/lucnguyen/local-youtube/gen/go/ingest/v1"
@@ -269,15 +270,23 @@ func upstreamVideoDTO(v *ingestv1.ExternalVideo) videoDTO {
 	}
 }
 
-// writeSuggestions writes the suggestions among ids into the catalogue before
-// a speaker is handed them: the cast service plays what the catalogue holds and
-// leaves the rest out, so without this a queue of suggestions played one song.
-// Only rows the panel served are written, from what it said; an id this
-// gateway never served is left for the cast service to drop as before.
-func (g *Gateway) writeSuggestions(ctx context.Context, userID string, ids []string) {
+// How long a cast waits for its songs of several channels, read off YouTube
+// one by one: past it the speaker starts without them.
+const unheldOpenTimeout = 8 * time.Second
+
+// writeUnheld writes the songs of a speaker's queue the catalogue does not
+// hold before the speaker is handed them: the cast service plays what the
+// catalogue holds and leaves the rest out, so a playlist of ten was seven on
+// the speaker. Written from what YouTube's panel said when it served the row,
+// else from what the client said of it; an id nobody describes is left for the
+// cast service to drop.
+func (g *Gateway) writeUnheld(ctx context.Context, userID string, items castItemsBody) {
+	described := items.described()
 	var rows []*ingestv1.ExternalVideo
-	for _, id := range ids {
+	for _, id := range items.ids() {
 		if v, ok := g.related.row(id); ok {
+			rows = append(rows, v)
+		} else if v, ok := described[id]; ok {
 			rows = append(rows, v)
 		}
 	}
@@ -286,18 +295,35 @@ func (g *Gateway) writeSuggestions(ctx context.Context, userID string, ids []str
 	}
 	held := g.catalogued(ctx, userID, rows)
 	missing := rows[:0:0]
+	var opening errgroup.Group
+	opening.SetLimit(4)
+	opened, cancel := context.WithTimeout(ctx, unheldOpenTimeout)
+	defer cancel()
 	for _, v := range rows {
-		if _, ok := held[v.GetId()]; !ok {
-			missing = append(missing, v)
+		if _, ok := held[v.GetId()]; ok {
+			continue
 		}
+		if v.GetChannelId() != "" {
+			missing = append(missing, v)
+			continue
+		}
+		// Several channels made it, and YouTube's row names none: written as
+		// opening it writes it.
+		opening.Go(func() error {
+			if _, err := g.ingest.EnsureVideo(opened, connect.NewRequest(&ingestv1.EnsureVideoRequest{Url: v.GetSourceUrl()})); err != nil {
+				g.logger.Warn("write a song of several channels for a speaker", "video", v.GetId(), "error", err)
+			}
+			return nil
+		})
 	}
+	defer func() { _ = opening.Wait() }()
 	if len(missing) == 0 {
 		return
 	}
 	if _, err := g.ingest.AddRelatedVideos(ctx, connect.NewRequest(&ingestv1.AddRelatedVideosRequest{
 		Videos: missing,
 	})); err != nil {
-		g.logger.Warn("write suggestions for a speaker", "count", len(missing), "error", err)
+		g.logger.Warn("write songs for a speaker", "count", len(missing), "error", err)
 	}
 }
 

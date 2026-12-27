@@ -98,7 +98,13 @@ func TestAChannelIsSearchedByItsOwnSearchBox(t *testing.T) {
 }
 
 func TestCommentArgsAskForTopLevelOnlyInTopOrder(t *testing.T) {
-	if got := commentArgs(40); got != "youtube:max_comments=40,40,0;comment_sort=top" {
-		t.Fatalf("commentArgs(40) = %q", got)
+	if got := commentArgs("", 40); got != "youtube:max_comments=40,40,0;comment_sort=top" {
+		t.Fatalf("commentArgs = %q", got)
+	}
+}
+
+func TestCommentArgsKeepTheClientYouTubeIsAskedAs(t *testing.T) {
+	if got := commentArgs("visionos", 40); !strings.HasSuffix(got, ";player_client=visionos") {
+		t.Fatalf("commentArgs = %q, want the client kept", got)
 	}
 }
