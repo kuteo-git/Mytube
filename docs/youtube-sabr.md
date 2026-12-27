@@ -182,7 +182,7 @@ further in, itags 136, 137, 140, 398 and 399 where published:
 
 Six videos compared by title, length, dates, category, chapters, description and
 number of captions: no difference. Search, a channel's list, comments and a live
-broadcast: the same.
+broadcast: the same. Both August builds were uninstalled the same day.
 
 ## What to watch
 
@@ -190,8 +190,9 @@ broadcast: the same.
   progressive URLs through. It is not currently wrong for the adaptive tracks —
   they answered consistently at both depths — but it is one measurement away
   from being wrong again.
-- **A release is not a promise.** If playback breaks with no change here, roll
-  `YTDLP_PATH` back to the nightly and measure before changing anything else.
+- **A release is not a promise.** If playback breaks with no change here, try
+  the newest release beside the pin, fetching bytes, before changing anything
+  else.
 
 ## Still true from before
 
