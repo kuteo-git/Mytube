@@ -31,7 +31,8 @@ from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations
 
 TIMEOUT = 8
-FOUND_AT_MOST = 25
+# Room for every device a household names: "what is on?" cut short is a wrong answer.
+FOUND_AT_MOST = 80
 AREAS_FRESH = 300.0
 
 READ_ONLY = ToolAnnotations(readOnlyHint=True, openWorldHint=False)
@@ -87,6 +88,10 @@ SYNONYMS = {
 }
 
 
+# Said of every device and of none: "thiết bị" found nothing among 45 of them.
+EVERYTHING = ("tat ca", "thiet bi", "danh sach", "trong nha", "dang bat", "dang tat", "all", "device", "devices")
+
+
 def plain(text: str) -> str:
     """Lower case, no accents, đ as d, dots and underscores as spaces."""
     text = unicodedata.normalize("NFD", text.lower().replace("đ", "d"))
@@ -104,6 +109,8 @@ def search_words(query: str) -> list[list[str]]:
         while f" {said} " in rest:
             groups.append([said, *SYNONYMS[said]])
             rest = rest.replace(f" {said} ", " ", 1)
+    for said in EVERYTHING:
+        rest = rest.replace(f" {said} ", " ")
     groups.extend([word] for word in rest.split())
     return groups
 

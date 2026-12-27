@@ -279,7 +279,28 @@ func escapedLiteral(query string) string {
 	return b.String()
 }
 
-// secrets is the kept values, longest first, to be taken out of anything the
+// keyName is what a param that carries a key is called.
+var keyName = regexp.MustCompile(`(?i)key|token|secret|pass|auth|sign|appid|^(k|sig|code)$`)
+
+// carriesKey tells a param's key from what is asked for: a city's name taken
+// out of the answer is an answer that says nothing. Told by its name, or by a
+// value nobody writes by hand.
+func (p servicePair) carriesKey() bool {
+	letters, digits := 0, 0
+	for _, r := range p.Value {
+		switch {
+		case r >= '0' && r <= '9':
+			digits++
+		case r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z':
+			letters++
+		case !strings.ContainsRune("-_.~+/=", r):
+			return keyName.MatchString(p.Name)
+		}
+	}
+	return keyName.MatchString(p.Name) || len(p.Value) >= 16 && letters > 0 && digits >= 4
+}
+
+// secrets is the kept keys, longest first, to be taken out of anything the
 // service sends back. A short one ("vi") is a word, not a key.
 func (s agentService) secrets() []string {
 	var out []string
@@ -301,7 +322,7 @@ func (s agentService) secrets() []string {
 		}
 	}
 	for _, p := range s.Params {
-		if !serviceBlank.MatchString(p.Value) {
+		if !serviceBlank.MatchString(p.Value) && p.carriesKey() {
 			add(p.Value)
 		}
 	}

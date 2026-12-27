@@ -1,6 +1,6 @@
 import clsx from 'clsx'
 import { ChevronRight, Undo2, WandSparkles } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import {
@@ -51,11 +51,17 @@ export function ServiceCard({
   const { t } = useTranslation()
   const [open, setOpen] = useState(startsOpen)
   const [draft, setDraft] = useDraft(service ? draftOf(service) : start)
+  const card = useRef<HTMLLIElement>(null)
+  // A new form is the first on the page; "+" may be pressed from its bottom.
+  const [isNew] = useState(startsOpen && !service)
+  useEffect(() => {
+    if (isNew) card.current?.scrollIntoView?.({ block: 'start' })
+  }, [isNew])
   const [question, setQuestion] = useState('')
   const [asking, setAsking] = useState(false)
   // What "how to read" said before the model wrote over it.
   const [before, setBefore] = useState<string | null>(null)
-  const { fix } = useFailureWords()
+  const { short, fix } = useFailureWords()
   const errorWords = useErrorWords()
 
   const save = useSaveService()
@@ -101,9 +107,10 @@ export function ServiceCard({
   const onTry = () => trial.mutate({ draft: current, question: question.trim() })
 
   const written = write.data
+  const failing = service?.enabled ? service.failure : null
   const error = save.error ?? remove.error ?? turn.error
   return (
-    <li className="border-t border-line first:border-0">
+    <li ref={card} className="scroll-mt-32 border-t border-line first:border-0">
       <div className="flex min-h-16 items-center pr-2 transition-colors duration-150 ease-out hover:bg-surface-hover">
         <button
           type="button"
@@ -142,7 +149,7 @@ export function ServiceCard({
 
       {open && (
         <div className="flex flex-col gap-4 px-4 pb-5 pt-1">
-          {service?.enabled && service.failure && <Problem>{fix(service.failure)}</Problem>}
+          {failing && <Problem>{fix(failing)}</Problem>}
           <Field label={t('agentServices.name')} placeholder={t('agentServices.example.name')} {...text('name')} />
           <Field label={t('agentServices.when')} rows={2} placeholder={t('agentServices.example.when')} {...text('when')} />
           <Field label={t('agentServices.address')} mono inputMode="url" placeholder="https://api.example.com/gold" {...text('url')} />
@@ -245,8 +252,11 @@ export function ServiceCard({
               disabled={busy}
               onClick={() => (service ? setAsking(true) : onGone?.())}
             />
-            {save.isSuccess && !busy && <p className="text-xs text-text-2">{t('agentServices.saved')}</p>}
+            {save.isSuccess && !busy && !failing && <p className="text-xs text-text-2">{t('agentServices.saved')}</p>}
           </ActionBar>
+          {save.isSuccess && !busy && failing && (
+            <Problem>{t('agentServices.savedFailing', { why: short(failing) })}</Problem>
+          )}
           {error && <Problem>{errorWords(error)}</Problem>}
         </div>
       )}

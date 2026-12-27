@@ -68,7 +68,7 @@ func haDevicesText(devices []haDevice) string {
 		if !strings.Contains(entity, ".") || name == "" || strings.Contains(entity, ",") {
 			continue
 		}
-		location := strings.ReplaceAll(oneLine(d.Location), ",", " ")
+		location := oneLine(strings.ReplaceAll(d.Location, ",", " "))
 		b.WriteString(location + "," + name + "," + entity + "\n")
 	}
 	return b.String()

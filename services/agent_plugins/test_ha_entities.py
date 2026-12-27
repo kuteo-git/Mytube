@@ -57,6 +57,10 @@ class Find(unittest.TestCase):
         # Measured: domain "light" found no altar light, all of them switches.
         self.assertEqual("switch.sonoff_1001714080_2", ids("bàn thờ", "light")[0])
 
+    def test_every_device_is_asked_for_in_general_words(self):
+        for said in ("thiết bị", "tất cả thiết bị trong nhà", "all devices", "đang bật"):
+            self.assertEqual(ids(""), ids(said))
+
     def test_a_switch_is_not_a_gate(self):
         self.assertEqual([["cong tac", "switch"]], search_words("công tắc"))
 
