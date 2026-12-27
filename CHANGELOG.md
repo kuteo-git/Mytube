@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.71 — 2026-12-27: your own services and Home Assistant, set on the web
 
 ### Any service with an address, added on the web
 
