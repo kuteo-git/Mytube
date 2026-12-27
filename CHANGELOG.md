@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.70 — 2026-12-27: videos YouTube refused open again, and a speaker plays the list on screen
 
 ### Videos YouTube refused only to the old yt-dlp
 
