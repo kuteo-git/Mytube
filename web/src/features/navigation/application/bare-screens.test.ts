@@ -106,8 +106,18 @@ describe('what the back bar calls a screen', () => {
 
   it('sends back from a Settings screen opened cold to Settings, not Home', () => {
     expect(backFallback('/settings/narration')).toBe('/settings')
+    expect(backFallback('/settings/search')).toBe('/settings')
+    expect(backFallback('/settings/search/services')).toBe('/settings/search')
     expect(backFallback('/settings')).toBe('/')
     expect(backFallback('/saved')).toBe('/')
+  })
+
+  it('leaves the screens under Search to draw their own bar', () => {
+    for (const path of ['/settings/search/services', '/settings/search/home']) {
+      expect(isBareScreen(path)).toBe(true)
+      expect(bareTitle(path)).toBeNull()
+    }
+    expect(bareTitle('/settings/search')).toBe('agentSettings.title')
   })
 
   it('leaves a channel to name itself', () => {

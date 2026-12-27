@@ -1,6 +1,7 @@
 import { ArrowLeft } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import type { ReactNode } from 'react'
 import { navigateBack } from '@/shared/ui/PageLink'
 
 /**
@@ -19,19 +20,24 @@ export function BackBar({
   title,
   showTitle,
   fallback = '/',
+  action,
 }: {
   title: string
   /** Whether the subject has scrolled out of sight and needs naming here. */
   showTitle: boolean
   /** Where to go when there is no history to pop — a link opened cold. */
   fallback?: string
+  /** The screen's own control, at the far end from the arrow. */
+  action?: ReactNode
 }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
 
   return (
     <header
-      className="chrome-blur absolute inset-x-0 top-0 z-40 flex items-center gap-1 px-1"
+      // Fixed, not absolute: a page that draws its own is inside <main>, which
+      // is `relative` and scrolls, and an absolute bar went up with the page.
+      className="chrome-blur fixed inset-x-0 top-0 z-40 flex items-center gap-1 px-1"
       style={{ height: 'var(--top-bar)', paddingTop: 'var(--safe-top)' }}
     >
       <button
@@ -54,6 +60,7 @@ export function BackBar({
       >
         {title}
       </h1>
+      {action}
     </header>
   )
 }

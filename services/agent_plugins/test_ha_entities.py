@@ -3,7 +3,7 @@ import os
 import tempfile
 import unittest
 
-from ha_entities import HomeAssistant, actual, control_help, entity_rows, line, load_named, plain, ranked, search_words, serve
+from ha_entities import HomeAssistant, actual, control_help, entity_rows, line, load_headers, load_named, plain, ranked, search_words, serve
 
 
 def entity(eid, name, state="off", **attributes):
@@ -118,7 +118,7 @@ class Named(unittest.TestCase):
         help = control_help(self.named)
         self.assertIn("switch.shower_toilet_top | Đèn nhà tắm (Nhà tắm)", help)
         self.assertIn("no find first", help)
-        self.assertIn("find first", control_help({}))
+        self.assertIn("named no device", control_help({}))
 
     def test_a_device_listed_by_its_display_name_is_found_under_it(self):
         named = {"liv.light.ancestral.4": "Đèn phòng trong (Nhà trên)"}
@@ -130,7 +130,7 @@ class FakeHouse(HomeAssistant):
     """Home Assistant as it answers: 404 for an entity_id it does not have."""
 
     def __init__(self, entities):
-        super().__init__("http://house", "token")
+        super().__init__("http://house", {"Authorization": "Bearer token"})
         self.by_id = {e["entity_id"]: {**e} for e in entities}
         self.calls = []
         self.sent = []
@@ -220,9 +220,45 @@ class OnlyTheListedDevices(unittest.TestCase):
         self.assertIn("It is now off", self.tool("control", entity_id="switch.bal_light_right", service="turn_off"))
         self.assertIn("It is now on", self.tool("control", entity_id="bal.light.right", service="turn_on"))
 
-    def test_with_no_list_the_whole_house_is_offered(self):
+    def test_with_no_list_nothing_is_read_or_controlled(self):
+        # The household's word (2026-12-27); an empty list used to offer the
+        # whole house.
         self.mcp = serve(self.ha, {})
-        self.assertIn("switch.pump", self.tool("find"))
+        for said in (self.tool("find"), self.tool("state", entity_id="switch.pump"),
+                     self.tool("control", entity_id="switch.pump", service="turn_off")):
+            self.assertIn("named no device", said)
+            self.assertNotIn("switch.pump |", said)
+        self.assertEqual([], self.ha.calls)
+
+    def test_nor_by_a_service_that_is_not_the_device_s_own(self):
+        # Home Assistant runs these whatever entity_id is sent along.
+        for service in ("homeassistant.restart", "script.open_the_gate", "shell_command.reboot", "switch.reload",
+                        "scene.apply", "persistent_notification.create"):
+            self.assertIn("Nothing was done", self.tool("control", entity_id="switch.liv_light_1", service=service))
+        self.assertEqual([], self.ha.calls)
+        self.tool("control", entity_id="switch.liv_light_1", service="homeassistant.turn_off")
+        self.assertEqual([("/api/services/homeassistant/turn_off", "switch.liv_light_1")], self.ha.calls)
+
+    def test_a_listed_script_starts_itself_only(self):
+        self.ha.by_id["script.ac_on"] = entity("script.ac_on", "AC on")
+        self.mcp = serve(self.ha, {"script.ac_on": "Bật máy lạnh"})
+        self.assertIn("Nothing was done", self.tool("control", entity_id="script.ac_on", service="open_the_gate"))
+        self.tool("control", entity_id="script.ac_on", service="turn_on")
+        self.assertEqual([("/api/services/script/turn_on", "script.ac_on")], self.ha.calls)
+
+
+class Headers(unittest.TestCase):
+    def read(self, text):
+        fd, path = tempfile.mkstemp()
+        self.addCleanup(os.remove, path)
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(text)
+        return load_headers(path)
+
+    def test_a_token_alone_or_a_header_a_line(self):
+        self.assertEqual({"Authorization": "Bearer ey.a-b"}, self.read("ey.a-b\n"))
+        self.assertEqual({"Authorization": "Bearer x", "X-Proxy": "a:b"}, self.read("Authorization: Bearer x\nX-Proxy: a:b\n"))
+        self.assertEqual({}, load_headers("/nowhere/ha.token"))
 
 
 if __name__ == "__main__":

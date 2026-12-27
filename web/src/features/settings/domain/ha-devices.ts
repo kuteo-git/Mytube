@@ -1,23 +1,10 @@
+import type { ServiceFailure } from './agent-services'
+
 /**
- * The search agent's tools and the household's Home Assistant devices, as
- * Settings → Search shows them. The devices are R1 Control's list: a
- * location, the name the house calls a device, and its entity.
+ * The household's Home Assistant devices, as Settings → Search → Smart home
+ * control names them, R1 Control's list: a location, the name the house calls
+ * a device, and its entity. The agent reads and changes these and no others.
  */
-
-export interface AgentPluginTool {
-  name: string
-  description: string
-  readOnly: boolean
-  enabled: boolean
-}
-
-export interface AgentPlugin {
-  name: string
-  enabled: boolean
-  connected: boolean
-  error: string
-  tools: AgentPluginTool[]
-}
 
 export interface HaDevice {
   location: string
@@ -29,10 +16,12 @@ export interface HaSettings {
   configured: boolean
   enabled: boolean
   url: string
-  hasToken: boolean
-  tokenHint: string
-  actsAtOnce: boolean
+  /** A header a line, the values masked. */
+  headers: string
   devices: HaDevice[]
+  /** ISO; empty until Home Assistant was asked once. */
+  checkedAt: string
+  failure: ServiceFailure | null
 }
 
 export interface HaEntity {
@@ -75,7 +64,7 @@ export function withDevice(devices: HaDevice[], entity: HaEntity): HaDevice[] {
   return [...devices, { location: entity.area, name: entity.name, entityId: entity.entityId }]
 }
 
-/** The plugin's tools switched off, what the gateway keeps. */
-export function disabledTools(plugin: AgentPlugin): string[] {
-  return plugin.tools.filter((t) => !t.enabled).map((t) => t.name)
+/** Whether the list differs from the one kept. */
+export function devicesChanged(now: HaDevice[], kept: HaDevice[]): boolean {
+  return JSON.stringify(now) !== JSON.stringify(kept)
 }

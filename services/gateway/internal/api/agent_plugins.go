@@ -22,10 +22,13 @@ import (
 // Plugins: MCP servers the agent may ask, declared in data/agent-plugins.json.
 //
 //	{"plugins": [
-//	  {"name": "household", "command": ["/path/python", "-I", "/path/household_mcp.py"]},
-//	  {"name": "ha", "command": ["/path/python", "-I", "services/agent_plugins/http_bridge.py",
-//	   "http://10.25.113.113:8123/api/mcp", "/path/data/plugins/ha.token"]}
+//	  {"name": "notes", "command": ["/path/python", "-I", "/path/notes_mcp.py"]},
+//	  {"name": "files", "command": ["/path/python", "-I", "services/agent_plugins/http_bridge.py",
+//	   "http://192.168.1.5:9000/mcp", "/path/data/plugins/files.token"]}
 //	]}
+//
+// An address that only has to be read needs none of this: it is a service,
+// added in Settings → Search (agent_services.go).
 //
 // A server on the LAN goes through http_bridge.py: macOS refuses this
 // launchd-started binary the local network ("no route to host"), and allows
@@ -52,8 +55,6 @@ const (
 	// pluginFirstWait is what a question gives plugins never listed yet:
 	// right after the gateway starts, or after a change in Settings.
 	pluginFirstWait = time.Second
-	// pluginPageWait is what the settings page gives them.
-	pluginPageWait = 15 * time.Second
 	// The tool list is asked again after this, so a plugin added or a server
 	// restarted is found without restarting the gateway.
 	pluginToolsFresh = 10 * time.Minute
@@ -212,30 +213,12 @@ func (h *pluginHub) update(name string, change func(*pluginsFile) error) error {
 // waits for a plugin to start, beyond a moment when none was ever listed; one
 // that is not ready is left out of this question and there for a later one.
 func (h *pluginHub) list(ctx context.Context) []pluginTool {
-	var out []pluginTool
-	for _, t := range h.listWithin(ctx, pluginFirstWait, false) {
-		if t.forAgent() {
-			out = append(out, t)
-		}
-	}
-	return out
-}
-
-// listAll is every connected plugin's tools for the settings page, which
-// waits for a listing under way.
-func (h *pluginHub) listAll(ctx context.Context) []pluginTool {
-	return h.listWithin(ctx, pluginPageWait, true)
-}
-
-// listWithin starts a listing when the last one is old, and waits for it at
-// most that long: always, or only when the plugins were never listed.
-func (h *pluginHub) listWithin(ctx context.Context, wait time.Duration, always bool) []pluginTool {
 	h.mu.Lock()
 	r := h.refreshLocked()
-	waits := r != nil && (always || !h.listed)
+	waits := r != nil && !h.listed
 	h.mu.Unlock()
 	if waits {
-		timer := time.NewTimer(wait)
+		timer := time.NewTimer(pluginFirstWait)
 		defer timer.Stop()
 		select {
 		case <-r.done:
@@ -247,7 +230,11 @@ func (h *pluginHub) listWithin(ctx context.Context, wait time.Duration, always b
 	defer h.mu.Unlock()
 	var out []pluginTool
 	for _, name := range slices.Sorted(maps.Keys(h.tools)) {
-		out = append(out, h.tools[name]...)
+		for _, t := range h.tools[name] {
+			if t.forAgent() {
+				out = append(out, t)
+			}
+		}
 	}
 	return out
 }
@@ -459,20 +446,17 @@ func (h *pluginHub) drop(name string, failed *mcp.ClientSession) {
 
 // call runs one plugin tool and returns its words, cut to what the model reads.
 func (h *pluginHub) call(ctx context.Context, t pluginTool, args json.RawMessage) (string, error) {
-	text, err := h.callWhole(ctx, t, args)
-	if err != nil {
-		return "", err
-	}
-	return clip(text, pluginTextLimit), nil
-}
-
-// callWhole runs one plugin tool and returns all its words: the settings
-// page reads a list longer than the model would.
-func (h *pluginHub) callWhole(ctx context.Context, t pluginTool, args json.RawMessage) (string, error) {
 	cfg, ok := h.configNamed(t.plugin)
 	if !ok {
 		return "", fmt.Errorf("no plugin %q", t.plugin)
 	}
+	text, err := h.callOn(ctx, cfg, t.tool, args)
+	return clip(text, pluginTextLimit), err
+}
+
+// callOn runs a tool and returns all its words, on a plugin that may be
+// switched off or not set up yet: the settings page picks devices with it.
+func (h *pluginHub) callOn(ctx context.Context, cfg pluginConfig, tool string, args json.RawMessage) (string, error) {
 	session, err := h.session(ctx, cfg)
 	if err != nil {
 		return "", err
@@ -481,9 +465,9 @@ func (h *pluginHub) callWhole(ctx context.Context, t pluginTool, args json.RawMe
 	if len(args) > 0 {
 		_ = json.Unmarshal(args, &arguments)
 	}
-	res, err := session.CallTool(ctx, &mcp.CallToolParams{Name: t.tool, Arguments: arguments})
+	res, err := session.CallTool(ctx, &mcp.CallToolParams{Name: tool, Arguments: arguments})
 	if err != nil {
-		h.drop(t.plugin, session)
+		h.drop(cfg.Name, session)
 		return "", err
 	}
 	var b strings.Builder

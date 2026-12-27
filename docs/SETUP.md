@@ -253,6 +253,53 @@ Cookies are stored as files with mode 0600 and are never returned by any route.
 
 ---
 
+## 9. Optional: the search agent, and what it may read
+
+**Settings → Search Agent** takes a base URL, a key and a model of any
+OpenAI-compatible chat service, like translation. Press **Test**, then **Save**.
+Once the model answers, two more items open under the form.
+
+### Household services
+
+Anything with an address the agent can read: the weather, power cuts, a lunar
+calendar, a price. Press **+** and fill in:
+
+| Field | What it is |
+|---|---|
+| Name | what you call it |
+| When to use it | the questions it answers, in your own words |
+| Address | `http://` or `https://`; JSON, text or a web page |
+| Header, Param | one a line, `Name: value` and `name=value`, only if the service needs them |
+| How to read it | what its fields mean and how you want it told, in plain words |
+
+- **`{date}` or any `{name}` in the address, a header or a param** is filled in
+  by the agent from the question. Say in *How to read it* what may go there
+  ("period is tomorrow or week").
+- **Write it for me** asks the service once and drafts *How to read it*. Correct
+  it: it leaves a question mark where a unit is not said.
+- **Try a question** shows what the agent chose, what it filled in and what it
+  would say. Nothing is saved, and nothing goes into anyone's history.
+- The agent only reads (GET), waits 5 seconds, and reads the first 4,000
+  characters. A sign-in whose key expires (OAuth) is not supported.
+- Keys are kept on this server in `data/agent-services.json` (0600), shown again
+  only as `••••` and their last four characters, and never sent to the model.
+  The whole answer of a service *is* sent to the model.
+
+**Weather** and **Power cuts** are there ready but for the address. They are for
+Vietnam: open [thoitiet.vn](https://thoitiet.vn) or
+[lichcupdien.org](https://lichcupdien.org), find your ward or power company, and
+paste the address of that page. Elsewhere, use any service you like the same way.
+
+### Smart home control
+
+Your Home Assistant: its address, and one header line,
+`Authorization: Bearer <long-lived token>` (made at the foot of your Home
+Assistant profile). Then add the devices under **Named devices**, called what
+your house calls them. **The agent sees and controls only those, and acts as
+soon as it is told to.** With an empty list it can do nothing.
+
+---
+
 ## When something does not work
 
 | What you see | Where to look |

@@ -3,7 +3,6 @@ package api
 import (
 	"fmt"
 	"regexp"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -37,7 +36,7 @@ How to look:
 - Real-world facts or news (weather, prices, results, releases): web_search, plus search_youtube for videos about it.
 - Time matters: news, "hôm nay", "mới nhất", "tuần này", "tháng này", "năm nay" or "hot" now set search_youtube's within (today, week, month, year), counted from today's date above; never a date in the query. Old videos never answer a question about today.
 - Channels for a topic ("kênh nào hay về X", "gợi ý kênh") or the channels they watch most ("các kênh hay coi"): find_channels. Answer kind "videos", picking channels.
-- Home and daily life (weather, rain, power cuts, the lunar date, a device or a light at home): the household_ and ha_ tools when you have them. Asked to turn something on or off or set it, call the tool that changes it straight away (a tool that says it waits for a yes is the only one to ask "nhé?" about).
+- Home and daily life (weather, rain, power cuts, the lunar date, a device or a light at home): the service_ and ha_ tools when you have them. A service_ tool is one the household added: when what it is for covers the question, call it alone, before web_search or search_youtube, once for each day or place asked. Asked to turn something on or off or set it, call the tool that changes it straight away (a tool that says it waits for a yes is the only one to ask "nhé?" about).
 - A question about what is said in videos ("video nào nói về X", "ai giải thích Y", "đoạn nói Z", a topic or a claim): search_transcripts, plus search_library. Answer from what the passages say, and say at which minute.
 - A length they give ("2-3 phút", "dưới 10 phút") goes in min_minutes/max_minutes, never in a query.
 - Write queries in the language the videos are likely in: Vietnamese for Vietnamese content, English for American, British or international music and videos ("top US hits %d", not "ca sĩ Mỹ hot"). Short and specific.
@@ -144,14 +143,6 @@ func answerMessages(q agentQuestion, calls []agentCallNote, candidates []agentCa
 	}
 	for _, t := range texts {
 		b.WriteString("\n" + t + "\n")
-	}
-	if askedWeek(calls) {
-		b.WriteString("\nThis is the weather of the coming days: answer in at most 3 short sentences: the days it will rain and the dry ones, by the names the results give them, then the coolest and the hottest. No [thở dài] unless most days rain.\n")
-	} else if askedWeather(calls) {
-		// Said once among the rules, it was read past: every answer ran to
-		// three sentences and opened on a sigh over a dry day, and a
-		// grandmother asked again within the minute.
-		b.WriteString("\nThis is the weather: answer in at most 2 short sentences, under 25 words: whether it will rain first, then the temperature now and the hottest. Nothing else, and no [thở dài] unless it will rain.\n")
 	}
 	if asksToPlayMusic(q.Question) && len(candidates) > 0 {
 		b.WriteString("\nThey asked you to play it: \"open\" is your first pick, and you say it is opening and the rest play after it. Never ask whether to open it.\n")
@@ -339,16 +330,4 @@ func earlierAsks(records []agentRecord, skip int) string {
 		asks = append(asks, "\""+clip(strings.Join(strings.Fields(r.Question), " "), 60)+"\"")
 	}
 	return strings.Join(asks, ", ")
-}
-
-// askedWeather reports whether a turn looked up the weather.
-// askedWeek is a weather question about more than a day.
-func askedWeek(calls []agentCallNote) bool {
-	return slices.ContainsFunc(calls, func(c agentCallNote) bool {
-		return strings.Contains(c.Name, "weather") && strings.Contains(c.Args, `"week"`)
-	})
-}
-
-func askedWeather(calls []agentCallNote) bool {
-	return slices.ContainsFunc(calls, func(c agentCallNote) bool { return strings.Contains(c.Name, "weather") })
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { disabledTools, entityMatches, plain, withDevice, type HaEntity } from './agent-tools'
+import { devicesChanged, entityMatches, plain, withDevice, type HaEntity } from './ha-devices'
 
 const bath: HaEntity = {
   entityId: 'switch.shower_toilet_top',
@@ -28,19 +28,11 @@ describe('the device picker', () => {
   })
 })
 
-describe('a plugin', () => {
-  it('is kept as the tools switched off', () => {
-    expect(
-      disabledTools({
-        name: 'household',
-        enabled: true,
-        connected: true,
-        error: '',
-        tools: [
-          { name: 'weather', description: '', readOnly: true, enabled: true },
-          { name: 'lunar_date', description: '', readOnly: true, enabled: false },
-        ],
-      }),
-    ).toEqual(['lunar_date'])
+describe('the named devices', () => {
+  it('are changed by a name, an order or a removal, and not by being typed back', () => {
+    const kept = withDevice([], bath)
+    expect(devicesChanged([{ ...kept[0] }], kept)).toBe(false)
+    expect(devicesChanged([{ ...kept[0], name: 'Đèn' }], kept)).toBe(true)
+    expect(devicesChanged([], kept)).toBe(true)
   })
 })

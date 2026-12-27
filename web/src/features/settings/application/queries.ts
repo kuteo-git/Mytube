@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { AgentPlugin, HaDevice, HaSettings } from '@/features/settings/domain/agent-tools'
+import type { AgentService, ServiceDraft } from '@/features/settings/domain/agent-services'
+import type { HaDevice, HaSettings } from '@/features/settings/domain/ha-devices'
 import type { FeedMix } from '@/features/settings/domain/feed-mix'
 import type { RankingSettings } from '@/features/settings/domain/ranking'
 import {
@@ -10,6 +11,7 @@ import {
   type TranslateConfig,
   type TranslateTestResult,
   type AgentTestResult,
+  type HaAddress,
   type ColdConfig,
   type ColdStatus,
 } from '@/features/settings/infrastructure/settingsRepository'
@@ -246,6 +248,7 @@ export function useSaveAgentConfig() {
       settingsRepository.saveAgentConfig(input),
     onSuccess: (saved: TranslateConfig) => {
       client.setQueryData(['agent-config'], saved)
+      void client.invalidateQueries({ queryKey: ['agent-status'] })
     },
   })
 }
@@ -263,46 +266,110 @@ export function useTestAgent() {
   })
 }
 
-export function useAgentPlugins() {
+/** Whether the agent's model answers: what is set under it waits for that. */
+export function useAgentStatus() {
   return useQuery({
-    queryKey: ['agent-plugins'],
-    queryFn: () => settingsRepository.getAgentPlugins(),
+    queryKey: ['agent-status'],
+    queryFn: () => settingsRepository.getAgentStatus(),
+    staleTime: 60_000,
   })
 }
 
-export function useSaveAgentPlugin() {
+const SERVICES = ['agent-services']
+
+/**
+ * The household's services as they are kept, then again once the ones not
+ * asked for a while have answered.
+ */
+export function useServices() {
   const client = useQueryClient()
-  return useMutation({
-    mutationFn: ({ name, enabled, disabledTools }: { name: string; enabled: boolean; disabledTools: string[] }) =>
-      settingsRepository.saveAgentPlugin(name, { enabled, disabledTools }),
-    onSuccess: (plugins: AgentPlugin[]) => {
-      client.setQueryData(['agent-plugins'], plugins)
+  const kept = useQuery({ queryKey: SERVICES, queryFn: () => settingsRepository.getServices() })
+  const checked = useQuery({
+    queryKey: ['agent-services-check'],
+    queryFn: async () => {
+      client.setQueryData(SERVICES, await settingsRepository.checkServices())
+      return true
     },
+    enabled: kept.isSuccess,
+    gcTime: 0,
+  })
+  return { ...kept, checking: checked.isFetching }
+}
+
+function useServiceList() {
+  const client = useQueryClient()
+  return (services: AgentService[]) => client.setQueryData(SERVICES, services)
+}
+
+export function useSaveService() {
+  const keep = useServiceList()
+  return useMutation({
+    mutationFn: (draft: ServiceDraft) => settingsRepository.saveService(draft),
+    onSuccess: (saved) => keep(saved.services),
   })
 }
 
+export function useSwitchService() {
+  const keep = useServiceList()
+  return useMutation({
+    mutationFn: ({ id, enabled }: { id: string; enabled: boolean }) => settingsRepository.switchService(id, enabled),
+    onSuccess: keep,
+  })
+}
+
+export function useDeleteService() {
+  const keep = useServiceList()
+  return useMutation({
+    mutationFn: (id: string) => settingsRepository.deleteService(id),
+    onSuccess: keep,
+  })
+}
+
+export function useTryService() {
+  return useMutation({
+    mutationFn: ({ draft, question }: { draft: ServiceDraft; question: string }) =>
+      settingsRepository.tryService(draft, question),
+  })
+}
+
+export function useDraftServiceRead() {
+  return useMutation({ mutationFn: (draft: ServiceDraft) => settingsRepository.draftServiceRead(draft) })
+}
+
+const HA = ['agent-ha']
+
+/** The household's Home Assistant, then again once it was asked. */
 export function useHaSettings() {
-  return useQuery({
-    queryKey: ['agent-ha'],
-    queryFn: () => settingsRepository.getHaSettings(),
+  const client = useQueryClient()
+  const kept = useQuery({ queryKey: HA, queryFn: () => settingsRepository.getHaSettings() })
+  const checked = useQuery({
+    queryKey: ['agent-ha-check'],
+    queryFn: async () => {
+      client.setQueryData(HA, await settingsRepository.checkHa())
+      return true
+    },
+    enabled: Boolean(kept.data?.configured && kept.data.enabled),
+    gcTime: 0,
+  })
+  return { ...kept, checking: checked.isFetching }
+}
+
+function useHaChange<T>(change: (input: T) => Promise<HaSettings>) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: change,
+    onSuccess: (saved: HaSettings) => client.setQueryData(HA, saved),
   })
 }
 
-export function useSaveHaSettings() {
-  const client = useQueryClient()
-  return useMutation({
-    mutationFn: (input: { url: string; token: string; actsAtOnce: boolean; devices: HaDevice[] }) =>
-      settingsRepository.saveHaSettings(input),
-    onSuccess: (saved: HaSettings) => {
-      client.setQueryData(['agent-ha'], saved)
-      // The plugin starts again with its new list: its tools are asked afresh.
-      void client.invalidateQueries({ queryKey: ['agent-plugins'] })
-    },
-  })
+export const useSaveHaSettings = () => useHaChange((input: HaAddress) => settingsRepository.saveHaSettings(input))
+export const useSaveHaDevices = () => useHaChange((devices: HaDevice[]) => settingsRepository.saveHaDevices(devices))
+export const useSwitchHa = () => useHaChange((enabled: boolean) => settingsRepository.switchHa(enabled))
+
+export function useTryHa() {
+  return useMutation({ mutationFn: (input: HaAddress) => settingsRepository.tryHa(input) })
 }
 
 export function useHaEntities() {
-  return useMutation({
-    mutationFn: (input: { url: string; token: string }) => settingsRepository.listHaEntities(input),
-  })
+  return useMutation({ mutationFn: (input: HaAddress) => settingsRepository.listHaEntities(input) })
 }

@@ -1,4 +1,6 @@
-import type { ReactNode } from 'react'
+import { Plus } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
 import { AdvancedSettings } from '@/features/settings/ui/AdvancedSettings'
 import { ProfileSettings } from '@/features/identity/ui/ProfileSettings'
 import { YouTubeAccountSettings } from '@/features/settings/ui/YouTubeAccountSettings'
@@ -9,8 +11,11 @@ import { ProxySettings } from '@/features/settings/ui/ProxySettings'
 import { SettingsBackButton } from '@/features/settings/ui/SettingsBackButton'
 import { PlexSettings } from '@/features/films/ui/PlexSettings'
 import { AgentSettings } from '@/features/settings/ui/AgentSettings'
-import { AgentToolsSettings } from '@/features/settings/ui/AgentToolsSettings'
-import { HaSettings } from '@/features/settings/ui/HaSettings'
+import { AgentReach } from '@/features/settings/ui/AgentReach'
+import { HaSettings, HaSwitch } from '@/features/settings/ui/HaSettings'
+import { newService, type NewService } from '@/features/settings/domain/agent-services'
+import { HouseholdServices } from '@/features/settings/ui/HouseholdServices'
+import { BackBar } from '@/features/catalog/ui/BackBar'
 
 /**
  * One screen of Settings, opened from its menu.
@@ -121,8 +126,61 @@ export function SearchSettingsPage() {
   return (
     <SettingsScreen>
       <AgentSettings headless={isMobile} />
-      <AgentToolsSettings headless={isMobile} />
-      <HaSettings headless={isMobile} />
+      <AgentReach />
     </SettingsScreen>
+  )
+}
+
+/** A screen under Search: its own bar, with the screen's control beside its name. */
+function SearchSubScreen({ title, action, children }: { title: string; action: ReactNode; children: ReactNode }) {
+  const { isMobile } = usePlayer()
+  if (isMobile) {
+    return (
+      <div className="px-4 pb-16">
+        <BackBar title={title} showTitle fallback="/settings/search" action={action} />
+        {children}
+      </div>
+    )
+  }
+  return (
+    <div className="mx-auto max-w-3xl px-4 py-6 min-[700px]:px-6">
+      <SettingsBackButton fallback="/settings/search" />
+      <div className="mt-2 flex min-h-11 items-center justify-between gap-4">
+        <h1 className="text-xl font-medium">{title}</h1>
+        {action}
+      </div>
+      {children}
+    </div>
+  )
+}
+
+export function ServicesSettingsPage() {
+  const { t } = useTranslation()
+  const [added, setAdded] = useState<NewService[]>([])
+  return (
+    <SearchSubScreen
+      title={t('agentServices.title')}
+      action={
+        <button
+          type="button"
+          aria-label={t('agentServices.add')}
+          onClick={() => setAdded((all) => [newService(), ...all])}
+          className="grid h-11 w-11 shrink-0 place-items-center rounded-full transition-colors duration-150 ease-out hover:bg-surface-hover"
+        >
+          <Plus size={22} />
+        </button>
+      }
+    >
+      <HouseholdServices added={added} onAdded={setAdded} />
+    </SearchSubScreen>
+  )
+}
+
+export function HomeControlSettingsPage() {
+  const { t } = useTranslation()
+  return (
+    <SearchSubScreen title={t('smartHome.title')} action={<HaSwitch />}>
+      <HaSettings />
+    </SearchSubScreen>
   )
 }

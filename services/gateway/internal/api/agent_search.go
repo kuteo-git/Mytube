@@ -238,6 +238,10 @@ type agentTools interface {
 	// plugins is the MCP plugins' tools; runPlugin runs one by its wire name.
 	plugins(ctx context.Context) []pluginTool
 	runPlugin(ctx context.Context, wire string, args json.RawMessage) (string, error)
+	// services is the addresses the household lets the agent read; runService
+	// asks one by its id.
+	services() []agentService
+	runService(ctx context.Context, id string, args json.RawMessage) (string, error)
 	// mostWatched is what this profile watched longest between since and
 	// until (a zero time leaves that side open), most first.
 	mostWatched(ctx context.Context, since, until time.Time) ([]agentCard, error)

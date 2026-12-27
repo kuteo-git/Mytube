@@ -24,6 +24,8 @@ import {
   PlexSettingsPage,
   TranslationSettingsPage,
   SearchSettingsPage,
+  ServicesSettingsPage,
+  HomeControlSettingsPage,
 } from '@/pages/SettingsSectionPage'
 import { SubscriptionsPage } from '@/pages/SubscriptionsPage'
 import { WatchPage } from '@/pages/WatchPage'
@@ -81,6 +83,8 @@ export const pageRoutes = (
     <Route path="/settings/narration" element={<NarrationSettingsPage />} />
     <Route path="/settings/translation" element={<TranslationSettingsPage />} />
     <Route path="/settings/search" element={<SearchSettingsPage />} />
+    <Route path="/settings/search/services" element={<ServicesSettingsPage />} />
+    <Route path="/settings/search/home" element={<HomeControlSettingsPage />} />
     <Route path="/settings/proxy" element={<ProxySettingsPage />} />
     <Route path="/settings/plex" element={<PlexSettingsPage />} />
     <Route path="/settings/storage" element={<StoragePage />} />

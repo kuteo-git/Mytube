@@ -1,7 +1,6 @@
 package api
 
 import (
-	"strings"
 	"testing"
 	"time"
 )
@@ -107,17 +106,5 @@ func TestEarlierAsksAreWhatWasFoundBeforeTheTurnsReadInFull(t *testing.T) {
 	}
 	if got := earlierAsks(records, 1); got != `"Cải lương Thanh Ngân", "nhạc bolero playlist hay buổi sáng"` {
 		t.Fatalf("newest first, once each, small talk and the turns read in full left out: %s", got)
-	}
-}
-
-func TestTheWeatherIsAskedForInTwoShortSentences(t *testing.T) {
-	q := agentQuestion{Question: "thời tiết hôm nay thế nào", Now: time.Now()}
-	weather := answerMessages(q, []agentCallNote{{Name: "household_weather", Args: `{"forecast":false}`}}, nil, nil)
-	if !strings.Contains(weather[len(weather)-1].Content, "This is the weather") {
-		t.Fatal("a weather turn says how short its answer is, beside the question")
-	}
-	music := answerMessages(q, []agentCallNote{{Name: "search_youtube", Args: `{}`}}, nil, nil)
-	if strings.Contains(music[len(music)-1].Content, "This is the weather") {
-		t.Fatal("only a weather turn")
 	}
 }

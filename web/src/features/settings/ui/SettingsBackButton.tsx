@@ -5,10 +5,10 @@ import { navigateBack } from '@/shared/ui/PageLink'
 import { usePlayer } from '@/features/watch/application/player-context'
 
 /**
- * A desktop Settings screen's way back to the menu. A phone gets the shell's
+ * A desktop Settings screen's way back to the menu, or to the screen it hangs under. A phone gets the shell's
  * back bar instead (bare-screens.ts).
  */
-export function SettingsBackButton() {
+export function SettingsBackButton({ fallback = '/settings' }: { fallback?: string }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const { isMobile } = usePlayer()
@@ -16,7 +16,7 @@ export function SettingsBackButton() {
   return (
     <button
       type="button"
-      onClick={() => navigateBack(navigate, '/settings')}
+      onClick={() => navigateBack(navigate, fallback)}
       className="-ml-2 flex h-10 items-center gap-2 rounded-full px-2 text-sm text-text-2
                  transition-colors duration-150 ease-out hover:bg-surface-hover hover:text-text"
     >

@@ -244,6 +244,52 @@ Cookie được lưu thành file mode 0600 và không route nào trả nó ra.
 
 ---
 
+## 9. Tuỳ chọn: trợ lý tìm kiếm, và những gì nó được đọc
+
+**Cài đặt → Trợ lý tìm kiếm** nhận base URL, key và model của bất kỳ dịch vụ
+chat nào theo chuẩn OpenAI, giống phần dịch. Bấm **Thử**, rồi **Lưu**. Khi model
+trả lời được, hai mục bên dưới mới mở ra.
+
+### Dịch vụ trong nhà
+
+Bất cứ thứ gì có địa chỉ để trợ lý đọc: thời tiết, lịch cúp điện, âm lịch, giá
+cả. Bấm **+** rồi điền:
+
+| Ô | Là gì |
+|---|---|
+| Tên | bạn gọi nó là gì |
+| Khi nào dùng | nó trả lời những câu hỏi nào, viết bằng lời của bạn |
+| Địa chỉ | `http://` hoặc `https://`; JSON, chữ hay trang web đều được |
+| Header, Param | mỗi dòng một cái, `Tên: giá trị` và `tên=giá trị`, chỉ khi dịch vụ cần |
+| Cách đọc | các trường nghĩa là gì và bạn muốn kể lại ra sao, viết như dặn người |
+
+- **`{date}` hay bất kỳ `{tên}` nào trong địa chỉ, header, param** được trợ lý
+  điền từ câu hỏi. Ghi trong *Cách đọc* những gì được điền vào đó
+  ("period là tomorrow hoặc week").
+- **Viết giúp** gọi thử dịch vụ một lần rồi viết nháp ô *Cách đọc*. Bạn sửa lại:
+  chỗ nào không rõ đơn vị nó để dấu hỏi.
+- **Hỏi thử** cho thấy trợ lý chọn gì, điền gì và sẽ nói gì. Không lưu gì, cũng
+  không vào lịch sử của ai.
+- Trợ lý chỉ đọc (GET), chờ 5 giây, và đọc 4.000 ký tự đầu. Chưa hỗ trợ kiểu
+  đăng nhập có key hết hạn (OAuth).
+- Key nằm trên server này trong `data/agent-services.json` (0600), chỉ hiện lại
+  dạng `••••` và bốn ký tự cuối, không bao giờ gửi cho AI. Còn nội dung dịch vụ
+  trả về thì *có* gửi cho AI.
+
+**Thời tiết** và **Lịch cúp điện** có sẵn, chỉ thiếu địa chỉ. Mở
+[thoitiet.vn](https://thoitiet.vn) hoặc [lichcupdien.org](https://lichcupdien.org),
+tìm xã phường hay điện lực của bạn, rồi dán địa chỉ trang đó.
+
+### Điều khiển nhà
+
+Home Assistant của bạn: địa chỉ, và một dòng header
+`Authorization: Bearer <token dài hạn>` (tạo ở cuối trang hồ sơ trong Home
+Assistant). Rồi thêm thiết bị trong **Thiết bị có tên**, gọi đúng như ở nhà hay
+gọi. **Trợ lý chỉ thấy và điều khiển những thiết bị đó, và làm ngay khi được
+bảo.** Danh sách trống thì nó không làm được gì.
+
+---
+
 ## Khi có gì đó không chạy
 
 | Bạn thấy | Nhìn vào đâu |

@@ -90,7 +90,7 @@ func TestAQuestionDoesNotWaitForASlowPlugin(t *testing.T) {
 
 func TestToolsAlreadyKnownAreOfferedWhileTheyAreListedAgain(t *testing.T) {
 	h := hubOf(t, fakePlugin("home", 0))
-	h.listAll(t.Context())
+	eventually(t, "the plugin is never offered", func() bool { return len(h.list(t.Context())) == 1 })
 	h.mu.Lock()
 	session := h.sessions["home"]
 	h.mu.Unlock()
@@ -115,7 +115,7 @@ func TestAPluginSwitchedOffWhileStartingIsNeverOffered(t *testing.T) {
 		t.Fatal(err)
 	}
 	time.Sleep(1500 * time.Millisecond)
-	if got := h.listAll(t.Context()); len(got) != 0 {
+	if got := h.list(t.Context()); len(got) != 0 {
 		t.Fatalf("tools = %v", wires(got))
 	}
 	h.mu.Lock()
@@ -127,9 +127,14 @@ func TestAPluginSwitchedOffWhileStartingIsNeverOffered(t *testing.T) {
 
 func TestAPluginThatCannotStartIsSaidAndTriedAgain(t *testing.T) {
 	h := hubOf(t, `{"name":"broken","command":["/nonexistent/plugin"]},`+fakePlugin("home", 0))
-	if got := wires(h.listAll(t.Context())); !slices.Equal(got, []string{"home_tool"}) {
-		t.Fatalf("tools = %v", got)
-	}
+	eventually(t, "the plugin beside it is never offered", func() bool {
+		return slices.Equal(wires(h.list(t.Context())), []string{"home_tool"})
+	})
+	eventually(t, "nothing says why it is missing", func() bool {
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		return h.failed["broken"] != ""
+	})
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if h.failed["broken"] == "" || time.Until(h.freshUntil) > pluginRetry {

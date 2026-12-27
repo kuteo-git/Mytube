@@ -7,7 +7,15 @@ import { apiFetch } from '@/shared/api/http'
  * last four characters, which is enough to recognise and not enough to use.
  */
 
-import type { AgentPlugin, HaDevice, HaEntity, HaSettings } from '@/features/settings/domain/agent-tools'
+import type {
+  AgentService,
+  AgentStatus,
+  ServiceDraft,
+  ServiceFailure,
+  ServiceFault,
+  ServiceTrial,
+} from '@/features/settings/domain/agent-services'
+import type { HaDevice, HaEntity, HaSettings } from '@/features/settings/domain/ha-devices'
 import type { FeedMix, FixedShares } from '@/features/settings/domain/feed-mix'
 import type { RankingSettings } from '@/features/settings/domain/ranking'
 
@@ -145,6 +153,38 @@ async function json<T>(resp: Response): Promise<T> {
   return (await resp.json()) as T
 }
 
+/** A service or an address the gateway would not take, with what is wrong with it. */
+export class ServiceRefused extends Error {
+  constructor(readonly fault: ServiceFault) {
+    super(fault.code)
+  }
+}
+
+async function sent<T>(path: string, body: unknown = {}): Promise<T> {
+  const r = await apiFetch(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  if (r.ok) return (await r.json()) as T
+  const said = (await r.json().catch(() => ({}))) as { fault?: ServiceFault; error?: string }
+  if (said.fault) throw new ServiceRefused(said.fault)
+  throw new Error(said.error ?? r.statusText)
+}
+
+interface ServicesAnswer {
+  services: AgentService[]
+}
+
+export interface SavedService extends ServicesAnswer {
+  id: string
+}
+
+export interface HaAddress {
+  url: string
+  headers: string
+}
+
 /**
  * What the server will tell the browser about the synthesiser.
  *
@@ -260,42 +300,70 @@ export const settingsRepository = {
     return (await json<{ models: string[] }>(r)).models ?? []
   },
 
-  async getAgentPlugins(): Promise<AgentPlugin[]> {
-    return (await json<{ plugins: AgentPlugin[] }>(await apiFetch('/api/agent/plugins'))).plugins
+  /** Whether the agent's model answers; the gateway keeps a good answer a few minutes. */
+  async getAgentStatus(): Promise<AgentStatus> {
+    return json<AgentStatus>(await apiFetch('/api/agent/status'))
   },
 
-  async saveAgentPlugin(name: string, input: { enabled: boolean; disabledTools: string[] }): Promise<AgentPlugin[]> {
-    const r = await apiFetch(`/api/agent/plugins/${encodeURIComponent(name)}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(input),
-    })
-    return (await json<{ plugins: AgentPlugin[] }>(r)).plugins
+  async getServices(): Promise<AgentService[]> {
+    return (await json<ServicesAnswer>(await apiFetch('/api/agent/services'))).services
+  },
+
+  /** Asks again the services whose last answer is old. */
+  async checkServices(): Promise<AgentService[]> {
+    return (await sent<ServicesAnswer>('/api/agent/services/check')).services
+  },
+
+  async saveService(draft: ServiceDraft): Promise<SavedService> {
+    return sent<SavedService>('/api/agent/services', draft)
+  },
+
+  async switchService(id: string, enabled: boolean): Promise<AgentService[]> {
+    return (await sent<ServicesAnswer>(`/api/agent/services/${encodeURIComponent(id)}/switch`, { enabled })).services
+  },
+
+  async deleteService(id: string): Promise<AgentService[]> {
+    const r = await apiFetch(`/api/agent/services/${encodeURIComponent(id)}`, { method: 'DELETE' })
+    return (await json<ServicesAnswer>(r)).services
+  },
+
+  /** Asks the agent a question with the service as it is on the page. Nothing is saved. */
+  async tryService(service: ServiceDraft, question: string): Promise<ServiceTrial> {
+    return sent<ServiceTrial>('/api/agent/services/try', { service, question })
+  },
+
+  /** Reads the address once and has the model write how to read it. */
+  async draftServiceRead(service: ServiceDraft): Promise<{ read?: string; failure?: ServiceFailure; error?: string }> {
+    return sent('/api/agent/services/draft-read', service)
   },
 
   async getHaSettings(): Promise<HaSettings> {
     return json<HaSettings>(await apiFetch('/api/agent/ha'))
   },
 
-  /** The token travels one way: empty keeps the stored one. */
-  async saveHaSettings(input: { url: string; token: string; actsAtOnce: boolean; devices: HaDevice[] }): Promise<HaSettings> {
-    const r = await apiFetch('/api/agent/ha', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(input),
-    })
-    return json<HaSettings>(r)
+  async checkHa(): Promise<HaSettings> {
+    return sent<HaSettings>('/api/agent/ha/check')
   },
 
-  /** Every entity, asked with the address and token typed, or the stored ones. */
-  async listHaEntities(input: { url: string; token: string }): Promise<{ entities: HaEntity[]; ms: number }> {
-    const r = await apiFetch('/api/agent/ha/entities', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(input),
-    })
-    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error ?? r.statusText)
-    return (await r.json()) as { entities: HaEntity[]; ms: number }
+  async saveHaSettings(input: HaAddress): Promise<HaSettings> {
+    return sent<HaSettings>('/api/agent/ha', input)
+  },
+
+  async saveHaDevices(devices: HaDevice[]): Promise<HaSettings> {
+    return sent<HaSettings>('/api/agent/ha/devices', { devices })
+  },
+
+  async switchHa(enabled: boolean): Promise<HaSettings> {
+    return sent<HaSettings>('/api/agent/ha/switch', { enabled })
+  },
+
+  async tryHa(input: HaAddress): Promise<{ failure: ServiceFailure | null; ms: number }> {
+    return sent('/api/agent/ha/try', input)
+  },
+
+  /** Every entity, asked with the address and headers typed. */
+  async listHaEntities(input: HaAddress): Promise<HaEntity[]> {
+    return (await sent<{ entities: HaEntity[] }>('/api/agent/ha/entities', input)).entities
   },
 
   async testAgent(input: { baseUrl: string; model: string; apiKey: string }): Promise<AgentTestResult> {

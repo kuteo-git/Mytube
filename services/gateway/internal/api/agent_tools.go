@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"sort"
@@ -502,6 +503,23 @@ func (t *gatewayAgentTools) runPlugin(ctx context.Context, wire string, args jso
 		}
 	}
 	return "", fmt.Errorf("no plugin tool %q", wire)
+}
+
+func (t *gatewayAgentTools) services() []agentService { return t.g.services().enabled() }
+
+func (t *gatewayAgentTools) runService(ctx context.Context, id string, args json.RawMessage) (string, error) {
+	s, ok := t.g.services().named(id)
+	if !ok || s.Disabled {
+		return "", fmt.Errorf("no service %q", id)
+	}
+	started := time.Now()
+	got, err := t.g.serviceClient().ask(ctx, s, serviceArgs(args))
+	var needs errServiceNeeds
+	if !errors.As(err, &needs) && !errors.Is(ctx.Err(), context.Canceled) {
+		t.g.services().answered(id, err, time.Now())
+	}
+	t.g.logger.Info("agent service", "id", id, "ms", time.Since(started).Milliseconds(), "err", err)
+	return got.Text, err
 }
 
 func (t *gatewayAgentTools) chart(ctx context.Context, region chartRegion) ([]agentCard, error) {

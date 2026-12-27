@@ -47,15 +47,6 @@ func TestTheSearchWordsAreToldAsGuesses(t *testing.T) {
 	}
 }
 
-func TestAWeeksWeatherIsNotCutToToday(t *testing.T) {
-	now := agentQuestion{Question: "thời tiết tuần này", Now: time.Now()}
-	_, week := answerPrompt(now, agentCallNote{Name: "household_weather", Args: `{"period":"week"}`})
-	_, today := answerPrompt(now, agentCallNote{Name: "household_weather", Args: `{"period":"today"}`})
-	if !strings.Contains(week, "days it will rain") || strings.Contains(week, "temperature now") || !strings.Contains(today, "temperature now") {
-		t.Fatalf("week = %s\ntoday = %s", week, today)
-	}
-}
-
 // "phim liêu trai hai" is how "Liêu Trai II" is said to a microphone.
 func TestASeriesNumberSaidIsTheOneWritten(t *testing.T) {
 	said := plainWords("Liêu Trai Hai Thần Kiếm Trảm Yêu Quái")
