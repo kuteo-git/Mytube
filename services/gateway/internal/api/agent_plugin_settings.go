@@ -105,17 +105,23 @@ func withHaArgs(cfg pluginConfig, a haArgs) pluginConfig {
 }
 
 // pythonPlugin is the command that starts one of services/agent_plugins,
-// with the Python that starts the household's other plugins.
+// with their own Python (docs/SETUP.md §9), or the one that starts the
+// household's other plugins.
 func (g *Gateway) pythonPlugin(configs []pluginConfig, script string) []string {
-	python := "python3"
+	root, _ := filepath.Abs(filepath.Join(g.configDir, ".."))
+	dir := filepath.Join(root, "services", "agent_plugins")
+	python := filepath.Join(dir, ".venv", "bin", "python")
+	if _, err := os.Stat(python); err == nil {
+		return []string{python, "-I", filepath.Join(dir, script)}
+	}
+	python = "python3"
 	for _, c := range configs {
 		if len(c.Command) > 0 && strings.Contains(filepath.Base(c.Command[0]), "python") {
 			python = c.Command[0]
 			break
 		}
 	}
-	root, _ := filepath.Abs(filepath.Join(g.configDir, ".."))
-	return []string{python, "-I", filepath.Join(root, "services", "agent_plugins", script)}
+	return []string{python, "-I", filepath.Join(dir, script)}
 }
 
 func (g *Gateway) haPaths(a haArgs) haArgs {
@@ -162,7 +168,7 @@ func writeHaHeaders(path string, pairs []servicePair) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
 	}
-	return os.WriteFile(path, []byte(b.String()), 0o600)
+	return writeKept(path, []byte(b.String()))
 }
 
 type haSettingsDTO struct {
@@ -188,6 +194,11 @@ func (g *Gateway) haSettings() haSettingsDTO {
 	}
 	if state := g.services().state(haStateName); !state.At.IsZero() {
 		out.CheckedAt, out.Failure = state.At.UTC().Format(time.RFC3339), state.Failure
+		// It answers the gateway, and the plugin that reads it for the agent
+		// has not started.
+		if why := g.pluginHub().failure(haPluginName); why != "" && out.Failure == nil {
+			out.Failure = &serviceFailure{Code: failPlugin, Detail: why}
+		}
 	}
 	return out
 }
@@ -277,6 +288,7 @@ func (g *Gateway) handleSaveHaSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	g.checkService(r.Context(), g.serviceClient(), at.service())
+	g.pluginHub().list(r.Context())
 	writeJSON(w, http.StatusOK, g.haSettings())
 }
 
@@ -305,7 +317,7 @@ func (g *Gateway) handleSaveHaDevices(w http.ResponseWriter, r *http.Request) {
 		g.changeHa(w, func(cfg *pluginConfig, args haArgs) error {
 			// A plugin set by hand may not name its list yet.
 			*cfg = withHaArgs(*cfg, args)
-			return os.WriteFile(args.devicesFile, []byte(haDevicesText(in.Devices)), 0o600)
+			return writeKept(args.devicesFile, []byte(haDevicesText(in.Devices)))
 		})
 	}
 }
@@ -330,6 +342,7 @@ func (g *Gateway) handleCheckHa(w http.ResponseWriter, r *http.Request) {
 		at := haAddress{url: strings.TrimRight(args.url, "/"), headers: haHeaders(args.tokenFile)}
 		g.checkService(r.Context(), g.serviceClient(), at.service())
 	}
+	g.pluginHub().list(r.Context())
 	writeJSON(w, http.StatusOK, g.haSettings())
 }
 

@@ -263,7 +263,7 @@ cả. Bấm **+** rồi điền:
 | Header, Param | mỗi dòng một cái, `Tên: giá trị` và `tên=giá trị`, chỉ khi dịch vụ cần |
 | Cách đọc | các trường nghĩa là gì và bạn muốn kể lại ra sao, viết như dặn người |
 
-- **`{date}` hay bất kỳ `{tên}` nào trong địa chỉ, header, param** được trợ lý
+- **`{date}` hay bất kỳ `{tên}` nào trong địa chỉ hoặc param** được trợ lý
   điền từ câu hỏi. Ghi trong *Cách đọc* những gì được điền vào đó
   ("period là tomorrow hoặc week").
 - **Viết giúp** gọi thử dịch vụ một lần rồi viết nháp ô *Cách đọc*. Bạn sửa lại:
@@ -282,7 +282,16 @@ tìm xã phường hay điện lực của bạn, rồi dán địa chỉ trang 
 
 ### Điều khiển nhà
 
-Home Assistant của bạn: địa chỉ, và một dòng header
+Phần này chạy cạnh gateway bằng một Python riêng. Làm một lần, từ thư mục của
+repo này (Python 3.10 trở lên; bản có sẵn của macOS cũ hơn):
+
+```bash
+brew install python@3.13
+python3.13 -m venv services/agent_plugins/.venv
+services/agent_plugins/.venv/bin/pip install -r services/agent_plugins/requirements.txt
+```
+
+Rồi tới Home Assistant của bạn: địa chỉ, và một dòng header
 `Authorization: Bearer <token dài hạn>` (tạo ở cuối trang hồ sơ trong Home
 Assistant). Rồi thêm thiết bị trong **Thiết bị có tên**, gọi đúng như ở nhà hay
 gọi. **Trợ lý chỉ thấy và điều khiển những thiết bị đó, và làm ngay khi được

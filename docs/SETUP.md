@@ -272,7 +272,7 @@ calendar, a price. Press **+** and fill in:
 | Header, Param | one a line, `Name: value` and `name=value`, only if the service needs them |
 | How to read it | what its fields mean and how you want it told, in plain words |
 
-- **`{date}` or any `{name}` in the address, a header or a param** is filled in
+- **`{date}` or any `{name}` in the address or a param** is filled in
   by the agent from the question. Say in *How to read it* what may go there
   ("period is tomorrow or week").
 - **Write it for me** asks the service once and drafts *How to read it*. Correct
@@ -292,7 +292,16 @@ paste the address of that page. Elsewhere, use any service you like the same way
 
 ### Smart home control
 
-Your Home Assistant: its address, and one header line,
+It runs beside the gateway in a Python of its own. Once, from this repository's
+folder (Python 3.10 or newer; the one macOS comes with is older):
+
+```bash
+brew install python@3.13
+python3.13 -m venv services/agent_plugins/.venv
+services/agent_plugins/.venv/bin/pip install -r services/agent_plugins/requirements.txt
+```
+
+Then your Home Assistant: its address, and one header line,
 `Authorization: Bearer <long-lived token>` (made at the foot of your Home
 Assistant profile). Then add the devices under **Named devices**, called what
 your house calls them. **The agent sees and controls only those, and acts as

@@ -64,11 +64,12 @@ vi.mock('@/features/settings/infrastructure/settingsRepository', async (original
 
 function show(children: React.ReactNode) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
-  return render(
+  render(
     <QueryClientProvider client={client}>
       <MemoryRouter>{children}</MemoryRouter>
     </QueryClientProvider>,
   )
+  return client
 }
 
 function Page() {
@@ -136,6 +137,51 @@ describe('the household services', () => {
     expect((await screen.findByRole('alert')).textContent).toContain('line 2')
     type('Header', 'X-Key: k')
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+  })
+
+  it('keeps a form opened while another is being saved', async () => {
+    let answer: () => void = () => {}
+    const save = repo.saveService.getMockImplementation()!
+    repo.saveService.mockImplementationOnce(async (draft: ServiceDraft) => {
+      await new Promise<void>((resolve) => (answer = resolve))
+      return save(draft)
+    })
+    show(<Page />)
+    await screen.findByText('Gold')
+    fireEvent.click(button('plus'))
+    type('Name', 'Moon')
+    type('When to use it', 'x')
+    type('Address', 'http://a')
+    fireEvent.click(button('Save'))
+    await screen.findByText('Saving…')
+    fireEvent.click(button('plus'))
+    fireEvent.change(screen.getAllByLabelText('Name')[0], { target: { value: 'Second' } })
+    act(() => answer())
+    await screen.findByText(/^Saved\./)
+    expect(screen.getAllByLabelText('Name').map((f) => (f as HTMLInputElement).value)).toEqual(['Second', 'Moon'])
+  })
+
+  it('takes no typing while it saves: what came back would replace it', async () => {
+    repo.saveService.mockImplementationOnce(() => new Promise(() => {}))
+    show(<Page />)
+    await open(/^Gold/)
+    fireEvent.click(button('Save'))
+    await screen.findByText('Saving…')
+    for (const name of ['Name', 'When to use it', 'Address', 'Header', 'Param', 'How to read it']) expect(field(name).readOnly).toBe(true)
+  })
+
+  it('follows a change made on another device until something is typed', async () => {
+    const client = show(<Page />)
+    await open(/^Gold/)
+    const elsewhere = async (read: string) => {
+      kept = [{ ...gold, read }]
+      await act(() => client.invalidateQueries())
+    }
+    await elsewhere('NEW')
+    await waitFor(() => expect(field('How to read it').value).toBe('NEW'))
+    type('How to read it', 'mine')
+    await elsewhere('NEWER')
+    expect(field('How to read it').value).toBe('mine')
   })
 
   it('says how each stands, and what to fix once opened', async () => {

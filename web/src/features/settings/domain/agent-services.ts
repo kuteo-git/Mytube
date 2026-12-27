@@ -8,7 +8,7 @@
 import { plain } from './ha-devices'
 
 export interface ServiceFailure {
-  code: 'status' | 'timeout' | 'unreachable' | 'needs'
+  code: 'status' | 'timeout' | 'unreachable' | 'needs' | 'plugin'
   status?: number
   detail?: string
 }

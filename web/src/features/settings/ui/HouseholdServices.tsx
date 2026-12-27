@@ -18,7 +18,7 @@ export function HouseholdServices({
   onAdded,
 }: {
   added: NewService[]
-  onAdded: (next: NewService[]) => void
+  onAdded: (change: (now: NewService[]) => NewService[]) => void
 }) {
   const { t } = useTranslation()
   const { data: services, isError, checking } = useServices()
@@ -26,13 +26,13 @@ export function HouseholdServices({
   const kept = (services ?? []).filter((s) => !added.some((a) => a.id === s.id))
   const templates = services ? templatesLeft([...services, ...added.map((a) => a.start)]) : []
   const template = (which: ServiceTemplate) => () =>
-    onAdded([
+    onAdded((now) => [
       newService({
         name: t(`agentServices.templates.${which}.name`),
         when: t(`agentServices.templates.${which}.when`),
         read: t(`agentServices.templates.${which}.read`),
       }),
-      ...added,
+      ...now,
     ])
 
   return (
@@ -53,8 +53,8 @@ export function HouseholdServices({
               start={a.start}
               startsOpen
               checking={checking}
-              onSaved={(id) => onAdded(added.map((other) => (other.key === a.key ? { ...other, id } : other)))}
-              onGone={() => onAdded(added.filter((other) => other.key !== a.key))}
+              onSaved={(id) => onAdded((now) => now.map((other) => (other.key === a.key ? { ...other, id } : other)))}
+              onGone={() => onAdded((now) => now.filter((other) => other.key !== a.key))}
             />
           ))}
           {kept.map((s) => (

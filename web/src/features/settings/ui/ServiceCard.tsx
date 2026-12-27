@@ -17,6 +17,7 @@ import {
   type AgentService,
   type ServiceDraft,
 } from '@/features/settings/domain/agent-services'
+import { useDraft } from '@/features/settings/application/useDraft'
 import { ActionBar } from '@/features/settings/ui/ActionBar'
 import { ActionButton, BareSwitch, Field, HealthLine, Problem } from '@/features/settings/ui/service-parts'
 import { useErrorWords, useFailureWords } from '@/features/settings/ui/service-words'
@@ -49,7 +50,7 @@ export function ServiceCard({
 }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(startsOpen)
-  const [draft, setDraft] = useState(start)
+  const [draft, setDraft] = useDraft(service ? draftOf(service) : start)
   const [question, setQuestion] = useState('')
   const [asking, setAsking] = useState(false)
   // What "how to read" said before the model wrote over it.
@@ -73,6 +74,8 @@ export function ServiceCard({
   }
   const text = (key: 'name' | 'when' | 'url' | 'headers' | 'params' | 'read') => ({
     value: draft[key],
+    // What Save answers replaces the form.
+    readOnly: save.isPending || (key === 'read' && write.isPending),
     onChange: (e: { target: { value: string } }) => edit({ [key]: e.target.value }),
   })
   const current = { ...draft, enabled }
@@ -131,8 +134,8 @@ export function ServiceCard({
           on={enabled}
           disabled={busy}
           onChange={(next) => {
-            edit({ enabled: next })
             if (service) turn.mutate({ id: service.id, enabled: next })
+            else edit({ enabled: next })
           }}
         />
       </div>
@@ -166,7 +169,6 @@ export function ServiceCard({
             <Field
               label={t('agentServices.read')}
               rows={5}
-              readOnly={write.isPending}
               placeholder={t('agentServices.example.read')}
               beside={
                 <span className="flex items-center gap-2">

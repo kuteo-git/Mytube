@@ -75,6 +75,10 @@ type faultAnswer struct {
 	Fault serviceFault `json:"fault"`
 }
 
+// answered is Home Assistant's own part of the state: these tests' plugin has
+// no Python to run.
+func answered(f *serviceFailure) bool { return f == nil || f.Code == failPlugin }
+
 // homeAssistant answers its API to one token only.
 func homeAssistant(t *testing.T) *httptest.Server {
 	t.Helper()
@@ -96,7 +100,7 @@ func TestHomeAssistantIsSetFromSettings(t *testing.T) {
 	home := homeAssistant(t)
 
 	out := post[haSettingsDTO](t, g.handleSaveHaSettings, `{"url":"`+home.URL+`/","headers":"Authorization: Bearer secret-token-1234"}`, 200)
-	if out.URL != home.URL || out.Headers != "Authorization: Bearer ••••1234" || out.Failure != nil || out.CheckedAt == "" || !out.Enabled {
+	if out.URL != home.URL || out.Headers != "Authorization: Bearer ••••1234" || !answered(out.Failure) || out.CheckedAt == "" || !out.Enabled {
 		t.Fatalf("settings = %+v", out)
 	}
 	cfg := g.pluginHub().allConfig()[1]
@@ -111,7 +115,7 @@ func TestHomeAssistantIsSetFromSettings(t *testing.T) {
 
 	// The masked line keeps the value; another server is not given it.
 	out = post[haSettingsDTO](t, g.handleSaveHaSettings, `{"url":"`+home.URL+`","headers":"Authorization: Bearer ••••1234\nX-Proxy: abc"}`, 200)
-	if raw, _ := os.ReadFile(args.tokenFile); string(raw) != "Authorization: Bearer secret-token-1234\nX-Proxy: abc\n" || out.Failure != nil {
+	if raw, _ := os.ReadFile(args.tokenFile); string(raw) != "Authorization: Bearer secret-token-1234\nX-Proxy: abc\n" || !answered(out.Failure) {
 		t.Fatalf("kept %d bytes, %+v", len(raw), out)
 	}
 	if got := post[faultAnswer](t, g.handleSaveHaSettings, `{"url":"http://elsewhere:8123","headers":"Authorization: Bearer ••••1234"}`, 422); got.Fault.Code != faultMoved {
@@ -133,7 +137,7 @@ func TestHomeAssistantIsSetFromSettings(t *testing.T) {
 	if got := post[tried](t, g.handleTryHa, `{"url":"`+home.URL+`","headers":"Authorization: Bearer wrong"}`, 200); got.Failure == nil || got.Failure.Status != 401 {
 		t.Fatalf("a wrong token = %+v", got.Failure)
 	}
-	if out = post[haSettingsDTO](t, g.handleCheckHa, ``, 200); out.Failure != nil {
+	if out = post[haSettingsDTO](t, g.handleCheckHa, ``, 200); !answered(out.Failure) {
 		t.Fatalf("a token tried and not saved is the one kept: %+v", out.Failure)
 	}
 }
@@ -176,4 +180,38 @@ func TestAToolSwitchedOffIsNeverTheAgents(t *testing.T) {
 	if !search.forAgent() || erase.forAgent() || listing.forAgent() {
 		t.Fatalf("for the agent: search %v, erase %v, entities %v", search.forAgent(), erase.forAgent(), listing.forAgent())
 	}
+}
+
+func TestAPluginListThatCannotBeReadIsNeverWrittenOver(t *testing.T) {
+	broken := `{"plugins":[{"name":"notes","command":["notes"]},]}`
+	g := pluginsGateway(t, broken)
+	post[map[string]any](t, g.handleSaveHaSettings, `{"url":"http://127.0.0.1:1","headers":""}`, http.StatusInternalServerError)
+	if raw, _ := os.ReadFile(filepath.Join(g.configDir, "agent-plugins.json")); string(raw) != broken {
+		t.Fatalf("written over: %s", raw)
+	}
+}
+
+func TestTheTokensFileIsTheOwnersAlone(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "ha.token")
+	if err := os.WriteFile(path, []byte("old"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeHaHeaders(path, []servicePair{{"Authorization", "Bearer x"}}); err != nil {
+		t.Fatal(err)
+	}
+	if info, _ := os.Stat(path); info.Mode().Perm() != 0o600 {
+		t.Fatalf("mode = %v", info.Mode())
+	}
+}
+
+// Home Assistant answers the gateway, and the plugin that reads it for the
+// agent cannot start: "Connected" was a lie.
+func TestAPluginThatCannotStartIsSaidOnThePage(t *testing.T) {
+	ha := homeAssistant(t)
+	g := pluginsGateway(t, `{"plugins":[{"name":"ha","command":["/nowhere/python","-I","ha_entities.py"]}]}`)
+	post[map[string]any](t, g.handleSaveHaSettings, `{"url":"`+ha.URL+`","headers":"Authorization: Bearer secret-token-1234"}`, http.StatusOK)
+	eventually(t, "the plugin's failure", func() bool {
+		got := post[haSettingsDTO](t, g.handleCheckHa, `{}`, http.StatusOK)
+		return got.Failure != nil && got.Failure.Code == failPlugin && got.Failure.Detail != ""
+	})
 }

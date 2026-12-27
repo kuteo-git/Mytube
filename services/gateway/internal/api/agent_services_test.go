@@ -373,3 +373,37 @@ func TestTheAgentsStatusIsAskedOnceInAWhile(t *testing.T) {
 		t.Fatalf("asked %d times: another model, and an old answer, are asked about", chat.asked)
 	}
 }
+
+func TestABigNumberIsSentWhole(t *testing.T) {
+	if got := serviceArgs(unquotedArgs(`{"id":12345678901234567}`))["id"]; got != "12345678901234567" {
+		t.Fatalf("id = %q", got)
+	}
+}
+
+func TestAServiceSavedAgainForgetsHowItAnswered(t *testing.T) {
+	b := newServiceBook(t.TempDir())
+	s, err := b.save(agentService{Name: "x", When: "y", URL: "http://a/1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b.answered(s.ID, serviceFailure{Code: failStatus, Status: 404}, time.Now())
+	s.URL = "http://a/{city}"
+	if _, err := b.save(s); err != nil {
+		t.Fatal(err)
+	}
+	if state := b.state(s.ID); !state.At.IsZero() || state.Failure != nil {
+		t.Fatalf("state = %+v: that was the old address", state)
+	}
+}
+
+func TestAnEchoedKeyIsHiddenHoweverItIsWritten(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"key":"abcd\/efgh\/ijkl","session":"s3ss10n-value"}`))
+	}))
+	defer srv.Close()
+	s := agentService{ID: "x", URL: srv.URL, Headers: []servicePair{{"X-Key", "abcd/efgh/ijkl"}, {"Cookie", "a=b; session=s3ss10n-value"}}}
+	got, err := serviceClient{next: http.DefaultTransport}.ask(t.Context(), s, nil)
+	if err != nil || strings.Contains(got.Text, "ijkl") || strings.Contains(got.Text, "s3ss10n") {
+		t.Fatalf("got %q, %v", got.Text, err)
+	}
+}

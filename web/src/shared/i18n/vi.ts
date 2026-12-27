@@ -216,6 +216,8 @@ export const vi: Dictionary = {
     description: 'Home Assistant của nhà. Trợ lý bật tắt ngay khi được bảo, và chỉ với những thiết bị có tên bên dưới.',
     notSetUp: 'Chưa cài đặt',
     use: 'Dùng Home Assistant',
+    pluginDown: 'Phần điều khiển chưa chạy',
+    pluginFix: 'Home Assistant có trả lời, nhưng phần điều khiển nhà trên máy chủ không chạy được. Xem docs/SETUP.vi.md, mục 9. ({{detail}})',
     wrongToken: 'Home Assistant trả về {{status}}. Kiểm tra lại token trong ô Header.',
     address: 'Địa chỉ Home Assistant',
     headerHint:

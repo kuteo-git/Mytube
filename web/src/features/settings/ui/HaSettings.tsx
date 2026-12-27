@@ -19,6 +19,7 @@ import {
   type HaDevice,
   type HaSettings as Settings,
 } from '@/features/settings/domain/ha-devices'
+import { useDraft } from '@/features/settings/application/useDraft'
 import { ActionBar } from '@/features/settings/ui/ActionBar'
 import { ActionButton, BareSwitch, Dot, Field, HealthLine, Problem } from '@/features/settings/ui/service-parts'
 import { useErrorWords, useFailureWords } from '@/features/settings/ui/service-words'
@@ -64,8 +65,7 @@ export function HaSettings() {
 
 function Loaded({ kept, checking }: { kept: Settings; checking: boolean }) {
   const { t } = useTranslation()
-  const [url, setURL] = useState(kept.url)
-  const [headers, setHeaders] = useState(kept.headers)
+  const [{ url, headers }, setAddress] = useDraft({ url: kept.url, headers: kept.headers })
   const save = useSaveHaSettings()
   const test = useTryHa()
   const { fix } = useFailureWords()
@@ -85,17 +85,19 @@ function Loaded({ kept, checking }: { kept: Settings; checking: boolean }) {
           mono
           inputMode="url"
           value={url}
+          readOnly={save.isPending}
           placeholder="http://homeassistant.local:8123"
-          onChange={(e: { target: { value: string } }) => setURL(e.target.value)}
+          onChange={(e: { target: { value: string } }) => setAddress((now) => ({ ...now, url: e.target.value }))}
         />
         <Field
           label={t('agentServices.header')}
           rows={2}
           mono
           value={headers}
+          readOnly={save.isPending}
           placeholder={t('smartHome.headerExample')}
           hint={t('smartHome.headerHint')}
-          onChange={(e: { target: { value: string } }) => setHeaders(e.target.value)}
+          onChange={(e: { target: { value: string } }) => setAddress((now) => ({ ...now, headers: e.target.value }))}
         />
         <ActionBar>
           <ActionButton
@@ -116,10 +118,9 @@ function Loaded({ kept, checking }: { kept: Settings; checking: boolean }) {
             disabled={busy || !url.trim()}
             onClick={() => {
               test.reset()
-              save.mutate({ url, headers }, { onSuccess: (saved) => {
-                setURL(saved.url)
-                setHeaders(saved.headers)
-              } })
+              save.mutate({ url, headers }, {
+                onSuccess: (saved) => setAddress({ url: saved.url, headers: saved.headers }),
+              })
             }}
           />
           {save.isSuccess && !busy && <p className="text-xs text-text-2">{t('agentServices.saved')}</p>}
@@ -153,7 +154,7 @@ function Devices({
 }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
-  const [devices, setDevices] = useState(kept)
+  const [devices, setDevices] = useDraft(kept)
   const [picking, setPicking] = useState(false)
   const save = useSaveHaDevices()
   const errorWords = useErrorWords()
@@ -184,41 +185,43 @@ function Devices({
 
       {open && (
         <div className="px-4 pb-5">
-          <ul>
-            {devices.map((device) => (
-              <li
-                key={device.entityId}
-                className="grid grid-cols-[7.5rem_1fr_2.75rem] items-center gap-x-2 gap-y-1.5 border-t border-line py-2.5 min-[700px]:grid-cols-[9rem_1fr_15rem_2.75rem]"
-              >
-                <input
-                  className={INPUT}
-                  value={device.location}
-                  placeholder={t('smartHome.location')}
-                  aria-label={t('smartHome.location')}
-                  onChange={(e) => edit(device.entityId, { location: e.target.value })}
-                />
-                <input
-                  className={INPUT}
-                  value={device.name}
-                  placeholder={t('smartHome.name')}
-                  aria-label={t('smartHome.name')}
-                  onChange={(e) => edit(device.entityId, { name: e.target.value })}
-                />
-                <span className="col-span-2 col-start-1 row-start-2 truncate font-mono text-xs text-text-2 min-[700px]:col-span-1 min-[700px]:col-start-3 min-[700px]:row-start-1">
-                  {device.entityId}
-                </span>
-                <button
-                  type="button"
-                  aria-label={t('smartHome.remove', { name: device.name })}
-                  onClick={() => setDevices((all) => all.filter((d) => d.entityId !== device.entityId))}
-                  className={clsx(ICON_BUTTON, 'col-start-3 row-start-1 min-[700px]:col-start-4')}
+          <fieldset disabled={save.isPending} className="min-w-0">
+            <ul>
+              {devices.map((device) => (
+                <li
+                  key={device.entityId}
+                  className="grid grid-cols-[7.5rem_1fr_2.75rem] items-center gap-x-2 gap-y-1.5 border-t border-line py-2.5 min-[700px]:grid-cols-[9rem_1fr_15rem_2.75rem]"
                 >
-                  <Trash2 size={18} />
-                </button>
-              </li>
-            ))}
-          </ul>
-          {picking && <DevicePicker address={address} devices={devices} onChange={setDevices} />}
+                  <input
+                    className={INPUT}
+                    value={device.location}
+                    placeholder={t('smartHome.location')}
+                    aria-label={t('smartHome.location')}
+                    onChange={(e) => edit(device.entityId, { location: e.target.value })}
+                  />
+                  <input
+                    className={INPUT}
+                    value={device.name}
+                    placeholder={t('smartHome.name')}
+                    aria-label={t('smartHome.name')}
+                    onChange={(e) => edit(device.entityId, { name: e.target.value })}
+                  />
+                  <span className="col-span-2 col-start-1 row-start-2 truncate font-mono text-xs text-text-2 min-[700px]:col-span-1 min-[700px]:col-start-3 min-[700px]:row-start-1">
+                    {device.entityId}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label={t('smartHome.remove', { name: device.name })}
+                    onClick={() => setDevices((all) => all.filter((d) => d.entityId !== device.entityId))}
+                    className={clsx(ICON_BUTTON, 'col-start-3 row-start-1 min-[700px]:col-start-4')}
+                  >
+                    <Trash2 size={18} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+            {picking && <DevicePicker address={address} devices={devices} onChange={setDevices} />}
+          </fieldset>
           <div className="mt-4">
             <ActionBar>
               <ActionButton

@@ -1,7 +1,10 @@
 import asyncio
+import http.server
 import os
 import tempfile
+import threading
 import unittest
+import urllib.error
 
 from ha_entities import HomeAssistant, actual, control_help, entity_rows, line, load_headers, load_named, plain, ranked, search_words, serve
 
@@ -233,7 +236,8 @@ class OnlyTheListedDevices(unittest.TestCase):
     def test_nor_by_a_service_that_is_not_the_device_s_own(self):
         # Home Assistant runs these whatever entity_id is sent along.
         for service in ("homeassistant.restart", "script.open_the_gate", "shell_command.reboot", "switch.reload",
-                        "scene.apply", "persistent_notification.create"):
+                        "scene.apply", "persistent_notification.create", "switch.reload?x", "switch.%2e%2e/homeassistant/restart",
+                        "switch.../homeassistant/restart"):
             self.assertIn("Nothing was done", self.tool("control", entity_id="switch.liv_light_1", service=service))
         self.assertEqual([], self.ha.calls)
         self.tool("control", entity_id="switch.liv_light_1", service="homeassistant.turn_off")
@@ -245,6 +249,40 @@ class OnlyTheListedDevices(unittest.TestCase):
         self.assertIn("Nothing was done", self.tool("control", entity_id="script.ac_on", service="open_the_gate"))
         self.tool("control", entity_id="script.ac_on", service="turn_on")
         self.assertEqual([("/api/services/script/turn_on", "script.ac_on")], self.ha.calls)
+
+
+class Redirected(unittest.TestCase):
+    def test_the_token_never_follows_to_another_server(self):
+        got = []
+
+        def server(answer):
+            class Handler(http.server.BaseHTTPRequestHandler):
+                def log_message(self, *args):
+                    pass
+
+                do_GET = answer
+
+            s = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+            threading.Thread(target=s.serve_forever, daemon=True).start()
+            self.addCleanup(s.server_close)
+            self.addCleanup(s.shutdown)
+            return f"http://127.0.0.1:{s.server_port}"
+
+        def other(handler):
+            got.append(handler.headers.get("Authorization"))
+            handler.send_response(200)
+            handler.end_headers()
+
+        elsewhere = server(other)
+
+        def house(handler):
+            handler.send_response(302)
+            handler.send_header("Location", elsewhere + "/api/states")
+            handler.end_headers()
+
+        with self.assertRaises(urllib.error.HTTPError):
+            HomeAssistant(server(house), {"Authorization": "Bearer FAKE"}).states()
+        self.assertEqual([], got)
 
 
 class Headers(unittest.TestCase):
