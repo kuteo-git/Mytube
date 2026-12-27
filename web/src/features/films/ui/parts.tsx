@@ -76,8 +76,12 @@ export function FilmsMessage({ title, detail }: { title: string; detail?: string
 /** A poster's width in a sideways row. */
 export const ROW_POSTER = 'w-[150px] shrink-0 min-[1200px]:w-[170px]'
 
-/** Room for a poster's grey ground under the pointer without the scroller clipping it. */
-const ROW = 'flex gap-4 overflow-x-auto overscroll-x-contain no-scrollbar -mx-3 px-3 -mt-3 pt-3 pb-2'
+/**
+ * Out to the page's edges, its margin (`px-4`, `px-6` from 700px) inside the
+ * scroll: held inside the margin, a poster was cut short of the screen's edge.
+ */
+const ROW =
+  'flex gap-4 overflow-x-auto overscroll-x-contain no-scrollbar -mx-4 px-4 -mt-3 pt-3 pb-2 min-[700px]:-mx-6 min-[700px]:px-6'
 
 /** Posters in a sideways row, with arrows for a mouse: a shelf, or the films a search found. */
 export function FilmRow({ cards }: { cards: FilmCard[] }) {

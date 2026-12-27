@@ -823,6 +823,16 @@ src/features/<feature>/
 
 `ui/` never calls `fetch` directly. That is what makes `/tv` (Phase 3) a rewrite of the `ui/` layer only.
 
+### Checklist: a sideways row reaches the edge
+
+For every new or changed page, sheet or row, before calling it done: scroll each
+row to both ends, on a phone's width and a desktop's, and look at its edges. A
+card is only ever cut by the screen's edge, the sidebar's or the sheet's. The
+page's margin goes **inside** the scroll, and the numbers match the parent's: in
+`px-4 min-[700px]:px-6`, the row is `-mx-4 px-4 min-[700px]:-mx-6
+min-[700px]:px-6`. A `-mx-3 px-3` there left the film rows 4 px short on a phone
+and 12 on a desktop. The app has the same rule for its phone and its television.
+
 ### UI principle: RENDER NO DEAD BUTTONS
 
 Every element either does something real or is dropped.

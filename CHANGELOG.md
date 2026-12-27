@@ -25,6 +25,14 @@ not available"; so was it for `ExICeveVlSk`. Three such videos in a week's log.
   or `unavailable` when YouTube gives none. Nothing is recorded, so the next
   opening asks again.
 
+### The web's film rows run to the edge
+
+A poster was cut 4 px before the edge of a phone's screen and 12 px before a
+desktop's: the row reached out by less than its page's margin. The shelves on
+Films, a genre's rows, the films a search found, the agent's, and the cast in a
+film's sheet reach it now. Measured in a browser at 390 and 1440 px, Films and
+the sheet: 0 px on both sides. The chart tabs still stop at the country button beside them.
+
 ### "Mở phim X" opens the episode somebody is at, and the rest play after it
 
 "Mở phim tham vọng giàu sang" opened episode 1 for a profile in the middle of

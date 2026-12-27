@@ -227,7 +227,7 @@ function AgentCards({ exchange }: { exchange: AgentExchange }) {
   return (
     <>
       {films.length > 0 && (
-        <ScrollRow className="no-scrollbar -mx-3 -mt-3 flex gap-3 overflow-x-auto overscroll-x-contain px-3 pt-3 pb-2">
+        <ScrollRow className="no-scrollbar -mx-4 -mt-3 flex gap-3 overflow-x-auto overscroll-x-contain px-4 pt-3 pb-2">
           {films.map(({ card, number }) =>
             card.kind === 'film' ? (
               <Numbered key={card.id} number={number} className={ROW_POSTER}>

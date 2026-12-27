@@ -300,8 +300,9 @@ function Credits({ page }: { page: FilmPage }) {
         </p>
       )}
       {page.cast.length > 0 && (
-        // Sideways, as on the phone app: a face, the name, the part.
-        <ScrollRow className="-mx-3 flex gap-4 overflow-x-auto overscroll-x-contain no-scrollbar px-3 pb-1">
+        // Sideways, as on the phone app: a face, the name, the part. Out to the
+        // sheet's edges, its margin inside the scroll.
+        <ScrollRow className="-mx-6 flex gap-4 overflow-x-auto overscroll-x-contain no-scrollbar px-6 pb-1 min-[700px]:-mx-10 min-[700px]:px-10">
           {page.cast.slice(0, 20).map((p) => (
             <div key={`${p.name}-${p.role}`} className="flex w-24 shrink-0 flex-col items-center text-center">
               <div data-row-art className="h-20 w-20 overflow-hidden rounded-full bg-surface">
