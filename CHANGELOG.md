@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+### Videos YouTube refused only to the old yt-dlp
+
+"Nghỉ hè nghe gì?" (`FYbbOr8ytPI`) opened to "gateway answered 500", six times
+of six, while it played on YouTube. yt-dlp 2026.08.19 was told "This video is
+not available"; so was it for `ExICeveVlSk`. Three such videos in a week's log.
+
+- **yt-dlp is 2026.12.12, asking as `visionos`** (`YTDLP_PATH`,
+  `YTDLP_PLAYER_CLIENT` in `dev.sh`). The client is not optional: left to
+  choose, this release asks as a television, and its links answered 403 on 7
+  videos of 7. As `visionos`, six videos compared field by field with the old
+  release: the same metadata, formats and captions, every link 206 at its head
+  and further in, the same time. Both videos above open. `docs/youtube-sabr.md`.
+- The fast path stays on when that client is configured: it is its own.
+- **A video given only to the full resolve goes straight to it** for a day. Each
+  opening counted as the fast path failing, and five pause it for everyone.
+- **A video refused as it is written in answers 409 with a reason**
+  (`POST /api/videos/external`), not 500: `removed`, `private`, `members_only`,
+  or `unavailable` when YouTube gives none. Nothing is recorded, so the next
+  opening asks again.
+
 ### "Mở phim X" opens the episode somebody is at, and the rest play after it
 
 "Mở phim tham vọng giàu sang" opened episode 1 for a profile in the middle of

@@ -176,6 +176,16 @@ func AsRemoved(err error) error {
 	return NewUnavailable(ReasonRemoved, firstUpstreamLine(err.Error()))
 }
 
+// AsRefused is err as an answer to the person opening the video now: a refusal
+// YouTube would not explain is still a refusal, not a fault here. Never for a
+// record, which AsUnavailable is for: this one may be gone at the next asking.
+func AsRefused(err error) error {
+	if _, already := ReasonOf(err); already || err == nil || !Unexplained(err.Error()) {
+		return err
+	}
+	return NewUnavailable(ReasonUnavailable, firstUpstreamLine(err.Error()))
+}
+
 // AsUnavailable returns a permanent-unavailability error when err reads like
 // one, and err untouched when it does not. The single place an upstream failure
 // changes kind.

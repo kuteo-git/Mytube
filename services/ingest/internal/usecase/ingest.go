@@ -155,7 +155,7 @@ func (i *Ingest) EnsureVideo(ctx context.Context, url string) (string, error) {
 
 	meta, err := i.downloader.Preview(ctx, url)
 	if err != nil {
-		return "", err
+		return "", domain.AsRefused(i.judged(ctx, videoIDFromURL(url), err))
 	}
 	if meta.ID == "" {
 		return "", fmt.Errorf("%w: upstream returned no video id", domain.ErrNotFound)

@@ -242,8 +242,10 @@ Measured across 16 videos of this library, freshly resolved URLs, one request ea
 `YTDLP_PATH` names the binary; `ytdlp/session.go` applies it with `SetExecutable`, before the `purposeListing` return — which binary runs is not a question about credentials, and a listing resolved by a different yt-dlp than the one fetching bytes describes formats nothing here can play.
 
 ```sh
-pipx install "yt-dlp==2026.8.19"
+pipx install --suffix=-2026.12.12 "yt-dlp[default]==2026.12.12"
 ```
+
+**2026.12.12 since 2026-12-27, and never without `YTDLP_PLAYER_CLIENT=visionos`.** Left to choose, it asks as a television and every link it is given answers 403. 2026.8.19 had begun to be refused videos that play on YouTube; it stays installed as `yt-dlp-stable`, the way back. What follows is how 2026.8.19 was chosen. **Before moving the pin again, fetch bytes, not only formats**: the new release listed everything and served nothing.
 
 **A nightly was required and no longer is.** The stable release of the day (2026.07.04) resolved URLs that did not serve, so the pin moved to `2026.8.17.73947.dev0`. `2026.8.19` is stable, postdates that nightly, and carries the same YouTube player-client work (`#17261`, `#17185`, `#17461`, `#17462`).
 
@@ -329,7 +331,7 @@ Every call into yt-dlp goes through **one builder** (`ytdlp/session.go`, `newCom
 
 - **`purposeMedia`** (resolve, download, subtitles, comments, remux URLs) carries credentials. **`purposeListing`** (search, flat playlists, channel info — the scanner and the backfill) carries none, ever. That traffic is the most bot-like thing here (93 sources an hour, 200 videos a pass) and the least often refused; attaching an account to it is the fastest way to lose the account, and §8 risk 6 is already about exactly that volume.
 - `YTDLP_COOKIES` is a path to a Netscape `cookies.txt`. **A file, not `--cookies-from-browser`**: this runs as a background service on a Mac whose browser a person is using at the same time, and reading Chrome's jar on macOS goes through the Keychain and fails while Chrome holds it. A missing file is dropped rather than passed on — yt-dlp fails the whole request over a jar it cannot find, so a typo would take down every download instead of doing without.
-- `YTDLP_PLAYER_CLIENT` sets `youtube:player_client`. **Unmeasured and off by default**, said plainly: the refusals it exists for come in waves — the same URL answered 206, then 403, then 206 again inside an hour — so on the day it was written there was no way to tell one client from another. It is a lever for the next wave.
+- `YTDLP_PLAYER_CLIENT` sets `youtube:player_client`, `visionos` in `dev.sh`: it goes with the pinned binary (above). Any other value switches the fast path off, which asks as that client.
 - Cookies were considered and *not* switched on: they tie a real YouTube account to every media request, and yt-dlp's own warning about accounts is about traffic that looks like this.
 
 ### A transfer that failed

@@ -109,11 +109,11 @@ func (d *Downloader) FindTracks(ctx context.Context, videoURL string, height int
 // failure the full resolve then answered counts against the fast path.
 func (d *Downloader) extractTracks(ctx context.Context, videoURL string, height int32, tryFast bool) (tracks domain.MediaTracks, viaFast bool, err error) {
 	f := d.fastPath()
-	if tryFast {
+	if tryFast && !f.remembers(&f.fullOnly, videoURL) {
 		visitor, why, ok := f.prepare(loadConfig(), proxyFor(proxycfg.Media))
 		if ok {
 			tracks, err = d.resolveTracksOnce(ctx, videoURL, height, visitor)
-			if err == nil && (!shortOfHD(tracks, height) || f.agreedShort(videoURL)) {
+			if err == nil && (!shortOfHD(tracks, height) || f.remembers(&f.shortAgreed, videoURL)) {
 				return tracks, true, nil
 			}
 			if err == nil {
@@ -125,7 +125,7 @@ func (d *Downloader) extractTracks(ctx context.Context, videoURL string, height 
 					return tracks, true, nil
 				}
 				if full.Best().Height <= tracks.Best().Height {
-					f.rememberShort(videoURL)
+					f.remember(&f.shortAgreed, videoURL)
 					return tracks, true, nil
 				}
 				d.log().Warn("fast resolve was short of the full ladder",
@@ -138,8 +138,12 @@ func (d *Downloader) extractTracks(ctx context.Context, videoURL string, height 
 			}
 			d.log().Warn("fast resolve failed, resolving in full",
 				"url", videoURL, "error", scrub(err.Error(), visitor))
+			refused := domain.Unexplained(err.Error())
 			tracks, err = d.resolveTracksOnce(ctx, videoURL, height, "")
 			if err == nil {
+				if refused {
+					f.remember(&f.fullOnly, videoURL)
+				}
 				d.fastFailed(f)
 			}
 			return tracks, false, err
