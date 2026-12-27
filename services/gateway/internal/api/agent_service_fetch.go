@@ -53,6 +53,8 @@ func (f serviceFailure) Error() string {
 		return fmt.Sprintf("it needs %q", f.Detail)
 	case failTimeout:
 		return "it did not answer in time"
+	case failPlugin:
+		return "its plugin did not start: " + f.Detail
 	}
 	return "it could not be reached: " + f.Detail
 }
@@ -62,6 +64,8 @@ const (
 	failTimeout     = "timeout"
 	failUnreachable = "unreachable"
 	failNeeds       = "needs"
+	// failPlugin: it answers, and what reads it for the agent does not start.
+	failPlugin = "plugin"
 )
 
 func failureOf(err error) serviceFailure {

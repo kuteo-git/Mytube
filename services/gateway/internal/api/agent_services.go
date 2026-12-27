@@ -285,12 +285,18 @@ func (s agentService) secrets() []string {
 	var out []string
 	add := func(v string) {
 		if len(v) >= 8 {
-			out = append(out, v)
+			// As it is, and as PHP writes it in JSON.
+			out = append(out, v, strings.ReplaceAll(v, "/", `\/`))
 		}
 	}
 	for _, p := range s.Headers {
 		add(p.Value)
-		if _, key, ok := strings.Cut(p.Value, " "); ok {
+		if strings.EqualFold(p.Name, "Cookie") {
+			for part := range strings.SplitSeq(p.Value, ";") {
+				_, value, _ := strings.Cut(part, "=")
+				add(strings.TrimSpace(value))
+			}
+		} else if _, key, ok := strings.Cut(p.Value, " "); ok {
 			add(key)
 		}
 	}
@@ -370,8 +376,7 @@ func serviceAgentTools(services []agentService) []agentTool {
 // serviceArgs is a call's arguments as text: a model sends a number for a
 // blank called {days}.
 func serviceArgs(raw json.RawMessage) map[string]string {
-	var all map[string]any
-	_ = json.Unmarshal(raw, &all)
+	all, _ := argsOf(raw)
 	out := make(map[string]string, len(all))
 	for k, v := range all {
 		if v != nil {
@@ -456,11 +461,24 @@ func (b *serviceBook) change(edit func([]agentService) ([]agentService, error)) 
 	if err != nil {
 		return err
 	}
-	tmp := b.path() + ".tmp"
-	if err := os.WriteFile(tmp, append(raw, '\n'), 0o600); err != nil {
+	return writeKept(b.path(), append(raw, '\n'))
+}
+
+// writeKept replaces a file whole and only its owner may read it, whoever
+// could read the one before.
+func writeKept(path string, data []byte) error {
+	f, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".*.tmp")
+	if err != nil {
 		return err
 	}
-	return os.Rename(tmp, b.path())
+	_, err = f.Write(data)
+	if err = errors.Join(err, f.Close()); err == nil {
+		err = os.Rename(f.Name(), path)
+	}
+	if err != nil {
+		_ = os.Remove(f.Name())
+	}
+	return err
 }
 
 // save keeps a checked service, a new one when it has no id, and returns it
@@ -476,6 +494,8 @@ func (b *serviceBook) save(s agentService) (agentService, error) {
 			return nil, serviceFault{Code: faultGone}
 		}
 		all[at] = s
+		// How it answered was of what it was.
+		delete(b.states, s.ID)
 		return all, nil
 	})
 	return s, err

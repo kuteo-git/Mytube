@@ -41,6 +41,25 @@ theirs.
   before controlling": it acts at once, as it did in this house.
 - **Both items are shut while the agent's model does not answer**, with why.
 
+### What an independent review found, before it went live
+
+- A form opened while another was being saved disappeared, and words typed
+  during a save were replaced by its answer: the list is changed as it is now,
+  and a form takes no typing while it saves. A change made on another device
+  shows until something is typed over it (`useDraft`).
+- Numbers the model fills in are sent as written: 1234567 went out as
+  `1.234567e+06` (`argsOf`).
+- A service corrected forgets how its old address answered.
+- A device's service is a plain name: `switch.reload?x` passed the guard against
+  services that reach further than one device. The token no longer follows a
+  redirect to another server, and a key echoed as `a\/b` or out of a cookie is
+  hidden too.
+- The token, the device list and the plugin list are replaced whole, readable by
+  their owner alone, and a plugin list that cannot be read is never written
+  over.
+- Home Assistant answering while the plugin that controls it cannot start said
+  "Connected"; it says what is wrong. The plugin's Python has a setup step.
+
 ### A phone's back bar stays while the page scrolls
 
 On a channel, a playlist and the new pages it went up with the page: it was

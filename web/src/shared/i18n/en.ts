@@ -205,6 +205,8 @@ export const en = {
     description: "The house's Home Assistant. The agent switches things as soon as it is told to, and only the devices named below.",
     notSetUp: 'Not set up',
     use: 'Use Home Assistant',
+    pluginDown: 'The control part is not running',
+    pluginFix: 'Home Assistant answers, but the part of this server that controls it does not start. See docs/SETUP.md, section 9. ({{detail}})',
     wrongToken: 'Home Assistant returned {{status}}. Check the token in Header.',
     address: 'Home Assistant address',
     headerHint:

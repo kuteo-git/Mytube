@@ -1,0 +1,2 @@
+# What ha_entities.py needs (docs/SETUP.md §9).
+mcp==1.28.1

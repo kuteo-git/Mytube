@@ -16,6 +16,8 @@ export function useFailureWords() {
         return t('agentServices.failure.timeout')
       case 'needs':
         return t('agentServices.failure.needs', { name: detail })
+      case 'plugin':
+        return t('smartHome.pluginDown')
       default:
         return t('agentServices.failure.unreachable')
     }
@@ -30,6 +32,8 @@ export function useFailureWords() {
         return t('agentServices.fix.timeout')
       case 'needs':
         return t('agentServices.fix.needs', { name: detail })
+      case 'plugin':
+        return t('smartHome.pluginFix', { detail })
       default:
         return t('agentServices.fix.unreachable', { detail })
     }

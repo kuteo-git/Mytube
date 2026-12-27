@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"maps"
@@ -142,22 +143,26 @@ func newPluginHub(configDir string, logger *slog.Logger) *pluginHub {
 
 func (h *pluginHub) configPath() string { return filepath.Join(h.configDir, "agent-plugins.json") }
 
-func (h *pluginHub) readConfig() pluginsFile {
+func (h *pluginHub) readConfig() (pluginsFile, error) {
 	var f pluginsFile
 	raw, err := os.ReadFile(h.configPath())
-	if err != nil {
-		return f
+	if errors.Is(err, os.ErrNotExist) {
+		return f, nil
 	}
-	if err := json.Unmarshal(raw, &f); err != nil {
-		h.logger.Warn("agent plugins: unreadable config", "err", err)
+	if err == nil {
+		err = json.Unmarshal(raw, &f)
 	}
-	return f
+	return f, err
 }
 
 // allConfig is every plugin that can be started, switched on or not.
 func (h *pluginHub) allConfig() []pluginConfig {
+	f, err := h.readConfig()
+	if err != nil {
+		h.logger.Warn("agent plugins: unreadable config", "err", err)
+	}
 	var out []pluginConfig
-	for _, p := range h.readConfig().Plugins {
+	for _, p := range f.Plugins {
 		if p.Name != "" && (len(p.Command) > 0 || p.URL != "") {
 			out = append(out, p)
 		}
@@ -181,7 +186,11 @@ func (h *pluginHub) config() []pluginConfig {
 func (h *pluginHub) update(name string, change func(*pluginsFile) error) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	f := h.readConfig()
+	// One that cannot be read is somebody's mistake to mend, not to write over.
+	f, err := h.readConfig()
+	if err != nil {
+		return err
+	}
 	if err := change(&f); err != nil {
 		return err
 	}
@@ -189,11 +198,7 @@ func (h *pluginHub) update(name string, change func(*pluginsFile) error) error {
 	if err != nil {
 		return err
 	}
-	tmp := h.configPath() + ".tmp"
-	if err := os.WriteFile(tmp, append(raw, '\n'), 0o600); err != nil {
-		return err
-	}
-	if err := os.Rename(tmp, h.configPath()); err != nil {
+	if err := writeKept(h.configPath(), append(raw, '\n')); err != nil {
 		return err
 	}
 	if s, ok := h.sessions[name]; ok {
@@ -207,6 +212,14 @@ func (h *pluginHub) update(name string, change func(*pluginsFile) error) error {
 	delete(h.failed, name)
 	h.freshUntil, h.listed = time.Time{}, false
 	return nil
+}
+
+// failure is why a plugin did not start when it was last asked, empty when
+// it did.
+func (h *pluginHub) failure(name string) string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.failed[name]
 }
 
 // list is the tools the agent is given: the ones known now. A question never

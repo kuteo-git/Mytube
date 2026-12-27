@@ -1,6 +1,7 @@
 package api
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -383,8 +384,8 @@ func runTools(ctx context.Context, env agentEnv, calls []toolCall) []toolResult 
 // a string empty, the model at times sends two quote marks, and a film was
 // looked for in a genre called `""`.
 func unquotedArgs(args string) json.RawMessage {
-	var all map[string]any
-	if json.Unmarshal([]byte(args), &all) != nil {
+	all, err := argsOf([]byte(args))
+	if err != nil {
 		return json.RawMessage(args)
 	}
 	for k, v := range all {
@@ -397,6 +398,16 @@ func unquotedArgs(args string) json.RawMessage {
 		return json.RawMessage(args)
 	}
 	return clean
+}
+
+// argsOf reads a call's arguments, a number kept as it was written: read as a
+// float, an id of seven digits was sent as 1.234567e+06.
+func argsOf(raw []byte) (map[string]any, error) {
+	var all map[string]any
+	d := json.NewDecoder(bytes.NewReader(raw))
+	d.UseNumber()
+	err := d.Decode(&all)
+	return all, err
 }
 
 // candidatesOf is every tool's cards merged in call order, each video once,

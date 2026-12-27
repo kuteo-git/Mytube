@@ -20,10 +20,12 @@ Every tool runs at once: the plugin is "actsAtOnce" in the config, so "bật
 đèn" turns the light on with no "nhé?", as the R1 does (agent_plugins.go).
 """
 import json
+import re
 import sys
 import time
 import unicodedata
 import urllib.request
+from urllib.parse import urlsplit
 
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations
@@ -207,6 +209,18 @@ def named_list(named: dict[str, str]) -> str:
     return "\n".join(f"{eid} | {name}" for eid, name in named.items())
 
 
+class SameServer(urllib.request.HTTPRedirectHandler):
+    """The token goes where the household typed it, and nowhere it is sent on to."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if urlsplit(newurl)[:2] != urlsplit(req.full_url)[:2]:
+            return None
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+OPENER = urllib.request.build_opener(SameServer)
+
+
 class HomeAssistant:
     def __init__(self, url: str, headers: dict[str, str]):
         self.url = url.rstrip("/")
@@ -220,7 +234,7 @@ class HomeAssistant:
         for name, value in self.headers.items():
             req.add_header(name, value)
         req.add_header("Content-Type", "application/json")
-        with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:
+        with OPENER.open(req, timeout=TIMEOUT) as resp:
             raw = resp.read().decode("utf-8", errors="replace")
         return json.loads(raw) if raw.strip().startswith(("{", "[")) else raw
 
@@ -297,7 +311,7 @@ def reaches_only_it(entity_id: str, domain: str, service: str) -> bool:
     own = entity_id.split(".", 1)[0]
     if domain == "homeassistant" or own in ("script", "scene"):
         return domain in (own, "homeassistant") and service in SWITCHES
-    return domain == own and service != "reload"
+    return domain == own and service != "reload" and re.fullmatch("[a-z0-9_]+", service) is not None
 
 
 class NotListed(Exception):
