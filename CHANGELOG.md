@@ -15,6 +15,9 @@ not available"; so was it for `ExICeveVlSk`. Three such videos in a week's log.
   release: the same metadata, formats and captions, every link 206 at its head
   and further in, the same time. Both videos above open. `docs/youtube-sabr.md`.
 - The fast path stays on when that client is configured: it is its own.
+- Comments name the client in their own arguments: yt-dlp keeps the last
+  `--extractor-args` only, and without it asked as a television too (2.9 s for
+  twenty comments, 1.7 s with it).
 - **A video given only to the full resolve goes straight to it** for a day. Each
   opening counted as the fast path failing, and five pause it for everyone.
 - **A video refused as it is written in answers 409 with a reason**
