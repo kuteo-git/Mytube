@@ -1,6 +1,7 @@
 package api
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"io"
@@ -347,6 +348,43 @@ func TestAFilmFileIsServedWithRanges(t *testing.T) {
 	g.Routes().ServeHTTP(rec, req)
 	if rec.Code != http.StatusPartialContent || rec.Body.String() != "2345" {
 		t.Fatalf("status %d body %q", rec.Code, rec.Body.String())
+	}
+}
+
+// The picture's positions are all VLC seeks by, and it reads every other
+// track's before the first frame.
+func TestAFilmIsServedWithOnlyThePicturesIndex(t *testing.T) {
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, "movie"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	file, err := os.ReadFile("testdata/two-tracks.mkv")
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(root, "movie", "13 Giờ.mkv")
+	if err := os.WriteFile(path, file, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	g := &Gateway{catalog: newFilmCatalog(), logger: discardLogger(), mediaRoot: t.TempDir(),
+		extractSubtitles: func(context.Context, string, []subtitleOut) error { return nil }}
+	g.useFilms(newFakeLibrary(root))
+	t.Cleanup(g.films().sweeps.Wait)
+	got := filmRequest(t, g, "GET", "/api/films/plex-868/file", "").Body.Bytes()
+
+	subtitlePosition := []byte{0xF7, 0x81, 0x02} // CueTrack 2
+	index := bytes.LastIndex(file, []byte{0x1C, 0x53, 0xBB, 0x6B})
+	if !bytes.Contains(file[index:], subtitlePosition) {
+		t.Fatal("the file's index names only one track: nothing was tried")
+	}
+	if len(got) != len(file) || !bytes.Equal(got[:index], file[:index]) {
+		t.Fatalf("the film changed before its index: %d bytes, was %d", len(got), len(file))
+	}
+	if bytes.Contains(got[index:], subtitlePosition) {
+		t.Fatal("the index still holds the subtitle's positions")
+	}
+	if kept, err := os.ReadFile(path); err != nil || !bytes.Equal(kept, file) {
+		t.Fatal("the film on disk was changed")
 	}
 }
 
