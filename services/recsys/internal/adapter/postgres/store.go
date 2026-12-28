@@ -28,8 +28,8 @@ func (s *Store) AppendSignal(ctx context.Context, sig domain.Signal) error {
 
 func (s *Store) RecordImpressions(ctx context.Context, userID string, videoIDs []string) error {
 	_, err := s.pool.Exec(ctx, `
-		INSERT INTO impressions (user_id, video_id, shown_at)
-		SELECT $1, unnest($2::text[]), now()
+		INSERT INTO impressions (user_id, video_id, shown_at, first_shown_at)
+		SELECT $1, unnest($2::text[]), now(), now()
 		ON CONFLICT (user_id, video_id) DO UPDATE
 		  SET shown_at = now(), shown_count = impressions.shown_count + 1`,
 		userID, videoIDs)
@@ -81,6 +81,7 @@ func (s *Store) BuildProfile(ctx context.Context, userID string, impressionWindo
 		RecentlyWatched:   map[string]bool{},
 		WatchedAt:         map[string]time.Time{},
 		ImpressionCounts:  map[string]int{},
+		ShownAt:           map[string]time.Time{},
 		SessionWatched:    map[string]float32{},
 	}
 	if userID == "" {
@@ -190,7 +191,7 @@ func (s *Store) BuildProfile(ctx context.Context, userID string, impressionWindo
 	// once and skipped says nothing, and a video shown eight times and never
 	// opened has been answered.
 	rows, err = s.pool.Query(ctx,
-		`SELECT video_id, shown_count FROM impressions WHERE user_id = $1`, userID)
+		`SELECT video_id, shown_count, shown_at FROM impressions WHERE user_id = $1`, userID)
 	if err != nil {
 		return profile, err
 	}
@@ -198,12 +199,14 @@ func (s *Store) BuildProfile(ctx context.Context, userID string, impressionWindo
 		var (
 			videoID string
 			count   int
+			shownAt time.Time
 		)
-		if err := rows.Scan(&videoID, &count); err != nil {
+		if err := rows.Scan(&videoID, &count, &shownAt); err != nil {
 			rows.Close()
 			return profile, err
 		}
 		profile.ImpressionCounts[videoID] = count
+		profile.ShownAt[videoID] = shownAt
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {

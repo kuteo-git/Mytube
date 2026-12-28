@@ -286,4 +286,7 @@ message RankingTuning {
   // How many of each bucket's best are entered into the draw. Raising it past
   // a few hundred is what let low-scoring videos onto the first page.
   optional int32 sample_pool_size = 7;
+  // Whether a channel offered often and never watched stands down, and how many
+  // of the sampled places one channel may hold. Absent means on.
+  optional bool channel_balance = 8;
 }

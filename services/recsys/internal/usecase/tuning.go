@@ -20,6 +20,7 @@ type Tuning struct {
 	RecencyHalfLifeDays    *float64
 	SoftmaxTemperature     *float64
 	SamplePoolSize         *int
+	ChannelBalance         *bool
 }
 
 // resolvedTuning is what the ranker actually reads: every value present, every
@@ -32,6 +33,7 @@ type resolvedTuning struct {
 	recencyHalfLifeDay   float64
 	softmaxTemperature   float64
 	samplePoolSize       int
+	channelBalance       bool
 }
 
 // The bounds each setting is held inside.
@@ -83,6 +85,7 @@ func defaultTuning() resolvedTuning {
 		recencyHalfLifeDay:   recencyHalfLifeDay,
 		softmaxTemperature:   softmaxTemperature,
 		samplePoolSize:       samplePoolSize,
+		channelBalance:       true,
 	}
 }
 
@@ -111,6 +114,9 @@ func (t Tuning) resolve() resolvedTuning {
 	}
 	if t.SamplePoolSize != nil {
 		out.samplePoolSize = clampInt(*t.SamplePoolSize, tuningBounds.samplePoolSize)
+	}
+	if t.ChannelBalance != nil {
+		out.channelBalance = *t.ChannelBalance
 	}
 	return out
 }

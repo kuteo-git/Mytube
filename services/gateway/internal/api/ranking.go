@@ -30,6 +30,11 @@ type rankingConfig struct {
 	RecencyHalfLifeDays    *float64 `json:"recencyHalfLifeDays,omitempty"`
 	SoftmaxTemperature     *float64 `json:"softmaxTemperature,omitempty"`
 	SamplePoolSize         *int     `json:"samplePoolSize,omitempty"`
+	// False ranks without the two rules about channels: standing down one that
+	// is offered and never watched, and the limit on how many of the sampled
+	// places one may hold. Absent means on. By hand only, like the window below:
+	// it is the way back if Home gets worse, not a taste.
+	ChannelBalance *bool `json:"channelBalance,omitempty"`
 	// How far back /api/feed/missed looks, in hours.
 	//
 	// Here rather than in recsys because that service keeps no configuration of
@@ -77,6 +82,7 @@ func (c rankingConfig) toProto() *recsysv1.RankingTuning {
 		RecencyHalfLifeDays:    c.RecencyHalfLifeDays,
 		SoftmaxTemperature:     c.SoftmaxTemperature,
 		SamplePoolSize:         int32Ptr(c.SamplePoolSize),
+		ChannelBalance:         c.ChannelBalance,
 	}
 }
 
@@ -99,6 +105,15 @@ func (g *Gateway) handleSaveRanking(w http.ResponseWriter, r *http.Request) {
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&submitted); err != nil {
 		http.Error(w, "bad body", http.StatusBadRequest)
 		return
+	}
+	// The page sends only the numbers it draws, and an absent one there means
+	// "reset". These two have no control on it, so absent means "not asked".
+	saved := g.loadRanking()
+	if submitted.ChannelBalance == nil {
+		submitted.ChannelBalance = saved.ChannelBalance
+	}
+	if submitted.MissedWindowHours == nil {
+		submitted.MissedWindowHours = saved.MissedWindowHours
 	}
 	blob, err := json.MarshalIndent(submitted, "", "  ")
 	if err != nil {
@@ -129,17 +144,11 @@ func (g *Gateway) handleSaveRanking(w http.ResponseWriter, r *http.Request) {
 // one is a full ranking pass, and folding it in would make the sliders wait on
 // it and make a ranking failure look like a missing setting.
 func (g *Gateway) handleFeedMixBuckets(w http.ResponseWriter, r *http.Request) {
-	mix := loadFeedMix(g.feedMixPath())
-
 	resp, err := g.recsys.ExplainFeed(r.Context(), connect.NewRequest(&recsysv1.ExplainFeedRequest{
 		UserId:    g.userID(r),
 		Languages: r.URL.Query()["lang"],
-		Mix: &recsysv1.FeedMix{
-			SubscribedPercent: int32(mix.Subscribed),
-			AffinityPercent:   int32(mix.Affinity),
-			DiscoveryPercent:  int32(mix.Discovery),
-		},
-		Tuning: g.loadRanking().toProto(),
+		Mix:       loadFeedMix(g.feedMixPath()).toProto(),
+		Tuning:    g.loadRanking().toProto(),
 	}))
 	if err != nil {
 		g.writeErr(w, r, err)

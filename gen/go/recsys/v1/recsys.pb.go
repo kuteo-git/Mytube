@@ -1426,6 +1426,9 @@ type RankingTuning struct {
 	// How many of each bucket's best are entered into the draw. Raising it past
 	// a few hundred is what let low-scoring videos onto the first page.
 	SamplePoolSize *int32 `protobuf:"varint,7,opt,name=sample_pool_size,json=samplePoolSize,proto3,oneof" json:"sample_pool_size,omitempty"`
+	// Whether a channel offered often and never watched stands down, and how many
+	// of the sampled places one channel may hold. Absent means on.
+	ChannelBalance *bool `protobuf:"varint,8,opt,name=channel_balance,json=channelBalance,proto3,oneof" json:"channel_balance,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -1507,6 +1510,13 @@ func (x *RankingTuning) GetSamplePoolSize() int32 {
 		return *x.SamplePoolSize
 	}
 	return 0
+}
+
+func (x *RankingTuning) GetChannelBalance() bool {
+	if x != nil && x.ChannelBalance != nil {
+		return *x.ChannelBalance
+	}
+	return false
 }
 
 var File_recsys_v1_recsys_proto protoreflect.FileDescriptor
@@ -1604,7 +1614,7 @@ const file_recsys_v1_recsys_proto_rawDesc = "" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\x01R\x05value:\x028\x01\"J\n" +
 	"\x13ExplainFeedResponse\x123\n" +
-	"\x06videos\x18\x01 \x03(\v2\x1b.recsys.v1.VideoExplanationR\x06videos\"\xb9\x04\n" +
+	"\x06videos\x18\x01 \x03(\v2\x1b.recsys.v1.VideoExplanationR\x06videos\"\xfb\x04\n" +
 	"\rRankingTuning\x12(\n" +
 	"\rsession_blend\x18\x01 \x01(\x01H\x00R\fsessionBlend\x88\x01\x01\x12=\n" +
 	"\x18fresh_subscribed_percent\x18\x02 \x01(\x05H\x01R\x16freshSubscribedPercent\x88\x01\x01\x129\n" +
@@ -1612,14 +1622,16 @@ const file_recsys_v1_recsys_proto_rawDesc = "" +
 	"\x16max_published_age_days\x18\x04 \x01(\x05H\x03R\x13maxPublishedAgeDays\x88\x01\x01\x128\n" +
 	"\x16recency_half_life_days\x18\x05 \x01(\x01H\x04R\x13recencyHalfLifeDays\x88\x01\x01\x124\n" +
 	"\x13softmax_temperature\x18\x06 \x01(\x01H\x05R\x12softmaxTemperature\x88\x01\x01\x12-\n" +
-	"\x10sample_pool_size\x18\a \x01(\x05H\x06R\x0esamplePoolSize\x88\x01\x01B\x10\n" +
+	"\x10sample_pool_size\x18\a \x01(\x05H\x06R\x0esamplePoolSize\x88\x01\x01\x12,\n" +
+	"\x0fchannel_balance\x18\b \x01(\bH\aR\x0echannelBalance\x88\x01\x01B\x10\n" +
 	"\x0e_session_blendB\x1b\n" +
 	"\x19_fresh_subscribed_percentB\x19\n" +
 	"\x17_freshness_window_hoursB\x19\n" +
 	"\x17_max_published_age_daysB\x19\n" +
 	"\x17_recency_half_life_daysB\x16\n" +
 	"\x14_softmax_temperatureB\x13\n" +
-	"\x11_sample_pool_size*\xa5\x03\n" +
+	"\x11_sample_pool_sizeB\x12\n" +
+	"\x10_channel_balance*\xa5\x03\n" +
 	"\x14RecommendationReason\x12%\n" +
 	"!RECOMMENDATION_REASON_UNSPECIFIED\x10\x00\x12+\n" +
 	"'RECOMMENDATION_REASON_CONTINUE_WATCHING\x10\x01\x12(\n" +

@@ -1839,6 +1839,7 @@ export function Player({
   useEffect(() => {
     if (!playable) return
 
+    let reportedSecond = -1
     const report = () => {
       const element = front()
       if (!element) return
@@ -1861,14 +1862,23 @@ export function Player({
       // opening the app again can offer it back rather than starting blank.
       rememberLastWatched(videoId, element.currentTime, total, listQueryRef.current)
 
+      // A place already reported is nothing new. A tab left open on a paused
+      // video used to say it was being watched four times a minute for as long
+      // as it stayed open, and ranking read that as a sitting still going on.
+      const second = Math.floor(element.currentTime)
+      if (second === reportedSecond) return
+      reportedSecond = second
+
       void repo
         .recordProgress(
           videoId,
-          Math.floor(element.currentTime),
+          second,
           Math.min(1, Math.max(0, element.currentTime / total)),
         )
         .catch(() => {
           // Losing a progress ping degrades ranking slightly; never surface it.
+          // Said again on the next round, moved or not.
+          reportedSecond = -1
         })
     }
 

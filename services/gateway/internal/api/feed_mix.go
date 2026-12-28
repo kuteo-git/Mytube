@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+
+	recsysv1 "github.com/lucnguyen/local-youtube/gen/go/recsys/v1"
 )
 
 // feedMix is how much of the home feed each source of new material gets.
@@ -27,6 +29,15 @@ type feedMix struct {
 	Subscribed int `json:"subscribedPercent"`
 	Affinity   int `json:"affinityPercent"`
 	Discovery  int `json:"discoveryPercent"`
+}
+
+// toProto is the mix as a ranking request carries it.
+func (m feedMix) toProto() *recsysv1.FeedMix {
+	return &recsysv1.FeedMix{
+		SubscribedPercent: int32(m.Subscribed),
+		AffinityPercent:   int32(m.Affinity),
+		DiscoveryPercent:  int32(m.Discovery),
+	}
 }
 
 // defaultFeedMix is what "Reset to default" returns to.

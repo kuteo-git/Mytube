@@ -40,11 +40,13 @@ const (
 // the whole calculation for months without anybody being able to point at it.
 type rankInputs struct {
 	profile         domain.UserProfile
+	channelOf       map[string]string
 	watchAffinity   WatchAffinity
 	sessionAffinity WatchAffinity
 	likes           ReactionAffinity
 	dislikes        ReactionAffinity
 	rotation        ChannelRotation
+	standing        ChannelStanding
 	// Languages this household demonstrably watches. Empty means the rule is off.
 	watchedLanguages map[string]bool
 	retention        map[string]float32
@@ -86,6 +88,7 @@ type ScoreBreakdown struct {
 	ChannelFatigue    float64
 	ChannelRevival    float64
 	IgnoredPenalty    float64
+	IgnoredChannel    float64
 	Retention         float64
 	ImpressionPenalty float64
 
@@ -144,6 +147,7 @@ func (b ScoreBreakdown) Components() map[string]float64 {
 		"channel_fatigue":       b.ChannelFatigue,
 		"channel_revival":       b.ChannelRevival,
 		"ignored_penalty":       b.IgnoredPenalty,
+		"ignored_channel":       b.IgnoredChannel,
 		"retention":             b.Retention,
 		"impression_penalty":    b.ImpressionPenalty,
 		"published_age_penalty": b.PublishedAgePenalty,
@@ -455,6 +459,12 @@ func scoreVideo(f domain.VideoFeatures, in rankInputs) ScoreBreakdown {
 	// were refused, not the channel — which the rest of the feed still shows.
 	out.IgnoredPenalty = -ignoredPenalty(f.VideoID, in.profile)
 	score += out.IgnoredPenalty
+
+	// The same answer given about a whole channel, one upload at a time.
+	if in.tuning.channelBalance {
+		out.IgnoredChannel = -weightChannelIgnored * in.standing.IgnoredFor(f.ChannelID)
+		score += out.IgnoredChannel
+	}
 
 	out.Score = score
 	return out

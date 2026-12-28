@@ -1,5 +1,40 @@
 # Changelog
 
+## Unreleased
+
+### Channels nobody opens stand down
+
+Channels offered and passed over for two months took close to half of the next
+fortnight's cards on Home, and about a tenth of what was watched in it. They were
+followed channels that post all day: always new, always from a subscription.
+
+- **A channel offered at least 10 times in 60 days, with under 5% of that
+  watched, loses up to 3 points** (`ignored_channel` in `/api/feed/explain`). It
+  is still followed, and watching a few of its videos lifts it again.
+- **At most 5 of the 120 places sampled for a share go to one channel**, 8 for a
+  channel watched half way more than once. One channel held 65.
+- **Measured on two profiles, read only, 24 orderings a side:** cards from ignored
+  channels in the first hundred went from 37 to 2 and from 51 to 17. Cards from
+  channels they do watch went from 27 to 22 and from 89 to 85. Ranking took 111
+  and 119 ms before, 111 and 122 ms after. Whether more gets watched is not known
+  yet; `scripts/feed-quality.sql` is what will say.
+- **`"channelBalance": false` in `data/ranking.json` goes back**, on the next
+  request.
+
+### Signals that said the wrong thing
+
+- **A paused web player no longer reports the place it already reported.** A tab
+  left open on a paused video said it was being watched four times a minute.
+- **Popular on the watch page is ranked with the household's mix and settings.**
+  It sent neither, and shared Home's kept ordering, so either could show the
+  other's.
+- **Saving the advanced settings keeps `missedWindowHours`**, which it erased.
+- **`impressions.first_shown_at`**: when a video was first offered. `shown_at`
+  moves on every showing, so whether Home led anybody to a video could not be
+  answered. Rows from before stay empty.
+- **`services/recsys/migrations/0003_first_shown_at.sql` is required**, as
+  `recsys_svc`, before this code runs.
+
 ## 0.1.72 — 2026-12-28: a film with many tracks opens in two seconds
 
 ### Only the picture's positions in a film's index

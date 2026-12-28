@@ -98,6 +98,8 @@ type UserProfile struct {
 	// channel and chose something else, repeatedly, and there is no reason to
 	// keep asking.
 	ImpressionCounts map[string]int
+	// When each video was last put in front of this viewer.
+	ShownAt map[string]time.Time
 	// When each video was last watched.
 	//
 	// WatchedFraction says how far, and until this there was nowhere to say

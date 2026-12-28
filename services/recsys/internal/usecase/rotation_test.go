@@ -35,7 +35,7 @@ func TestAWatchedChannelCoolsAndAQuietOneReturns(t *testing.T) {
 		ImpressionCounts:  map[string]int{},
 	}
 
-	r := buildChannelRotation(rotationFixture(now), profile, now)
+	r := buildChannelRotation(channelsOf(rotationFixture(now)), profile, now)
 
 	if r.FatigueFor("hot") <= r.FatigueFor("cold") {
 		t.Errorf("a channel watched two hours ago is not hotter than one watched six weeks ago: %v vs %v",
@@ -79,7 +79,7 @@ func TestAChannelNeverWatchedGetsNoRevival(t *testing.T) {
 		RecentImpressions: map[string]bool{},
 		ImpressionCounts:  map[string]int{},
 	}
-	r := buildChannelRotation(rotationFixture(now), profile, now)
+	r := buildChannelRotation(channelsOf(rotationFixture(now)), profile, now)
 	if r.RevivalFor("never", now) != 0 {
 		t.Errorf("revival = %v for a channel never watched, want 0", r.RevivalFor("never", now))
 	}
@@ -106,10 +106,10 @@ func TestBeingShownMakesAChannelWarmer(t *testing.T) {
 		ImpressionCounts:  map[string]int{},
 	}
 
-	if buildChannelRotation(features, base, now).FatigueFor("never") != 0 {
+	if buildChannelRotation(channelsOf(features), base, now).FatigueFor("never") != 0 {
 		t.Error("a channel neither watched nor shown has heat")
 	}
-	if buildChannelRotation(features, shown, now).FatigueFor("never") <= 0 {
+	if buildChannelRotation(channelsOf(features), shown, now).FatigueFor("never") <= 0 {
 		t.Error("a channel shown repeatedly never cools down the feed")
 	}
 }

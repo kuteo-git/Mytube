@@ -9,6 +9,7 @@ package usecase
 import (
 	"context"
 	"errors"
+	"fmt"
 	"hash/fnv"
 	"math"
 	"sort"
@@ -313,7 +314,10 @@ func (r *Ranker) GetFeedPage(
 	}
 	fingerprint := libraryFingerprint(features)
 
-	key := userID + "|" + topic
+	// Everything the caller chose about the order is part of the key. The watch
+	// page's Popular row shares this method with Home, and by viewer and topic
+	// alone it was handed Home's ordering, or left its own for Home to serve.
+	key := fmt.Sprintf("%s|%s|%v|%q|%v", userID, topic, mix, languages, tuning.resolve())
 	ordering, live := r.snapshots.Get(snapshotID)
 	if !live {
 		// The named ordering is gone, or none was named. Before minting a new
@@ -499,8 +503,11 @@ func (r *Ranker) buildInputs(
 			float64(count)/float64(total) >= channelDislikeShare
 	}
 
+	channelOf := channelsOf(features)
+
 	return features, rankInputs{
 		profile:       profile,
+		channelOf:     channelOf,
 		watchAffinity: buildWatchAffinity(features, profile.WatchedFraction, profile.WatchedAt, now),
 		// The same computation over the last few videos only. Built the same way
 		// because it is the same question asked over a shorter window, and two
@@ -512,7 +519,8 @@ func (r *Ranker) buildInputs(
 		sessionAffinity: buildWatchAffinity(features, profile.SessionWatched, nil, now),
 		// Which channels have been in front of this viewer lately, and which
 		// have gone quiet. See rotation.go for why Home needed it.
-		rotation: buildChannelRotation(features, profile, now),
+		rotation: buildChannelRotation(channelOf, profile, now),
+		standing: buildChannelStanding(channelOf, profile, now),
 		// Learned from the history rather than configured, so it corrects itself:
 		// start watching a language and it stops being filtered out.
 		watchedLanguages: buildWatchedLanguages(features, profile.WatchedFraction),
@@ -528,6 +536,15 @@ func (r *Ranker) buildInputs(
 		now:        now,
 		tuning:     tuning.resolve(),
 	}, nil
+}
+
+// channelsOf is which channel each video belongs to.
+func channelsOf(features []domain.VideoFeatures) map[string]string {
+	out := make(map[string]string, len(features))
+	for _, f := range features {
+		out[f.VideoID] = f.ChannelID
+	}
+	return out
 }
 
 func (r *Ranker) rankAll(
@@ -564,9 +581,9 @@ func (r *Ranker) rankAll(
 
 	sortRanked(ranked)
 
-	channelOf := make(map[string]string, len(features))
-	for _, f := range features {
-		channelOf[f.VideoID] = f.ChannelID
+	if in.tuning.channelBalance {
+		ranked = limitChannelsInPool(
+			ranked, in.channelOf, slots, in.standing.PoolLimitFor, in.tuning.samplePoolSize)
 	}
 
 	// Two different mixes, because they answer different questions. The reason
@@ -577,7 +594,7 @@ func (r *Ranker) rankAll(
 	// Both apply to the feed, which is what someone browses. Up-next is a
 	// different question — "what follows this?" — and deliberately keeps its
 	// pure same-channel-first ordering.
-	return applyChannelDiversity(applyDiscoveryQuota(ranked, slots, mix, in.tuning), channelOf,
+	return applyChannelDiversity(applyDiscoveryQuota(ranked, slots, mix, in.tuning), in.channelOf,
 		slots, maxPerChannelPerWindow, quotaWindow), nil
 }
 
