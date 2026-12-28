@@ -786,7 +786,8 @@ clips service (:8189, schema `clips`) owns it from the finding to the bytes.
 
 ```
 GET  /api/clips/next?count=&have=     unseen, on disk, half VN and half US
-GET  /api/clips/{id}/file | /cover    bytes in ranges, passed through
+GET  /api/clips/{id}/file | /cover | /avatar    bytes in ranges, passed through
+POST /api/clips/{id}/speech?voice=&style=   speak its first lines before it is swiped to
 POST /api/clips/{id}/view             {watchedSeconds, loops}; safe to repeat
 PUT  /api/clips/{id}/reaction         {"reaction": "like" | "dislike" | "none"}
 PUT | DELETE /api/clips/{id}/saved    GET /api/clips/saved?offset=
@@ -802,20 +803,38 @@ GET | PUT /api/clips/genres           {"keys": [...]}; empty is every genre
   not yet reported (`have`).
 - **A channel disliked once is hidden**, until the dislike is taken back or the
   channel is followed (`Taste.Hides`).
+- **A channel liked is read for more** (`Taste.Favourites`): one like, one save
+  or one long watch is enough. It is asked for its newest clips within a minute
+  and every six hours after, as a followed one is, three of them are kept ready
+  whatever else is, and one clip in five is a favourite's. A watch is judged in
+  seconds as well as in shares (`feeling`): of the first 52, none reached 30 s
+  and 19 passed 10.
+- **Not done: clips like the ones somebody liked.** Tried on those 52 watches:
+  how alike a clip's words are to the ones watched longest ranked them hardly
+  better than chance (rho +0.13, p 0.19), with no like yet among them.
+- **A clip's captions are kept as a video's** (`clip-<id>` in the library,
+  `mediaroot.ClipFolder`), so translating, narrating and the four voices are the
+  video's own code. They and the channel's picture come from the page yt-dlp
+  reads for the clip: yt-dlp itself says a TikTok clip has no subtitles. Only
+  the language spoken is kept, never TikTok's own translation. The library's
+  eviction passes these folders over; they go with their clip.
+- **The sweep takes one clip after every video**, or clips would wait behind a
+  queue the caption prefetch never lets end. `speech` makes the first 15 s of
+  the next clips' lines, translated ones only, behind whatever is waited for.
 - **What TikTok lists goes by the address that asks.** The Vietnamese clips are
   asked for from here. The American ones go through the household's proxy with
   `__cr.us` after the user name, a connection a tab, for one address is often
   refused and the next is not. Only listings go there, never a video, and a
   listing stops where the day's 5 MB do (`sweeps`). With the proxy off there are only
-  the American channels named in `cmd/clips`.
+  the American channels named in `cmd/clips`, forty of them.
 - **TikTok names none of its 21 tabs.** `domain.Categories` was read off the
   hashtags under them, and a hashtag that says more wins (`GenreOf`).
-- **Files live in `CLIPS_ROOT`, beside the library and outside its limit**, 2 GB
+- **Files live in `CLIPS_ROOT`, beside the library and outside its limit**, 4 GB
   at most (`CLIPS_MAX_BYTES`), saved clips beside that and kept for good. What
   goes first is what somebody has seen, never one seen within the hour, fetched
   within six, or waiting in another profile's queue (`offers`, a row a profile:
   one mark a clip let one person's watching delete it under another's thumb);
-  one nobody has seen goes after a week. The service never makes
+  one nobody has seen goes after two days. The service never makes
   the folder, so a drive that is away is not replaced by the startup disk.
 - **Every clip is brought to -16 LUFS** in two passes, its picture copied. They
   come from -8 to -25, which is a hand on the volume at every other swipe.

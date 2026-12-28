@@ -430,7 +430,7 @@ func TestALikeHasTheChannelReadAndAFewOfItsClipsFetchedThoughTheStockIsFull(t *t
 	for _, id := range d.fetched {
 		n[s.find(id).Handle]++
 	}
-	if n["liked"] != ofAChannel || n["friend"] != ofAChannel || len(d.fetched) != 2*ofAChannel {
+	if n["liked"] != 3 || n["friend"] != 3 || len(d.fetched) != 6 {
 		t.Fatalf("fetched %v", n)
 	}
 }
