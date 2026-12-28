@@ -34,7 +34,7 @@ DO $$
 DECLARE
   svc text;
 BEGIN
-  FOREACH svc IN ARRAY ARRAY['identity', 'catalog', 'ingest', 'recsys', 'cast'] LOOP
+  FOREACH svc IN ARRAY ARRAY['identity', 'catalog', 'ingest', 'recsys', 'cast', 'clips'] LOOP
     IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = svc || '_svc') THEN
       EXECUTE format('CREATE ROLE %I LOGIN PASSWORD %L', svc || '_svc', svc || '_dev');
     END IF;

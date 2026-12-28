@@ -1,0 +1,475 @@
+package usecase
+
+import (
+	"context"
+	"log/slog"
+	"math/rand/v2"
+	"sync"
+	"time"
+
+	"github.com/lucnguyen/local-youtube/services/clips/internal/domain"
+)
+
+// Stock is the shelf as the keeper fills and empties it.
+type Stock interface {
+	// Watchers are the profiles that have opened the clips, and when each
+	// last saw one.
+	Watchers(ctx context.Context) ([]Watcher, error)
+	Taste(ctx context.Context, userID string) (domain.Taste, bool, error)
+	// Unseen is every clip the profile has not seen, on disk or not, without
+	// those TikTok refused to the end. For no profile, those nobody has seen.
+	Unseen(ctx context.Context, userID string) ([]domain.Clip, error)
+
+	Add(ctx context.Context, clips []domain.Clip) (added int, err error)
+	Fetched(ctx context.Context, clip domain.Clip, bytes int64) error
+	Refused(ctx context.Context, id string) error
+
+	// OnDisk is the clips it believes are there.
+	OnDisk(ctx context.Context) (map[string]bool, error)
+	Bytes(ctx context.Context) (int64, error)
+	// Spare is what may be deleted, first to last: never a saved clip, one
+	// seen within the hour, one a phone may still hold, or one fetched this
+	// week that nobody has seen.
+	Spare(ctx context.Context) ([]string, error)
+	Gone(ctx context.Context, id string) (bytes int64, err error)
+	// Forget drops clips never fetched and long found, and old sweeps.
+	Forget(ctx context.Context) error
+
+	FollowedChannels(ctx context.Context) ([]ChannelSource, error)
+	Swept(ctx context.Context, region domain.Region, proxyBytes int64) error
+	LastSweep(ctx context.Context, region domain.Region) (time.Time, error)
+	ProxyBytesToday(ctx context.Context) (int64, error)
+}
+
+type Watcher struct {
+	UserID string
+	SeenAt time.Time
+}
+
+// ChannelSource is a channel read for its newest clips, and what they are
+// taken to be.
+type ChannelSource struct {
+	Handle string
+	Region domain.Region
+	Genre  domain.Genre
+}
+
+// Listings is TikTok, as it lists clips.
+type Listings interface {
+	// Explore reads every tab of the explore page as seen from the region,
+	// and says how much of it went through the proxy. What it read before an
+	// error is still given.
+	Explore(ctx context.Context, region domain.Region) (found []domain.Found, proxyBytes int64, err error)
+	Channel(ctx context.Context, source ChannelSource) ([]domain.Found, error)
+}
+
+// Files is where the clips are kept.
+type Files interface {
+	// There is false while the drive is not.
+	There() bool
+	IDs() ([]string, error)
+	// Fetch brings a clip and its first frame, and says what it turned out to be.
+	Fetch(ctx context.Context, clip domain.Clip) (domain.Clip, int64, error)
+	Remove(id string) error
+}
+
+const (
+	// Ready for a profile that may open the tab at any moment, and for one
+	// swiping now: a swipe every two seconds is through forty in 80 seconds.
+	idleStock   = 40
+	activeStock = 100
+	activeFor   = 15 * time.Minute
+
+	atOnce  = 3
+	perPass = 12
+
+	tick = time.Minute
+	// The proxy is metered; the direct listings are only polite.
+	proxyBytesADay = 5 << 20
+)
+
+// How often a region is read: as a habit, and at most when clips run out.
+var sweepEvery = map[domain.Region]struct{ habit, hungry time.Duration }{
+	domain.VN: {6 * time.Hour, 20 * time.Minute},
+	domain.US: {12 * time.Hour, 4 * time.Hour},
+}
+
+// Keeper keeps clips on disk ahead of whoever swipes. One loop finds them and
+// another fetches, so that a slow reading of TikTok holds up no download.
+type Keeper struct {
+	stock    Stock
+	listings Listings
+	files    Files
+	// Read beside the American explore page, whose tabs of games, sport and
+	// news come back empty.
+	channels []ChannelSource
+	maxBytes int64
+	now      func() time.Time
+	logger   *slog.Logger
+
+	fetchNow  chan struct{}
+	gatherNow chan struct{}
+
+	mu     sync.Mutex
+	hungry map[domain.Region]bool
+}
+
+func NewKeeper(stock Stock, listings Listings, files Files, channels []ChannelSource, maxBytes int64, now func() time.Time, logger *slog.Logger) *Keeper {
+	return &Keeper{
+		stock: stock, listings: listings, files: files, channels: channels, maxBytes: maxBytes, now: now, logger: logger,
+		fetchNow: make(chan struct{}, 1), gatherNow: make(chan struct{}, 1), hungry: map[domain.Region]bool{},
+	}
+}
+
+// Wake has the stock looked at now rather than at the next tick.
+func (k *Keeper) Wake() { nudge(k.fetchNow) }
+
+func nudge(c chan struct{}) {
+	select {
+	case c <- struct{}{}:
+	default:
+	}
+}
+
+func (k *Keeper) Run(ctx context.Context) {
+	if k.files.There() {
+		if err := k.reconcile(ctx); err != nil {
+			k.logger.Error("reconcile the clips on disk", "error", err)
+		}
+	}
+	var loops sync.WaitGroup
+	loops.Go(func() { k.loop(ctx, k.gatherNow, k.Gather) })
+	loops.Go(func() { k.loop(ctx, k.fetchNow, k.Fill) })
+	loops.Wait()
+}
+
+func (k *Keeper) loop(ctx context.Context, now <-chan struct{}, work func(context.Context) error) {
+	ticks := time.NewTicker(tick)
+	defer ticks.Stop()
+	for {
+		if k.files.There() {
+			if err := work(ctx); err != nil && ctx.Err() == nil {
+				k.logger.Error("keep clips", "error", err)
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticks.C:
+		case <-now:
+		}
+	}
+}
+
+// reconcile makes the shelf and the folder agree after a stop at any point.
+func (k *Keeper) reconcile(ctx context.Context) error {
+	believed, err := k.stock.OnDisk(ctx)
+	if err != nil {
+		return err
+	}
+	there, err := k.files.IDs()
+	if err != nil {
+		return err
+	}
+	for _, id := range there {
+		if !believed[id] {
+			if err := k.files.Remove(id); err != nil {
+				return err
+			}
+		}
+		delete(believed, id)
+	}
+	for id := range believed {
+		if _, err := k.stock.Gone(ctx, id); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// Gather reads TikTok's listings for each region that is due.
+func (k *Keeper) Gather(ctx context.Context) error {
+	// The American first: it is the slower to fill, being read less often.
+	for _, region := range []domain.Region{domain.US, domain.VN} {
+		due, err := k.due(ctx, region)
+		if err != nil {
+			return err
+		}
+		if !due {
+			continue
+		}
+		if err := k.sweep(ctx, region); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (k *Keeper) due(ctx context.Context, region domain.Region) (bool, error) {
+	at, err := k.stock.LastSweep(ctx, region)
+	if err != nil {
+		return false, err
+	}
+	k.mu.Lock()
+	every := sweepEvery[region].habit
+	if k.hungry[region] {
+		every = sweepEvery[region].hungry
+	}
+	k.mu.Unlock()
+	return k.now().Sub(at) >= every, nil
+}
+
+func (k *Keeper) sweep(ctx context.Context, region domain.Region) error {
+	spent, err := k.stock.ProxyBytesToday(ctx)
+	if err != nil {
+		return err
+	}
+	var found []domain.Found
+	var proxyBytes int64
+	if region == domain.VN || spent < proxyBytesADay {
+		found, proxyBytes, err = k.listings.Explore(ctx, region)
+		if err != nil {
+			k.logger.Warn("read the explore page", "region", region, "found", len(found), "error", err)
+		}
+	}
+	// Written before anything else can fail: bytes spent are spent.
+	if err := k.stock.Swept(ctx, region, proxyBytes); err != nil {
+		return err
+	}
+
+	sources, err := k.stock.FollowedChannels(ctx)
+	if err != nil {
+		return err
+	}
+	for _, source := range append(sources, k.channels...) {
+		if source.Region != region {
+			continue
+		}
+		clips, err := k.listings.Channel(ctx, source)
+		if err != nil {
+			k.logger.Warn("read a channel", "channel", source.Handle, "error", err)
+			continue
+		}
+		found = append(found, clips...)
+	}
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+
+	var wanted []domain.Clip
+	for _, f := range found {
+		if f.Wanted() {
+			wanted = append(wanted, f.Clip)
+		}
+	}
+	added, err := k.stock.Add(ctx, wanted)
+	if err != nil {
+		return err
+	}
+	k.mu.Lock()
+	k.hungry[region] = false
+	k.mu.Unlock()
+	k.logger.Info("found clips", "region", region, "listed", len(found), "wanted", len(wanted), "new", added, "proxy_bytes", proxyBytes)
+	k.Wake()
+	return k.stock.Forget(ctx)
+}
+
+// Fill fetches until every profile has its stock, or there is nothing left to
+// fetch or no room to put it.
+func (k *Keeper) Fill(ctx context.Context) error {
+	for ctx.Err() == nil {
+		room, err := k.makeRoom(ctx)
+		if err != nil {
+			return err
+		}
+		if !room {
+			k.logger.Warn("no room for more clips", "max_bytes", k.maxBytes)
+			return nil
+		}
+		wanted, err := k.wanted(ctx)
+		if err != nil || len(wanted) == 0 {
+			return err
+		}
+		if k.fetch(ctx, wanted) == 0 {
+			return nil
+		}
+	}
+	return ctx.Err()
+}
+
+func (k *Keeper) makeRoom(ctx context.Context) (bool, error) {
+	total, err := k.stock.Bytes(ctx)
+	if err != nil || total < k.maxBytes {
+		return err == nil, err
+	}
+	spare, err := k.stock.Spare(ctx)
+	if err != nil {
+		return false, err
+	}
+	for _, id := range spare {
+		if total < k.maxBytes {
+			break
+		}
+		// Off the shelf first, so that a file missing is never one on offer.
+		bytes, err := k.stock.Gone(ctx, id)
+		if err != nil {
+			return false, err
+		}
+		if err := k.files.Remove(id); err != nil {
+			return false, err
+		}
+		total -= bytes
+	}
+	return total < k.maxBytes, nil
+}
+
+// wanted is the next few to fetch: whoever is swiping first, then those who
+// have, then a few nobody has seen for a profile's first time.
+func (k *Keeper) wanted(ctx context.Context) ([]domain.Clip, error) {
+	watchers, err := k.stock.Watchers(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var active, idle []Watcher
+	for _, w := range watchers {
+		if k.now().Sub(w.SeenAt) < activeFor {
+			active = append(active, w)
+		} else {
+			idle = append(idle, w)
+		}
+	}
+	var out []domain.Clip
+	taken := map[string]bool{}
+	for i, w := range append(append(active, idle...), Watcher{}) {
+		target := idleStock
+		if i < len(active) {
+			target = activeStock
+		}
+		taste, _, err := k.stock.Taste(ctx, w.UserID)
+		if err != nil {
+			return nil, err
+		}
+		unseen, err := k.stock.Unseen(ctx, w.UserID)
+		if err != nil {
+			return nil, err
+		}
+		picked, short := missing(unseen, taste, target)
+		// Only for somebody swiping: an unopened tab would have TikTok read
+		// every twenty minutes for a genre it seldom has.
+		if i < len(active) {
+			k.starve(short)
+		}
+		for _, clip := range picked {
+			if !taken[clip.ID] {
+				taken[clip.ID] = true
+				out = append(out, clip)
+			}
+			if len(out) == perPass {
+				return out, nil
+			}
+		}
+	}
+	return out, nil
+}
+
+// missing is what to fetch for a stock of target, half of each region, the
+// regions turn about; and the regions that have not enough to choose from.
+// The stock is of the genres the profile wants: others only make up the
+// number, or a taste for something rare would fetch the rest without end.
+func missing(unseen []domain.Clip, taste domain.Taste, target int) (picked []domain.Clip, short []domain.Region) {
+	random := rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64()))
+	byRegion := map[domain.Region][]domain.Clip{}
+	for _, region := range domain.Regions {
+		ready, readyWanted := 0, 0
+		var wanted, others []domain.Clip
+		for _, clip := range unseen {
+			wants := taste.Wants(clip.Genre)
+			switch {
+			case clip.Region != region:
+			case clip.Ready && wants:
+				ready, readyWanted = ready+1, readyWanted+1
+			case clip.Ready:
+				ready++
+			case wants:
+				wanted = append(wanted, clip)
+			default:
+				others = append(others, clip)
+			}
+		}
+		need := target/2 - readyWanted
+		if need <= 0 {
+			continue
+		}
+		picks := domain.Choose(wanted, taste, nil, need, random)
+		if len(picks) < need {
+			short = append(short, region)
+			picks = append(picks, domain.Choose(others, taste, nil, max(0, target/2-ready-len(picks)), random)...)
+		}
+		byRegion[region] = picks
+	}
+	for i := range max(len(byRegion[domain.VN]), len(byRegion[domain.US])) {
+		for _, region := range domain.Regions {
+			if i < len(byRegion[region]) {
+				picked = append(picked, byRegion[region][i])
+			}
+		}
+	}
+	return picked, short
+}
+
+// starve has regions read again sooner than out of habit.
+func (k *Keeper) starve(regions []domain.Region) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	for _, region := range regions {
+		if !k.hungry[region] {
+			k.hungry[region] = true
+			nudge(k.gatherNow)
+		}
+	}
+}
+
+// fetch brings the clips a few at a time and says how many came. A clip
+// refused is counted against it, unless all of several were: that is the wifi
+// or TikTok, and no fault of theirs.
+func (k *Keeper) fetch(ctx context.Context, clips []domain.Clip) int {
+	var (
+		wait    sync.WaitGroup
+		mu      sync.Mutex
+		refused []string
+		came    int
+		slots   = make(chan struct{}, atOnce)
+	)
+	for _, clip := range clips {
+		slots <- struct{}{}
+		wait.Go(func() {
+			defer func() { <-slots }()
+			got, bytes, err := k.files.Fetch(ctx, clip)
+			if err == nil {
+				err = k.stock.Fetched(ctx, got, bytes)
+			}
+			mu.Lock()
+			defer mu.Unlock()
+			if err != nil {
+				if ctx.Err() == nil {
+					k.logger.Warn("fetch a clip", "clip", clip.ID, "error", err)
+				}
+				refused = append(refused, clip.ID)
+				return
+			}
+			came++
+		})
+	}
+	wait.Wait()
+	outage := came == 0 && len(clips) > atOnce
+	if outage || ctx.Err() != nil {
+		return came
+	}
+	for _, id := range refused {
+		if err := k.stock.Refused(ctx, id); err != nil {
+			k.logger.Error("count a refusal", "clip", id, "error", err)
+		}
+	}
+	k.logger.Info("fetched clips", "came", came, "refused", len(refused))
+	return came
+}

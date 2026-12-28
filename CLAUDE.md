@@ -459,7 +459,7 @@ magnitude:
   `instant` trap again — everything looks fine until the month's allowance is
   gone. Turning it *off* never asks; a confirmation on the way out of an
   expensive state is a toll on doing the safe thing.
-- **The switches are read per call, through `proxycfg`,** and the *use* is named
+- **The switches are read per call, through `internal/proxycfg`,** and the *use* is named
   explicitly at each of the nine yt-dlp call sites. It cannot be derived from
   `purpose`: `purposeMedia` covers resolving, downloading, subtitles **and**
   comments, so deriving it would have moved every download onto a metered proxy
@@ -777,6 +777,45 @@ the gateway; the plan, its review and what was built are in
   voice's sample) goes before a watched video's narration, which goes before
   a video nobody watches. On the television the video is only paused while
   the agent answers, and its pass, still polled, kept the engine.
+
+### Short TikTok videos (2026-12-29, `services/clips`)
+
+For the phone app's TikTok tab, and for nothing else. A clip is not a video of
+the catalogue: it reaches no feed, no history and no recommendation, and the
+clips service (:8189, schema `clips`) owns it from the finding to the bytes.
+
+```
+GET  /api/clips/next?count=&have=     unseen, on disk, half VN and half US
+GET  /api/clips/{id}/file | /cover    bytes in ranges, passed through
+POST /api/clips/{id}/view             {watchedSeconds, loops}; safe to repeat
+PUT  /api/clips/{id}/reaction         {"reaction": "like" | "dislike" | "none"}
+PUT | DELETE /api/clips/{id}/saved    GET /api/clips/saved?offset=
+PUT | DELETE /api/clip-channels/{handle}    GET /api/clip-channels
+GET | PUT /api/clips/genres           {"keys": [...]}; empty is every genre
+```
+
+- **`Next` never waits for TikTok.** It chooses among the files that are here.
+  The `Keeper` finds and fetches ahead of it: 40 for a profile at rest, 100 for
+  one swiping, half of each region.
+- **A clip seen is never offered again.** Views are kept for good, a clip
+  somebody saw is never forgotten, and the phone names what it holds and has
+  not yet reported (`have`).
+- **What TikTok lists goes by the address that asks.** The Vietnamese clips are
+  asked for from here. The American ones go through the household's proxy with
+  `__cr.us` after the user name, a connection a tab, for one address is often
+  refused and the next is not. Only listings go there, never a video, and none
+  once 5 MB have gone in a day (`sweeps`). With the proxy off there are only
+  the American channels named in `cmd/clips`.
+- **TikTok names none of its 21 tabs.** `domain.Categories` was read off the
+  hashtags under them, and a hashtag that says more wins (`GenreOf`).
+- **Files live in `CLIPS_ROOT`, beside the library and outside its limit**, 2 GB
+  at most (`CLIPS_MAX_BYTES`). Never evicted: a saved clip, one seen within
+  the hour, one offered today and not seen yet, one fetched this week. The service never makes
+  the folder, so a drive that is away is not replaced by the startup disk.
+- **Every clip is brought to -16 LUFS** in two passes, its picture copied. They
+  come from -8 to -25, which is a hand on the volume at every other swipe.
+- **The cover is the file's own first frame**, so nothing moves when the picture
+  takes its place.
 
 ## 4b. Code conventions
 
@@ -1342,7 +1381,7 @@ the Smart TV browser it was for would still have needed HTTPS (risk 3) to play.
 
 ### Build status
 
-- 5 services (`catalog` 8181 · `recsys` 8182 · `ingest` 8183 · `cast` 8186) + `gateway` 8180 + `logview` 8184 + web 5173, and `castbridge` 8187 (Python, loopback only).
+- 6 services (`catalog` 8181 · `recsys` 8182 · `ingest` 8183 · `cast` 8186 · `clips` 8189) + `gateway` 8180 + `logview` 8184 + web 5173, and `castbridge` 8187 (Python, loopback only).
 - Postgres 17, one schema and one role per service.
 - `scripts/dev.sh` runs the stack; `scripts/stop.sh` stops by port. `make check` = buf lint + tsc + go build.
 

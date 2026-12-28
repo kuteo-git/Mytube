@@ -86,8 +86,8 @@ func (u *upstream) count() int {
 func artGateway(t *testing.T, up *upstream, ingest *artIngest) (*Gateway, string) {
 	t.Helper()
 	root := t.TempDir()
-	g := NewGateway(nil, nil, ingest, nil, slog.New(slog.NewTextHandler(io.Discard, nil)),
-		"u", "", root, t.TempDir())
+	g := NewGateway(nil, nil, ingest, nil, nil, slog.New(slog.NewTextHandler(io.Discard, nil)),
+		"u", "", "", root, t.TempDir())
 	g.artwork.client = &http.Client{Transport: up}
 	return g, root
 }

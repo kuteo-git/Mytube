@@ -1,0 +1,83 @@
+// Package domain says what a clip is, what a profile likes, and which clips
+// come next. No database, network or framework.
+package domain
+
+import (
+	"errors"
+	"time"
+)
+
+var ErrNotFound = errors.New("no such clip")
+
+type Region string
+
+const (
+	VN Region = "vn"
+	US Region = "us"
+)
+
+var Regions = []Region{VN, US}
+
+func (r Region) Other() Region {
+	if r == VN {
+		return US
+	}
+	return VN
+}
+
+type Reaction int
+
+const (
+	NoReaction Reaction = iota
+	Like
+	Dislike
+)
+
+// Clip is a short TikTok video.
+type Clip struct {
+	ID          string
+	Handle      string
+	ChannelName string
+	Caption     string
+	Genre       Genre
+	Region      Region
+	Width       int
+	Height      int
+	DurationS   float64
+	Plays       int64
+	Likes       int64
+	Shares      int64
+	Saves       int64
+	PublishedAt time.Time
+	// On disk, to be played.
+	Ready bool
+}
+
+// SourceURL is where TikTok shows it.
+func (c Clip) SourceURL() string {
+	return "https://www.tiktok.com/@" + c.Handle + "/video/" + c.ID
+}
+
+// Mark is what one profile left on a clip.
+type Mark struct {
+	Reaction Reaction
+	Saved    bool
+	Followed bool
+}
+
+type MarkedClip struct {
+	Clip
+	Mark
+}
+
+type View struct {
+	UserID   string
+	ClipID   string
+	WatchedS float64
+	Loops    int
+}
+
+type Channel struct {
+	Handle string
+	Name   string
+}

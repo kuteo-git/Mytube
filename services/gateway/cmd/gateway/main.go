@@ -25,6 +25,7 @@ import (
 
 	"github.com/lucnguyen/local-youtube/gen/go/cast/v1/castv1connect"
 	"github.com/lucnguyen/local-youtube/gen/go/catalog/v1/catalogv1connect"
+	"github.com/lucnguyen/local-youtube/gen/go/clips/v1/clipsv1connect"
 	"github.com/lucnguyen/local-youtube/gen/go/ingest/v1/ingestv1connect"
 	"github.com/lucnguyen/local-youtube/gen/go/recsys/v1/recsysv1connect"
 	"github.com/lucnguyen/local-youtube/services/gateway/internal/api"
@@ -62,6 +63,7 @@ func main() {
 		recsysURL  = env("RECSYS_URL", "http://localhost:8182")
 		ingestURL  = env("INGEST_URL", "http://localhost:8183")
 		castURL    = env("CAST_URL", "http://localhost:8186")
+		clipsURL   = env("CLIPS_URL", "http://localhost:8189")
 		configDir  = env("CONFIG_DIR", "./data")
 		devUserID  = env("DEV_USER_ID", "u_luc")
 		webOrigin  = env("WEB_ORIGIN", "http://localhost:5173")
@@ -86,9 +88,11 @@ func main() {
 		recsysv1connect.NewRecommendationServiceClient(fastClient, recsysURL),
 		ingestv1connect.NewIngestServiceClient(ingestClient, ingestURL),
 		castv1connect.NewCastServiceClient(fastClient, castURL),
+		clipsv1connect.NewClipsServiceClient(fastClient, clipsURL),
 		logger,
 		devUserID,
 		ingestURL,
+		clipsURL,
 		mediaRoot,
 		configDir,
 	)

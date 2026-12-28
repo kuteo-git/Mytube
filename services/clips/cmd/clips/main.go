@@ -1,0 +1,151 @@
+// Command clips finds short TikTok videos, keeps the next ones on disk and
+// serves them, and the choosing of them, to the gateway.
+package main
+
+import (
+	"context"
+	"crypto/tls"
+	"errors"
+	"log/slog"
+	"net"
+	"net/http"
+	"os"
+	"os/signal"
+	"strconv"
+	"syscall"
+	"time"
+
+	"connectrpc.com/connect"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"golang.org/x/net/http2"
+	"golang.org/x/net/http2/h2c"
+
+	"github.com/lucnguyen/local-youtube/gen/go/catalog/v1/catalogv1connect"
+	"github.com/lucnguyen/local-youtube/gen/go/clips/v1/clipsv1connect"
+	"github.com/lucnguyen/local-youtube/internal/proxycfg"
+	"github.com/lucnguyen/local-youtube/services/clips/internal/adapter/catalog"
+	"github.com/lucnguyen/local-youtube/services/clips/internal/adapter/media"
+	"github.com/lucnguyen/local-youtube/services/clips/internal/adapter/postgres"
+	"github.com/lucnguyen/local-youtube/services/clips/internal/adapter/rpc"
+	"github.com/lucnguyen/local-youtube/services/clips/internal/adapter/tiktok"
+	"github.com/lucnguyen/local-youtube/services/clips/internal/adapter/ytdlp"
+	"github.com/lucnguyen/local-youtube/services/clips/internal/domain"
+	"github.com/lucnguyen/local-youtube/services/clips/internal/usecase"
+)
+
+// Read beside the American explore page, which answers nothing under games,
+// sport and technology.
+var americanChannels = []usecase.ChannelSource{
+	{Handle: "ign", Region: domain.US, Genre: domain.Games},
+	{Handle: "espn", Region: domain.US, Genre: domain.Sport},
+	{Handle: "openai", Region: domain.US, Genre: domain.Tech},
+	{Handle: "wired", Region: domain.US, Genre: domain.Tech},
+	{Handle: "mkbhd", Region: domain.US, Genre: domain.Tech},
+	{Handle: "sciencechannel", Region: domain.US, Genre: domain.Knowledge},
+	{Handle: "nasa", Region: domain.US, Genre: domain.Knowledge},
+}
+
+// tikTok is the explore page and yt-dlp's channels, as one listing.
+type tikTok struct {
+	*tiktok.Explorer
+	ytdlp.YtDlp
+}
+
+func env(key, fallback string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return fallback
+}
+
+func main() {
+	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
+
+	var (
+		addr        = env("CLIPS_ADDR", ":8189")
+		databaseURL = env("CLIPS_DATABASE_URL",
+			"postgres://clips_svc:clips_dev@localhost:5432/localyoutube?search_path=clips")
+		catalogURL = env("CATALOG_URL", "http://localhost:8181")
+		configDir  = env("CONFIG_DIR", "./data")
+		root       = env("CLIPS_ROOT", "./clips")
+		// Apart from the library's own limit, which counts YouTube's videos.
+		maxBytes, err = strconv.ParseInt(env("CLIPS_MAX_BYTES", "2147483648"), 10, 64)
+	)
+	if err != nil || maxBytes <= 0 {
+		logger.Error("CLIPS_MAX_BYTES is no size", "value", os.Getenv("CLIPS_MAX_BYTES"))
+		os.Exit(1)
+	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+
+	pool, err := pgxpool.New(ctx, databaseURL)
+	if err != nil {
+		logger.Error("connect to postgres", "error", err)
+		os.Exit(1)
+	}
+	defer pool.Close()
+	if err := pool.Ping(ctx); err != nil {
+		logger.Error("ping postgres", "error", err)
+		os.Exit(1)
+	}
+
+	// h2c so this client speaks HTTP/2 to catalog without TLS on the LAN.
+	catalogHTTP := &http.Client{
+		Transport: &http2.Transport{
+			AllowHTTP: true,
+			DialTLSContext: func(ctx context.Context, network, addr string, _ *tls.Config) (net.Conn, error) {
+				return (&net.Dialer{}).DialContext(ctx, network, addr)
+			},
+		},
+		Timeout: 10 * time.Second,
+	}
+
+	proxy := proxycfg.New(configDir)
+	repo := postgres.New(pool)
+	download := ytdlp.New(env("YTDLP_PATH", "yt-dlp"))
+	files := media.New(root, download)
+	if !files.There() {
+		logger.Warn("the clips' folder is not there: none are fetched until it is", "root", root)
+	}
+	keeper := usecase.NewKeeper(repo,
+		tikTok{tiktok.New(func() string { return proxy.URLFor(proxycfg.Clips) }), download},
+		files, americanChannels, maxBytes, time.Now, logger)
+	clips := usecase.NewClips(repo, catalog.New(catalogv1connect.NewCatalogServiceClient(catalogHTTP, catalogURL)), keeper.Wake, logger)
+	go keeper.Run(ctx)
+
+	mux := http.NewServeMux()
+	mux.Handle(clipsv1connect.NewClipsServiceHandler(rpc.NewServer(clips), connect.WithInterceptors(rpc.RequireProfile())))
+	mux.Handle("GET /media/", http.StripPrefix("/media", files))
+	mux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) {
+		if err := pool.Ping(r.Context()); err != nil {
+			http.Error(w, "database unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		_, _ = w.Write([]byte("ok"))
+	})
+
+	httpServer := &http.Server{
+		Addr:              addr,
+		Handler:           h2c.NewHandler(mux, &http2.Server{}),
+		ReadHeaderTimeout: 10 * time.Second,
+		BaseContext:       func(net.Listener) context.Context { return ctx },
+	}
+
+	go func() {
+		logger.Info("clips service listening", "addr", addr, "root", root, "max_bytes", maxBytes)
+		if err := httpServer.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			logger.Error("serve", "error", err)
+			os.Exit(1)
+		}
+	}()
+
+	<-ctx.Done()
+	logger.Info("shutting down")
+
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := httpServer.Shutdown(shutdownCtx); err != nil {
+		logger.Error("shutdown", "error", err)
+	}
+}

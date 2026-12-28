@@ -1,0 +1,256 @@
+package postgres
+
+import (
+	"context"
+	"errors"
+	"os"
+	"slices"
+	"testing"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/lucnguyen/local-youtube/services/clips/internal/domain"
+)
+
+// Against the real clips schema, inside a transaction that is rolled back, so
+// nothing is left behind. Skipped unless CLIPS_TEST_DATABASE_URL is set:
+//
+//	CLIPS_TEST_DATABASE_URL='postgres://clips_svc:clips_dev@localhost:5432/localyoutube?search_path=clips' \
+//	  go test ./services/clips/internal/adapter/postgres/
+func inTx(t *testing.T) (*Repo, context.Context) {
+	t.Helper()
+	url := os.Getenv("CLIPS_TEST_DATABASE_URL")
+	if url == "" {
+		t.Skip("CLIPS_TEST_DATABASE_URL not set")
+	}
+	ctx := context.Background()
+	conn, err := pgx.Connect(ctx, url)
+	if err != nil {
+		t.Fatalf("connect: %v", err)
+	}
+	tx, err := conn.Begin(ctx)
+	if err != nil {
+		t.Fatalf("begin: %v", err)
+	}
+	t.Cleanup(func() {
+		_ = tx.Rollback(ctx)
+		_ = conn.Close(ctx)
+	})
+	// What the service has gathered is not this test's.
+	if _, err := tx.Exec(ctx, `TRUNCATE clips, views, reactions, saved, follows, tastes, sweeps`); err != nil {
+		t.Fatal(err)
+	}
+	return New(tx), ctx
+}
+
+func must(t *testing.T, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func clip(id string) domain.Clip {
+	return domain.Clip{ID: id, Handle: "h" + id, ChannelName: "Kênh " + id, Caption: "chữ", Genre: domain.Tech, Region: domain.VN, DurationS: 30, Likes: 5}
+}
+
+// stocked has the clips on disk, a hundred bytes each.
+func stocked(t *testing.T, ids ...string) (*Repo, context.Context) {
+	r, ctx := inTx(t)
+	for _, id := range ids {
+		_, err := r.Add(ctx, []domain.Clip{clip(id)})
+		must(t, err)
+		must(t, r.Fetched(ctx, clip(id), 100))
+	}
+	return r, ctx
+}
+
+func ids(clips []domain.Clip) []string {
+	out := []string{}
+	for _, c := range clips {
+		out = append(out, c.ID)
+	}
+	slices.Sort(out)
+	return out
+}
+
+func TestAClipFoundAgainKeepsItsPlaceAndBringsItsCounts(t *testing.T) {
+	r, ctx := stocked(t, "1")
+	again := clip("1")
+	again.Likes, again.Genre = 99, domain.News
+	added, err := r.Add(ctx, []domain.Clip{again, clip("2")})
+	must(t, err)
+	got, err := r.ByID(ctx, []string{"2", "1"})
+	must(t, err)
+	if added != 1 || len(got) != 2 || got[0].ID != "2" || got[0].Ready || !got[1].Ready || got[1].Likes != 99 || got[1].Genre != domain.Tech {
+		t.Fatalf("added %d, got %+v", added, got)
+	}
+	if !got[0].PublishedAt.IsZero() {
+		t.Fatal("a date nobody gave was made up")
+	}
+}
+
+func TestAViewTakesAClipFromItsProfileOnly(t *testing.T) {
+	r, ctx := stocked(t, "1", "2")
+	must(t, r.RecordView(ctx, domain.View{UserID: "a", ClipID: "1", WatchedS: 9, Loops: 2}))
+	// Reported again, late and shorter.
+	must(t, r.RecordView(ctx, domain.View{UserID: "a", ClipID: "1", WatchedS: 3}))
+	for user, want := range map[string][]string{"a": {"2"}, "b": {"1", "2"}, "": {"2"}} {
+		got, err := r.ReadyFor(ctx, user)
+		must(t, err)
+		if !slices.Equal(ids(got), want) {
+			t.Errorf("%q may be shown %v, want %v", user, ids(got), want)
+		}
+	}
+	var watched float64
+	must(t, r.db.QueryRow(ctx, `SELECT watched_s FROM views`).Scan(&watched))
+	if watched != 9 {
+		t.Fatalf("the watch became %v", watched)
+	}
+}
+
+func TestMarksAreTheProfilesOwnAndATasteIsLearnedFromThem(t *testing.T) {
+	r, ctx := stocked(t, "1", "2")
+	must(t, r.SetReaction(ctx, "a", "1", domain.Dislike))
+	must(t, r.SetReaction(ctx, "a", "1", domain.Like))
+	must(t, r.SetSaved(ctx, "a", "2", true))
+	must(t, r.SetFollowed(ctx, "a", "h2", true))
+	clips, _ := r.ByID(ctx, []string{"1", "2"})
+	mine, err := r.Mark(ctx, "a", clips)
+	must(t, err)
+	if mine[0].Mark != (domain.Mark{Reaction: domain.Like}) || mine[1].Mark != (domain.Mark{Saved: true, Followed: true}) {
+		t.Fatalf("%+v", mine)
+	}
+	theirs, _ := r.Mark(ctx, "b", clips)
+	if theirs[0].Mark != (domain.Mark{}) || theirs[1].Mark != (domain.Mark{}) {
+		t.Fatalf("another profile's: %+v", theirs)
+	}
+
+	must(t, r.SetReaction(ctx, "a", "1", domain.NoReaction))
+	must(t, r.GuessGenres(ctx, "a", []domain.Genre{domain.Music}))
+	must(t, r.ChooseGenres(ctx, "a", []domain.Genre{domain.Tech}))
+	must(t, r.GuessGenres(ctx, "a", []domain.Genre{domain.Games}))
+	must(t, r.RecordView(ctx, domain.View{UserID: "a", ClipID: "1"}))
+	taste, known, err := r.Taste(ctx, "a")
+	must(t, err)
+	if !known || !taste.Wants(domain.Tech) || taste.Wants(domain.Music) || !taste.Followed["h2"] {
+		t.Fatalf("known %v, %+v", known, taste)
+	}
+	if _, known, _ := r.Taste(ctx, "b"); known {
+		t.Fatal("a profile that never came is known")
+	}
+}
+
+func TestAMarkOnAClipThatIsNotHere(t *testing.T) {
+	for name, mark := range map[string]func(*Repo, context.Context) error{
+		"view": func(r *Repo, ctx context.Context) error {
+			return r.RecordView(ctx, domain.View{UserID: "a", ClipID: "x"})
+		},
+		"save":   func(r *Repo, ctx context.Context) error { return r.SetSaved(ctx, "a", "x", true) },
+		"follow": func(r *Repo, ctx context.Context) error { return r.SetFollowed(ctx, "a", "x", true) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			if err := mark(inTx(t)); !errors.Is(err, domain.ErrNotFound) {
+				t.Fatalf("answered %v", err)
+			}
+		})
+	}
+}
+
+func TestWhatMayBeDeleted(t *testing.T) {
+	r, ctx := stocked(t, "fresh", "seen", "just seen", "saved", "offered to another", "stale")
+	must(t, r.Offered(ctx, []string{"seen", "just seen"}))
+	for _, id := range []string{"seen", "just seen", "saved", "offered to another"} {
+		must(t, r.RecordView(ctx, domain.View{UserID: "a", ClipID: id}))
+	}
+	must(t, r.SetSaved(ctx, "a", "saved", true))
+	for _, sql := range []string{
+		`UPDATE clips SET ready_at = now() - interval '8 days' WHERE id = 'stale'`,
+		`UPDATE clips SET offered_at = now() - interval '2 hours' WHERE id = 'seen'`,
+		`UPDATE clips SET offered_at = now() - interval '5 minutes' WHERE id = 'offered to another'`,
+		`UPDATE views SET last_at = now() - interval '2 hours' WHERE clip_id <> 'just seen'`,
+	} {
+		_, err := r.db.Exec(ctx, sql)
+		must(t, err)
+	}
+	spare, err := r.Spare(ctx)
+	must(t, err)
+	if !slices.Equal(spare, []string{"seen", "stale"}) {
+		t.Fatalf("may be deleted: %v", spare)
+	}
+
+	freed, err := r.Gone(ctx, "seen")
+	must(t, err)
+	left, _ := r.Bytes(ctx)
+	disk, _ := r.OnDisk(ctx)
+	if freed != 100 || left != 500 || disk["seen"] || !disk["fresh"] {
+		t.Fatalf("freed %d, %d left, on disk %v", freed, left, disk)
+	}
+	// Gone from the disk, and still never shown to who saw it.
+	_, err = r.db.Exec(ctx, `UPDATE clips SET found_at = now() - interval '40 days'`)
+	must(t, err)
+	must(t, r.Forget(ctx))
+	if left, _ := r.ByID(ctx, []string{"seen"}); len(left) != 1 {
+		t.Fatal("a clip somebody saw was forgotten, and would come again")
+	}
+}
+
+func TestAClipRefusedThreeTimesIsLeftAlone(t *testing.T) {
+	r, ctx := inTx(t)
+	_, err := r.Add(ctx, []domain.Clip{clip("1")})
+	must(t, err)
+	for want := 3; want > 0; want-- {
+		if got, _ := r.Unseen(ctx, "a"); len(got) != 1 {
+			t.Fatalf("given up with %d tries left", want)
+		}
+		must(t, r.Refused(ctx, "1"))
+	}
+	if got, _ := r.Unseen(ctx, "a"); len(got) != 0 {
+		t.Fatal("still tried")
+	}
+}
+
+func TestSavedNewestFirstAndAProfileForgotten(t *testing.T) {
+	r, ctx := stocked(t, "1", "2", "3")
+	for i, id := range []string{"1", "2", "3"} {
+		must(t, r.SetSaved(ctx, "a", id, true))
+		_, err := r.db.Exec(ctx, `UPDATE saved SET at = now() + make_interval(secs => $1) WHERE clip_id = $2`, i, id)
+		must(t, err)
+	}
+	must(t, r.SetSaved(ctx, "b", "1", true))
+	page, err := r.Saved(ctx, "a", 2, 1)
+	must(t, err)
+	if len(page) != 2 || page[0].ID != "2" || page[1].ID != "1" {
+		t.Fatalf("second page: %v", page)
+	}
+	must(t, r.DeleteUserData(ctx, "a"))
+	mine, _ := r.Saved(ctx, "a", 9, 0)
+	theirs, _ := r.Saved(ctx, "b", 9, 0)
+	if len(mine) != 0 || len(theirs) != 1 {
+		t.Fatalf("%d of the forgotten profile's, %d of the other's", len(mine), len(theirs))
+	}
+}
+
+func TestWhatTheKeeperAsks(t *testing.T) {
+	r, ctx := stocked(t, "1")
+	must(t, r.SetFollowed(ctx, "a", "h1", true))
+	must(t, r.GuessGenres(ctx, "a", nil))
+	sources, err := r.FollowedChannels(ctx)
+	must(t, err)
+	if len(sources) != 1 || sources[0].Handle != "h1" || sources[0].Region != domain.VN || sources[0].Genre != domain.Tech {
+		t.Fatalf("%+v", sources)
+	}
+	watchers, err := r.Watchers(ctx)
+	must(t, err)
+	if len(watchers) != 1 || watchers[0].SeenAt.IsZero() {
+		t.Fatalf("%+v", watchers)
+	}
+	if at, err := r.LastSweep(ctx, domain.US); err != nil || at.Unix() != 0 {
+		t.Fatalf("never swept, and yet %v, %v", at, err)
+	}
+	must(t, r.Swept(ctx, domain.US, 700))
+	must(t, r.Swept(ctx, domain.US, 300))
+	if n, err := r.ProxyBytesToday(ctx); err != nil || n != 1000 {
+		t.Fatalf("%d bytes, %v", n, err)
+	}
+}

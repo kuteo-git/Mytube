@@ -1,0 +1,165 @@
+// Package usecase shows a profile its next clips, and keeps them on disk
+// before they are asked for.
+package usecase
+
+import (
+	"context"
+	"log/slog"
+	"math/rand/v2"
+
+	"github.com/lucnguyen/local-youtube/services/clips/internal/domain"
+)
+
+// Shelf is what the clips and the profiles' marks on them are kept in.
+type Shelf interface {
+	// ReadyFor is every clip on disk the profile has not seen.
+	ReadyFor(ctx context.Context, userID string) ([]domain.Clip, error)
+	// LastSeen is what the profile saw last, oldest first.
+	LastSeen(ctx context.Context, userID string, n int) ([]domain.Clip, error)
+	ByID(ctx context.Context, ids []string) ([]domain.Clip, error)
+	Offered(ctx context.Context, ids []string) error
+	Mark(ctx context.Context, userID string, clips []domain.Clip) ([]domain.MarkedClip, error)
+
+	// Taste is false for a profile that has never opened the clips.
+	Taste(ctx context.Context, userID string) (domain.Taste, bool, error)
+	GuessGenres(ctx context.Context, userID string, genres []domain.Genre) error
+	ChooseGenres(ctx context.Context, userID string, genres []domain.Genre) error
+
+	RecordView(ctx context.Context, v domain.View) error
+	SetReaction(ctx context.Context, userID, clipID string, r domain.Reaction) error
+	SetSaved(ctx context.Context, userID, clipID string, saved bool) error
+	Saved(ctx context.Context, userID string, limit, offset int) ([]domain.Clip, error)
+	SetFollowed(ctx context.Context, userID, handle string, followed bool) error
+	Followed(ctx context.Context, userID string) ([]domain.Channel, error)
+	DeleteUserData(ctx context.Context, userID string) error
+}
+
+// History is what a profile has watched on Mytube, as the topics of it.
+type History interface {
+	Topics(ctx context.Context, userID string) ([]string, error)
+}
+
+// recently is how much of what was just seen the next clips are chosen after.
+const recently = 10
+
+type Clips struct {
+	shelf   Shelf
+	history History
+	// Tells the keeper there are fewer clips ready than there were.
+	wake   func()
+	logger *slog.Logger
+}
+
+func NewClips(shelf Shelf, history History, wake func(), logger *slog.Logger) *Clips {
+	return &Clips{shelf: shelf, history: history, wake: wake, logger: logger}
+}
+
+// Next is up to count clips the profile has neither seen nor holds: have are
+// those on the phone, whose views may not have arrived. It never waits for
+// TikTok; what is not on disk yet is not offered.
+func (c *Clips) Next(ctx context.Context, userID string, count int, have []string) ([]domain.MarkedClip, error) {
+	taste, err := c.taste(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	ready, err := c.shelf.ReadyFor(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	seen, err := c.shelf.LastSeen(ctx, userID, recently)
+	if err != nil {
+		return nil, err
+	}
+	held, err := c.shelf.ByID(ctx, have)
+	if err != nil {
+		return nil, err
+	}
+
+	holds := map[string]bool{}
+	for _, id := range have {
+		holds[id] = true
+	}
+	var pool []domain.Clip
+	for _, clip := range ready {
+		if !holds[clip.ID] {
+			pool = append(pool, clip)
+		}
+	}
+	chosen := domain.Choose(pool, taste, append(seen, held...), count, rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64())))
+	c.wake()
+
+	ids := make([]string, len(chosen))
+	regions := map[domain.Region]int{}
+	for i, clip := range chosen {
+		ids[i] = clip.ID
+		regions[clip.Region]++
+	}
+	c.logger.Info("next clips", "profile", userID, "asked", count, "given", len(chosen),
+		"vn", regions[domain.VN], "us", regions[domain.US], "ready", len(pool))
+	if err := c.shelf.Offered(ctx, ids); err != nil {
+		return nil, err
+	}
+	return c.shelf.Mark(ctx, userID, chosen)
+}
+
+// taste is the profile's, guessed from its Mytube history the first time.
+func (c *Clips) taste(ctx context.Context, userID string) (domain.Taste, error) {
+	taste, known, err := c.shelf.Taste(ctx, userID)
+	if err != nil || known {
+		return taste, err
+	}
+	topics, err := c.history.Topics(ctx, userID)
+	if err != nil {
+		// Nothing chosen is every genre, and nothing is written, so the next
+		// time asks again.
+		c.logger.Warn("guess a taste", "profile", userID, "error", err)
+		return taste, nil
+	}
+	if err := c.shelf.GuessGenres(ctx, userID, domain.GuessGenres(topics)); err != nil {
+		return taste, err
+	}
+	taste, _, err = c.shelf.Taste(ctx, userID)
+	return taste, err
+}
+
+func (c *Clips) Genres(ctx context.Context, userID string) (map[domain.Genre]bool, error) {
+	taste, err := c.taste(ctx, userID)
+	return taste.Chosen, err
+}
+
+func (c *Clips) ChooseGenres(ctx context.Context, userID string, genres []domain.Genre) error {
+	defer c.wake()
+	return c.shelf.ChooseGenres(ctx, userID, genres)
+}
+
+func (c *Clips) RecordView(ctx context.Context, v domain.View) error {
+	return c.shelf.RecordView(ctx, v)
+}
+
+func (c *Clips) SetReaction(ctx context.Context, userID, clipID string, r domain.Reaction) error {
+	return c.shelf.SetReaction(ctx, userID, clipID, r)
+}
+
+func (c *Clips) SetSaved(ctx context.Context, userID, clipID string, saved bool) error {
+	return c.shelf.SetSaved(ctx, userID, clipID, saved)
+}
+
+func (c *Clips) Saved(ctx context.Context, userID string, limit, offset int) ([]domain.MarkedClip, error) {
+	clips, err := c.shelf.Saved(ctx, userID, limit, offset)
+	if err != nil {
+		return nil, err
+	}
+	return c.shelf.Mark(ctx, userID, clips)
+}
+
+func (c *Clips) SetFollowed(ctx context.Context, userID, handle string, followed bool) error {
+	return c.shelf.SetFollowed(ctx, userID, handle, followed)
+}
+
+func (c *Clips) Followed(ctx context.Context, userID string) ([]domain.Channel, error) {
+	return c.shelf.Followed(ctx, userID)
+}
+
+func (c *Clips) DeleteUserData(ctx context.Context, userID string) error {
+	return c.shelf.DeleteUserData(ctx, userID)
+}
