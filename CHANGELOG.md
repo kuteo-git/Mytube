@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.73 — 2026-12-28: channels nobody opens stand down
 
 ### Channels nobody opens stand down
 
@@ -17,7 +17,7 @@ followed channels that post all day: always new, always from a subscription.
   channels in the first hundred went from 37 to 2 and from 51 to 17. Cards from
   channels they do watch went from 27 to 22 and from 89 to 85. Ranking took 111
   and 119 ms before, 111 and 122 ms after. Whether more gets watched is not known
-  yet; `scripts/feed-quality.sql` is what will say.
+  yet: the two are being compared on alternate days, with the switch below.
 - **`"channelBalance": false` in `data/ranking.json` goes back**, on the next
   request.
 
