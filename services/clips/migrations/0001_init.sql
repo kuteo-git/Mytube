@@ -19,8 +19,6 @@ CREATE TABLE clips (
   -- On disk since. NULL is not on disk: never fetched, or evicted.
   ready_at     timestamptz,
   bytes        bigint NOT NULL DEFAULT 0,
-  -- Last handed to a phone, whose queue may still hold it.
-  offered_at   timestamptz,
   -- Fetches refused in a row. Three, and it is not tried again.
   refusals     smallint NOT NULL DEFAULT 0
 );
@@ -38,6 +36,15 @@ CREATE TABLE views (
 );
 
 CREATE INDEX views_clip ON views (clip_id);
+
+-- Handed to a profile's phone, whose queue may still hold it unseen.
+CREATE TABLE offers (
+  user_id  text NOT NULL,
+  clip_id  text NOT NULL REFERENCES clips (id) ON DELETE CASCADE,
+  at       timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, clip_id)
+);
+CREATE INDEX offers_clip ON offers (clip_id);
 
 CREATE TABLE reactions (
   user_id  text NOT NULL,

@@ -17,7 +17,7 @@ type Shelf interface {
 	// LastSeen is what the profile saw last, oldest first.
 	LastSeen(ctx context.Context, userID string, n int) ([]domain.Clip, error)
 	ByID(ctx context.Context, ids []string) ([]domain.Clip, error)
-	Offered(ctx context.Context, ids []string) error
+	Offered(ctx context.Context, userID string, ids []string) error
 	Mark(ctx context.Context, userID string, clips []domain.Clip) ([]domain.MarkedClip, error)
 
 	// Taste is false for a profile that has never opened the clips.
@@ -96,7 +96,7 @@ func (c *Clips) Next(ctx context.Context, userID string, count int, have []strin
 	}
 	c.logger.Info("next clips", "profile", userID, "asked", count, "given", len(chosen),
 		"vn", regions[domain.VN], "us", regions[domain.US], "ready", len(pool))
-	if err := c.shelf.Offered(ctx, ids); err != nil {
+	if err := c.shelf.Offered(ctx, userID, ids); err != nil {
 		return nil, err
 	}
 	return c.shelf.Mark(ctx, userID, chosen)

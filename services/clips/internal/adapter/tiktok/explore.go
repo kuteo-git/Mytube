@@ -38,7 +38,10 @@ var tabs = map[domain.Region][]int{
 	domain.US: {105, 106, 107, 108, 110, 111, 113, 115, 116, 117, 118},
 }
 
-var ErrNoProxy = errors.New("no proxy is set: American clips cannot be listed")
+var (
+	ErrNoProxy = errors.New("no proxy is set: American clips cannot be listed")
+	errSpent   = errors.New("the proxy's share of the day is spent")
+)
 
 type Explorer struct {
 	base string
@@ -52,7 +55,7 @@ func New(proxy func() string) *Explorer {
 	return &Explorer{base: home, proxy: proxy, pause: 600 * time.Millisecond}
 }
 
-func (e *Explorer) Explore(ctx context.Context, region domain.Region) ([]domain.Found, int64, error) {
+func (e *Explorer) Explore(ctx context.Context, region domain.Region, mostProxyBytes int64) ([]domain.Found, int64, error) {
 	var used atomic.Int64
 	transport := &http.Transport{
 		DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
@@ -99,6 +102,10 @@ func (e *Explorer) Explore(ctx context.Context, region domain.Region) ([]domain.
 			failed = append(failed, fmt.Errorf("tab %d: %w", tab, err))
 		}
 		found = append(found, clips...)
+		if region == domain.US && spent() >= mostProxyBytes {
+			failed = append(failed, errSpent)
+			break
+		}
 	}
 	return found, spent(), errors.Join(failed...)
 }

@@ -76,7 +76,7 @@ func TestNoClipComesTwiceAndTheEndIsTheEnd(t *testing.T) {
 }
 
 func TestMostAreOfTheGenresChosen(t *testing.T) {
-	taste := NewTaste([]Genre{Tech, Knowledge}, nil, nil)
+	taste := NewTaste([]Genre{Tech, Knowledge}, nil, nil, nil)
 	got := Choose(pool(60, Genres...), taste, nil, 160, rng())
 	s := share(got, func(c Clip) bool { return c.Genre == Tech || c.Genre == Knowledge })
 	if s < 0.7 || s > 0.95 {
@@ -85,7 +85,7 @@ func TestMostAreOfTheGenresChosen(t *testing.T) {
 }
 
 func TestNeitherAChannelTwiceInARowNorAGenreThreeTimes(t *testing.T) {
-	got := Choose(pool(40, Music, Tech, Comedy, News), NewTaste([]Genre{Music}, nil, nil), nil, 80, rng())
+	got := Choose(pool(40, Music, Tech, Comedy, News), NewTaste([]Genre{Music}, nil, nil, nil), nil, 80, rng())
 	for i := 1; i < len(got); i++ {
 		if got[i].Handle == got[i-1].Handle {
 			t.Fatalf("%s then %s", got[i-1].ID, got[i].ID)
@@ -101,7 +101,7 @@ func TestAFollowedChannelComesFirstButNotAlone(t *testing.T) {
 	for i := range 6 {
 		clips = append(clips, Clip{ID: fmt.Sprint("f", i), Handle: "friend", Region: Region([]Region{VN, US}[i%2]), Genre: Beauty})
 	}
-	got := Choose(clips, NewTaste([]Genre{Music}, []string{"friend"}, nil), nil, 12, rng())
+	got := Choose(clips, NewTaste([]Genre{Music}, []string{"friend"}, nil, nil), nil, 12, rng())
 	at := []int{}
 	for i, c := range got {
 		if c.Handle == "friend" {
@@ -124,21 +124,23 @@ func TestWhatIsSkippedIsShownLessAndWhatIsLikedMore(t *testing.T) {
 		seen = append(seen, Watched{Genre: Comedy, WatchedS: 1, DurationS: 30, Handle: "x"},
 			Watched{Genre: Tech, WatchedS: 30, DurationS: 30, Handle: "y", Reaction: Like})
 	}
-	got := Choose(pool(80, Comedy, Tech, News), NewTaste(nil, nil, seen), nil, 120, rng())
+	got := Choose(pool(80, Comedy, Tech, News), NewTaste(nil, nil, nil, seen), nil, 120, rng())
 	of := func(g Genre) float64 { return share(got, func(c Clip) bool { return c.Genre == g }) }
 	if of(Comedy) >= of(News) || of(News) >= of(Tech) {
 		t.Fatalf("comedy %.2f news %.2f tech %.2f, want them rising", of(Comedy), of(News), of(Tech))
 	}
 }
 
-func TestADislikedChannelComesLast(t *testing.T) {
+func TestADislikedChannelIsHiddenUnlessItIsFollowed(t *testing.T) {
 	clips := []Clip{
 		{ID: "a", Handle: "bad", Region: VN, Genre: Music, Plays: 1000, Likes: 900},
 		{ID: "b", Handle: "good", Region: VN, Genre: Music, Plays: 1000, Likes: 10},
 	}
-	taste := NewTaste(nil, nil, []Watched{{Genre: Tech, Handle: "bad", Reaction: Dislike}})
-	if got := Choose(clips, taste, nil, 1, rng()); got[0].ID != "b" {
-		t.Fatalf("%s came first", got[0].ID)
+	if got := Choose(clips, NewTaste(nil, nil, []string{"bad"}, nil), nil, 2, rng()); len(got) != 1 || got[0].ID != "b" {
+		t.Fatalf("chose %v", got)
+	}
+	if got := Choose(clips, NewTaste(nil, []string{"bad"}, []string{"bad"}, nil), nil, 2, rng()); len(got) != 2 {
+		t.Fatalf("chose %v of a channel that is followed", got)
 	}
 }
 

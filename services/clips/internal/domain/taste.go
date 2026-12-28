@@ -40,6 +40,7 @@ func (w Watched) feeling() float64 {
 type Taste struct {
 	Chosen   map[Genre]bool
 	Followed map[string]bool
+	disliked map[string]bool
 	genres   map[Genre]float64
 	channels map[string]float64
 }
@@ -51,13 +52,18 @@ const (
 	channelDoubt = 2
 )
 
-func NewTaste(chosen []Genre, followed []string, seen []Watched) Taste {
-	t := Taste{Chosen: map[Genre]bool{}, Followed: map[string]bool{}}
+// NewTaste is of the genres chosen, the channels followed, those a clip of
+// which was disliked, and what was watched.
+func NewTaste(chosen []Genre, followed, disliked []string, seen []Watched) Taste {
+	t := Taste{Chosen: map[Genre]bool{}, Followed: map[string]bool{}, disliked: map[string]bool{}}
 	for _, g := range chosen {
 		t.Chosen[g] = true
 	}
 	for _, h := range followed {
 		t.Followed[h] = true
+	}
+	for _, h := range disliked {
+		t.disliked[h] = true
 	}
 	t.genres = learn(seen, func(w Watched) Genre { return w.Genre }, genreDoubt)
 	t.channels = learn(seen, func(w Watched) string { return w.Handle }, channelDoubt)
@@ -79,6 +85,10 @@ func learn[K comparable](seen []Watched, of func(Watched) K, doubt float64) map[
 
 // Wants is whether a genre is among those chosen; with none chosen, any is.
 func (t Taste) Wants(g Genre) bool { return len(t.Chosen) == 0 || t.Chosen[g] }
+
+// Hides is whether a channel is never shown: one clip of it was disliked, and
+// it is not followed.
+func (t Taste) Hides(handle string) bool { return t.disliked[handle] && !t.Followed[handle] }
 
 func (t Taste) genre(g Genre) float64 {
 	if w, ok := t.genres[g]; ok {

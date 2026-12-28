@@ -89,8 +89,9 @@ func (r *Repo) ByID(ctx context.Context, ids []string) ([]domain.Clip, error) {
 	return r.clips(ctx, "clips by id", `JOIN unnest($1::text[]) WITH ORDINALITY AS asked (id, at) USING (id) ORDER BY asked.at`, ids)
 }
 
-func (r *Repo) Offered(ctx context.Context, ids []string) error {
-	return r.exec(ctx, "mark clips offered", `UPDATE clips SET offered_at = now() WHERE id = ANY ($1)`, ids)
+func (r *Repo) Offered(ctx context.Context, userID string, ids []string) error {
+	return r.exec(ctx, "mark clips offered", `INSERT INTO offers (user_id, clip_id) SELECT $1, unnest($2::text[])
+		ON CONFLICT (user_id, clip_id) DO UPDATE SET at = now()`, userID, ids)
 }
 
 func (r *Repo) Mark(ctx context.Context, userID string, clips []domain.Clip) ([]domain.MarkedClip, error) {
@@ -146,6 +147,11 @@ func (r *Repo) Taste(ctx context.Context, userID string) (domain.Taste, bool, er
 	if err != nil {
 		return domain.Taste{}, false, err
 	}
+	disliked, err := list(ctx, r.db, "channels disliked", pgx.RowTo[string],
+		`SELECT DISTINCT c.handle FROM reactions r JOIN clips c ON c.id = r.clip_id WHERE r.user_id = $1 AND NOT r.liked`, userID)
+	if err != nil {
+		return domain.Taste{}, false, err
+	}
 	seen, err := list(ctx, r.db, "clips watched", func(row pgx.CollectableRow) (w domain.Watched, err error) {
 		var liked *bool
 		err = row.Scan(&w.Genre, &w.Handle, &w.WatchedS, &w.DurationS, &liked, &w.Saved)
@@ -160,7 +166,7 @@ func (r *Repo) Taste(ctx context.Context, userID string) (domain.Taste, bool, er
 	if err != nil {
 		return domain.Taste{}, false, err
 	}
-	return domain.NewTaste(genres, followed, seen), known, nil
+	return domain.NewTaste(genres, followed, disliked, seen), known, nil
 }
 
 // GuessGenres never replaces what is there: a guess made late must not undo a
@@ -239,7 +245,7 @@ func (r *Repo) DeleteUserData(ctx context.Context, userID string) error {
 		return err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	for _, table := range []string{"views", "reactions", "saved", "follows", "tastes"} {
+	for _, table := range []string{"views", "offers", "reactions", "saved", "follows", "tastes"} {
 		if _, err := tx.Exec(ctx, `DELETE FROM `+table+` WHERE user_id = $1`, userID); err != nil {
 			return fmt.Errorf("forget a profile's %s: %w", table, err)
 		}
@@ -303,19 +309,28 @@ func (r *Repo) OnDisk(ctx context.Context) (map[string]bool, error) {
 	return out, err
 }
 
+// Bytes is of what may one day be spared: saved clips are kept beside it, or
+// enough of them would leave no room for a new one.
 func (r *Repo) Bytes(ctx context.Context) (total int64, err error) {
-	err = r.db.QueryRow(ctx, `SELECT coalesce(sum(bytes), 0)::bigint FROM clips WHERE ready_at IS NOT NULL`).Scan(&total)
+	err = r.db.QueryRow(ctx, `SELECT coalesce(sum(bytes), 0)::bigint FROM clips c
+		WHERE ready_at IS NOT NULL AND NOT EXISTS (SELECT FROM saved WHERE clip_id = c.id)`).Scan(&total)
 	return total, err
 }
 
+// Spare is what may go: seen by somebody, or a week unseen, and in nobody's
+// queue. Six hours on disk at least, for a clip one profile has seen may be
+// fetched again for another, and would be the first to go again.
 func (r *Repo) Spare(ctx context.Context) ([]string, error) {
 	return list(ctx, r.db, "clips to spare", pgx.RowTo[string], `SELECT id FROM (
-			SELECT c.id, c.ready_at, c.offered_at, (SELECT max(last_at) FROM views WHERE clip_id = c.id) AS seen_at
+			SELECT c.id, c.ready_at, (SELECT max(last_at) FROM views WHERE clip_id = c.id) AS seen_at
 			FROM clips c
-			WHERE c.ready_at IS NOT NULL AND NOT EXISTS (SELECT FROM saved WHERE clip_id = c.id)
+			WHERE c.ready_at < now() - interval '6 hours'
+				AND NOT EXISTS (SELECT FROM saved WHERE clip_id = c.id)
+				AND NOT EXISTS (
+					SELECT FROM offers o WHERE o.clip_id = c.id AND o.at > now() - interval '1 day' AND NOT EXISTS (
+						SELECT FROM views v WHERE v.clip_id = o.clip_id AND v.user_id = o.user_id AND v.last_at >= o.at))
 		) c
-		WHERE (seen_at < now() - interval '1 hour' OR seen_at IS NULL AND ready_at < now() - interval '7 days')
-			AND (offered_at IS NULL OR seen_at >= offered_at OR offered_at < now() - interval '1 day')
+		WHERE seen_at < now() - interval '1 hour' OR seen_at IS NULL AND ready_at < now() - interval '7 days'
 		ORDER BY seen_at NULLS LAST, ready_at`)
 }
 
@@ -331,6 +346,9 @@ func (r *Repo) Forget(ctx context.Context) error {
 			AND NOT EXISTS (SELECT FROM views WHERE clip_id = c.id)
 			AND NOT EXISTS (SELECT FROM reactions WHERE clip_id = c.id)
 			AND NOT EXISTS (SELECT FROM saved WHERE clip_id = c.id)`); err != nil {
+		return err
+	}
+	if err := r.exec(ctx, "forget old offers", `DELETE FROM offers WHERE at < now() - interval '1 day'`); err != nil {
 		return err
 	}
 	return r.exec(ctx, "forget old sweeps", `DELETE FROM sweeps WHERE at < now() - interval '30 days'`)

@@ -37,7 +37,7 @@ func inTx(t *testing.T) (*Repo, context.Context) {
 		_ = conn.Close(ctx)
 	})
 	// What the service has gathered is not this test's.
-	if _, err := tx.Exec(ctx, `TRUNCATE clips, views, reactions, saved, follows, tastes, sweeps`); err != nil {
+	if _, err := tx.Exec(ctx, `TRUNCATE clips, views, offers, reactions, saved, follows, tastes, sweeps`); err != nil {
 		t.Fatal(err)
 	}
 	return New(tx), ctx
@@ -158,21 +158,21 @@ func TestAMarkOnAClipThatIsNotHere(t *testing.T) {
 }
 
 func TestWhatMayBeDeleted(t *testing.T) {
-	r, ctx := stocked(t, "fresh", "seen", "just seen", "saved", "offered to another", "stale")
-	must(t, r.Offered(ctx, []string{"seen", "just seen"}))
-	for _, id := range []string{"seen", "just seen", "saved", "offered to another"} {
+	r, ctx := stocked(t, "fresh", "seen", "just seen", "just fetched", "saved", "queued by another", "stale", "stale but queued")
+	_, err := r.db.Exec(ctx, `UPDATE clips SET ready_at = now() - interval '7 hours' WHERE id <> 'just fetched'`)
+	must(t, err)
+	_, err = r.db.Exec(ctx, `UPDATE clips SET ready_at = now() - interval '8 days' WHERE id LIKE 'stale%'`)
+	must(t, err)
+	must(t, r.Offered(ctx, "a", []string{"seen", "just seen", "just fetched"}))
+	must(t, r.Offered(ctx, "b", []string{"queued by another", "stale but queued"}))
+	for _, id := range []string{"seen", "just seen", "just fetched", "saved", "queued by another"} {
 		must(t, r.RecordView(ctx, domain.View{UserID: "a", ClipID: id}))
 	}
 	must(t, r.SetSaved(ctx, "a", "saved", true))
-	for _, sql := range []string{
-		`UPDATE clips SET ready_at = now() - interval '8 days' WHERE id = 'stale'`,
-		`UPDATE clips SET offered_at = now() - interval '2 hours' WHERE id = 'seen'`,
-		`UPDATE clips SET offered_at = now() - interval '5 minutes' WHERE id = 'offered to another'`,
-		`UPDATE views SET last_at = now() - interval '2 hours' WHERE clip_id <> 'just seen'`,
-	} {
-		_, err := r.db.Exec(ctx, sql)
-		must(t, err)
-	}
+	_, err = r.db.Exec(ctx, `UPDATE views SET last_at = now() - interval '2 hours' WHERE clip_id <> 'just seen'`)
+	must(t, err)
+	_, err = r.db.Exec(ctx, `UPDATE offers SET at = now() - interval '3 hours'`)
+	must(t, err)
 	spare, err := r.Spare(ctx)
 	must(t, err)
 	if !slices.Equal(spare, []string{"seen", "stale"}) {
@@ -183,7 +183,8 @@ func TestWhatMayBeDeleted(t *testing.T) {
 	must(t, err)
 	left, _ := r.Bytes(ctx)
 	disk, _ := r.OnDisk(ctx)
-	if freed != 100 || left != 500 || disk["seen"] || !disk["fresh"] {
+	// Eight, less the one gone and the saved one, which takes no room.
+	if freed != 100 || left != 600 || disk["seen"] || !disk["fresh"] {
 		t.Fatalf("freed %d, %d left, on disk %v", freed, left, disk)
 	}
 	// Gone from the disk, and still never shown to who saw it.

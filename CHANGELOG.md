@@ -16,6 +16,8 @@
   an American one listed 71 for 0.67 MB. Asked over one kept connection every
   American tab came back empty; over a connection each, asked up to three
   times, six of eleven answered.
+- **A channel disliked is hidden**, and a clip in one profile's queue is not
+  deleted because another has seen it.
 - **`proxycfg` moved to `internal/`**, now that two services read it.
 - **Required before it runs**: `db/bootstrap.sql` again, as a superuser, for the
   role and the schema, then `services/clips/migrations/0001_init.sql` as

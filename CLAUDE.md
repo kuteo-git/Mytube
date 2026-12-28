@@ -800,17 +800,22 @@ GET | PUT /api/clips/genres           {"keys": [...]}; empty is every genre
 - **A clip seen is never offered again.** Views are kept for good, a clip
   somebody saw is never forgotten, and the phone names what it holds and has
   not yet reported (`have`).
+- **A channel disliked once is hidden**, until the dislike is taken back or the
+  channel is followed (`Taste.Hides`).
 - **What TikTok lists goes by the address that asks.** The Vietnamese clips are
   asked for from here. The American ones go through the household's proxy with
   `__cr.us` after the user name, a connection a tab, for one address is often
-  refused and the next is not. Only listings go there, never a video, and none
-  once 5 MB have gone in a day (`sweeps`). With the proxy off there are only
+  refused and the next is not. Only listings go there, never a video, and a
+  listing stops where the day's 5 MB do (`sweeps`). With the proxy off there are only
   the American channels named in `cmd/clips`.
 - **TikTok names none of its 21 tabs.** `domain.Categories` was read off the
   hashtags under them, and a hashtag that says more wins (`GenreOf`).
 - **Files live in `CLIPS_ROOT`, beside the library and outside its limit**, 2 GB
-  at most (`CLIPS_MAX_BYTES`). Never evicted: a saved clip, one seen within
-  the hour, one offered today and not seen yet, one fetched this week. The service never makes
+  at most (`CLIPS_MAX_BYTES`), saved clips beside that and kept for good. What
+  goes first is what somebody has seen, never one seen within the hour, fetched
+  within six, or waiting in another profile's queue (`offers`, a row a profile:
+  one mark a clip let one person's watching delete it under another's thumb);
+  one nobody has seen goes after a week. The service never makes
   the folder, so a drive that is away is not replaced by the startup disk.
 - **Every clip is brought to -16 LUFS** in two passes, its picture copied. They
   come from -8 to -25, which is a hand on the volume at every other swipe.

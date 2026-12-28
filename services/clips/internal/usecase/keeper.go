@@ -58,8 +58,8 @@ type ChannelSource struct {
 type Listings interface {
 	// Explore reads every tab of the explore page as seen from the region,
 	// and says how much of it went through the proxy. What it read before an
-	// error is still given.
-	Explore(ctx context.Context, region domain.Region) (found []domain.Found, proxyBytes int64, err error)
+	// error is still given, and it stops once mostProxyBytes are spent.
+	Explore(ctx context.Context, region domain.Region, mostProxyBytes int64) (found []domain.Found, proxyBytes int64, err error)
 	Channel(ctx context.Context, source ChannelSource) ([]domain.Found, error)
 }
 
@@ -227,13 +227,14 @@ func (k *Keeper) sweep(ctx context.Context, region domain.Region) error {
 	var found []domain.Found
 	var proxyBytes int64
 	if region == domain.VN || spent < proxyBytesADay {
-		found, proxyBytes, err = k.listings.Explore(ctx, region)
+		found, proxyBytes, err = k.listings.Explore(ctx, region, proxyBytesADay-spent)
 		if err != nil {
 			k.logger.Warn("read the explore page", "region", region, "found", len(found), "error", err)
 		}
 	}
-	// Written before anything else can fail: bytes spent are spent.
-	if err := k.stock.Swept(ctx, region, proxyBytes); err != nil {
+	// Written before anything else can fail, being stopped included: bytes
+	// spent are spent.
+	if err := k.stock.Swept(context.WithoutCancel(ctx), region, proxyBytes); err != nil {
 		return err
 	}
 
@@ -267,7 +268,8 @@ func (k *Keeper) sweep(ctx context.Context, region domain.Region) error {
 		return err
 	}
 	k.mu.Lock()
-	k.hungry[region] = false
+	// Nothing at all is TikTok or the wifi away: not to be left for half a day.
+	k.hungry[region] = len(found) == 0
 	k.mu.Unlock()
 	k.logger.Info("found clips", "region", region, "listed", len(found), "wanted", len(wanted), "new", added, "proxy_bytes", proxyBytes)
 	k.Wake()
@@ -385,7 +387,7 @@ func missing(unseen []domain.Clip, taste domain.Taste, target int) (picked []dom
 		for _, clip := range unseen {
 			wants := taste.Wants(clip.Genre)
 			switch {
-			case clip.Region != region:
+			case clip.Region != region, taste.Hides(clip.Handle):
 			case clip.Ready && wants:
 				ready, readyWanted = ready+1, readyWanted+1
 			case clip.Ready:

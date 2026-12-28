@@ -32,6 +32,7 @@ type shelf struct {
 	swept    map[domain.Region]time.Time
 	proxy    int64
 	spare    []string
+	disliked []string
 }
 
 func newShelf(clips ...domain.Clip) *shelf {
@@ -103,7 +104,7 @@ func (s *shelf) Mark(_ context.Context, _ string, clips []domain.Clip) ([]domain
 
 func (s *shelf) Taste(_ context.Context, user string) (domain.Taste, bool, error) {
 	g, known := s.genres[user]
-	return domain.NewTaste(g, nil, nil), known, nil
+	return domain.NewTaste(g, nil, s.disliked, nil), known, nil
 }
 
 func (s *shelf) GuessGenres(_ context.Context, user string, g []domain.Genre) error {
@@ -117,7 +118,7 @@ func (s *shelf) RecordView(_ context.Context, v domain.View) error {
 	s.views[v.UserID] = append(s.views[v.UserID], v.ClipID)
 	return nil
 }
-func (s *shelf) Offered(_ context.Context, ids []string) error {
+func (s *shelf) Offered(_ context.Context, _ string, ids []string) error {
 	s.offered = append(s.offered, ids...)
 	return nil
 }
@@ -174,7 +175,10 @@ func (s *shelf) LastSweep(_ context.Context, r domain.Region) (time.Time, error)
 	return s.swept[r], nil
 }
 func (s *shelf) ProxyBytesToday(context.Context) (int64, error) { return s.proxy, nil }
-func (s *shelf) Swept(_ context.Context, r domain.Region, bytes int64) error {
+func (s *shelf) Swept(ctx context.Context, r domain.Region, bytes int64) error {
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
 	s.swept[r] = start
 	s.proxy += bytes
 	return nil
@@ -211,10 +215,22 @@ func (d *drive) Fetch(_ context.Context, c domain.Clip) (domain.Clip, int64, err
 	return c, 10, nil
 }
 
-type tiktok struct{ asked []domain.Region }
+type tiktok struct {
+	asked []domain.Region
+	most  int64
+	fails bool
+	// Called in the middle of a listing.
+	during func()
+}
 
-func (t *tiktok) Explore(_ context.Context, r domain.Region) ([]domain.Found, int64, error) {
-	t.asked = append(t.asked, r)
+func (t *tiktok) Explore(_ context.Context, r domain.Region, most int64) ([]domain.Found, int64, error) {
+	t.asked, t.most = append(t.asked, r), most
+	if t.during != nil {
+		t.during()
+	}
+	if t.fails {
+		return nil, 500, errors.New("no answer")
+	}
 	return clipsFound(r, 100), 1000, nil
 }
 func (t *tiktok) Channel(context.Context, ChannelSource) ([]domain.Found, error) { return nil, nil }
@@ -363,6 +379,53 @@ func TestTheProxyIsLeftAloneOnceTheDaysShareIsSpent(t *testing.T) {
 	}
 	if len(tk.asked) != 1 || tk.asked[0] != domain.VN {
 		t.Fatalf("explored %v", tk.asked)
+	}
+}
+
+func TestOnlyWhatIsLeftOfTheDaysShareMayBeSpent(t *testing.T) {
+	s := newShelf()
+	s.proxy, s.swept[domain.VN] = proxyBytesADay-700, start
+	tk := &tiktok{}
+	if err := keeper(s, &drive{}, tk).Gather(ctx); err != nil || tk.most != 700 {
+		t.Fatalf("allowed %d, %v", tk.most, err)
+	}
+}
+
+func TestBytesSpentAreCountedThoughTheServiceIsStopped(t *testing.T) {
+	s := newShelf()
+	stopping, stop := context.WithCancel(ctx)
+	_ = keeper(s, &drive{}, &tiktok{during: stop}).Gather(stopping)
+	if s.proxy == 0 {
+		t.Fatal("a restart forgot what went through the proxy")
+	}
+}
+
+func TestAListingThatGaveNothingIsReadAgainSoon(t *testing.T) {
+	s := newShelf()
+	k := keeper(s, &drive{}, &tiktok{fails: true})
+	_ = k.Gather(ctx)
+	k.now = func() time.Time { return start.Add(21 * time.Minute) }
+	if due, _ := k.due(ctx, domain.VN); !due {
+		t.Fatal("left empty for six hours")
+	}
+}
+
+func TestADislikedChannelIsNeitherFetchedNorCounted(t *testing.T) {
+	s := newShelf(listed(domain.VN, 60, false)...)
+	for i := range s.clips {
+		if i < 30 {
+			s.clips[i].Handle, s.clips[i].Ready = "bad", i < 25
+		}
+	}
+	s.genres["u"], s.disliked = nil, []string{"bad"}
+	picked, _ := missing(s.clips, domain.NewTaste(nil, nil, s.disliked, nil), idleStock)
+	if len(picked) != idleStock/2 {
+		t.Fatalf("%d to fetch of %d", len(picked), idleStock/2)
+	}
+	for _, c := range picked {
+		if c.Handle == "bad" {
+			t.Fatal("fetched for nobody")
+		}
 	}
 }
 

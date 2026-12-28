@@ -1,0 +1,129 @@
+package media
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"strconv"
+	"testing"
+
+	"github.com/lucnguyen/local-youtube/services/clips/internal/domain"
+)
+
+// made is a downloader of clips ffmpeg makes up.
+type made []string
+
+func (m made) Download(_ context.Context, _ domain.Clip, path string) error {
+	if len(m) == 0 {
+		return errors.New("refused")
+	}
+	out, err := exec.Command("ffmpeg", append(append([]string{"-nostdin", "-y"}, m...), "-shortest", "-pix_fmt", "yuv420p", path)...).CombinedOutput()
+	if err != nil {
+		return errors.New(string(out))
+	}
+	return nil
+}
+
+func picture(seconds string) []string {
+	return []string{"-f", "lavfi", "-i", "testsrc=size=90x160:rate=10:duration=" + seconds}
+}
+
+func fetch(t *testing.T, from made) (*Folder, domain.Clip, int64, error) {
+	t.Helper()
+	if _, err := exec.LookPath("ffmpeg"); err != nil {
+		t.Skip("no ffmpeg")
+	}
+	f := New(t.TempDir(), from)
+	clip, size, err := f.Fetch(context.Background(), domain.Clip{ID: "7", Handle: "a"})
+	return f, clip, size, err
+}
+
+func TestAClipComesWithItsPictureAndAtOneLoudness(t *testing.T) {
+	loud := append(picture("6"), "-f", "lavfi", "-i", "sine=frequency=440:duration=6", "-af", "volume=20dB")
+	f, clip, size, err := fetch(t, loud)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if clip.Width != 90 || clip.Height != 160 || clip.DurationS < 5.9 || clip.DurationS > 6.2 {
+		t.Fatalf("%+v", clip)
+	}
+	info, err := os.Stat(f.path("7", "mp4"))
+	if err != nil || info.Size() != size {
+		t.Fatalf("%v, %d bytes said", err, size)
+	}
+	if _, err := os.Stat(f.path("7", "jpg")); err != nil {
+		t.Fatal(err)
+	}
+	said, _ := exec.Command("ffmpeg", "-nostdin", "-i", f.path("7", "mp4"), "-af", "ebur128", "-f", "null", "-").CombinedOutput()
+	all := regexp.MustCompile(`I:\s+(-[0-9.]+) LUFS`).FindAllSubmatch(said, -1)
+	if len(all) == 0 {
+		t.Fatalf("no loudness in %s", said)
+	}
+	if at, _ := strconv.ParseFloat(string(all[len(all)-1][1]), 64); at < -17.5 || at > -14.5 {
+		t.Fatalf("%.1f LUFS, want about -16", at)
+	}
+	if left, _ := filepath.Glob(filepath.Join(f.root, ".*")); len(left) != 0 {
+		t.Fatalf("left behind: %v", left)
+	}
+}
+
+func TestAClipWithNoSoundIsKeptAsItCame(t *testing.T) {
+	f, _, _, err := fetch(t, picture("6"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ids, err := f.IDs(); err != nil || len(ids) != 1 || ids[0] != "7" {
+		t.Fatalf("%v, %v", ids, err)
+	}
+}
+
+func TestAClipRefusedOrTooShortLeavesNothing(t *testing.T) {
+	for name, from := range map[string]made{"refused": nil, "a blink": picture("2")} {
+		f, _, _, err := fetch(t, from)
+		if err == nil {
+			t.Errorf("%s was kept", name)
+		}
+		if left, _ := os.ReadDir(f.root); len(left) != 0 {
+			t.Errorf("%s left %v", name, left)
+		}
+	}
+}
+
+func TestTheFolderIsNeverMade(t *testing.T) {
+	f := New(filepath.Join(t.TempDir(), "drive", "clips"), nil)
+	if f.There() {
+		t.Fatal("a folder that is not there is")
+	}
+	if _, _, err := f.Fetch(context.Background(), domain.Clip{ID: "7"}); err == nil {
+		t.Fatal("a clip was kept with no folder")
+	}
+}
+
+func TestFilesAreServedInRangesAndNothingElseIs(t *testing.T) {
+	f := New(t.TempDir(), nil)
+	_ = os.WriteFile(f.path("7", "mp4"), []byte("0123456789"), 0o600)
+	_ = os.WriteFile(filepath.Join(f.root, "secret.txt"), []byte("no"), 0o600)
+	get := func(path string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(http.MethodGet, path, nil)
+		r.Header.Set("Range", "bytes=2-4")
+		w := httptest.NewRecorder()
+		f.ServeHTTP(w, r)
+		return w
+	}
+	if w := get("/7.mp4"); w.Code != http.StatusPartialContent || w.Body.String() != "234" || w.Header().Get("Content-Type") != "video/mp4" {
+		t.Fatalf("%d %q %s", w.Code, w.Body, w.Header().Get("Content-Type"))
+	}
+	for _, path := range []string{"/secret.txt", "/../7.mp4", "/8.mp4", "/"} {
+		if w := get(path); w.Code != http.StatusNotFound {
+			t.Errorf("%s = %d", path, w.Code)
+		}
+	}
+	if f.Remove("7") != nil || f.Remove("7") != nil {
+		t.Fatal("removing what is gone is an error")
+	}
+}

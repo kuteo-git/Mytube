@@ -2,6 +2,7 @@ package tiktok
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -43,7 +44,7 @@ func TestTheExplorePageIsReadWithItsCookies(t *testing.T) {
 	defer tt.Close()
 	e := &Explorer{base: tt.URL + "/", proxy: func() string { t.Error("Vietnam was asked for through the proxy"); return "" }, pause: 0}
 
-	found, bytes, err := e.Explore(context.Background(), domain.VN)
+	found, bytes, err := e.Explore(context.Background(), domain.VN, 0)
 	if err == nil || !strings.Contains(err.Error(), "tab 103") {
 		t.Fatalf("the refused tab is not told of: %v", err)
 	}
@@ -72,12 +73,15 @@ func TestAmericaIsAskedThroughTheProxyAndPaidFor(t *testing.T) {
 	defer proxy.Close()
 	through := strings.Replace(proxy.URL, "http://", "http://me:secret@", 1)
 	e := &Explorer{base: "http://tiktok.test/", proxy: func() string { return through }}
-	found, bytes, err := e.Explore(context.Background(), domain.US)
+	found, bytes, err := e.Explore(context.Background(), domain.US, 1<<20)
 	if err != nil || len(found) != 11*3 || found[0].Region != domain.US {
 		t.Fatalf("%d clips, %v", len(found), err)
 	}
 	if bytes < int64(11*len(answer)) {
 		t.Fatalf("%d bytes counted", bytes)
+	}
+	if few, _, err := e.Explore(context.Background(), domain.US, 1); len(few) != 3 || !errors.Is(err, errSpent) {
+		t.Fatalf("read on for %d clips with its share spent, %v", len(few), err)
 	}
 	// me__cr.us:secret
 	if user != "Basic bWVfX2NyLnVzOnNlY3JldA==" {
@@ -87,12 +91,12 @@ func TestAmericaIsAskedThroughTheProxyAndPaidFor(t *testing.T) {
 
 func TestNoProxyIsNoAmericaAndNoErrorShowsItsPassword(t *testing.T) {
 	e := New(func() string { return "" })
-	if _, _, err := e.Explore(context.Background(), domain.US); err != ErrNoProxy {
+	if _, _, err := e.Explore(context.Background(), domain.US, 1<<20); err != ErrNoProxy {
 		t.Fatal(err)
 	}
 	for _, bad := range []string{"http://me:hunter2@127.0.0.1:1", "http://me:hunter2@bad host"} {
 		e.proxy = func() string { return bad }
-		_, _, err := e.Explore(context.Background(), domain.US)
+		_, _, err := e.Explore(context.Background(), domain.US, 1<<20)
 		if err == nil || strings.Contains(err.Error(), "hunter2") {
 			t.Fatalf("%v", err)
 		}

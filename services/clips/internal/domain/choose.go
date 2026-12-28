@@ -24,6 +24,9 @@ func Choose(pool []Clip, taste Taste, recent []Clip, count int, random *rand.Ran
 	c := chooser{taste: taste, random: random, after: append([]Clip(nil), recent...), left: map[Region][]candidate{}}
 	quality := qualities(pool)
 	for _, clip := range pool {
+		if taste.Hides(clip.Handle) {
+			continue
+		}
 		score := (0.5 + quality[clip.ID]) * taste.channel(clip.Handle) * (0.85 + 0.3*random.Float64())
 		c.left[clip.Region] = append(c.left[clip.Region], candidate{clip, score})
 	}
