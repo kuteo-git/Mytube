@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.1.72 — 2026-12-28: a film with many tracks opens in two seconds
+
+### Only the picture's positions in a film's index
+
+One film took eight seconds to open on a weak television, others two. VLC reads
+the whole index of an MKV before the first frame, and that film's names 88,788
+positions over 44 tracks.
+
+- **The film is served with only the picture's positions in its index**
+  (`internal/mkv`), which is what VLC seeks by. On the Xiaomi it opens in 2.1 s,
+  8.3 before.
+- **The file on disk is not touched**, and every other byte, the length and every
+  range are the file's own. Checked on 72 of the household's 73 MKVs, and by
+  seeking; the last one is cut short, and is served as it is.
+
 ## 0.1.71 — 2026-12-27: your own services and Home Assistant, set on the web
 
 ### Any service with an address, added on the web
