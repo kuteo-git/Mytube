@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httputil"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -24,6 +25,8 @@ func (g *Gateway) clipRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE /api/clip-channels/{handle}", g.followClipChannel(false))
 	mux.HandleFunc("GET /api/clips/genres", g.handleClipGenres)
 	mux.HandleFunc("PUT /api/clips/genres", g.handleChooseClipGenres)
+	mux.HandleFunc("GET /api/clips/regions", g.handleClipRegions)
+	mux.HandleFunc("PUT /api/clips/regions", g.handleChooseClipRegions)
 	mux.HandleFunc("POST /api/clips/{id}/view", g.handleClipView)
 	mux.HandleFunc("PUT /api/clips/{id}/reaction", g.handleClipReaction)
 	mux.HandleFunc("PUT /api/clips/{id}/saved", g.saveClip(true))
@@ -78,6 +81,7 @@ func clipCaptions(c *clipsv1.Clip) *clipCaptionsDTO {
 var clipRegions = map[clipsv1.Region]string{
 	clipsv1.Region_REGION_VN: "vn",
 	clipsv1.Region_REGION_US: "us",
+	clipsv1.Region_REGION_KR: "kr",
 }
 
 var clipReactions = map[string]clipsv1.Reaction{
@@ -197,7 +201,8 @@ func (g *Gateway) followClipChannel(followed bool) http.HandlerFunc {
 	}
 }
 
-type clipGenreDTO struct {
+// clipChoiceDTO is a genre or a country, and whether the profile wants it.
+type clipChoiceDTO struct {
 	Key    string `json:"key"`
 	Chosen bool   `json:"chosen"`
 }
@@ -208,9 +213,9 @@ func (g *Gateway) handleClipGenres(w http.ResponseWriter, r *http.Request) {
 		g.writeErr(w, r, err)
 		return
 	}
-	genres := []clipGenreDTO{}
+	genres := []clipChoiceDTO{}
 	for _, genre := range resp.Msg.GetGenres() {
-		genres = append(genres, clipGenreDTO{Key: genre.GetKey(), Chosen: genre.GetChosen()})
+		genres = append(genres, clipChoiceDTO{Key: genre.GetKey(), Chosen: genre.GetChosen()})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"genres": genres})
 }
@@ -225,6 +230,40 @@ func (g *Gateway) handleChooseClipGenres(w http.ResponseWriter, r *http.Request)
 	_, err := g.clips.ChooseGenres(r.Context(), connect.NewRequest(&clipsv1.ChooseGenresRequest{
 		UserId: g.userID(r), Keys: body.Keys,
 	}))
+	g.writeDone(w, r, err)
+}
+
+func (g *Gateway) handleClipRegions(w http.ResponseWriter, r *http.Request) {
+	resp, err := g.clips.ListRegions(r.Context(), connect.NewRequest(&clipsv1.ListRegionsRequest{UserId: g.userID(r)}))
+	if err != nil {
+		g.writeErr(w, r, err)
+		return
+	}
+	regions := []clipChoiceDTO{}
+	for _, choice := range resp.Msg.GetRegions() {
+		regions = append(regions, clipChoiceDTO{Key: clipRegions[choice.GetRegion()], Chosen: choice.GetChosen()})
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"regions": regions})
+}
+
+func (g *Gateway) handleChooseClipRegions(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Keys []string `json:"keys"`
+	}
+	if !readBody(w, r, &body) {
+		return
+	}
+	chosen := &clipsv1.ChooseRegionsRequest{UserId: g.userID(r)}
+	for region, key := range clipRegions {
+		if slices.Contains(body.Keys, key) {
+			chosen.Regions = append(chosen.Regions, region)
+		}
+	}
+	if len(chosen.Regions) != len(body.Keys) {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "no such country"})
+		return
+	}
+	_, err := g.clips.ChooseRegions(r.Context(), connect.NewRequest(chosen))
 	g.writeDone(w, r, err)
 }
 

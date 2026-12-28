@@ -785,7 +785,7 @@ the catalogue: it reaches no feed, no history and no recommendation, and the
 clips service (:8189, schema `clips`) owns it from the finding to the bytes.
 
 ```
-GET  /api/clips/next?count=&have=     unseen, on disk, half VN and half US
+GET  /api/clips/next?count=&have=     unseen, on disk, the countries chosen turn about
 GET  /api/clips/{id}/file | /cover | /avatar    bytes in ranges, passed through
 POST /api/clips/{id}/speech?voice=&style=   speak its first lines before it is swiped to
 POST /api/clips/{id}/view             {watchedSeconds, loops}; safe to repeat
@@ -793,11 +793,20 @@ PUT  /api/clips/{id}/reaction         {"reaction": "like" | "dislike" | "none"}
 PUT | DELETE /api/clips/{id}/saved    GET /api/clips/saved?offset=
 PUT | DELETE /api/clip-channels/{handle}    GET /api/clip-channels
 GET | PUT /api/clips/genres           {"keys": [...]}; empty is every genre
+GET | PUT /api/clips/regions          {"keys": [...]}, of vn, us, kr; empty is refused
 ```
 
 - **`Next` never waits for TikTok.** It chooses among the files that are here.
   The `Keeper` finds and fetches ahead of it: 40 for a profile at rest, 100 for
-  one swiping, half of each region.
+  one swiping, as much of each country as of any other.
+- **The countries a profile chose take turns** (`chooser.turns`): the one shown
+  longest ago is next, which is even for any number of them, and one with
+  nothing left is passed over. A count of the last ten was as even, but gave a
+  country just chosen three clips in a row. One not chosen is not shown even of
+  a channel followed (`Taste.Hides`), nor read by the keeper while no profile
+  wants it. Adding one takes a line in each of `domain.Regions`, `sweeps`,
+  `places` and the two wire maps, and a migration for the two CHECKs on
+  `region`; a test fails for each one forgotten.
 - **A clip seen is never offered again.** Views are kept for good, a clip
   somebody saw is never forgotten, and the phone names what it holds and has
   not yet reported (`have`).
@@ -822,11 +831,11 @@ GET | PUT /api/clips/genres           {"keys": [...]}; empty is every genre
   queue the caption prefetch never lets end. `speech` makes the first 15 s of
   the next clips' lines, translated ones only, behind whatever is waited for.
 - **What TikTok lists goes by the address that asks.** The Vietnamese clips are
-  asked for from here. The American ones go through the household's proxy with
-  `__cr.us` after the user name, a connection a tab, for one address is often
+  asked for from here. The American and Korean ones go through the household's
+  proxy with `__cr.us` or `__cr.kr` after the user name, a connection a tab, for one address is often
   refused and the next is not. Only listings go there, never a video, and a
-  listing stops where the day's 5 MB do (`sweeps`). With the proxy off there are only
-  the American channels named in `cmd/clips`, forty of them.
+  listing stops where its country's 2.5 MB of the day do (`sweeps`). With the
+  proxy off there are only the channels named in `cmd/clips`.
 - **TikTok names none of its 21 tabs.** `domain.Categories` was read off the
   hashtags under them, and a hashtag that says more wins (`GenreOf`).
 - **Files live in `CLIPS_ROOT`, beside the library and outside its limit**, 4 GB

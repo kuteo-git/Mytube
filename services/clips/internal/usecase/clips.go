@@ -24,6 +24,7 @@ type Shelf interface {
 	Taste(ctx context.Context, userID string) (domain.Taste, bool, error)
 	GuessGenres(ctx context.Context, userID string, genres []domain.Genre) error
 	ChooseGenres(ctx context.Context, userID string, genres []domain.Genre) error
+	ChooseRegions(ctx context.Context, userID string, regions []domain.Region) error
 
 	RecordView(ctx context.Context, v domain.View) error
 	SetReaction(ctx context.Context, userID, clipID string, r domain.Reaction) error
@@ -95,7 +96,7 @@ func (c *Clips) Next(ctx context.Context, userID string, count int, have []strin
 		regions[clip.Region]++
 	}
 	c.logger.Info("next clips", "profile", userID, "asked", count, "given", len(chosen),
-		"vn", regions[domain.VN], "us", regions[domain.US], "ready", len(pool))
+		"regions", regions, "ready", len(pool))
 	if err := c.shelf.Offered(ctx, userID, ids); err != nil {
 		return nil, err
 	}
@@ -130,6 +131,20 @@ func (c *Clips) Genres(ctx context.Context, userID string) (map[domain.Genre]boo
 func (c *Clips) ChooseGenres(ctx context.Context, userID string, genres []domain.Genre) error {
 	defer c.wake()
 	return c.shelf.ChooseGenres(ctx, userID, genres)
+}
+
+func (c *Clips) Regions(ctx context.Context, userID string) ([]domain.Region, error) {
+	taste, err := c.taste(ctx, userID)
+	return taste.Regions(), err
+}
+
+func (c *Clips) ChooseRegions(ctx context.Context, userID string, regions []domain.Region) error {
+	// The genres are guessed first: a profile with a choice kept is not asked about again.
+	if _, err := c.taste(ctx, userID); err != nil {
+		return err
+	}
+	defer c.wake()
+	return c.shelf.ChooseRegions(ctx, userID, regions)
 }
 
 func (c *Clips) RecordView(ctx context.Context, v domain.View) error {

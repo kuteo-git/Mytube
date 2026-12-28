@@ -14,16 +14,15 @@ type Region string
 const (
 	VN Region = "vn"
 	US Region = "us"
+	KR Region = "kr"
 )
 
-var Regions = []Region{VN, US}
-
-func (r Region) Other() Region {
-	if r == VN {
-		return US
-	}
-	return VN
-}
+// Regions is every country clips are found in, as they are listed to choose
+// from; a profile has the first ones until it chooses.
+var (
+	Regions      = []Region{VN, US, KR}
+	firstRegions = []Region{VN, US}
+)
 
 type Reaction int
 

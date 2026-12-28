@@ -89,6 +89,35 @@ func TestAmericaIsAskedThroughTheProxyAndPaidFor(t *testing.T) {
 	}
 }
 
+func TestKoreaIsAskedForAsKorea(t *testing.T) {
+	var user, asked string
+	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.Contains(r.URL.Path, "item_list") {
+			user, asked = r.Header.Get("Proxy-Authorization"), r.URL.RawQuery
+			_, _ = fmt.Fprint(w, answer)
+		}
+	}))
+	defer proxy.Close()
+	through := strings.Replace(proxy.URL, "http://", "http://me:secret@", 1)
+	e := &Explorer{base: "http://tiktok.test/", proxy: func() string { return through }}
+	found, _, err := e.Explore(context.Background(), domain.KR, 1<<20)
+	if err != nil || len(found) != 5*3 || found[0].Region != domain.KR {
+		t.Fatalf("%d clips, %v", len(found), err)
+	}
+	// me__cr.kr:secret
+	if user != "Basic bWVfX2NyLmtyOnNlY3JldA==" || !strings.Contains(asked, "browser_language=ko-KR") || !strings.Contains(asked, "region=KR") {
+		t.Fatalf("asked as %s for %s", user, asked)
+	}
+}
+
+func TestEveryRegionHasItsPlace(t *testing.T) {
+	for _, region := range domain.Regions {
+		if len(places[region].tabs) == 0 {
+			t.Errorf("%s has no tabs", region)
+		}
+	}
+}
+
 func TestNoProxyIsNoAmericaAndNoErrorShowsItsPassword(t *testing.T) {
 	e := New(func() string { return "" })
 	if _, _, err := e.Explore(context.Background(), domain.US, 1<<20); err != ErrNoProxy {

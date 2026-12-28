@@ -28,6 +28,7 @@ const (
 	Region_REGION_UNSPECIFIED Region = 0
 	Region_REGION_VN          Region = 1
 	Region_REGION_US          Region = 2
+	Region_REGION_KR          Region = 3
 )
 
 // Enum value maps for Region.
@@ -36,11 +37,13 @@ var (
 		0: "REGION_UNSPECIFIED",
 		1: "REGION_VN",
 		2: "REGION_US",
+		3: "REGION_KR",
 	}
 	Region_value = map[string]int32{
 		"REGION_UNSPECIFIED": 0,
 		"REGION_VN":          1,
 		"REGION_US":          2,
+		"REGION_KR":          3,
 	}
 )
 
@@ -1250,6 +1253,234 @@ func (*ChooseGenresResponse) Descriptor() ([]byte, []int) {
 	return file_clips_v1_clips_proto_rawDescGZIP(), []int{20}
 }
 
+type RegionChoice struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Region        Region                 `protobuf:"varint,1,opt,name=region,proto3,enum=clips.v1.Region" json:"region,omitempty"`
+	Chosen        bool                   `protobuf:"varint,2,opt,name=chosen,proto3" json:"chosen,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RegionChoice) Reset() {
+	*x = RegionChoice{}
+	mi := &file_clips_v1_clips_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RegionChoice) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RegionChoice) ProtoMessage() {}
+
+func (x *RegionChoice) ProtoReflect() protoreflect.Message {
+	mi := &file_clips_v1_clips_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RegionChoice.ProtoReflect.Descriptor instead.
+func (*RegionChoice) Descriptor() ([]byte, []int) {
+	return file_clips_v1_clips_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *RegionChoice) GetRegion() Region {
+	if x != nil {
+		return x.Region
+	}
+	return Region_REGION_UNSPECIFIED
+}
+
+func (x *RegionChoice) GetChosen() bool {
+	if x != nil {
+		return x.Chosen
+	}
+	return false
+}
+
+type ListRegionsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	UserId        string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListRegionsRequest) Reset() {
+	*x = ListRegionsRequest{}
+	mi := &file_clips_v1_clips_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListRegionsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListRegionsRequest) ProtoMessage() {}
+
+func (x *ListRegionsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_clips_v1_clips_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListRegionsRequest.ProtoReflect.Descriptor instead.
+func (*ListRegionsRequest) Descriptor() ([]byte, []int) {
+	return file_clips_v1_clips_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *ListRegionsRequest) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+type ListRegionsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Regions       []*RegionChoice        `protobuf:"bytes,1,rep,name=regions,proto3" json:"regions,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListRegionsResponse) Reset() {
+	*x = ListRegionsResponse{}
+	mi := &file_clips_v1_clips_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListRegionsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListRegionsResponse) ProtoMessage() {}
+
+func (x *ListRegionsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_clips_v1_clips_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListRegionsResponse.ProtoReflect.Descriptor instead.
+func (*ListRegionsResponse) Descriptor() ([]byte, []int) {
+	return file_clips_v1_clips_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *ListRegionsResponse) GetRegions() []*RegionChoice {
+	if x != nil {
+		return x.Regions
+	}
+	return nil
+}
+
+type ChooseRegionsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	UserId        string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	Regions       []Region               `protobuf:"varint,2,rep,packed,name=regions,proto3,enum=clips.v1.Region" json:"regions,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChooseRegionsRequest) Reset() {
+	*x = ChooseRegionsRequest{}
+	mi := &file_clips_v1_clips_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChooseRegionsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChooseRegionsRequest) ProtoMessage() {}
+
+func (x *ChooseRegionsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_clips_v1_clips_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChooseRegionsRequest.ProtoReflect.Descriptor instead.
+func (*ChooseRegionsRequest) Descriptor() ([]byte, []int) {
+	return file_clips_v1_clips_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *ChooseRegionsRequest) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+func (x *ChooseRegionsRequest) GetRegions() []Region {
+	if x != nil {
+		return x.Regions
+	}
+	return nil
+}
+
+type ChooseRegionsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChooseRegionsResponse) Reset() {
+	*x = ChooseRegionsResponse{}
+	mi := &file_clips_v1_clips_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChooseRegionsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChooseRegionsResponse) ProtoMessage() {}
+
+func (x *ChooseRegionsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_clips_v1_clips_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChooseRegionsResponse.ProtoReflect.Descriptor instead.
+func (*ChooseRegionsResponse) Descriptor() ([]byte, []int) {
+	return file_clips_v1_clips_proto_rawDescGZIP(), []int{25}
+}
+
 type DeleteUserDataRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	UserId        string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
@@ -1259,7 +1490,7 @@ type DeleteUserDataRequest struct {
 
 func (x *DeleteUserDataRequest) Reset() {
 	*x = DeleteUserDataRequest{}
-	mi := &file_clips_v1_clips_proto_msgTypes[21]
+	mi := &file_clips_v1_clips_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1271,7 +1502,7 @@ func (x *DeleteUserDataRequest) String() string {
 func (*DeleteUserDataRequest) ProtoMessage() {}
 
 func (x *DeleteUserDataRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clips_v1_clips_proto_msgTypes[21]
+	mi := &file_clips_v1_clips_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1284,7 +1515,7 @@ func (x *DeleteUserDataRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteUserDataRequest.ProtoReflect.Descriptor instead.
 func (*DeleteUserDataRequest) Descriptor() ([]byte, []int) {
-	return file_clips_v1_clips_proto_rawDescGZIP(), []int{21}
+	return file_clips_v1_clips_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *DeleteUserDataRequest) GetUserId() string {
@@ -1302,7 +1533,7 @@ type DeleteUserDataResponse struct {
 
 func (x *DeleteUserDataResponse) Reset() {
 	*x = DeleteUserDataResponse{}
-	mi := &file_clips_v1_clips_proto_msgTypes[22]
+	mi := &file_clips_v1_clips_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1314,7 +1545,7 @@ func (x *DeleteUserDataResponse) String() string {
 func (*DeleteUserDataResponse) ProtoMessage() {}
 
 func (x *DeleteUserDataResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clips_v1_clips_proto_msgTypes[22]
+	mi := &file_clips_v1_clips_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1327,7 +1558,7 @@ func (x *DeleteUserDataResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteUserDataResponse.ProtoReflect.Descriptor instead.
 func (*DeleteUserDataResponse) Descriptor() ([]byte, []int) {
-	return file_clips_v1_clips_proto_rawDescGZIP(), []int{22}
+	return file_clips_v1_clips_proto_rawDescGZIP(), []int{27}
 }
 
 var File_clips_v1_clips_proto protoreflect.FileDescriptor
@@ -1403,18 +1634,30 @@ const file_clips_v1_clips_proto_rawDesc = "" +
 	"\x13ChooseGenresRequest\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x12\n" +
 	"\x04keys\x18\x02 \x03(\tR\x04keys\"\x16\n" +
-	"\x14ChooseGenresResponse\"0\n" +
+	"\x14ChooseGenresResponse\"P\n" +
+	"\fRegionChoice\x12(\n" +
+	"\x06region\x18\x01 \x01(\x0e2\x10.clips.v1.RegionR\x06region\x12\x16\n" +
+	"\x06chosen\x18\x02 \x01(\bR\x06chosen\"-\n" +
+	"\x12ListRegionsRequest\x12\x17\n" +
+	"\auser_id\x18\x01 \x01(\tR\x06userId\"G\n" +
+	"\x13ListRegionsResponse\x120\n" +
+	"\aregions\x18\x01 \x03(\v2\x16.clips.v1.RegionChoiceR\aregions\"[\n" +
+	"\x14ChooseRegionsRequest\x12\x17\n" +
+	"\auser_id\x18\x01 \x01(\tR\x06userId\x12*\n" +
+	"\aregions\x18\x02 \x03(\x0e2\x10.clips.v1.RegionR\aregions\"\x17\n" +
+	"\x15ChooseRegionsResponse\"0\n" +
 	"\x15DeleteUserDataRequest\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\"\x18\n" +
-	"\x16DeleteUserDataResponse*>\n" +
+	"\x16DeleteUserDataResponse*M\n" +
 	"\x06Region\x12\x16\n" +
 	"\x12REGION_UNSPECIFIED\x10\x00\x12\r\n" +
 	"\tREGION_VN\x10\x01\x12\r\n" +
-	"\tREGION_US\x10\x02*M\n" +
+	"\tREGION_US\x10\x02\x12\r\n" +
+	"\tREGION_KR\x10\x03*M\n" +
 	"\bReaction\x12\x18\n" +
 	"\x14REACTION_UNSPECIFIED\x10\x00\x12\x11\n" +
 	"\rREACTION_LIKE\x10\x01\x12\x14\n" +
-	"\x10REACTION_DISLIKE\x10\x022\xeb\x05\n" +
+	"\x10REACTION_DISLIKE\x10\x022\x89\a\n" +
 	"\fClipsService\x125\n" +
 	"\x04Next\x12\x15.clips.v1.NextRequest\x1a\x16.clips.v1.NextResponse\x12G\n" +
 	"\n" +
@@ -1426,7 +1669,9 @@ const file_clips_v1_clips_proto_rawDesc = "" +
 	"\fListFollowed\x12\x1d.clips.v1.ListFollowedRequest\x1a\x1e.clips.v1.ListFollowedResponse\x12G\n" +
 	"\n" +
 	"ListGenres\x12\x1b.clips.v1.ListGenresRequest\x1a\x1c.clips.v1.ListGenresResponse\x12M\n" +
-	"\fChooseGenres\x12\x1d.clips.v1.ChooseGenresRequest\x1a\x1e.clips.v1.ChooseGenresResponse\x12S\n" +
+	"\fChooseGenres\x12\x1d.clips.v1.ChooseGenresRequest\x1a\x1e.clips.v1.ChooseGenresResponse\x12J\n" +
+	"\vListRegions\x12\x1c.clips.v1.ListRegionsRequest\x1a\x1d.clips.v1.ListRegionsResponse\x12P\n" +
+	"\rChooseRegions\x12\x1e.clips.v1.ChooseRegionsRequest\x1a\x1f.clips.v1.ChooseRegionsResponse\x12S\n" +
 	"\x0eDeleteUserData\x12\x1f.clips.v1.DeleteUserDataRequest\x1a .clips.v1.DeleteUserDataResponseB\x97\x01\n" +
 	"\fcom.clips.v1B\n" +
 	"ClipsProtoP\x01Z:github.com/lucnguyen/local-youtube/gen/go/clips/v1;clipsv1\xa2\x02\x03CXX\xaa\x02\bClips.V1\xca\x02\bClips\\V1\xe2\x02\x14Clips\\V1\\GPBMetadata\xea\x02\tClips::V1b\x06proto3"
@@ -1444,7 +1689,7 @@ func file_clips_v1_clips_proto_rawDescGZIP() []byte {
 }
 
 var file_clips_v1_clips_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_clips_v1_clips_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
+var file_clips_v1_clips_proto_msgTypes = make([]protoimpl.MessageInfo, 28)
 var file_clips_v1_clips_proto_goTypes = []any{
 	(Region)(0),                    // 0: clips.v1.Region
 	(Reaction)(0),                  // 1: clips.v1.Reaction
@@ -1469,44 +1714,56 @@ var file_clips_v1_clips_proto_goTypes = []any{
 	(*ListGenresResponse)(nil),     // 20: clips.v1.ListGenresResponse
 	(*ChooseGenresRequest)(nil),    // 21: clips.v1.ChooseGenresRequest
 	(*ChooseGenresResponse)(nil),   // 22: clips.v1.ChooseGenresResponse
-	(*DeleteUserDataRequest)(nil),  // 23: clips.v1.DeleteUserDataRequest
-	(*DeleteUserDataResponse)(nil), // 24: clips.v1.DeleteUserDataResponse
-	(*timestamppb.Timestamp)(nil),  // 25: google.protobuf.Timestamp
+	(*RegionChoice)(nil),           // 23: clips.v1.RegionChoice
+	(*ListRegionsRequest)(nil),     // 24: clips.v1.ListRegionsRequest
+	(*ListRegionsResponse)(nil),    // 25: clips.v1.ListRegionsResponse
+	(*ChooseRegionsRequest)(nil),   // 26: clips.v1.ChooseRegionsRequest
+	(*ChooseRegionsResponse)(nil),  // 27: clips.v1.ChooseRegionsResponse
+	(*DeleteUserDataRequest)(nil),  // 28: clips.v1.DeleteUserDataRequest
+	(*DeleteUserDataResponse)(nil), // 29: clips.v1.DeleteUserDataResponse
+	(*timestamppb.Timestamp)(nil),  // 30: google.protobuf.Timestamp
 }
 var file_clips_v1_clips_proto_depIdxs = []int32{
 	0,  // 0: clips.v1.Clip.region:type_name -> clips.v1.Region
-	25, // 1: clips.v1.Clip.published_at:type_name -> google.protobuf.Timestamp
+	30, // 1: clips.v1.Clip.published_at:type_name -> google.protobuf.Timestamp
 	1,  // 2: clips.v1.Clip.reaction:type_name -> clips.v1.Reaction
 	2,  // 3: clips.v1.NextResponse.clips:type_name -> clips.v1.Clip
 	1,  // 4: clips.v1.SetReactionRequest.reaction:type_name -> clips.v1.Reaction
 	2,  // 5: clips.v1.ListSavedResponse.clips:type_name -> clips.v1.Clip
 	15, // 6: clips.v1.ListFollowedResponse.channels:type_name -> clips.v1.FollowedChannel
 	18, // 7: clips.v1.ListGenresResponse.genres:type_name -> clips.v1.Genre
-	3,  // 8: clips.v1.ClipsService.Next:input_type -> clips.v1.NextRequest
-	5,  // 9: clips.v1.ClipsService.RecordView:input_type -> clips.v1.RecordViewRequest
-	7,  // 10: clips.v1.ClipsService.SetReaction:input_type -> clips.v1.SetReactionRequest
-	9,  // 11: clips.v1.ClipsService.SetSaved:input_type -> clips.v1.SetSavedRequest
-	11, // 12: clips.v1.ClipsService.ListSaved:input_type -> clips.v1.ListSavedRequest
-	13, // 13: clips.v1.ClipsService.SetFollowed:input_type -> clips.v1.SetFollowedRequest
-	16, // 14: clips.v1.ClipsService.ListFollowed:input_type -> clips.v1.ListFollowedRequest
-	19, // 15: clips.v1.ClipsService.ListGenres:input_type -> clips.v1.ListGenresRequest
-	21, // 16: clips.v1.ClipsService.ChooseGenres:input_type -> clips.v1.ChooseGenresRequest
-	23, // 17: clips.v1.ClipsService.DeleteUserData:input_type -> clips.v1.DeleteUserDataRequest
-	4,  // 18: clips.v1.ClipsService.Next:output_type -> clips.v1.NextResponse
-	6,  // 19: clips.v1.ClipsService.RecordView:output_type -> clips.v1.RecordViewResponse
-	8,  // 20: clips.v1.ClipsService.SetReaction:output_type -> clips.v1.SetReactionResponse
-	10, // 21: clips.v1.ClipsService.SetSaved:output_type -> clips.v1.SetSavedResponse
-	12, // 22: clips.v1.ClipsService.ListSaved:output_type -> clips.v1.ListSavedResponse
-	14, // 23: clips.v1.ClipsService.SetFollowed:output_type -> clips.v1.SetFollowedResponse
-	17, // 24: clips.v1.ClipsService.ListFollowed:output_type -> clips.v1.ListFollowedResponse
-	20, // 25: clips.v1.ClipsService.ListGenres:output_type -> clips.v1.ListGenresResponse
-	22, // 26: clips.v1.ClipsService.ChooseGenres:output_type -> clips.v1.ChooseGenresResponse
-	24, // 27: clips.v1.ClipsService.DeleteUserData:output_type -> clips.v1.DeleteUserDataResponse
-	18, // [18:28] is the sub-list for method output_type
-	8,  // [8:18] is the sub-list for method input_type
-	8,  // [8:8] is the sub-list for extension type_name
-	8,  // [8:8] is the sub-list for extension extendee
-	0,  // [0:8] is the sub-list for field type_name
+	0,  // 8: clips.v1.RegionChoice.region:type_name -> clips.v1.Region
+	23, // 9: clips.v1.ListRegionsResponse.regions:type_name -> clips.v1.RegionChoice
+	0,  // 10: clips.v1.ChooseRegionsRequest.regions:type_name -> clips.v1.Region
+	3,  // 11: clips.v1.ClipsService.Next:input_type -> clips.v1.NextRequest
+	5,  // 12: clips.v1.ClipsService.RecordView:input_type -> clips.v1.RecordViewRequest
+	7,  // 13: clips.v1.ClipsService.SetReaction:input_type -> clips.v1.SetReactionRequest
+	9,  // 14: clips.v1.ClipsService.SetSaved:input_type -> clips.v1.SetSavedRequest
+	11, // 15: clips.v1.ClipsService.ListSaved:input_type -> clips.v1.ListSavedRequest
+	13, // 16: clips.v1.ClipsService.SetFollowed:input_type -> clips.v1.SetFollowedRequest
+	16, // 17: clips.v1.ClipsService.ListFollowed:input_type -> clips.v1.ListFollowedRequest
+	19, // 18: clips.v1.ClipsService.ListGenres:input_type -> clips.v1.ListGenresRequest
+	21, // 19: clips.v1.ClipsService.ChooseGenres:input_type -> clips.v1.ChooseGenresRequest
+	24, // 20: clips.v1.ClipsService.ListRegions:input_type -> clips.v1.ListRegionsRequest
+	26, // 21: clips.v1.ClipsService.ChooseRegions:input_type -> clips.v1.ChooseRegionsRequest
+	28, // 22: clips.v1.ClipsService.DeleteUserData:input_type -> clips.v1.DeleteUserDataRequest
+	4,  // 23: clips.v1.ClipsService.Next:output_type -> clips.v1.NextResponse
+	6,  // 24: clips.v1.ClipsService.RecordView:output_type -> clips.v1.RecordViewResponse
+	8,  // 25: clips.v1.ClipsService.SetReaction:output_type -> clips.v1.SetReactionResponse
+	10, // 26: clips.v1.ClipsService.SetSaved:output_type -> clips.v1.SetSavedResponse
+	12, // 27: clips.v1.ClipsService.ListSaved:output_type -> clips.v1.ListSavedResponse
+	14, // 28: clips.v1.ClipsService.SetFollowed:output_type -> clips.v1.SetFollowedResponse
+	17, // 29: clips.v1.ClipsService.ListFollowed:output_type -> clips.v1.ListFollowedResponse
+	20, // 30: clips.v1.ClipsService.ListGenres:output_type -> clips.v1.ListGenresResponse
+	22, // 31: clips.v1.ClipsService.ChooseGenres:output_type -> clips.v1.ChooseGenresResponse
+	25, // 32: clips.v1.ClipsService.ListRegions:output_type -> clips.v1.ListRegionsResponse
+	27, // 33: clips.v1.ClipsService.ChooseRegions:output_type -> clips.v1.ChooseRegionsResponse
+	29, // 34: clips.v1.ClipsService.DeleteUserData:output_type -> clips.v1.DeleteUserDataResponse
+	23, // [23:35] is the sub-list for method output_type
+	11, // [11:23] is the sub-list for method input_type
+	11, // [11:11] is the sub-list for extension type_name
+	11, // [11:11] is the sub-list for extension extendee
+	0,  // [0:11] is the sub-list for field type_name
 }
 
 func init() { file_clips_v1_clips_proto_init() }
@@ -1520,7 +1777,7 @@ func file_clips_v1_clips_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_clips_v1_clips_proto_rawDesc), len(file_clips_v1_clips_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   23,
+			NumMessages:   28,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

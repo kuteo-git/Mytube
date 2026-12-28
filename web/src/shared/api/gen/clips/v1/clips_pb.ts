@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file clips/v1/clips.proto.
  */
 export const file_clips_v1_clips: GenFile = /*@__PURE__*/
-  fileDesc("ChRjbGlwcy92MS9jbGlwcy5wcm90bxIIY2xpcHMudjEizAIKBENsaXASCgoCaWQYASABKAkSDgoGaGFuZGxlGAIgASgJEhQKDGNoYW5uZWxfbmFtZRgDIAEoCRIMCgR0ZXh0GAQgASgJEg0KBWdlbnJlGAUgASgJEiAKBnJlZ2lvbhgGIAEoDjIQLmNsaXBzLnYxLlJlZ2lvbhINCgV3aWR0aBgHIAEoBRIOCgZoZWlnaHQYCCABKAUSEgoKZHVyYXRpb25fcxgJIAEoARINCgVsaWtlcxgKIAEoAxIwCgxwdWJsaXNoZWRfYXQYCyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiQKCHJlYWN0aW9uGAwgASgOMhIuY2xpcHMudjEuUmVhY3Rpb24SDQoFc2F2ZWQYDSABKAgSEAoIZm9sbG93ZWQYDiABKAgSGAoQY2FwdGlvbl9sYW5ndWFnZRgPIAEoCSI7CgtOZXh0UmVxdWVzdBIPCgd1c2VyX2lkGAEgASgJEg0KBWNvdW50GAIgASgFEgwKBGhhdmUYAyADKAkiLQoMTmV4dFJlc3BvbnNlEh0KBWNsaXBzGAEgAygLMg4uY2xpcHMudjEuQ2xpcCJXChFSZWNvcmRWaWV3UmVxdWVzdBIPCgd1c2VyX2lkGAEgASgJEg8KB2NsaXBfaWQYAiABKAkSEQoJd2F0Y2hlZF9zGAMgASgBEg0KBWxvb3BzGAQgASgFIhQKElJlY29yZFZpZXdSZXNwb25zZSJcChJTZXRSZWFjdGlvblJlcXVlc3QSDwoHdXNlcl9pZBgBIAEoCRIPCgdjbGlwX2lkGAIgASgJEiQKCHJlYWN0aW9uGAMgASgOMhIuY2xpcHMudjEuUmVhY3Rpb24iFQoTU2V0UmVhY3Rpb25SZXNwb25zZSJCCg9TZXRTYXZlZFJlcXVlc3QSDwoHdXNlcl9pZBgBIAEoCRIPCgdjbGlwX2lkGAIgASgJEg0KBXNhdmVkGAMgASgIIhIKEFNldFNhdmVkUmVzcG9uc2UiQgoQTGlzdFNhdmVkUmVxdWVzdBIPCgd1c2VyX2lkGAEgASgJEg0KBWxpbWl0GAIgASgFEg4KBm9mZnNldBgDIAEoBSIyChFMaXN0U2F2ZWRSZXNwb25zZRIdCgVjbGlwcxgBIAMoCzIOLmNsaXBzLnYxLkNsaXAiRwoSU2V0Rm9sbG93ZWRSZXF1ZXN0Eg8KB3VzZXJfaWQYASABKAkSDgoGaGFuZGxlGAIgASgJEhAKCGZvbGxvd2VkGAMgASgIIhUKE1NldEZvbGxvd2VkUmVzcG9uc2UiLwoPRm9sbG93ZWRDaGFubmVsEg4KBmhhbmRsZRgBIAEoCRIMCgRuYW1lGAIgASgJIiYKE0xpc3RGb2xsb3dlZFJlcXVlc3QSDwoHdXNlcl9pZBgBIAEoCSJDChRMaXN0Rm9sbG93ZWRSZXNwb25zZRIrCghjaGFubmVscxgBIAMoCzIZLmNsaXBzLnYxLkZvbGxvd2VkQ2hhbm5lbCIkCgVHZW5yZRILCgNrZXkYASABKAkSDgoGY2hvc2VuGAIgASgIIiQKEUxpc3RHZW5yZXNSZXF1ZXN0Eg8KB3VzZXJfaWQYASABKAkiNQoSTGlzdEdlbnJlc1Jlc3BvbnNlEh8KBmdlbnJlcxgBIAMoCzIPLmNsaXBzLnYxLkdlbnJlIjQKE0Nob29zZUdlbnJlc1JlcXVlc3QSDwoHdXNlcl9pZBgBIAEoCRIMCgRrZXlzGAIgAygJIhYKFENob29zZUdlbnJlc1Jlc3BvbnNlIigKFURlbGV0ZVVzZXJEYXRhUmVxdWVzdBIPCgd1c2VyX2lkGAEgASgJIhgKFkRlbGV0ZVVzZXJEYXRhUmVzcG9uc2UqPgoGUmVnaW9uEhYKElJFR0lPTl9VTlNQRUNJRklFRBAAEg0KCVJFR0lPTl9WThABEg0KCVJFR0lPTl9VUxACKk0KCFJlYWN0aW9uEhgKFFJFQUNUSU9OX1VOU1BFQ0lGSUVEEAASEQoNUkVBQ1RJT05fTElLRRABEhQKEFJFQUNUSU9OX0RJU0xJS0UQAjLrBQoMQ2xpcHNTZXJ2aWNlEjUKBE5leHQSFS5jbGlwcy52MS5OZXh0UmVxdWVzdBoWLmNsaXBzLnYxLk5leHRSZXNwb25zZRJHCgpSZWNvcmRWaWV3EhsuY2xpcHMudjEuUmVjb3JkVmlld1JlcXVlc3QaHC5jbGlwcy52MS5SZWNvcmRWaWV3UmVzcG9uc2USSgoLU2V0UmVhY3Rpb24SHC5jbGlwcy52MS5TZXRSZWFjdGlvblJlcXVlc3QaHS5jbGlwcy52MS5TZXRSZWFjdGlvblJlc3BvbnNlEkEKCFNldFNhdmVkEhkuY2xpcHMudjEuU2V0U2F2ZWRSZXF1ZXN0GhouY2xpcHMudjEuU2V0U2F2ZWRSZXNwb25zZRJECglMaXN0U2F2ZWQSGi5jbGlwcy52MS5MaXN0U2F2ZWRSZXF1ZXN0GhsuY2xpcHMudjEuTGlzdFNhdmVkUmVzcG9uc2USSgoLU2V0Rm9sbG93ZWQSHC5jbGlwcy52MS5TZXRGb2xsb3dlZFJlcXVlc3QaHS5jbGlwcy52MS5TZXRGb2xsb3dlZFJlc3BvbnNlEk0KDExpc3RGb2xsb3dlZBIdLmNsaXBzLnYxLkxpc3RGb2xsb3dlZFJlcXVlc3QaHi5jbGlwcy52MS5MaXN0Rm9sbG93ZWRSZXNwb25zZRJHCgpMaXN0R2VucmVzEhsuY2xpcHMudjEuTGlzdEdlbnJlc1JlcXVlc3QaHC5jbGlwcy52MS5MaXN0R2VucmVzUmVzcG9uc2USTQoMQ2hvb3NlR2VucmVzEh0uY2xpcHMudjEuQ2hvb3NlR2VucmVzUmVxdWVzdBoeLmNsaXBzLnYxLkNob29zZUdlbnJlc1Jlc3BvbnNlElMKDkRlbGV0ZVVzZXJEYXRhEh8uY2xpcHMudjEuRGVsZXRlVXNlckRhdGFSZXF1ZXN0GiAuY2xpcHMudjEuRGVsZXRlVXNlckRhdGFSZXNwb25zZUKXAQoMY29tLmNsaXBzLnYxQgpDbGlwc1Byb3RvUAFaOmdpdGh1Yi5jb20vbHVjbmd1eWVuL2xvY2FsLXlvdXR1YmUvZ2VuL2dvL2NsaXBzL3YxO2NsaXBzdjGiAgNDWFiqAghDbGlwcy5WMcoCCENsaXBzXFYx4gIUQ2xpcHNcVjFcR1BCTWV0YWRhdGHqAglDbGlwczo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp]);
+  fileDesc("ChRjbGlwcy92MS9jbGlwcy5wcm90bxIIY2xpcHMudjEizAIKBENsaXASCgoCaWQYASABKAkSDgoGaGFuZGxlGAIgASgJEhQKDGNoYW5uZWxfbmFtZRgDIAEoCRIMCgR0ZXh0GAQgASgJEg0KBWdlbnJlGAUgASgJEiAKBnJlZ2lvbhgGIAEoDjIQLmNsaXBzLnYxLlJlZ2lvbhINCgV3aWR0aBgHIAEoBRIOCgZoZWlnaHQYCCABKAUSEgoKZHVyYXRpb25fcxgJIAEoARINCgVsaWtlcxgKIAEoAxIwCgxwdWJsaXNoZWRfYXQYCyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiQKCHJlYWN0aW9uGAwgASgOMhIuY2xpcHMudjEuUmVhY3Rpb24SDQoFc2F2ZWQYDSABKAgSEAoIZm9sbG93ZWQYDiABKAgSGAoQY2FwdGlvbl9sYW5ndWFnZRgPIAEoCSI7CgtOZXh0UmVxdWVzdBIPCgd1c2VyX2lkGAEgASgJEg0KBWNvdW50GAIgASgFEgwKBGhhdmUYAyADKAkiLQoMTmV4dFJlc3BvbnNlEh0KBWNsaXBzGAEgAygLMg4uY2xpcHMudjEuQ2xpcCJXChFSZWNvcmRWaWV3UmVxdWVzdBIPCgd1c2VyX2lkGAEgASgJEg8KB2NsaXBfaWQYAiABKAkSEQoJd2F0Y2hlZF9zGAMgASgBEg0KBWxvb3BzGAQgASgFIhQKElJlY29yZFZpZXdSZXNwb25zZSJcChJTZXRSZWFjdGlvblJlcXVlc3QSDwoHdXNlcl9pZBgBIAEoCRIPCgdjbGlwX2lkGAIgASgJEiQKCHJlYWN0aW9uGAMgASgOMhIuY2xpcHMudjEuUmVhY3Rpb24iFQoTU2V0UmVhY3Rpb25SZXNwb25zZSJCCg9TZXRTYXZlZFJlcXVlc3QSDwoHdXNlcl9pZBgBIAEoCRIPCgdjbGlwX2lkGAIgASgJEg0KBXNhdmVkGAMgASgIIhIKEFNldFNhdmVkUmVzcG9uc2UiQgoQTGlzdFNhdmVkUmVxdWVzdBIPCgd1c2VyX2lkGAEgASgJEg0KBWxpbWl0GAIgASgFEg4KBm9mZnNldBgDIAEoBSIyChFMaXN0U2F2ZWRSZXNwb25zZRIdCgVjbGlwcxgBIAMoCzIOLmNsaXBzLnYxLkNsaXAiRwoSU2V0Rm9sbG93ZWRSZXF1ZXN0Eg8KB3VzZXJfaWQYASABKAkSDgoGaGFuZGxlGAIgASgJEhAKCGZvbGxvd2VkGAMgASgIIhUKE1NldEZvbGxvd2VkUmVzcG9uc2UiLwoPRm9sbG93ZWRDaGFubmVsEg4KBmhhbmRsZRgBIAEoCRIMCgRuYW1lGAIgASgJIiYKE0xpc3RGb2xsb3dlZFJlcXVlc3QSDwoHdXNlcl9pZBgBIAEoCSJDChRMaXN0Rm9sbG93ZWRSZXNwb25zZRIrCghjaGFubmVscxgBIAMoCzIZLmNsaXBzLnYxLkZvbGxvd2VkQ2hhbm5lbCIkCgVHZW5yZRILCgNrZXkYASABKAkSDgoGY2hvc2VuGAIgASgIIiQKEUxpc3RHZW5yZXNSZXF1ZXN0Eg8KB3VzZXJfaWQYASABKAkiNQoSTGlzdEdlbnJlc1Jlc3BvbnNlEh8KBmdlbnJlcxgBIAMoCzIPLmNsaXBzLnYxLkdlbnJlIjQKE0Nob29zZUdlbnJlc1JlcXVlc3QSDwoHdXNlcl9pZBgBIAEoCRIMCgRrZXlzGAIgAygJIhYKFENob29zZUdlbnJlc1Jlc3BvbnNlIkAKDFJlZ2lvbkNob2ljZRIgCgZyZWdpb24YASABKA4yEC5jbGlwcy52MS5SZWdpb24SDgoGY2hvc2VuGAIgASgIIiUKEkxpc3RSZWdpb25zUmVxdWVzdBIPCgd1c2VyX2lkGAEgASgJIj4KE0xpc3RSZWdpb25zUmVzcG9uc2USJwoHcmVnaW9ucxgBIAMoCzIWLmNsaXBzLnYxLlJlZ2lvbkNob2ljZSJKChRDaG9vc2VSZWdpb25zUmVxdWVzdBIPCgd1c2VyX2lkGAEgASgJEiEKB3JlZ2lvbnMYAiADKA4yEC5jbGlwcy52MS5SZWdpb24iFwoVQ2hvb3NlUmVnaW9uc1Jlc3BvbnNlIigKFURlbGV0ZVVzZXJEYXRhUmVxdWVzdBIPCgd1c2VyX2lkGAEgASgJIhgKFkRlbGV0ZVVzZXJEYXRhUmVzcG9uc2UqTQoGUmVnaW9uEhYKElJFR0lPTl9VTlNQRUNJRklFRBAAEg0KCVJFR0lPTl9WThABEg0KCVJFR0lPTl9VUxACEg0KCVJFR0lPTl9LUhADKk0KCFJlYWN0aW9uEhgKFFJFQUNUSU9OX1VOU1BFQ0lGSUVEEAASEQoNUkVBQ1RJT05fTElLRRABEhQKEFJFQUNUSU9OX0RJU0xJS0UQAjKJBwoMQ2xpcHNTZXJ2aWNlEjUKBE5leHQSFS5jbGlwcy52MS5OZXh0UmVxdWVzdBoWLmNsaXBzLnYxLk5leHRSZXNwb25zZRJHCgpSZWNvcmRWaWV3EhsuY2xpcHMudjEuUmVjb3JkVmlld1JlcXVlc3QaHC5jbGlwcy52MS5SZWNvcmRWaWV3UmVzcG9uc2USSgoLU2V0UmVhY3Rpb24SHC5jbGlwcy52MS5TZXRSZWFjdGlvblJlcXVlc3QaHS5jbGlwcy52MS5TZXRSZWFjdGlvblJlc3BvbnNlEkEKCFNldFNhdmVkEhkuY2xpcHMudjEuU2V0U2F2ZWRSZXF1ZXN0GhouY2xpcHMudjEuU2V0U2F2ZWRSZXNwb25zZRJECglMaXN0U2F2ZWQSGi5jbGlwcy52MS5MaXN0U2F2ZWRSZXF1ZXN0GhsuY2xpcHMudjEuTGlzdFNhdmVkUmVzcG9uc2USSgoLU2V0Rm9sbG93ZWQSHC5jbGlwcy52MS5TZXRGb2xsb3dlZFJlcXVlc3QaHS5jbGlwcy52MS5TZXRGb2xsb3dlZFJlc3BvbnNlEk0KDExpc3RGb2xsb3dlZBIdLmNsaXBzLnYxLkxpc3RGb2xsb3dlZFJlcXVlc3QaHi5jbGlwcy52MS5MaXN0Rm9sbG93ZWRSZXNwb25zZRJHCgpMaXN0R2VucmVzEhsuY2xpcHMudjEuTGlzdEdlbnJlc1JlcXVlc3QaHC5jbGlwcy52MS5MaXN0R2VucmVzUmVzcG9uc2USTQoMQ2hvb3NlR2VucmVzEh0uY2xpcHMudjEuQ2hvb3NlR2VucmVzUmVxdWVzdBoeLmNsaXBzLnYxLkNob29zZUdlbnJlc1Jlc3BvbnNlEkoKC0xpc3RSZWdpb25zEhwuY2xpcHMudjEuTGlzdFJlZ2lvbnNSZXF1ZXN0Gh0uY2xpcHMudjEuTGlzdFJlZ2lvbnNSZXNwb25zZRJQCg1DaG9vc2VSZWdpb25zEh4uY2xpcHMudjEuQ2hvb3NlUmVnaW9uc1JlcXVlc3QaHy5jbGlwcy52MS5DaG9vc2VSZWdpb25zUmVzcG9uc2USUwoORGVsZXRlVXNlckRhdGESHy5jbGlwcy52MS5EZWxldGVVc2VyRGF0YVJlcXVlc3QaIC5jbGlwcy52MS5EZWxldGVVc2VyRGF0YVJlc3BvbnNlQpcBCgxjb20uY2xpcHMudjFCCkNsaXBzUHJvdG9QAVo6Z2l0aHViLmNvbS9sdWNuZ3V5ZW4vbG9jYWwteW91dHViZS9nZW4vZ28vY2xpcHMvdjE7Y2xpcHN2MaICA0NYWKoCCENsaXBzLlYxygIIQ2xpcHNcVjHiAhRDbGlwc1xWMVxHUEJNZXRhZGF0YeoCCUNsaXBzOjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp]);
 
 /**
  * @generated from message clips.v1.Clip
@@ -511,6 +511,97 @@ export const ChooseGenresResponseSchema: GenMessage<ChooseGenresResponse> = /*@_
   messageDesc(file_clips_v1_clips, 20);
 
 /**
+ * @generated from message clips.v1.RegionChoice
+ */
+export type RegionChoice = Message<"clips.v1.RegionChoice"> & {
+  /**
+   * @generated from field: clips.v1.Region region = 1;
+   */
+  region: Region;
+
+  /**
+   * @generated from field: bool chosen = 2;
+   */
+  chosen: boolean;
+};
+
+/**
+ * Describes the message clips.v1.RegionChoice.
+ * Use `create(RegionChoiceSchema)` to create a new message.
+ */
+export const RegionChoiceSchema: GenMessage<RegionChoice> = /*@__PURE__*/
+  messageDesc(file_clips_v1_clips, 21);
+
+/**
+ * @generated from message clips.v1.ListRegionsRequest
+ */
+export type ListRegionsRequest = Message<"clips.v1.ListRegionsRequest"> & {
+  /**
+   * @generated from field: string user_id = 1;
+   */
+  userId: string;
+};
+
+/**
+ * Describes the message clips.v1.ListRegionsRequest.
+ * Use `create(ListRegionsRequestSchema)` to create a new message.
+ */
+export const ListRegionsRequestSchema: GenMessage<ListRegionsRequest> = /*@__PURE__*/
+  messageDesc(file_clips_v1_clips, 22);
+
+/**
+ * @generated from message clips.v1.ListRegionsResponse
+ */
+export type ListRegionsResponse = Message<"clips.v1.ListRegionsResponse"> & {
+  /**
+   * @generated from field: repeated clips.v1.RegionChoice regions = 1;
+   */
+  regions: RegionChoice[];
+};
+
+/**
+ * Describes the message clips.v1.ListRegionsResponse.
+ * Use `create(ListRegionsResponseSchema)` to create a new message.
+ */
+export const ListRegionsResponseSchema: GenMessage<ListRegionsResponse> = /*@__PURE__*/
+  messageDesc(file_clips_v1_clips, 23);
+
+/**
+ * @generated from message clips.v1.ChooseRegionsRequest
+ */
+export type ChooseRegionsRequest = Message<"clips.v1.ChooseRegionsRequest"> & {
+  /**
+   * @generated from field: string user_id = 1;
+   */
+  userId: string;
+
+  /**
+   * @generated from field: repeated clips.v1.Region regions = 2;
+   */
+  regions: Region[];
+};
+
+/**
+ * Describes the message clips.v1.ChooseRegionsRequest.
+ * Use `create(ChooseRegionsRequestSchema)` to create a new message.
+ */
+export const ChooseRegionsRequestSchema: GenMessage<ChooseRegionsRequest> = /*@__PURE__*/
+  messageDesc(file_clips_v1_clips, 24);
+
+/**
+ * @generated from message clips.v1.ChooseRegionsResponse
+ */
+export type ChooseRegionsResponse = Message<"clips.v1.ChooseRegionsResponse"> & {
+};
+
+/**
+ * Describes the message clips.v1.ChooseRegionsResponse.
+ * Use `create(ChooseRegionsResponseSchema)` to create a new message.
+ */
+export const ChooseRegionsResponseSchema: GenMessage<ChooseRegionsResponse> = /*@__PURE__*/
+  messageDesc(file_clips_v1_clips, 25);
+
+/**
  * @generated from message clips.v1.DeleteUserDataRequest
  */
 export type DeleteUserDataRequest = Message<"clips.v1.DeleteUserDataRequest"> & {
@@ -525,7 +616,7 @@ export type DeleteUserDataRequest = Message<"clips.v1.DeleteUserDataRequest"> & 
  * Use `create(DeleteUserDataRequestSchema)` to create a new message.
  */
 export const DeleteUserDataRequestSchema: GenMessage<DeleteUserDataRequest> = /*@__PURE__*/
-  messageDesc(file_clips_v1_clips, 21);
+  messageDesc(file_clips_v1_clips, 26);
 
 /**
  * @generated from message clips.v1.DeleteUserDataResponse
@@ -538,7 +629,7 @@ export type DeleteUserDataResponse = Message<"clips.v1.DeleteUserDataResponse"> 
  * Use `create(DeleteUserDataResponseSchema)` to create a new message.
  */
 export const DeleteUserDataResponseSchema: GenMessage<DeleteUserDataResponse> = /*@__PURE__*/
-  messageDesc(file_clips_v1_clips, 22);
+  messageDesc(file_clips_v1_clips, 27);
 
 /**
  * @generated from enum clips.v1.Region
@@ -558,6 +649,11 @@ export enum Region {
    * @generated from enum value: REGION_US = 2;
    */
   US = 2,
+
+  /**
+   * @generated from enum value: REGION_KR = 3;
+   */
+  KR = 3,
 }
 
 /**
@@ -692,6 +788,26 @@ export const ClipsService: GenService<{
     methodKind: "unary";
     input: typeof ChooseGenresRequestSchema;
     output: typeof ChooseGenresResponseSchema;
+  },
+  /**
+   * Every region there is, and whether this profile's clips come from it.
+   *
+   * @generated from rpc clips.v1.ClipsService.ListRegions
+   */
+  listRegions: {
+    methodKind: "unary";
+    input: typeof ListRegionsRequestSchema;
+    output: typeof ListRegionsResponseSchema;
+  },
+  /**
+   * Replaces the choice, of one region at least.
+   *
+   * @generated from rpc clips.v1.ClipsService.ChooseRegions
+   */
+  chooseRegions: {
+    methodKind: "unary";
+    input: typeof ChooseRegionsRequestSchema;
+    output: typeof ChooseRegionsResponseSchema;
   },
   /**
    * Everything a removed profile left here.

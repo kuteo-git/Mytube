@@ -255,7 +255,36 @@ func TestWhatTheKeeperAsks(t *testing.T) {
 	}
 	must(t, r.Swept(ctx, domain.US, 700))
 	must(t, r.Swept(ctx, domain.US, 300))
-	if n, err := r.ProxyBytesToday(ctx); err != nil || n != 1000 {
+	must(t, r.Swept(ctx, domain.KR, 50))
+	if n, err := r.ProxyBytesToday(ctx, domain.US); err != nil || n != 1000 {
 		t.Fatalf("%d bytes, %v", n, err)
+	}
+}
+
+func TestClipsOfEveryRegionAreKept(t *testing.T) {
+	r, ctx := inTx(t)
+	for _, region := range domain.Regions {
+		c := clip(string(region))
+		c.Region = region
+		_, err := r.Add(ctx, []domain.Clip{c})
+		must(t, err)
+		must(t, r.Swept(ctx, region, 0))
+	}
+}
+
+func TestTheRegionsChosenAndTheGenresDoNotUndoEachOther(t *testing.T) {
+	r, ctx := inTx(t)
+	must(t, r.GuessGenres(ctx, "a", []domain.Genre{domain.Tech}))
+	taste, _, err := r.Taste(ctx, "a")
+	must(t, err)
+	if !slices.Equal(taste.Regions(), domain.Taste{}.Regions()) {
+		t.Fatalf("a new profile has %v", taste.Regions())
+	}
+	must(t, r.ChooseRegions(ctx, "a", []domain.Region{domain.KR}))
+	must(t, r.ChooseGenres(ctx, "a", []domain.Genre{domain.Music}))
+	taste, _, err = r.Taste(ctx, "a")
+	must(t, err)
+	if !slices.Equal(taste.Regions(), []domain.Region{domain.KR}) || !taste.Chosen[domain.Music] || len(taste.Chosen) != 1 {
+		t.Fatalf("%v of %v", taste.Chosen, taste.Regions())
 	}
 }

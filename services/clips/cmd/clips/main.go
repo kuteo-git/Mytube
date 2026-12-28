@@ -34,31 +34,43 @@ import (
 	"github.com/lucnguyen/local-youtube/services/clips/internal/usecase"
 )
 
-// Read beside the American explore page, which answers nothing under games,
-// sport and news, and nothing at all on some days. Each gave its newest clips
-// on 2026-12-29; a handle that is somebody else's gives one, years old.
-var americans = map[domain.Genre][]string{
-	domain.Music:         {"billboard", "rollingstone", "genius"},
-	domain.Comedy:        {"comedycentral", "nbcsnl", "fallontonight"},
-	domain.Tech:          {"openai", "wired", "mkbhd"},
-	domain.Knowledge:     {"sciencechannel", "nasa", "natgeo"},
-	domain.Games:         {"ign", "xbox", "playstation"},
-	domain.News:          {"cnn", "nbcnews", "apnews"},
-	domain.Sport:         {"espn", "nba", "nfl", "ufc"},
-	domain.Food:          {"tasty", "foodnetwork"},
-	domain.Entertainment: {"netflix", "vanityfair", "disneyplus"},
-	domain.Animals:       {"thedodo", "sandiegozoo"},
-	domain.Cars:          {"topgear", "motortrend", "donutmedia"},
-	domain.Life:          {"archdigest", "apartmenttherapy"},
-	domain.Beauty:        {"allure", "sephora"},
-	domain.Fashion:       {"voguemagazine"},
-	domain.Animation:     {"cartoonnetwork", "pixar", "crunchyroll"},
+// Read beside the explore pages asked for through the proxy, a few tabs each:
+// the American one answers nothing under games, sport and news, and nothing at
+// all on some days. Each channel gave its newest clips on 2026-12-29; a handle
+// that is somebody else's gives one, years old.
+var channels = map[domain.Region]map[domain.Genre][]string{
+	domain.US: {
+		domain.Music:         {"billboard", "rollingstone", "genius"},
+		domain.Comedy:        {"comedycentral", "nbcsnl", "fallontonight"},
+		domain.Tech:          {"openai", "wired", "mkbhd"},
+		domain.Knowledge:     {"sciencechannel", "nasa", "natgeo"},
+		domain.Games:         {"ign", "xbox", "playstation"},
+		domain.News:          {"cnn", "nbcnews", "apnews"},
+		domain.Sport:         {"espn", "nba", "nfl", "ufc"},
+		domain.Food:          {"tasty", "foodnetwork"},
+		domain.Entertainment: {"netflix", "vanityfair", "disneyplus"},
+		domain.Animals:       {"thedodo", "sandiegozoo"},
+		domain.Cars:          {"topgear", "motortrend", "donutmedia"},
+		domain.Life:          {"archdigest", "apartmenttherapy"},
+		domain.Beauty:        {"allure", "sephora"},
+		domain.Fashion:       {"voguemagazine"},
+		domain.Animation:     {"cartoonnetwork", "pixar", "crunchyroll"},
+	},
+	domain.KR: {
+		domain.Music:         {"bts_official_bighit", "aespa_official", "weverseofficial"},
+		domain.Entertainment: {"netflixkr", "disneypluskr", "tvn_joy", "sbsnow_official"},
+		domain.Sport:         {"kbo.official", "kbl_official"},
+		domain.Fashion:       {"wkorea", "harpersbazaarkorea", "marieclairekorea"},
+		domain.Life:          {"visitseoul", "everland_official"},
+	},
 }
 
-func americanChannels() (out []usecase.ChannelSource) {
-	for genre, handles := range americans {
-		for _, handle := range handles {
-			out = append(out, usecase.ChannelSource{Handle: handle, Region: domain.US, Genre: genre})
+func channelSources() (out []usecase.ChannelSource) {
+	for region, genres := range channels {
+		for genre, handles := range genres {
+			for _, handle := range handles {
+				out = append(out, usecase.ChannelSource{Handle: handle, Region: region, Genre: genre})
+			}
 		}
 	}
 	return out
@@ -130,7 +142,7 @@ func main() {
 	}
 	keeper := usecase.NewKeeper(repo,
 		tikTok{tiktok.New(func() string { return proxy.URLFor(proxycfg.Clips) }), download},
-		files, americanChannels(), maxBytes, time.Now, logger)
+		files, channelSources(), maxBytes, time.Now, logger)
 	clips := usecase.NewClips(repo, catalog.New(catalogv1connect.NewCatalogServiceClient(catalogHTTP, catalogURL)), keeper.Wake, logger)
 	go keeper.Run(ctx)
 

@@ -22,6 +22,7 @@ type clipsService struct {
 	reaction *clipsv1.SetReactionRequest
 	followed *clipsv1.SetFollowedRequest
 	chosen   *clipsv1.ChooseGenresRequest
+	regions  []clipsv1.Region
 }
 
 func (c *clipsService) Next(_ context.Context, r *connect.Request[clipsv1.NextRequest]) (*connect.Response[clipsv1.NextResponse], error) {
@@ -58,6 +59,20 @@ func (c *clipsService) ListFollowed(context.Context, *connect.Request[clipsv1.Li
 func (c *clipsService) ChooseGenres(_ context.Context, r *connect.Request[clipsv1.ChooseGenresRequest]) (*connect.Response[clipsv1.ChooseGenresResponse], error) {
 	c.chosen = r.Msg
 	return connect.NewResponse(&clipsv1.ChooseGenresResponse{}), nil
+}
+
+func (c *clipsService) ListRegions(context.Context, *connect.Request[clipsv1.ListRegionsRequest]) (*connect.Response[clipsv1.ListRegionsResponse], error) {
+	return connect.NewResponse(&clipsv1.ListRegionsResponse{Regions: []*clipsv1.RegionChoice{
+		{Region: clipsv1.Region_REGION_VN, Chosen: true}, {Region: clipsv1.Region_REGION_KR},
+	}}), nil
+}
+
+func (c *clipsService) ChooseRegions(_ context.Context, r *connect.Request[clipsv1.ChooseRegionsRequest]) (*connect.Response[clipsv1.ChooseRegionsResponse], error) {
+	c.regions = r.Msg.GetRegions()
+	if len(c.regions) == 0 {
+		return nil, connect.NewError(connect.CodeInvalidArgument, io.EOF)
+	}
+	return connect.NewResponse(&clipsv1.ChooseRegionsResponse{}), nil
 }
 
 func askClips(g *Gateway, method, path, body string, headers ...string) *httptest.ResponseRecorder {
@@ -114,6 +129,9 @@ func TestWhatAProfileDoesWithAClip(t *testing.T) {
 		{"PUT", "/api/clip-channels/ai.day_1", ``, 204},
 		{"PUT", "/api/clips/genres", `{"keys": ["tech", "music"]}`, 204},
 		{"PUT", "/api/clips/genres", `nonsense`, 400},
+		{"PUT", "/api/clips/regions", `{"keys": []}`, 400},
+		{"PUT", "/api/clips/regions", `{"keys": ["kr", "cn"]}`, 400},
+		{"PUT", "/api/clips/regions", `{"keys": ["kr"]}`, 204},
 	} {
 		if w := askClips(g, call.method, call.path, call.body); w.Code != call.want {
 			t.Errorf("%s %s %s = %d, want %d", call.method, call.path, call.body, w.Code, call.want)
@@ -127,6 +145,13 @@ func TestWhatAProfileDoesWithAClip(t *testing.T) {
 	}
 	if !slices.Equal(service.chosen.GetKeys(), []string{"tech", "music"}) {
 		t.Errorf("chose %v", service.chosen)
+	}
+	if !slices.Equal(service.regions, []clipsv1.Region{clipsv1.Region_REGION_KR}) {
+		t.Errorf("chose %v", service.regions)
+	}
+	if w := askClips(g, "GET", "/api/clips/regions", ""); strings.TrimSpace(w.Body.String()) !=
+		`{"regions":[{"key":"vn","chosen":true},{"key":"kr","chosen":false}]}` {
+		t.Errorf("the countries are %s", w.Body)
 	}
 	if w := askClips(g, "GET", "/api/clip-channels", ""); strings.TrimSpace(w.Body.String()) != `{"channels":[]}` {
 		t.Errorf("no channels is %s", w.Body)
@@ -155,5 +180,13 @@ func TestAClipsBytesPassThroughInRanges(t *testing.T) {
 	service.Close()
 	if w := askClips(g, "GET", "/api/clips/7/cover", ""); w.Code != http.StatusBadGateway {
 		t.Fatalf("with the service away: %d", w.Code)
+	}
+}
+
+func TestEveryRegionHasAWord(t *testing.T) {
+	for n, name := range clipsv1.Region_name {
+		if clipRegions[clipsv1.Region(n)] == "" && n != 0 {
+			t.Errorf("%s has none", name)
+		}
 	}
 }

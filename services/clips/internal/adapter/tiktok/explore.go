@@ -3,8 +3,8 @@
 // Without an account and without a signature: the page's own listing answers
 // any browser that has its cookies (measured 2026-12-28, 380 Vietnamese clips
 // of 21 tabs). Which country's clips it lists goes by the address asking and
-// nothing else, so the American ones are asked for through the household's
-// proxy, leaving it in the United States.
+// nothing else, so those of other countries are asked for through the
+// household's proxy, leaving it in the country meant.
 package tiktok
 
 import (
@@ -27,19 +27,27 @@ import (
 const (
 	agent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
 	home  = "https://www.tiktok.com/"
-	// The proxy's own way of being told a country, after the user name.
-	inAmerica = "__cr.us"
-	tries     = 3
+	tries = 3
 )
 
-// The tabs asked for in each region. The other American ones came back empty.
-var tabs = map[domain.Region][]int{
-	domain.VN: {100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120},
-	domain.US: {105, 106, 107, 108, 110, 111, 113, 115, 116, 117, 118},
+// place is how a region's clips are asked for.
+type place struct {
+	// The proxy's own way of being told a country, after the user name; empty
+	// for the household's own country, asked for from its own address.
+	proxied           string
+	country, language string
+	// The others came back empty.
+	tabs []int
+}
+
+var places = map[domain.Region]place{
+	domain.VN: {"", "VN", "vi", []int{100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120}},
+	domain.US: {"__cr.us", "US", "en", []int{105, 106, 107, 108, 110, 111, 113, 115, 116, 117, 118}},
+	domain.KR: {"__cr.kr", "KR", "ko", []int{104, 105, 107, 111, 119}},
 }
 
 var (
-	ErrNoProxy = errors.New("no proxy is set: American clips cannot be listed")
+	ErrNoProxy = errors.New("no proxy is set: another country's clips cannot be listed")
 	errSpent   = errors.New("the proxy's share of the day is spent")
 )
 
@@ -68,18 +76,19 @@ func (e *Explorer) Explore(ctx context.Context, region domain.Region, mostProxyB
 		TLSHandshakeTimeout: 15 * time.Second,
 	}
 	defer transport.CloseIdleConnections()
-	if region == domain.US {
-		through, err := american(e.proxy())
+	at := places[region]
+	if at.proxied != "" {
+		through, err := leavingIn(at.proxied, e.proxy())
 		if err != nil {
 			return nil, 0, err
 		}
 		transport.Proxy = http.ProxyURL(through)
-		// A connection each is another American address each, and one that
+		// A connection each is another address each, and one that
 		// TikTok refuses is not the one that asks next.
 		transport.DisableKeepAlives = true
 	}
 	spent := func() int64 {
-		if region == domain.US {
+		if at.proxied != "" {
 			return used.Load()
 		}
 		return 0
@@ -93,7 +102,7 @@ func (e *Explorer) Explore(ctx context.Context, region domain.Region, mostProxyB
 	}
 	var found []domain.Found
 	var failed []error
-	for _, tab := range tabs[region] {
+	for _, tab := range at.tabs {
 		clips, err := e.tab(ctx, client, region, tab)
 		if ctx.Err() != nil {
 			return found, spent(), ctx.Err()
@@ -102,7 +111,7 @@ func (e *Explorer) Explore(ctx context.Context, region domain.Region, mostProxyB
 			failed = append(failed, fmt.Errorf("tab %d: %w", tab, err))
 		}
 		found = append(found, clips...)
-		if region == domain.US && spent() >= mostProxyBytes {
+		if at.proxied != "" && spent() >= mostProxyBytes {
 			failed = append(failed, errSpent)
 			break
 		}
@@ -119,7 +128,7 @@ func (e *Explorer) tab(ctx context.Context, client *http.Client, region domain.R
 		case <-time.After(e.pause):
 		}
 		var body []byte
-		if body, err = e.get(ctx, client, "api/explore/item_list/?"+query(region, tab)); err != nil {
+		if body, err = e.get(ctx, client, "api/explore/item_list/?"+places[region].query(tab)); err != nil {
 			continue
 		}
 		if found, err = parse(body, region, domain.Categories[tab]); err == nil {
@@ -129,7 +138,7 @@ func (e *Explorer) tab(ctx context.Context, client *http.Client, region domain.R
 	return nil, err
 }
 
-func american(proxy string) (*url.URL, error) {
+func leavingIn(country, proxy string) (*url.URL, error) {
 	if proxy == "" {
 		return nil, ErrNoProxy
 	}
@@ -140,23 +149,17 @@ func american(proxy string) (*url.URL, error) {
 	}
 	if u.User != nil {
 		password, _ := u.User.Password()
-		u.User = url.UserPassword(u.User.Username()+inAmerica, password)
+		u.User = url.UserPassword(u.User.Username()+country, password)
 	}
 	return u, nil
 }
 
-func query(region domain.Region, tab int) string {
-	q := url.Values{
+func (p place) query(tab int) string {
+	return url.Values{
 		"aid": {"1988"}, "app_name": {"tiktok_web"}, "device_platform": {"web_pc"}, "os": {"mac"},
 		"count": {"20"}, "categoryType": {strconv.Itoa(tab)},
-		"region": {"VN"}, "language": {"vi"}, "browser_language": {"vi-VN"},
-	}
-	if region == domain.US {
-		q.Set("region", "US")
-		q.Set("language", "en")
-		q.Set("browser_language", "en-US")
-	}
-	return q.Encode()
+		"region": {p.country}, "language": {p.language}, "browser_language": {p.language + "-" + p.country},
+	}.Encode()
 }
 
 func (e *Explorer) get(ctx context.Context, client *http.Client, path string) ([]byte, error) {

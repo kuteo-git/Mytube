@@ -55,6 +55,12 @@ const (
 	// ClipsServiceChooseGenresProcedure is the fully-qualified name of the ClipsService's ChooseGenres
 	// RPC.
 	ClipsServiceChooseGenresProcedure = "/clips.v1.ClipsService/ChooseGenres"
+	// ClipsServiceListRegionsProcedure is the fully-qualified name of the ClipsService's ListRegions
+	// RPC.
+	ClipsServiceListRegionsProcedure = "/clips.v1.ClipsService/ListRegions"
+	// ClipsServiceChooseRegionsProcedure is the fully-qualified name of the ClipsService's
+	// ChooseRegions RPC.
+	ClipsServiceChooseRegionsProcedure = "/clips.v1.ClipsService/ChooseRegions"
 	// ClipsServiceDeleteUserDataProcedure is the fully-qualified name of the ClipsService's
 	// DeleteUserData RPC.
 	ClipsServiceDeleteUserDataProcedure = "/clips.v1.ClipsService/DeleteUserData"
@@ -80,6 +86,10 @@ type ClipsServiceClient interface {
 	ListGenres(context.Context, *connect.Request[v1.ListGenresRequest]) (*connect.Response[v1.ListGenresResponse], error)
 	// Replaces the choice. An empty list is every genre.
 	ChooseGenres(context.Context, *connect.Request[v1.ChooseGenresRequest]) (*connect.Response[v1.ChooseGenresResponse], error)
+	// Every region there is, and whether this profile's clips come from it.
+	ListRegions(context.Context, *connect.Request[v1.ListRegionsRequest]) (*connect.Response[v1.ListRegionsResponse], error)
+	// Replaces the choice, of one region at least.
+	ChooseRegions(context.Context, *connect.Request[v1.ChooseRegionsRequest]) (*connect.Response[v1.ChooseRegionsResponse], error)
 	// Everything a removed profile left here.
 	DeleteUserData(context.Context, *connect.Request[v1.DeleteUserDataRequest]) (*connect.Response[v1.DeleteUserDataResponse], error)
 }
@@ -149,6 +159,18 @@ func NewClipsServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(clipsServiceMethods.ByName("ChooseGenres")),
 			connect.WithClientOptions(opts...),
 		),
+		listRegions: connect.NewClient[v1.ListRegionsRequest, v1.ListRegionsResponse](
+			httpClient,
+			baseURL+ClipsServiceListRegionsProcedure,
+			connect.WithSchema(clipsServiceMethods.ByName("ListRegions")),
+			connect.WithClientOptions(opts...),
+		),
+		chooseRegions: connect.NewClient[v1.ChooseRegionsRequest, v1.ChooseRegionsResponse](
+			httpClient,
+			baseURL+ClipsServiceChooseRegionsProcedure,
+			connect.WithSchema(clipsServiceMethods.ByName("ChooseRegions")),
+			connect.WithClientOptions(opts...),
+		),
 		deleteUserData: connect.NewClient[v1.DeleteUserDataRequest, v1.DeleteUserDataResponse](
 			httpClient,
 			baseURL+ClipsServiceDeleteUserDataProcedure,
@@ -169,6 +191,8 @@ type clipsServiceClient struct {
 	listFollowed   *connect.Client[v1.ListFollowedRequest, v1.ListFollowedResponse]
 	listGenres     *connect.Client[v1.ListGenresRequest, v1.ListGenresResponse]
 	chooseGenres   *connect.Client[v1.ChooseGenresRequest, v1.ChooseGenresResponse]
+	listRegions    *connect.Client[v1.ListRegionsRequest, v1.ListRegionsResponse]
+	chooseRegions  *connect.Client[v1.ChooseRegionsRequest, v1.ChooseRegionsResponse]
 	deleteUserData *connect.Client[v1.DeleteUserDataRequest, v1.DeleteUserDataResponse]
 }
 
@@ -217,6 +241,16 @@ func (c *clipsServiceClient) ChooseGenres(ctx context.Context, req *connect.Requ
 	return c.chooseGenres.CallUnary(ctx, req)
 }
 
+// ListRegions calls clips.v1.ClipsService.ListRegions.
+func (c *clipsServiceClient) ListRegions(ctx context.Context, req *connect.Request[v1.ListRegionsRequest]) (*connect.Response[v1.ListRegionsResponse], error) {
+	return c.listRegions.CallUnary(ctx, req)
+}
+
+// ChooseRegions calls clips.v1.ClipsService.ChooseRegions.
+func (c *clipsServiceClient) ChooseRegions(ctx context.Context, req *connect.Request[v1.ChooseRegionsRequest]) (*connect.Response[v1.ChooseRegionsResponse], error) {
+	return c.chooseRegions.CallUnary(ctx, req)
+}
+
 // DeleteUserData calls clips.v1.ClipsService.DeleteUserData.
 func (c *clipsServiceClient) DeleteUserData(ctx context.Context, req *connect.Request[v1.DeleteUserDataRequest]) (*connect.Response[v1.DeleteUserDataResponse], error) {
 	return c.deleteUserData.CallUnary(ctx, req)
@@ -242,6 +276,10 @@ type ClipsServiceHandler interface {
 	ListGenres(context.Context, *connect.Request[v1.ListGenresRequest]) (*connect.Response[v1.ListGenresResponse], error)
 	// Replaces the choice. An empty list is every genre.
 	ChooseGenres(context.Context, *connect.Request[v1.ChooseGenresRequest]) (*connect.Response[v1.ChooseGenresResponse], error)
+	// Every region there is, and whether this profile's clips come from it.
+	ListRegions(context.Context, *connect.Request[v1.ListRegionsRequest]) (*connect.Response[v1.ListRegionsResponse], error)
+	// Replaces the choice, of one region at least.
+	ChooseRegions(context.Context, *connect.Request[v1.ChooseRegionsRequest]) (*connect.Response[v1.ChooseRegionsResponse], error)
 	// Everything a removed profile left here.
 	DeleteUserData(context.Context, *connect.Request[v1.DeleteUserDataRequest]) (*connect.Response[v1.DeleteUserDataResponse], error)
 }
@@ -307,6 +345,18 @@ func NewClipsServiceHandler(svc ClipsServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(clipsServiceMethods.ByName("ChooseGenres")),
 		connect.WithHandlerOptions(opts...),
 	)
+	clipsServiceListRegionsHandler := connect.NewUnaryHandler(
+		ClipsServiceListRegionsProcedure,
+		svc.ListRegions,
+		connect.WithSchema(clipsServiceMethods.ByName("ListRegions")),
+		connect.WithHandlerOptions(opts...),
+	)
+	clipsServiceChooseRegionsHandler := connect.NewUnaryHandler(
+		ClipsServiceChooseRegionsProcedure,
+		svc.ChooseRegions,
+		connect.WithSchema(clipsServiceMethods.ByName("ChooseRegions")),
+		connect.WithHandlerOptions(opts...),
+	)
 	clipsServiceDeleteUserDataHandler := connect.NewUnaryHandler(
 		ClipsServiceDeleteUserDataProcedure,
 		svc.DeleteUserData,
@@ -333,6 +383,10 @@ func NewClipsServiceHandler(svc ClipsServiceHandler, opts ...connect.HandlerOpti
 			clipsServiceListGenresHandler.ServeHTTP(w, r)
 		case ClipsServiceChooseGenresProcedure:
 			clipsServiceChooseGenresHandler.ServeHTTP(w, r)
+		case ClipsServiceListRegionsProcedure:
+			clipsServiceListRegionsHandler.ServeHTTP(w, r)
+		case ClipsServiceChooseRegionsProcedure:
+			clipsServiceChooseRegionsHandler.ServeHTTP(w, r)
 		case ClipsServiceDeleteUserDataProcedure:
 			clipsServiceDeleteUserDataHandler.ServeHTTP(w, r)
 		default:
@@ -378,6 +432,14 @@ func (UnimplementedClipsServiceHandler) ListGenres(context.Context, *connect.Req
 
 func (UnimplementedClipsServiceHandler) ChooseGenres(context.Context, *connect.Request[v1.ChooseGenresRequest]) (*connect.Response[v1.ChooseGenresResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clips.v1.ClipsService.ChooseGenres is not implemented"))
+}
+
+func (UnimplementedClipsServiceHandler) ListRegions(context.Context, *connect.Request[v1.ListRegionsRequest]) (*connect.Response[v1.ListRegionsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clips.v1.ClipsService.ListRegions is not implemented"))
+}
+
+func (UnimplementedClipsServiceHandler) ChooseRegions(context.Context, *connect.Request[v1.ChooseRegionsRequest]) (*connect.Response[v1.ChooseRegionsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clips.v1.ClipsService.ChooseRegions is not implemented"))
 }
 
 func (UnimplementedClipsServiceHandler) DeleteUserData(context.Context, *connect.Request[v1.DeleteUserDataRequest]) (*connect.Response[v1.DeleteUserDataResponse], error) {

@@ -32,6 +32,10 @@ service ClipsService {
   rpc ListGenres(ListGenresRequest) returns (ListGenresResponse);
   // Replaces the choice. An empty list is every genre.
   rpc ChooseGenres(ChooseGenresRequest) returns (ChooseGenresResponse);
+  // Every region there is, and whether this profile's clips come from it.
+  rpc ListRegions(ListRegionsRequest) returns (ListRegionsResponse);
+  // Replaces the choice, of one region at least.
+  rpc ChooseRegions(ChooseRegionsRequest) returns (ChooseRegionsResponse);
   // Everything a removed profile left here.
   rpc DeleteUserData(DeleteUserDataRequest) returns (DeleteUserDataResponse);
 }
@@ -40,6 +44,7 @@ enum Region {
   REGION_UNSPECIFIED = 0;
   REGION_VN = 1;
   REGION_US = 2;
+  REGION_KR = 3;
 }
 
 enum Reaction {
@@ -145,6 +150,22 @@ message ChooseGenresRequest {
   repeated string keys = 2;
 }
 message ChooseGenresResponse {}
+
+message RegionChoice {
+  Region region = 1;
+  bool chosen = 2;
+}
+message ListRegionsRequest {
+  string user_id = 1;
+}
+message ListRegionsResponse {
+  repeated RegionChoice regions = 1;
+}
+message ChooseRegionsRequest {
+  string user_id = 1;
+  repeated Region regions = 2;
+}
+message ChooseRegionsResponse {}
 
 message DeleteUserDataRequest {
   string user_id = 1;

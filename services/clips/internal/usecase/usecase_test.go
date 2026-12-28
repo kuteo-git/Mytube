@@ -29,9 +29,12 @@ type shelf struct {
 	views    map[string][]string
 	seenAt   map[string]time.Time
 	genres   map[string][]domain.Genre
+	regions  map[string][]domain.Region
 	offered  []string
 	swept    map[domain.Region]time.Time
-	proxy    int64
+	proxy    map[domain.Region]int64
+	// The region whose sweep cannot be noted.
+	broken   domain.Region
 	spare    []string
 	disliked []string
 	followed []string
@@ -40,7 +43,8 @@ type shelf struct {
 
 func newShelf(clips ...domain.Clip) *shelf {
 	return &shelf{clips: clips, bytes: map[string]int64{}, refusals: map[string]int{}, views: map[string][]string{},
-		seenAt: map[string]time.Time{}, genres: map[string][]domain.Genre{}, swept: map[domain.Region]time.Time{}}
+		seenAt: map[string]time.Time{}, genres: map[string][]domain.Genre{}, swept: map[domain.Region]time.Time{},
+		regions: map[string][]domain.Region{}, proxy: map[domain.Region]int64{}}
 }
 
 func (s *shelf) find(id string) *domain.Clip {
@@ -108,9 +112,9 @@ func (s *shelf) Mark(_ context.Context, _ string, clips []domain.Clip) ([]domain
 func (s *shelf) Taste(_ context.Context, user string) (domain.Taste, bool, error) {
 	g, known := s.genres[user]
 	if !known {
-		return domain.NewTaste(nil, nil, nil, nil), false, nil
+		return domain.NewTaste(nil, nil, nil, nil, nil), false, nil
 	}
-	return domain.NewTaste(g, s.followed, s.disliked, s.watched), known, nil
+	return domain.NewTaste(g, s.regions[user], s.followed, s.disliked, s.watched), known, nil
 }
 
 func (s *shelf) GuessGenres(_ context.Context, user string, g []domain.Genre) error {
@@ -119,6 +123,10 @@ func (s *shelf) GuessGenres(_ context.Context, user string, g []domain.Genre) er
 }
 func (s *shelf) ChooseGenres(ctx context.Context, user string, g []domain.Genre) error {
 	return s.GuessGenres(ctx, user, g)
+}
+func (s *shelf) ChooseRegions(_ context.Context, user string, r []domain.Region) error {
+	s.regions[user] = r
+	return nil
 }
 func (s *shelf) RecordView(_ context.Context, v domain.View) error {
 	s.views[v.UserID] = append(s.views[v.UserID], v.ClipID)
@@ -185,13 +193,18 @@ func (s *shelf) Channels(_ context.Context, handles []string) (out []ChannelSour
 func (s *shelf) LastSweep(_ context.Context, r domain.Region) (time.Time, error) {
 	return s.swept[r], nil
 }
-func (s *shelf) ProxyBytesToday(context.Context) (int64, error) { return s.proxy, nil }
+func (s *shelf) ProxyBytesToday(_ context.Context, r domain.Region) (int64, error) {
+	return s.proxy[r], nil
+}
 func (s *shelf) Swept(ctx context.Context, r domain.Region, bytes int64) error {
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
+	if r == s.broken {
+		return errors.New("the database will not have it")
+	}
 	s.swept[r] = start
-	s.proxy += bytes
+	s.proxy[r] += bytes
 	return nil
 }
 
@@ -394,13 +407,81 @@ func TestSomebodySwipingHasMoreReadyAndIsReadFor(t *testing.T) {
 
 func TestTheProxyIsLeftAloneOnceTheDaysShareIsSpent(t *testing.T) {
 	s := newShelf()
-	s.proxy = proxyBytesADay
+	s.proxy[domain.US] = proxyBytesADay
 	tk := &tiktok{}
 	if err := keeper(s, &drive{}, tk).Gather(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if len(tk.asked) != 1 || tk.asked[0] != domain.VN {
 		t.Fatalf("explored %v", tk.asked)
+	}
+}
+
+func TestOnlyTheRegionsSomebodyChoseAreReadAndOneThatFailsHoldsUpNoOther(t *testing.T) {
+	s := newShelf()
+	s.genres["a"], s.regions["a"] = nil, []domain.Region{domain.VN}
+	s.genres["b"], s.regions["b"] = nil, []domain.Region{domain.VN, domain.KR}
+	s.broken = domain.KR
+	tk := &tiktok{}
+	if err := keeper(s, &drive{}, tk).Gather(ctx); err == nil {
+		t.Fatal("the failure is not told of")
+	}
+	if !slices.Equal(tk.asked, []domain.Region{domain.KR, domain.VN}) {
+		t.Fatalf("read %v", tk.asked)
+	}
+}
+
+func TestEachRegionHasItsOwnShareOfTheProxy(t *testing.T) {
+	s := newShelf()
+	s.genres["u"], s.regions["u"] = nil, []domain.Region{domain.US, domain.KR}
+	s.proxy[domain.US], s.proxy[domain.KR] = proxyBytesADay, 100
+	tk := &tiktok{}
+	if err := keeper(s, &drive{}, tk).Gather(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(tk.asked, []domain.Region{domain.KR}) || tk.most != proxyBytesADay-100 {
+		t.Fatalf("read %v, %d allowed", tk.asked, tk.most)
+	}
+}
+
+func TestEveryRegionIsReadNowAndThenAndNotAllTheTime(t *testing.T) {
+	for _, region := range domain.Regions {
+		if every := sweeps[region]; every.hungry < 20*time.Minute || every.habit < every.hungry {
+			t.Errorf("%s is read every %v", region, every)
+		}
+	}
+}
+
+func TestTheStockIsAThirdOfEachOfThreeRegions(t *testing.T) {
+	var clips []domain.Clip
+	for _, region := range domain.Regions {
+		clips = append(clips, listed(region, 100, false)...)
+	}
+	picked, _ := missing(clips, domain.NewTaste(nil, domain.Regions, nil, nil, nil), idleStock)
+	n := map[domain.Region]int{}
+	for i, c := range picked {
+		n[c.Region]++
+		if c.Region != domain.Regions[i%3] {
+			t.Fatalf("not in turn: %v at %d", c.Region, i)
+		}
+	}
+	if len(picked) != 39 || n[domain.KR] != 13 {
+		t.Fatalf("%v", n)
+	}
+}
+
+func TestChoosingRegionsFirstGuessesTheGenres(t *testing.T) {
+	s := newShelf(append(listed(domain.VN, 9, true), listed(domain.KR, 9, true)...)...)
+	c := NewClips(s, topics{"Gaming", "Gaming", "Gaming"}, func() {}, quiet)
+	if err := c.ChooseRegions(ctx, "u", []domain.Region{domain.KR}); err != nil {
+		t.Fatal(err)
+	}
+	if len(s.genres["u"]) == 0 {
+		t.Fatal("no genre was guessed, and none ever will be")
+	}
+	got, err := c.Next(ctx, "u", 20, nil)
+	if err != nil || len(got) != 9 || got[0].Region != domain.KR {
+		t.Fatalf("%d clips, %v", len(got), err)
 	}
 }
 
@@ -471,7 +552,7 @@ func (emptyPage) Explore(context.Context, domain.Region, int64) ([]domain.Found,
 
 func TestOnlyWhatIsLeftOfTheDaysShareMayBeSpent(t *testing.T) {
 	s := newShelf()
-	s.proxy, s.swept[domain.VN] = proxyBytesADay-700, start
+	s.proxy[domain.US], s.swept[domain.VN] = proxyBytesADay-700, start
 	tk := &tiktok{}
 	if err := keeper(s, &drive{}, tk).Gather(ctx); err != nil || tk.most != 700 {
 		t.Fatalf("allowed %d, %v", tk.most, err)
@@ -482,7 +563,7 @@ func TestBytesSpentAreCountedThoughTheServiceIsStopped(t *testing.T) {
 	s := newShelf()
 	stopping, stop := context.WithCancel(ctx)
 	_ = keeper(s, &drive{}, &tiktok{during: stop}).Gather(stopping)
-	if s.proxy == 0 {
+	if s.proxy[domain.US] == 0 {
 		t.Fatal("a restart forgot what went through the proxy")
 	}
 }
@@ -505,7 +586,7 @@ func TestADislikedChannelIsNeitherFetchedNorCounted(t *testing.T) {
 		}
 	}
 	s.genres["u"], s.disliked = nil, []string{"bad"}
-	picked, _ := missing(s.clips, domain.NewTaste(nil, nil, s.disliked, nil), idleStock)
+	picked, _ := missing(s.clips, domain.NewTaste(nil, nil, nil, s.disliked, nil), idleStock)
 	if len(picked) != idleStock/2 {
 		t.Fatalf("%d to fetch of %d", len(picked), idleStock/2)
 	}

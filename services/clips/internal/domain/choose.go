@@ -15,19 +15,17 @@ const (
 	betweenFollowed   = 2
 	betweenFavourites = 4
 	sameGenreInARow   = 2
-	// How far back the two regions are balanced over.
-	balancedOver = 10
 )
 
 // Choose picks up to count of pool to be shown after recent (oldest first):
-// half of each region, mostly the genres the taste chose, drawn as often as it
-// likes them, and of each genre the best. The same channel never comes twice
+// the taste's regions turn about, mostly the genres it chose, drawn as often as
+// it likes them, and of each genre the best. The same channel never comes twice
 // in a row, nor one genre three times, while there is anything else.
 func Choose(pool []Clip, taste Taste, recent []Clip, count int, random *rand.Rand) []Clip {
 	c := chooser{taste: taste, random: random, after: append([]Clip(nil), recent...), left: map[Region][]candidate{}}
 	quality := qualities(pool)
 	for _, clip := range pool {
-		if taste.Hides(clip.Handle) {
+		if taste.Hides(clip) {
 			continue
 		}
 		score := (0.5 + quality[clip.ID]) * taste.channel(clip.Handle) * (0.85 + 0.3*random.Float64())
@@ -58,33 +56,26 @@ type chooser struct {
 }
 
 func (c *chooser) next() (Clip, bool) {
-	region := c.region()
-	if len(c.left[region]) == 0 {
-		region = region.Other()
+	for _, region := range c.turns() {
+		if len(c.left[region]) > 0 {
+			return c.take(region, c.from(region)), true
+		}
 	}
-	if len(c.left[region]) == 0 {
-		return Clip{}, false
-	}
-	return c.take(region, c.from(region)), true
+	return Clip{}, false
 }
 
-// region is the one shown less of late, and turn about while they are even.
-func (c *chooser) region() Region {
-	late := last(c.after, balancedOver)
-	n := map[Region]int{}
-	for _, clip := range late {
-		n[clip.Region]++
+// turns is the taste's regions, the one last shown longest ago first and those
+// never shown in any order. A count of what each has had would be as even, but
+// give a region just chosen several clips in a row to catch up.
+func (c *chooser) turns() []Region {
+	lastAt := map[Region]int{}
+	for i, clip := range c.after {
+		lastAt[clip.Region] = i + 1
 	}
-	switch {
-	case len(late) == 0:
-		return Regions[c.random.IntN(len(Regions))]
-	case n[VN] == n[US]:
-		return late[len(late)-1].Region.Other()
-	case n[VN] < n[US]:
-		return VN
-	default:
-		return US
-	}
+	turns := slices.Clone(c.taste.Regions())
+	c.random.Shuffle(len(turns), func(i, j int) { turns[i], turns[j] = turns[j], turns[i] })
+	slices.SortStableFunc(turns, func(a, b Region) int { return lastAt[a] - lastAt[b] })
+	return turns
 }
 
 // from narrows the region's clips rule by rule, dropping any rule that would

@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -131,6 +132,31 @@ func (s *Server) ChooseGenres(ctx context.Context, req *connect.Request[clipsv1.
 	return done[clipsv1.ChooseGenresResponse](s.clips.ChooseGenres(ctx, req.Msg.GetUserId(), genres))
 }
 
+func (s *Server) ListRegions(ctx context.Context, req *connect.Request[clipsv1.ListRegionsRequest]) (*connect.Response[clipsv1.ListRegionsResponse], error) {
+	chosen, err := s.clips.Regions(ctx, req.Msg.GetUserId())
+	if err != nil {
+		return nil, toConnect(err)
+	}
+	res := &clipsv1.ListRegionsResponse{}
+	for _, r := range domain.Regions {
+		res.Regions = append(res.Regions, &clipsv1.RegionChoice{Region: regions[r], Chosen: slices.Contains(chosen, r)})
+	}
+	return connect.NewResponse(res), nil
+}
+
+func (s *Server) ChooseRegions(ctx context.Context, req *connect.Request[clipsv1.ChooseRegionsRequest]) (*connect.Response[clipsv1.ChooseRegionsResponse], error) {
+	var chosen []domain.Region
+	for _, r := range domain.Regions {
+		if slices.Contains(req.Msg.GetRegions(), regions[r]) {
+			chosen = append(chosen, r)
+		}
+	}
+	if len(chosen) == 0 {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("no region chosen"))
+	}
+	return done[clipsv1.ChooseRegionsResponse](s.clips.ChooseRegions(ctx, req.Msg.GetUserId(), chosen))
+}
+
 func (s *Server) DeleteUserData(ctx context.Context, req *connect.Request[clipsv1.DeleteUserDataRequest]) (*connect.Response[clipsv1.DeleteUserDataResponse], error) {
 	return done[clipsv1.DeleteUserDataResponse](s.clips.DeleteUserData(ctx, req.Msg.GetUserId()))
 }
@@ -138,6 +164,7 @@ func (s *Server) DeleteUserData(ctx context.Context, req *connect.Request[clipsv
 var regions = map[domain.Region]clipsv1.Region{
 	domain.VN: clipsv1.Region_REGION_VN,
 	domain.US: clipsv1.Region_REGION_US,
+	domain.KR: clipsv1.Region_REGION_KR,
 }
 
 func toClips(clips []domain.MarkedClip) []*clipsv1.Clip {

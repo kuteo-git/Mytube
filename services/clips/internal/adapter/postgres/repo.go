@@ -138,10 +138,11 @@ const remembered = 500
 
 func (r *Repo) Taste(ctx context.Context, userID string) (domain.Taste, bool, error) {
 	var genres []domain.Genre
-	err := r.db.QueryRow(ctx, `SELECT genres FROM tastes WHERE user_id = $1`, userID).Scan(&genres)
+	var regions []domain.Region
+	err := r.db.QueryRow(ctx, `SELECT genres, regions FROM tastes WHERE user_id = $1`, userID).Scan(&genres, &regions)
 	known := !errors.Is(err, pgx.ErrNoRows)
 	if known && err != nil {
-		return domain.Taste{}, false, fmt.Errorf("a profile's genres: %w", err)
+		return domain.Taste{}, false, fmt.Errorf("a profile's genres and regions: %w", err)
 	}
 	followed, err := list(ctx, r.db, "channels followed", pgx.RowTo[string], `SELECT handle FROM follows WHERE user_id = $1`, userID)
 	if err != nil {
@@ -166,7 +167,7 @@ func (r *Repo) Taste(ctx context.Context, userID string) (domain.Taste, bool, er
 	if err != nil {
 		return domain.Taste{}, false, err
 	}
-	return domain.NewTaste(genres, followed, disliked, seen), known, nil
+	return domain.NewTaste(genres, regions, followed, disliked, seen), known, nil
 }
 
 // GuessGenres never replaces what is there: a guess made late must not undo a
@@ -180,10 +181,15 @@ func (r *Repo) ChooseGenres(ctx context.Context, userID string, genres []domain.
 		ON CONFLICT (user_id) DO UPDATE SET genres = excluded.genres, chosen = true`, userID, keys(genres))
 }
 
-func keys(genres []domain.Genre) []string {
-	out := make([]string, len(genres))
-	for i, g := range genres {
-		out[i] = string(g)
+func (r *Repo) ChooseRegions(ctx context.Context, userID string, regions []domain.Region) error {
+	return r.exec(ctx, "choose regions", `INSERT INTO tastes (user_id, genres, regions) VALUES ($1, '{}', $2)
+		ON CONFLICT (user_id) DO UPDATE SET regions = excluded.regions`, userID, keys(regions))
+}
+
+func keys[K ~string](of []K) []string {
+	out := make([]string, len(of))
+	for i, k := range of {
+		out[i] = string(k)
 	}
 	return out
 }
@@ -369,7 +375,8 @@ func (r *Repo) LastSweep(ctx context.Context, region domain.Region) (at time.Tim
 	return at, err
 }
 
-func (r *Repo) ProxyBytesToday(ctx context.Context) (total int64, err error) {
-	err = r.db.QueryRow(ctx, `SELECT coalesce(sum(proxy_bytes), 0)::bigint FROM sweeps WHERE at > now() - interval '1 day'`).Scan(&total)
+func (r *Repo) ProxyBytesToday(ctx context.Context, region domain.Region) (total int64, err error) {
+	err = r.db.QueryRow(ctx, `SELECT coalesce(sum(proxy_bytes), 0)::bigint FROM sweeps
+		WHERE region = $1 AND at > now() - interval '1 day'`, string(region)).Scan(&total)
 	return total, err
 }

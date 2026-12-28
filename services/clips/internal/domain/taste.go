@@ -50,6 +50,7 @@ func (w Watched) feeling() float64 {
 // more nor less than any other.
 type Taste struct {
 	Chosen   map[Genre]bool
+	regions  []Region
 	Followed map[string]bool
 	disliked map[string]bool
 	genres   map[Genre]float64
@@ -69,10 +70,10 @@ const (
 	favouriteFrom = 1.2
 )
 
-// NewTaste is of the genres chosen, the channels followed, those a clip of
-// which was disliked, and what was watched, the latest first.
-func NewTaste(chosen []Genre, followed, disliked []string, seen []Watched) Taste {
-	t := Taste{Chosen: map[Genre]bool{}, Followed: map[string]bool{}, disliked: map[string]bool{}}
+// NewTaste is of the genres and regions chosen, the channels followed, those a
+// clip of which was disliked, and what was watched, the latest first.
+func NewTaste(chosen []Genre, regions []Region, followed, disliked []string, seen []Watched) Taste {
+	t := Taste{Chosen: map[Genre]bool{}, regions: regions, Followed: map[string]bool{}, disliked: map[string]bool{}}
 	for _, g := range chosen {
 		t.Chosen[g] = true
 	}
@@ -111,9 +112,19 @@ func learn[K comparable](seen []Watched, of func(Watched) K, doubt float64) map[
 // Wants is whether a genre is among those chosen; with none chosen, any is.
 func (t Taste) Wants(g Genre) bool { return len(t.Chosen) == 0 || t.Chosen[g] }
 
-// Hides is whether a channel is never shown: one clip of it was disliked, and
-// it is not followed.
-func (t Taste) Hides(handle string) bool { return t.disliked[handle] && !t.Followed[handle] }
+// Regions is where the clips are from, never none.
+func (t Taste) Regions() []Region {
+	if len(t.regions) == 0 {
+		return firstRegions
+	}
+	return t.regions
+}
+
+// Hides is whether a clip is never shown: it is from a region not chosen, or
+// its channel has a clip disliked and is not followed.
+func (t Taste) Hides(c Clip) bool {
+	return !slices.Contains(t.Regions(), c.Region) || t.disliked[c.Handle] && !t.Followed[c.Handle]
+}
 
 // Favourites are the channels liked without being followed, up to most.
 func (t Taste) Favourites(most int) []string { return t.favourites[:min(most, len(t.favourites))] }

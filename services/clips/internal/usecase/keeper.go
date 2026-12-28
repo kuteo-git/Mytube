@@ -2,6 +2,8 @@ package usecase
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"log/slog"
 	"maps"
 	"math/rand/v2"
@@ -42,7 +44,7 @@ type Stock interface {
 	Channels(ctx context.Context, handles []string) ([]ChannelSource, error)
 	Swept(ctx context.Context, region domain.Region, proxyBytes int64) error
 	LastSweep(ctx context.Context, region domain.Region) (time.Time, error)
-	ProxyBytesToday(ctx context.Context) (int64, error)
+	ProxyBytesToday(ctx context.Context, region domain.Region) (int64, error)
 }
 
 type Watcher struct {
@@ -96,14 +98,20 @@ const (
 	channelEvery = 6 * time.Hour
 
 	tick = time.Minute
-	// The proxy is metered; the direct listings are only polite.
-	proxyBytesADay = 5 << 20
+	// Of the proxy, for each region read through it: a share of its own, so
+	// that one read all morning leaves the other its evening.
+	proxyBytesADay = 5 << 19
 )
 
-// How often a region is read: as a habit, and at most when clips run out.
-var sweepEvery = map[domain.Region]struct{ habit, hungry time.Duration }{
-	domain.VN: {6 * time.Hour, 20 * time.Minute},
-	domain.US: {12 * time.Hour, 4 * time.Hour},
+// How often a region is read: as a habit, and at most when clips run out. The
+// proxy is metered; the direct listings are only polite.
+var sweeps = map[domain.Region]struct {
+	habit, hungry time.Duration
+	metered       bool
+}{
+	domain.VN: {6 * time.Hour, 20 * time.Minute, false},
+	domain.US: {12 * time.Hour, 4 * time.Hour, true},
+	domain.KR: {12 * time.Hour, 4 * time.Hour, true},
 }
 
 // Keeper keeps clips on disk ahead of whoever swipes. One loop finds them and
@@ -112,8 +120,8 @@ type Keeper struct {
 	stock    Stock
 	listings Listings
 	files    Files
-	// Read beside the American explore page, whose tabs of games, sport and
-	// news come back empty.
+	// Read beside the explore page of their region, some of whose tabs come
+	// back empty.
 	channels []ChannelSource
 	maxBytes int64
 	now      func() time.Time
@@ -204,40 +212,57 @@ func (k *Keeper) reconcile(ctx context.Context) error {
 }
 
 // Gather reads the channels somebody likes, and then TikTok's listings for
-// each region that is due: the channels first, being a few seconds each and
-// what somebody has just asked for.
+// each region that somebody chose and is due: the channels first, being a few
+// seconds each and what somebody has just asked for. One region that cannot be
+// read holds up no other.
 func (k *Keeper) Gather(ctx context.Context) error {
-	if err := k.readLiked(ctx); err != nil {
-		return err
-	}
-	// The American first: it is the slower to fill, being read less often.
-	for _, region := range []domain.Region{domain.US, domain.VN} {
-		due, err := k.due(ctx, region)
-		if err != nil {
-			return err
-		}
-		if !due {
-			continue
-		}
-		if err := k.sweep(ctx, region); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// readLiked reads the channels followed and the favourites, each at its hour.
-func (k *Keeper) readLiked(ctx context.Context) error {
-	watchers, err := k.stock.Watchers(ctx)
+	tastes, err := k.tastes(ctx)
 	if err != nil {
 		return err
 	}
-	var due []string
-	for _, w := range watchers {
-		taste, _, err := k.stock.Taste(ctx, w.UserID)
-		if err != nil {
-			return err
+	if err := k.readLiked(ctx, tastes); err != nil {
+		return err
+	}
+	var failed []error
+	// Vietnam last: it is the quickest to fill, being read the most often.
+	for _, region := range slices.Backward(domain.Regions) {
+		if !slices.ContainsFunc(tastes, func(t domain.Taste) bool { return slices.Contains(t.Regions(), region) }) {
+			continue
 		}
+		due, err := k.due(ctx, region)
+		if err == nil && due {
+			err = k.sweep(ctx, region)
+		}
+		if err != nil {
+			failed = append(failed, fmt.Errorf("region %s: %w", region, err))
+		}
+	}
+	return errors.Join(failed...)
+}
+
+// tastes is of every profile that has opened the clips, or before any has, the
+// one a newcomer starts with.
+func (k *Keeper) tastes(ctx context.Context) ([]domain.Taste, error) {
+	watchers, err := k.stock.Watchers(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if len(watchers) == 0 {
+		return []domain.Taste{{}}, nil
+	}
+	out := make([]domain.Taste, len(watchers))
+	for i, w := range watchers {
+		if out[i], _, err = k.stock.Taste(ctx, w.UserID); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
+// readLiked reads the channels followed and the favourites, each at its hour.
+func (k *Keeper) readLiked(ctx context.Context, tastes []domain.Taste) error {
+	var due []string
+	for _, taste := range tastes {
 		for _, handle := range append(slices.Collect(maps.Keys(taste.Followed)), taste.Favourites(favourites)...) {
 			if k.now().Sub(k.asked[handle]) >= channelEvery {
 				k.asked[handle] = k.now()
@@ -293,22 +318,22 @@ func (k *Keeper) due(ctx context.Context, region domain.Region) (bool, error) {
 		return false, err
 	}
 	k.mu.Lock()
-	every := sweepEvery[region].habit
+	every := sweeps[region].habit
 	if k.hungry[region] {
-		every = sweepEvery[region].hungry
+		every = sweeps[region].hungry
 	}
 	k.mu.Unlock()
 	return k.now().Sub(at) >= every, nil
 }
 
 func (k *Keeper) sweep(ctx context.Context, region domain.Region) error {
-	spent, err := k.stock.ProxyBytesToday(ctx)
+	spent, err := k.stock.ProxyBytesToday(ctx, region)
 	if err != nil {
 		return err
 	}
 	var found []domain.Found
 	var proxyBytes int64
-	if region == domain.VN || spent < proxyBytesADay {
+	if !sweeps[region].metered || spent < proxyBytesADay {
 		found, proxyBytes, err = k.listings.Explore(ctx, region, proxyBytesADay-spent)
 		if err != nil {
 			k.logger.Warn("read the explore page", "region", region, "found", len(found), "error", err)
@@ -447,8 +472,8 @@ func (k *Keeper) wanted(ctx context.Context) ([]domain.Clip, error) {
 	return out, nil
 }
 
-// missing is what to fetch for a stock of target, half of each region, the
-// regions turn about; and the regions that have not enough to choose from.
+// missing is what to fetch for a stock of target, as much of each region the
+// taste chose, the regions turn about; and the regions that have not enough to choose from.
 // The stock is of the genres the profile wants: others only make up the
 // number, or a taste for something rare would fetch the rest without end. A
 // few of each channel sought come before it and are not counted in it: the
@@ -459,7 +484,7 @@ func missing(unseen []domain.Clip, taste domain.Taste, target int) (picked []dom
 	has := map[string]int{}
 	for _, clip := range unseen {
 		switch {
-		case !taste.Seeks(clip.Handle), taste.Hides(clip.Handle):
+		case !taste.Seeks(clip.Handle), taste.Hides(clip):
 		case clip.Ready:
 			has[clip.Handle]++
 		default:
@@ -469,14 +494,17 @@ func missing(unseen []domain.Clip, taste domain.Taste, target int) (picked []dom
 	for handle, clips := range sought {
 		picked = append(picked, domain.Choose(clips, taste, nil, ofAChannel-has[handle], random)...)
 	}
-	byRegion := map[domain.Region][]domain.Clip{}
-	for _, region := range domain.Regions {
+	regions := taste.Regions()
+	each := target / len(regions)
+	turns := make([][]domain.Clip, len(regions))
+	longest := 0
+	for at, region := range regions {
 		ready, readyWanted := 0, 0
 		var wanted, others []domain.Clip
 		for _, clip := range unseen {
 			wants := taste.Wants(clip.Genre)
 			switch {
-			case clip.Region != region, taste.Hides(clip.Handle), taste.Seeks(clip.Handle):
+			case clip.Region != region, taste.Hides(clip), taste.Seeks(clip.Handle):
 			case clip.Ready && wants:
 				ready, readyWanted = ready+1, readyWanted+1
 			case clip.Ready:
@@ -487,21 +515,22 @@ func missing(unseen []domain.Clip, taste domain.Taste, target int) (picked []dom
 				others = append(others, clip)
 			}
 		}
-		need := target/2 - readyWanted
+		need := each - readyWanted
 		if need <= 0 {
 			continue
 		}
 		picks := domain.Choose(wanted, taste, nil, need, random)
 		if len(picks) < need {
 			short = append(short, region)
-			picks = append(picks, domain.Choose(others, taste, nil, max(0, target/2-ready-len(picks)), random)...)
+			picks = append(picks, domain.Choose(others, taste, nil, max(0, each-ready-len(picks)), random)...)
 		}
-		byRegion[region] = picks
+		turns[at] = picks
+		longest = max(longest, len(picks))
 	}
-	for i := range max(len(byRegion[domain.VN]), len(byRegion[domain.US])) {
-		for _, region := range domain.Regions {
-			if i < len(byRegion[region]) {
-				picked = append(picked, byRegion[region][i])
+	for i := range longest {
+		for _, picks := range turns {
+			if i < len(picks) {
+				picked = append(picked, picks[i])
 			}
 		}
 	}
