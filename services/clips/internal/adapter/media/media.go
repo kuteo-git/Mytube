@@ -55,6 +55,11 @@ const (
 	video  = ".mp4"
 	cover  = ".jpg"
 	avatar = "-avatar.jpg"
+
+	// A clip on its way, in a folder of its own.
+	fetching = ".fetch-"
+	// No fetch takes this long.
+	cutShort = time.Hour
 )
 
 var name = regexp.MustCompile(`^([0-9]{1,24})(\.mp4|\.jpg|-avatar\.jpg)$`)
@@ -90,8 +95,9 @@ func gone(path string) error {
 	return nil
 }
 
-// Tidy removes the captions' folders of clips no longer here: a translation
-// under way when its clip went writes the folder anew.
+// Tidy removes what nothing else will: the captions' folders of clips no longer
+// here, for a translation under way when its clip went writes the folder anew;
+// and what a stop part way through a fetch left.
 func (f *Folder) Tidy() error {
 	if !f.There() {
 		return nil
@@ -110,6 +116,12 @@ func (f *Folder) Tidy() error {
 			failed = append(failed, os.RemoveAll(f.texts(id)))
 		}
 	}
+	fetches, _ := filepath.Glob(filepath.Join(f.root, fetching+"*"))
+	for _, work := range fetches {
+		if at, err := os.Stat(work); err == nil && time.Since(at.ModTime()) > cutShort {
+			failed = append(failed, os.RemoveAll(work))
+		}
+	}
 	return errors.Join(failed...)
 }
 
@@ -119,7 +131,7 @@ func (f *Folder) Fetch(ctx context.Context, clip domain.Clip) (domain.Clip, int6
 	if !name.MatchString(clip.ID + video) {
 		return clip, 0, fmt.Errorf("%q is no clip's id", clip.ID)
 	}
-	work, err := os.MkdirTemp(f.root, ".fetch-")
+	work, err := os.MkdirTemp(f.root, fetching)
 	if err != nil {
 		return clip, 0, err
 	}

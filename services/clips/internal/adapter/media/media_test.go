@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"strconv"
 	"testing"
+	"time"
 
 	"github.com/lucnguyen/local-youtube/services/clips/internal/adapter/ytdlp"
 	"github.com/lucnguyen/local-youtube/services/clips/internal/domain"
@@ -121,6 +122,23 @@ func TestAClipsWordsLiveInTheLibraryForAsLongAsTheClip(t *testing.T) {
 	}
 	if !exists(f.path("7", video)) || !exists(filepath.Join(f.library, "plex-9")) {
 		t.Fatal("something else's was removed")
+	}
+}
+
+func TestAFetchCutShortIsClearedAndOneUnderWayIsNot(t *testing.T) {
+	f := New(t.TempDir(), t.TempDir(), nil)
+	short, under := filepath.Join(f.root, ".fetch-1"), filepath.Join(f.root, ".fetch-2")
+	for _, folder := range []string{short, under} {
+		if err := os.Mkdir(folder, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	then := time.Now().Add(-2 * time.Hour)
+	if err := errors.Join(os.Chtimes(short, then, then), f.Tidy()); err != nil {
+		t.Fatal(err)
+	}
+	if exists(short) || !exists(under) {
+		t.Fatalf("cut short: still there %v; under way: still there %v", exists(short), exists(under))
 	}
 }
 
