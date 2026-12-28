@@ -1,11 +1,19 @@
 package api
 
 import (
+	"context"
 	"io"
 	"log/slog"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+
+	"connectrpc.com/connect"
+
+	recsysv1 "github.com/lucnguyen/local-youtube/gen/go/recsys/v1"
+	"github.com/lucnguyen/local-youtube/gen/go/recsys/v1/recsysv1connect"
 )
 
 func rankingGateway(t *testing.T) *Gateway {
@@ -106,5 +114,69 @@ func TestRankingConfigSurvivesARoundTripThroughDisk(t *testing.T) {
 	}
 	if got.SamplePoolSize == nil || *got.SamplePoolSize != *written.SamplePoolSize {
 		t.Fatalf("sample pool came back as %v", got.SamplePoolSize)
+	}
+}
+
+// The settings page sends the seven numbers it draws and nothing else, so a
+// save must not remove what was written into the file by hand.
+func TestSavingThePageKeepsWhatItDoesNotDraw(t *testing.T) {
+	g := rankingGateway(t)
+	if err := os.WriteFile(g.rankingPath(),
+		[]byte(`{"channelBalance":false,"missedWindowHours":48,"sessionBlend":0.2}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	g.handleSaveRanking(httptest.NewRecorder(),
+		httptest.NewRequest("PUT", "/api/settings/ranking", strings.NewReader(`{"samplePoolSize":96}`)))
+
+	got := g.loadRanking()
+	if got.ChannelBalance == nil || *got.ChannelBalance {
+		t.Error("the switch written by hand was lost")
+	}
+	if got.MissedWindowHours == nil || *got.MissedWindowHours != 48 {
+		t.Error("the Missed window written by hand was lost")
+	}
+	if got.SessionBlend != nil {
+		t.Error("a number the page draws was put back after being reset there")
+	}
+	if got.SamplePoolSize == nil || *got.SamplePoolSize != 96 {
+		t.Error("the number the page sent was not saved")
+	}
+	if p := got.toProto(); p.ChannelBalance == nil || *p.ChannelBalance {
+		t.Error("the switch does not reach the ranker")
+	}
+}
+
+type feedAsked struct {
+	recsysv1connect.RecommendationServiceClient
+	got *recsysv1.GetFeedRequest
+}
+
+func (f *feedAsked) GetFeed(_ context.Context, r *connect.Request[recsysv1.GetFeedRequest]) (*connect.Response[recsysv1.GetFeedResponse], error) {
+	f.got = r.Msg
+	return connect.NewResponse(&recsysv1.GetFeedResponse{}), nil
+}
+
+func TestPopularIsRankedAsTheHouseholdSetIt(t *testing.T) {
+	g := rankingGateway(t)
+	ranker := &feedAsked{}
+	g.recsys = ranker
+	if err := os.WriteFile(g.feedMixPath(), []byte(`{"subscribedPercent":90,"affinityPercent":5,"discoveryPercent":5}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(g.rankingPath(), []byte(`{"sessionBlend":0}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	g.handlePopular(httptest.NewRecorder(), httptest.NewRequest("GET", "/api/popular", nil))
+
+	if ranker.got == nil {
+		t.Fatal("the ranker was not asked")
+	}
+	if ranker.got.GetMix().GetSubscribedPercent() != 90 {
+		t.Errorf("mix = %v, want the household's 90/5/5", ranker.got.GetMix())
+	}
+	if ranker.got.GetTuning().SessionBlend == nil {
+		t.Error("the household's ranking settings were not sent")
 	}
 }

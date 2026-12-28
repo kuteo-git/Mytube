@@ -102,6 +102,8 @@ func (g *Gateway) handlePopular(w http.ResponseWriter, r *http.Request) {
 		UserId:     userID,
 		PageSize:   100,
 		ClientHour: int32(now.Hour()),
+		Mix:        loadFeedMix(g.feedMixPath()).toProto(),
+		Tuning:     g.loadRanking().toProto(),
 	}))
 	if err != nil {
 		g.writeErr(w, r, err)

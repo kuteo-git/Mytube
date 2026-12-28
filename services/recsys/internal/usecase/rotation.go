@@ -90,7 +90,7 @@ type ChannelRotation struct {
 }
 
 func buildChannelRotation(
-	features []domain.VideoFeatures,
+	channelOf map[string]string,
 	profile domain.UserProfile,
 	now time.Time,
 ) ChannelRotation {
@@ -99,13 +99,8 @@ func buildChannelRotation(
 		LastWatched: map[string]time.Time{},
 	}
 
-	byID := make(map[string]domain.VideoFeatures, len(features))
-	for _, f := range features {
-		byID[f.VideoID] = f
-	}
-
 	for videoID, when := range profile.WatchedAt {
-		f, ok := byID[videoID]
+		channelID, ok := channelOf[videoID]
 		if !ok {
 			continue
 		}
@@ -113,10 +108,10 @@ func buildChannelRotation(
 		// watched: a bounce is not a sitting, and should not make a channel hot
 		// enough to be rested.
 		weight := float64(profile.WatchedFraction[videoID])
-		out.Heat[f.ChannelID] += weight * halfLifeDecay(now.Sub(when), channelHeatHalfLifeDays)
+		out.Heat[channelID] += weight * halfLifeDecay(now.Sub(when), channelHeatHalfLifeDays)
 
-		if last, seen := out.LastWatched[f.ChannelID]; !seen || when.After(last) {
-			out.LastWatched[f.ChannelID] = when
+		if last, seen := out.LastWatched[channelID]; !seen || when.After(last) {
+			out.LastWatched[channelID] = when
 		}
 	}
 
@@ -127,8 +122,8 @@ func buildChannelRotation(
 	// boring" describes. It is worth less than a watch because an impression is
 	// something the feed did, not something the viewer did.
 	for videoID := range profile.RecentImpressions {
-		if f, ok := byID[videoID]; ok {
-			out.Heat[f.ChannelID] += 0.25
+		if channelID, ok := channelOf[videoID]; ok {
+			out.Heat[channelID] += 0.25
 		}
 	}
 

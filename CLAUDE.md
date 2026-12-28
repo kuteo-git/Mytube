@@ -1163,6 +1163,9 @@ The cause was not the buckets, which are broad (the affinity bucket holds 174 vi
 - **`channelHeat` — half-life 7 days.** How recently a channel was watched *or shown*; being shown counts at 0.25 of being watched, or a channel offered on every page and never opened stays cold for ever and keeps being offered. Subtracted as `channel_fatigue` (`weightChannelHeat = 2.0`, comparable to subscribing) so a hot channel leaves the top of the pool without being buried.
 - **`channel_revival`** lifts a channel the viewer once watched and has not returned to, saturating over **21 days** and capped at half of subscribing. Deliberately slower than heat decays: falling quiet should be quick and returning gradual, or the rut becomes a rotation just as predictable. **Never for a channel never watched** — that is the discovery share's job.
 - **`ignored_penalty`** — a video shown more than 3 times and never opened loses 0.5 per further showing, capped at 3.0. Nothing here has ever seen a thumbnail; this is as close as it gets to reading one. Watched videos are exempt outright.
+- **`ignored_channel`** — a channel offered at least 10 times in 60 days with under 5% of that watched loses up to 3.0 (`standing.go`). `ignored_penalty` reads one video at a time, and a channel that posts all day never offers the same one often enough to be caught. It is still followed, and watching a few of its videos lifts it again.
+- **One channel holds at most 5 of the places sampled for one share, 8 if it has been watched half way more than once** (`limitChannelsInPool`). The limit on the page alone was not enough: one channel held 65 of the 120 places, so the others were never in the draw. Over the limit goes behind, never away; what is part way through is not counted.
+- **`channelBalance: false` in `ranking.json` ranks without both**, read per request. By hand only: it is the way back, not a taste.
 - All three are **additive and applied last**, never multipliers: resting a channel must not scale how good its videos are.
 
 After: **49** distinct channels in the first 120 (was 36), top-3 hold **35** (was 38), **38** subscribed channels in the first 240 (was 28).
@@ -1218,6 +1221,7 @@ In up-next, everything not a relationship to the video playing (channel affinity
 
 - `GetFeedPage` freezes ranking into a per-session snapshot (TTL 30 minutes) so pages do not repeat. The TTL runs from creation, **not** from last read — a sliding window meant a viewer who kept scrolling never re-ranked.
 - A request with no page token **reuses the viewer's live snapshot** rather than minting a new one, and the offset is **never rewound**. An infinite query refetches every page it holds — page one with no token, page two with the token it already had — so building a fresh ordering per tokenless request spliced two orderings together and repeated whatever they shared.
+- **A snapshot is known by its mix, languages and tuning too**, not by viewer and topic alone: the watch page's Popular row shares `GetFeedPage` with Home, and each served the other's ordering. Every ranking request carries the household's mix and tuning.
 - A WATCH signal above the bounce threshold invalidates that viewer's snapshots, so the next Home load reflects what they just watched. Appending would not do: new material goes to the tail by design.
 - `GET /api/feed/explain[?video=<id>]` returns every video's score component by component, its slot, its position, and for excluded videos which rule dropped it. Debug only, no UI. Tune with it rather than by eye.
 - `GET /api/settings/feed-mix/buckets` counts how many videos each share can draw on. The sliders divide a page; a share can only be filled from a bucket that has videos in it, and that was invisible until it was measured.
@@ -1227,6 +1231,7 @@ In up-next, everything not a relationship to the video playing (channel affinity
 `/settings/advanced` exposes seven ranking constants: `sessionBlend`, `freshSubscribedPercent`, `freshnessWindowHours`, `maxPublishedAgeDays`, `recencyHalfLifeDays`, `softmaxTemperature`, `samplePoolSize`.
 
 - Stored at the gateway (`data/ranking.json`, hand-editable), sent in `GetFeedRequest.tuning` / `ExplainFeedRequest.tuning`. Recsys still holds no config.
+- **Saving the page keeps what it does not draw** (`channelBalance`, `missedWindowHours`); an absent number it does draw means reset.
 - Every field is **optional with explicit presence**, all the way from proto to JSON. Zero is a real setting for several — a session blend of zero means "ignore this sitting" — and an absent field means "use the built-in value". Flattening them would make an older gateway look like one asking for a zero maximum age, which is an empty feed.
 - Recsys **clamps** out-of-range values rather than refusing them, and publishes the ranges via `TuningBounds()` so the sliders cannot disagree with the clamp.
 - **Up-next is deliberately not tuned.** It answers a different question, and a number moved on a settings screen must not silently reorder the rail beside a playing video.

@@ -234,6 +234,7 @@ func tuningFrom(t *recsysv1.RankingTuning) usecase.Tuning {
 		SessionBlend:        t.SessionBlend,
 		RecencyHalfLifeDays: t.RecencyHalfLifeDays,
 		SoftmaxTemperature:  t.SoftmaxTemperature,
+		ChannelBalance:      t.ChannelBalance,
 	}
 	if t.FreshSubscribedPercent != nil {
 		v := int(*t.FreshSubscribedPercent)

@@ -490,13 +490,9 @@ func (g *Gateway) handleFeed(w http.ResponseWriter, r *http.Request) {
 		PageSize:   pageSize,
 		PageToken:  r.URL.Query().Get("pageToken"),
 		ClientHour: int32(time.Now().Hour()),
-		Mix: &recsysv1.FeedMix{
-			SubscribedPercent: int32(mix.Subscribed),
-			AffinityPercent:   int32(mix.Affinity),
-			DiscoveryPercent:  int32(mix.Discovery),
-		},
-		Languages: languages,
-		Tuning:    g.loadRanking().toProto(),
+		Mix:        mix.toProto(),
+		Languages:  languages,
+		Tuning:     g.loadRanking().toProto(),
 	}))
 	if err != nil {
 		g.writeErr(w, r, err)
@@ -1493,12 +1489,8 @@ func (g *Gateway) handleExplainFeed(w http.ResponseWriter, r *http.Request) {
 		UserId:    g.userID(r),
 		Category:  r.URL.Query().Get("topic"),
 		Languages: r.URL.Query()["lang"],
-		Mix: &recsysv1.FeedMix{
-			SubscribedPercent: int32(mix.Subscribed),
-			AffinityPercent:   int32(mix.Affinity),
-			DiscoveryPercent:  int32(mix.Discovery),
-		},
-		Tuning: g.loadRanking().toProto(),
+		Mix:       mix.toProto(),
+		Tuning:    g.loadRanking().toProto(),
 	}))
 	if err != nil {
 		g.writeErr(w, r, err)
