@@ -10,7 +10,7 @@ import (
 	"github.com/lrstanley/go-ytdlp"
 	"golang.org/x/sync/errgroup"
 
-	"github.com/lucnguyen/local-youtube/services/ingest/internal/adapter/proxycfg"
+	"github.com/lucnguyen/local-youtube/internal/proxycfg"
 	"github.com/lucnguyen/local-youtube/services/ingest/internal/domain"
 )
 

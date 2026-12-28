@@ -8,7 +8,7 @@ import (
 
 	"github.com/lrstanley/go-ytdlp"
 
-	"github.com/lucnguyen/local-youtube/services/ingest/internal/adapter/proxycfg"
+	"github.com/lucnguyen/local-youtube/internal/proxycfg"
 )
 
 // A yt-dlp command, built in one place.

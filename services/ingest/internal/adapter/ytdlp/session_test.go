@@ -1,7 +1,7 @@
 package ytdlp
 
 import (
-	"github.com/lucnguyen/local-youtube/services/ingest/internal/adapter/proxycfg"
+	"github.com/lucnguyen/local-youtube/internal/proxycfg"
 
 	"context"
 	"os"

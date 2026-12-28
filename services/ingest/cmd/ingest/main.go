@@ -24,12 +24,12 @@ import (
 	"golang.org/x/net/http2/h2c"
 
 	"github.com/lucnguyen/local-youtube/gen/go/ingest/v1/ingestv1connect"
+	"github.com/lucnguyen/local-youtube/internal/proxycfg"
 	"github.com/lucnguyen/local-youtube/services/ingest/internal/adapter/accountfile"
 	"github.com/lucnguyen/local-youtube/services/ingest/internal/adapter/catalogclient"
 	"github.com/lucnguyen/local-youtube/services/ingest/internal/adapter/httpapi"
 	"github.com/lucnguyen/local-youtube/services/ingest/internal/adapter/innertube"
 	"github.com/lucnguyen/local-youtube/services/ingest/internal/adapter/postgres"
-	"github.com/lucnguyen/local-youtube/services/ingest/internal/adapter/proxycfg"
 	"github.com/lucnguyen/local-youtube/services/ingest/internal/adapter/recsysclient"
 	"github.com/lucnguyen/local-youtube/services/ingest/internal/adapter/remotetranscript"
 	"github.com/lucnguyen/local-youtube/services/ingest/internal/adapter/rpc"

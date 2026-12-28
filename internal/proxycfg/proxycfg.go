@@ -67,6 +67,10 @@ const (
 	Media
 	// Comments is one video's comment thread.
 	Comments
+	// Clips is TikTok's explore page read as an American sees it, which TikTok
+	// decides by address alone. No switch of its own: a few megabytes a day,
+	// with a ceiling the clips service keeps.
+	Clips
 )
 
 // Reader answers the question at the moment it is asked.
@@ -98,6 +102,8 @@ func (r *Reader) URLFor(use Use) string {
 		on = cfg.ForMedia
 	case Comments:
 		on = cfg.ForComments
+	case Clips:
+		on = true
 	}
 	if !on {
 		return ""

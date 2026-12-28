@@ -16,7 +16,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/lucnguyen/local-youtube/services/ingest/internal/adapter/proxycfg"
+	"github.com/lucnguyen/local-youtube/internal/proxycfg"
 )
 
 // Resolving a stream in one request to YouTube rather than three.
