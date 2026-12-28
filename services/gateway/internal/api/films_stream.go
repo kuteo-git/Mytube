@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strconv"
 
+	"github.com/lucnguyen/local-youtube/services/gateway/internal/mkv"
 	"github.com/lucnguyen/local-youtube/services/gateway/internal/plex"
 )
 
@@ -159,7 +160,8 @@ type filmStream struct {
 	Film *filmStreamDTO `json:"film"`
 }
 
-// handleFilmFile serves the film's file with ranges, which is how VLC seeks.
+// handleFilmFile serves the film's file with ranges, which is how VLC seeks, its
+// index holding only what VLC seeks by.
 func (g *Gateway) handleFilmFile(w http.ResponseWriter, r *http.Request) {
 	key, ok := plexKeyOf(r.PathValue("id"))
 	if !ok {
@@ -183,7 +185,7 @@ func (g *Gateway) handleFilmFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "video/x-matroska")
-	http.ServeContent(w, r, "", info.ModTime(), f)
+	http.ServeContent(w, r, "", info.ModTime(), mkv.VideoIndexed(f))
 }
 
 // filmQualities are the converted streams offered: the frame each fits in and

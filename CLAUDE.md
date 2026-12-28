@@ -643,6 +643,14 @@ talks to Plex.
 - **Subtitles are Plex's, on disk once**: a sidecar file read where it lies
   (inside the media roots only), an embedded text track pulled out by ffmpeg
   (Plex answers 501 for those). Vietnamese, then English, then the first.
+- **The file is served with only the picture's positions in its index**
+  (`internal/mkv`, 2026-12-28): VLC reads the whole index before the first
+  frame and seeks by the picture's. F1 has 44 tracks and 88,788 positions,
+  8 s of the Xiaomi television's processor; with the picture's 4,590 it opens
+  in 2.1 s (8.3 before). The room left is a Void, so every other byte, the
+  length and every range are the file's, and the file on disk is untouched.
+  72 of the household's 73 MKVs were checked so, and by seeking; a file whose
+  index cannot be read is served as it is (one is cut short).
 - **Played as the file** (`/api/films/{id}/file`, ranges) **or through Plex's
   transcoder** (`/hls/start.m3u8?height=1080|720|480&audio=`). Plex ignores
   `audioStreamID` on a transcode, so the track is set on the part first; the
