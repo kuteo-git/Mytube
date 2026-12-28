@@ -1,5 +1,7 @@
 // Package media keeps the clips as files, {id}.mp4 with its first frame
-// {id}.jpg beside it, and serves them.
+// {id}.jpg and its channel's avatar {id}-avatar.jpg beside it, and serves them.
+// A clip's captions go to a folder of its own in the library, where the
+// gateway translates and speaks them as it does a video's.
 package media
 
 import (
@@ -17,19 +19,28 @@ import (
 	"strings"
 	"time"
 
+	"github.com/lucnguyen/local-youtube/internal/mediaroot"
+	"github.com/lucnguyen/local-youtube/services/clips/internal/adapter/ytdlp"
 	"github.com/lucnguyen/local-youtube/services/clips/internal/domain"
 )
 
 type Downloader interface {
-	Download(ctx context.Context, clip domain.Clip, path string) error
+	// Download leaves the clip in dir, and its captions and its channel's
+	// avatar when they are to be had, under ytdlp's names for them. It says
+	// what language the captions are in, "" with none.
+	Download(ctx context.Context, clip domain.Clip, dir string) (captions string, err error)
 }
 
 type Folder struct {
-	root     string
+	root string
+	// The library's.
+	library  string
 	download Downloader
 }
 
-func New(root string, download Downloader) *Folder { return &Folder{root, download} }
+func New(root, library string, download Downloader) *Folder {
+	return &Folder{root, library, download}
+}
 
 // There is whether the folder is: it is made by whoever sets the server up,
 // never here, or a drive taken out would have its clips written to the
@@ -39,7 +50,14 @@ func (f *Folder) There() bool {
 	return err == nil && info.IsDir()
 }
 
-var name = regexp.MustCompile(`^([0-9]{1,24})\.(mp4|jpg)$`)
+// A clip's files, by what follows its id.
+const (
+	video  = ".mp4"
+	cover  = ".jpg"
+	avatar = "-avatar.jpg"
+)
+
+var name = regexp.MustCompile(`^([0-9]{1,24})(\.mp4|\.jpg|-avatar\.jpg)$`)
 
 func (f *Folder) IDs() ([]string, error) {
 	entries, err := os.ReadDir(f.root)
@@ -48,17 +66,21 @@ func (f *Folder) IDs() ([]string, error) {
 	}
 	var ids []string
 	for _, e := range entries {
-		if m := name.FindStringSubmatch(e.Name()); m != nil && m[2] == "mp4" {
+		if m := name.FindStringSubmatch(e.Name()); m != nil && m[2] == video {
 			ids = append(ids, m[1])
 		}
 	}
 	return ids, nil
 }
 
-func (f *Folder) path(id, kind string) string { return filepath.Join(f.root, id+"."+kind) }
+func (f *Folder) path(id, kind string) string { return filepath.Join(f.root, id+kind) }
 
+func (f *Folder) texts(id string) string { return filepath.Join(f.library, mediaroot.ClipFolder(id)) }
+
+// Remove takes the clip itself last: while it is there, a stop part way is
+// found and gone on with.
 func (f *Folder) Remove(id string) error {
-	return errors.Join(gone(f.path(id, "mp4")), gone(f.path(id, "jpg")))
+	return errors.Join(os.RemoveAll(f.texts(id)), gone(f.path(id, avatar)), gone(f.path(id, cover)), gone(f.path(id, video)))
 }
 
 func gone(path string) error {
@@ -68,11 +90,33 @@ func gone(path string) error {
 	return nil
 }
 
+// Tidy removes the captions' folders of clips no longer here: a translation
+// under way when its clip went writes the folder anew.
+func (f *Folder) Tidy() error {
+	if !f.There() {
+		return nil
+	}
+	entries, err := os.ReadDir(f.library)
+	if err != nil {
+		return err
+	}
+	var failed []error
+	for _, e := range entries {
+		id, is := mediaroot.ClipID(e.Name())
+		if !is || !e.IsDir() {
+			continue
+		}
+		if _, err := os.Stat(f.path(id, video)); errors.Is(err, os.ErrNotExist) {
+			failed = append(failed, os.RemoveAll(f.texts(id)))
+		}
+	}
+	return errors.Join(failed...)
+}
+
 // Fetch brings a clip in, evens its loudness and cuts its first frame. The
-// files appear whole or not at all, the picture first: a clip on the shelf
-// always has both.
+// files appear whole or not at all, and are on nobody's shelf until all have.
 func (f *Folder) Fetch(ctx context.Context, clip domain.Clip) (domain.Clip, int64, error) {
-	if !name.MatchString(clip.ID + ".mp4") {
+	if !name.MatchString(clip.ID + video) {
 		return clip, 0, fmt.Errorf("%q is no clip's id", clip.ID)
 	}
 	work, err := os.MkdirTemp(f.root, ".fetch-")
@@ -81,32 +125,62 @@ func (f *Folder) Fetch(ctx context.Context, clip domain.Clip) (domain.Clip, int6
 	}
 	defer func() { _ = os.RemoveAll(work) }()
 
-	video, cover := filepath.Join(work, "clip.mp4"), filepath.Join(work, "cover.jpg")
-	if err := f.download.Download(ctx, clip, video); err != nil {
+	came, first := filepath.Join(work, ytdlp.VideoFile), filepath.Join(work, "cover.jpg")
+	if clip.CaptionLanguage, err = f.download.Download(ctx, clip, work); err != nil {
 		return clip, 0, err
 	}
-	if clip, err = probed(ctx, clip, video); err != nil {
+	if clip, err = probed(ctx, clip, came); err != nil {
 		return clip, 0, err
 	}
 	if !domain.GoodLength(clip.DurationS) {
 		return clip, 0, fmt.Errorf("%.0f seconds long", clip.DurationS)
 	}
-	if _, err := ffmpeg(ctx, "-i", video, "-frames:v", "1", "-vf", "scale='min(720,iw)':-2", "-q:v", "4", cover); err != nil {
+	if _, err := ffmpeg(ctx, "-i", came, "-frames:v", "1", "-vf", "scale='min(720,iw)':-2", "-q:v", "4", first); err != nil {
 		return clip, 0, err
 	}
 	// A clip that cannot be evened is played as it came.
-	if even := filepath.Join(work, "even.mp4"); evened(ctx, video, even) == nil {
-		video = even
+	if even := filepath.Join(work, "even.mp4"); evened(ctx, came, even) == nil {
+		came = even
 	}
-	info, err := os.Stat(video)
+	info, err := os.Stat(came)
 	if err != nil {
 		return clip, 0, err
 	}
-	if err := os.Rename(cover, f.path(clip.ID, "jpg")); err != nil {
+	if err := errors.Join(os.Rename(came, f.path(clip.ID, video)), os.Rename(first, f.path(clip.ID, cover))); err != nil {
 		return clip, 0, err
 	}
-	return clip, info.Size(), os.Rename(video, f.path(clip.ID, "mp4"))
+	if face := filepath.Join(work, ytdlp.AvatarFile); exists(face) {
+		if err := os.Rename(face, f.path(clip.ID, avatar)); err != nil {
+			return clip, 0, err
+		}
+	}
+	return clip, info.Size(), f.keepCaptions(clip, filepath.Join(work, ytdlp.CaptionsFile))
 }
+
+func exists(path string) bool {
+	_, err := os.Stat(path)
+	return err == nil
+}
+
+// keepCaptions puts them where a video's would be. Copied and not moved: the
+// library may be another drive's. With no library there is no folder to make
+// one in, and Mkdir says so.
+func (f *Folder) keepCaptions(clip domain.Clip, from string) error {
+	if clip.CaptionLanguage == "" {
+		return nil
+	}
+	said, err := os.ReadFile(from)
+	if err != nil {
+		return err
+	}
+	if err := os.Mkdir(f.texts(clip.ID), 0o755); err != nil && !errors.Is(err, os.ErrExist) {
+		return err
+	}
+	return os.WriteFile(filepath.Join(f.texts(clip.ID), captionsName(clip.CaptionLanguage)), said, 0o644)
+}
+
+// captionsName is as the library's captions are named, the language last.
+func captionsName(language string) string { return "clip." + language + ".vtt" }
 
 func run(ctx context.Context, tool string, args ...string) (stdout, stderr []byte, err error) {
 	ctx, cancel := context.WithTimeout(ctx, time.Minute)
@@ -180,7 +254,7 @@ func evened(ctx context.Context, from, to string) error {
 	return err
 }
 
-// ServeHTTP answers /{id}.mp4 and /{id}.jpg, in ranges when asked.
+// ServeHTTP answers with a clip's files by their names, in ranges when asked.
 func (f *Folder) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	file := strings.TrimPrefix(r.URL.Path, "/")
 	if !name.MatchString(file) {

@@ -11,6 +11,7 @@ import (
 	"connectrpc.com/connect"
 
 	clipsv1 "github.com/lucnguyen/local-youtube/gen/go/clips/v1"
+	"github.com/lucnguyen/local-youtube/internal/mediaroot"
 )
 
 // The clips routes: short TikTok videos, for the phone app alone. The clips
@@ -27,8 +28,10 @@ func (g *Gateway) clipRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("PUT /api/clips/{id}/reaction", g.handleClipReaction)
 	mux.HandleFunc("PUT /api/clips/{id}/saved", g.saveClip(true))
 	mux.HandleFunc("DELETE /api/clips/{id}/saved", g.saveClip(false))
-	mux.Handle("GET /api/clips/{id}/file", g.clipMedia("mp4"))
-	mux.Handle("GET /api/clips/{id}/cover", g.clipMedia("jpg"))
+	mux.HandleFunc("POST /api/clips/{id}/speech", g.handlePrepareClipSpeech)
+	mux.Handle("GET /api/clips/{id}/file", g.clipMedia(".mp4"))
+	mux.Handle("GET /api/clips/{id}/cover", g.clipMedia(".jpg"))
+	mux.Handle("GET /api/clips/{id}/avatar", g.clipMedia("-avatar.jpg"))
 }
 
 type clipDTO struct {
@@ -45,6 +48,31 @@ type clipDTO struct {
 	Reaction        string  `json:"reaction"`
 	Saved           bool    `json:"saved"`
 	Followed        bool    `json:"followed"`
+	// Nil for a clip nobody speaks in, or whose captions TikTok did not give.
+	Captions *clipCaptionsDTO `json:"captions,omitempty"`
+}
+
+// clipCaptionsDTO is where a clip's captions are, and under which id the
+// narration's own routes know it.
+type clipCaptionsDTO struct {
+	Language string `json:"language"`
+	VideoID  string `json:"videoId"`
+	URL      string `json:"url"`
+	// Not there until the clip is translated; none for one that speaks it.
+	VietnameseURL string `json:"vietnameseUrl,omitempty"`
+}
+
+func clipCaptions(c *clipsv1.Clip) *clipCaptionsDTO {
+	language := c.GetCaptionLanguage()
+	if language == "" {
+		return nil
+	}
+	id := mediaroot.ClipFolder(c.GetId())
+	out := &clipCaptionsDTO{Language: language, VideoID: id, URL: "/media/" + id + "/clip." + language + ".vtt"}
+	if language != "vi" {
+		out.VietnameseURL = "/media/" + id + "/clip" + machineVTTSuffix
+	}
+	return out
 }
 
 var clipRegions = map[clipsv1.Region]string{
@@ -65,6 +93,7 @@ func toClips(clips []*clipsv1.Clip) map[string][]clipDTO {
 			ID: c.GetId(), Handle: c.GetHandle(), ChannelName: c.GetChannelName(), Text: c.GetText(), Genre: c.GetGenre(),
 			Region: clipRegions[c.GetRegion()], Width: c.GetWidth(), Height: c.GetHeight(), DurationSeconds: c.GetDurationS(),
 			Likes: c.GetLikes(), Saved: c.GetSaved(), Followed: c.GetFollowed(),
+			Captions: clipCaptions(c),
 		}
 		for word, reaction := range clipReactions {
 			if reaction == c.GetReaction() {
@@ -226,7 +255,7 @@ func (g *Gateway) clipMedia(kind string) http.Handler {
 	return &httputil.ReverseProxy{
 		Rewrite: func(p *httputil.ProxyRequest) {
 			p.SetURL(service)
-			p.Out.URL.Path = "/media/" + p.In.PathValue("id") + "." + kind
+			p.Out.URL.Path = "/media/" + p.In.PathValue("id") + kind
 			p.Out.URL.RawPath, p.Out.URL.RawQuery = "", ""
 		},
 		ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {

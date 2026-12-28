@@ -3,7 +3,9 @@ package usecase
 import (
 	"context"
 	"log/slog"
+	"maps"
 	"math/rand/v2"
+	"slices"
 	"sync"
 	"time"
 
@@ -28,14 +30,16 @@ type Stock interface {
 	OnDisk(ctx context.Context) (map[string]bool, error)
 	Bytes(ctx context.Context) (int64, error)
 	// Spare is what may be deleted, first to last: never a saved clip, one
-	// seen within the hour, one a phone may still hold, or one fetched this
-	// week that nobody has seen.
+	// seen within the hour, one a phone may still hold, or one nobody has seen
+	// in its first two days.
 	Spare(ctx context.Context) ([]string, error)
 	Gone(ctx context.Context, id string) (bytes int64, err error)
 	// Forget drops clips never fetched and long found, and old sweeps.
 	Forget(ctx context.Context) error
 
-	FollowedChannels(ctx context.Context) ([]ChannelSource, error)
+	// Channels are read as their clips have been: the region and the genre
+	// most of them are.
+	Channels(ctx context.Context, handles []string) ([]ChannelSource, error)
 	Swept(ctx context.Context, region domain.Region, proxyBytes int64) error
 	LastSweep(ctx context.Context, region domain.Region) (time.Time, error)
 	ProxyBytesToday(ctx context.Context) (int64, error)
@@ -71,6 +75,8 @@ type Files interface {
 	// Fetch brings a clip and its first frame, and says what it turned out to be.
 	Fetch(ctx context.Context, clip domain.Clip) (domain.Clip, int64, error)
 	Remove(id string) error
+	// Tidy removes what is left of clips that are gone.
+	Tidy() error
 }
 
 const (
@@ -82,6 +88,12 @@ const (
 
 	atOnce  = 3
 	perPass = 12
+
+	// Of each channel followed or a favourite, whatever else is ready.
+	ofAChannel = 3
+	favourites = 5
+	// How often such a channel is read for its new clips.
+	channelEvery = 6 * time.Hour
 
 	tick = time.Minute
 	// The proxy is metered; the direct listings are only polite.
@@ -112,12 +124,16 @@ type Keeper struct {
 
 	mu     sync.Mutex
 	hungry map[domain.Region]bool
+
+	// When each channel somebody follows or likes was last asked for, refused
+	// or not: one that TikTok refuses is not to be asked every minute.
+	asked map[string]time.Time
 }
 
 func NewKeeper(stock Stock, listings Listings, files Files, channels []ChannelSource, maxBytes int64, now func() time.Time, logger *slog.Logger) *Keeper {
 	return &Keeper{
 		stock: stock, listings: listings, files: files, channels: channels, maxBytes: maxBytes, now: now, logger: logger,
-		fetchNow: make(chan struct{}, 1), gatherNow: make(chan struct{}, 1), hungry: map[domain.Region]bool{},
+		fetchNow: make(chan struct{}, 1), gatherNow: make(chan struct{}, 1), hungry: map[domain.Region]bool{}, asked: map[string]time.Time{},
 	}
 }
 
@@ -184,11 +200,16 @@ func (k *Keeper) reconcile(ctx context.Context) error {
 			return err
 		}
 	}
-	return nil
+	return k.files.Tidy()
 }
 
-// Gather reads TikTok's listings for each region that is due.
+// Gather reads the channels somebody likes, and then TikTok's listings for
+// each region that is due: the channels first, being a few seconds each and
+// what somebody has just asked for.
 func (k *Keeper) Gather(ctx context.Context) error {
+	if err := k.readLiked(ctx); err != nil {
+		return err
+	}
 	// The American first: it is the slower to fill, being read less often.
 	for _, region := range []domain.Region{domain.US, domain.VN} {
 		due, err := k.due(ctx, region)
@@ -203,6 +224,67 @@ func (k *Keeper) Gather(ctx context.Context) error {
 		}
 	}
 	return nil
+}
+
+// readLiked reads the channels followed and the favourites, each at its hour.
+func (k *Keeper) readLiked(ctx context.Context) error {
+	watchers, err := k.stock.Watchers(ctx)
+	if err != nil {
+		return err
+	}
+	var due []string
+	for _, w := range watchers {
+		taste, _, err := k.stock.Taste(ctx, w.UserID)
+		if err != nil {
+			return err
+		}
+		for _, handle := range append(slices.Collect(maps.Keys(taste.Followed)), taste.Favourites(favourites)...) {
+			if k.now().Sub(k.asked[handle]) >= channelEvery {
+				k.asked[handle] = k.now()
+				due = append(due, handle)
+			}
+		}
+	}
+	if len(due) == 0 {
+		return nil
+	}
+	sources, err := k.stock.Channels(ctx, due)
+	if err != nil {
+		return err
+	}
+	found := k.read(ctx, sources)
+	added, err := k.stock.Add(ctx, wanted(found))
+	if err != nil {
+		return err
+	}
+	k.logger.Info("read channels somebody likes", "channels", len(sources), "listed", len(found), "new", added)
+	k.Wake()
+	return nil
+}
+
+// read is the channels' newest clips; one that cannot be read is left out.
+func (k *Keeper) read(ctx context.Context, sources []ChannelSource) (found []domain.Found) {
+	for _, source := range sources {
+		clips, err := k.listings.Channel(ctx, source)
+		if ctx.Err() != nil {
+			return found
+		}
+		if err != nil {
+			k.logger.Warn("read a channel", "channel", source.Handle, "error", err)
+			continue
+		}
+		found = append(found, clips...)
+	}
+	return found
+}
+
+func wanted(found []domain.Found) (out []domain.Clip) {
+	for _, f := range found {
+		if f.Wanted() {
+			out = append(out, f.Clip)
+		}
+	}
+	return out
 }
 
 func (k *Keeper) due(ctx context.Context, region domain.Region) (bool, error) {
@@ -238,42 +320,33 @@ func (k *Keeper) sweep(ctx context.Context, region domain.Region) error {
 		return err
 	}
 
-	sources, err := k.stock.FollowedChannels(ctx)
-	if err != nil {
-		return err
-	}
-	for _, source := range append(sources, k.channels...) {
-		if source.Region != region {
-			continue
+	explored := len(found)
+	var ofRegion []ChannelSource
+	for _, source := range k.channels {
+		if source.Region == region {
+			ofRegion = append(ofRegion, source)
 		}
-		clips, err := k.listings.Channel(ctx, source)
-		if err != nil {
-			k.logger.Warn("read a channel", "channel", source.Handle, "error", err)
-			continue
-		}
-		found = append(found, clips...)
 	}
+	found = append(found, k.read(ctx, ofRegion)...)
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
-
-	var wanted []domain.Clip
-	for _, f := range found {
-		if f.Wanted() {
-			wanted = append(wanted, f.Clip)
-		}
-	}
+	wanted := wanted(found)
 	added, err := k.stock.Add(ctx, wanted)
 	if err != nil {
 		return err
 	}
 	k.mu.Lock()
-	// Nothing at all is TikTok or the wifi away: not to be left for half a day.
-	k.hungry[region] = len(found) == 0
+	// Nothing on the explore page is TikTok or the wifi away, whatever the
+	// channels gave: not to be left for half a day.
+	k.hungry[region] = explored == 0
 	k.mu.Unlock()
-	k.logger.Info("found clips", "region", region, "listed", len(found), "wanted", len(wanted), "new", added, "proxy_bytes", proxyBytes)
+	k.logger.Info("found clips", "region", region, "explored", explored, "listed", len(found), "wanted", len(wanted), "new", added, "proxy_bytes", proxyBytes)
 	k.Wake()
-	return k.stock.Forget(ctx)
+	if err := k.stock.Forget(ctx); err != nil {
+		return err
+	}
+	return k.files.Tidy()
 }
 
 // Fill fetches until every profile has its stock, or there is nothing left to
@@ -377,9 +450,25 @@ func (k *Keeper) wanted(ctx context.Context) ([]domain.Clip, error) {
 // missing is what to fetch for a stock of target, half of each region, the
 // regions turn about; and the regions that have not enough to choose from.
 // The stock is of the genres the profile wants: others only make up the
-// number, or a taste for something rare would fetch the rest without end.
+// number, or a taste for something rare would fetch the rest without end. A
+// few of each channel sought come before it and are not counted in it: the
+// stock being full is no reason for a like to bring nothing.
 func missing(unseen []domain.Clip, taste domain.Taste, target int) (picked []domain.Clip, short []domain.Region) {
 	random := rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64()))
+	sought := map[string][]domain.Clip{}
+	has := map[string]int{}
+	for _, clip := range unseen {
+		switch {
+		case !taste.Seeks(clip.Handle), taste.Hides(clip.Handle):
+		case clip.Ready:
+			has[clip.Handle]++
+		default:
+			sought[clip.Handle] = append(sought[clip.Handle], clip)
+		}
+	}
+	for handle, clips := range sought {
+		picked = append(picked, domain.Choose(clips, taste, nil, ofAChannel-has[handle], random)...)
+	}
 	byRegion := map[domain.Region][]domain.Clip{}
 	for _, region := range domain.Regions {
 		ready, readyWanted := 0, 0
@@ -387,7 +476,7 @@ func missing(unseen []domain.Clip, taste domain.Taste, target int) (picked []dom
 		for _, clip := range unseen {
 			wants := taste.Wants(clip.Genre)
 			switch {
-			case clip.Region != region, taste.Hides(clip.Handle):
+			case clip.Region != region, taste.Hides(clip.Handle), taste.Seeks(clip.Handle):
 			case clip.Ready && wants:
 				ready, readyWanted = ready+1, readyWanted+1
 			case clip.Ready:

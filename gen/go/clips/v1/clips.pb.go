@@ -136,11 +136,14 @@ type Clip struct {
 	Likes       int64                  `protobuf:"varint,10,opt,name=likes,proto3" json:"likes,omitempty"`
 	PublishedAt *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=published_at,json=publishedAt,proto3" json:"published_at,omitempty"`
 	// As the asking profile left them.
-	Reaction      Reaction `protobuf:"varint,12,opt,name=reaction,proto3,enum=clips.v1.Reaction" json:"reaction,omitempty"`
-	Saved         bool     `protobuf:"varint,13,opt,name=saved,proto3" json:"saved,omitempty"`
-	Followed      bool     `protobuf:"varint,14,opt,name=followed,proto3" json:"followed,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Reaction Reaction `protobuf:"varint,12,opt,name=reaction,proto3,enum=clips.v1.Reaction" json:"reaction,omitempty"`
+	Saved    bool     `protobuf:"varint,13,opt,name=saved,proto3" json:"saved,omitempty"`
+	Followed bool     `protobuf:"varint,14,opt,name=followed,proto3" json:"followed,omitempty"`
+	// What the clip speaks, as "en", when its captions are kept: then the
+	// library holds them, under the id clip-{id}. Empty with none.
+	CaptionLanguage string `protobuf:"bytes,15,opt,name=caption_language,json=captionLanguage,proto3" json:"caption_language,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *Clip) Reset() {
@@ -269,6 +272,13 @@ func (x *Clip) GetFollowed() bool {
 		return x.Followed
 	}
 	return false
+}
+
+func (x *Clip) GetCaptionLanguage() string {
+	if x != nil {
+		return x.CaptionLanguage
+	}
+	return ""
 }
 
 type NextRequest struct {
@@ -1324,7 +1334,7 @@ var File_clips_v1_clips_proto protoreflect.FileDescriptor
 
 const file_clips_v1_clips_proto_rawDesc = "" +
 	"\n" +
-	"\x14clips/v1/clips.proto\x12\bclips.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xa9\x03\n" +
+	"\x14clips/v1/clips.proto\x12\bclips.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xd4\x03\n" +
 	"\x04Clip\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
 	"\x06handle\x18\x02 \x01(\tR\x06handle\x12!\n" +
@@ -1341,7 +1351,8 @@ const file_clips_v1_clips_proto_rawDesc = "" +
 	"\fpublished_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\vpublishedAt\x12.\n" +
 	"\breaction\x18\f \x01(\x0e2\x12.clips.v1.ReactionR\breaction\x12\x14\n" +
 	"\x05saved\x18\r \x01(\bR\x05saved\x12\x1a\n" +
-	"\bfollowed\x18\x0e \x01(\bR\bfollowed\"P\n" +
+	"\bfollowed\x18\x0e \x01(\bR\bfollowed\x12)\n" +
+	"\x10caption_language\x18\x0f \x01(\tR\x0fcaptionLanguage\"P\n" +
 	"\vNextRequest\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x14\n" +
 	"\x05count\x18\x02 \x01(\x05R\x05count\x12\x12\n" +

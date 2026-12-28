@@ -29,11 +29,11 @@ type Repo struct{ db DB }
 func New(db DB) *Repo { return &Repo{db: db} }
 
 const columns = `c.id, c.handle, c.channel_name, c.caption, c.genre, c.region, c.width, c.height, c.duration_s,
-	c.plays, c.likes, c.shares, c.saves, coalesce(c.published_at, 'epoch'), c.ready_at IS NOT NULL`
+	c.plays, c.likes, c.shares, c.saves, coalesce(c.published_at, 'epoch'), c.ready_at IS NOT NULL, c.caption_language`
 
 func scan(row pgx.CollectableRow) (c domain.Clip, err error) {
 	err = row.Scan(&c.ID, &c.Handle, &c.ChannelName, &c.Caption, &c.Genre, &c.Region, &c.Width, &c.Height, &c.DurationS,
-		&c.Plays, &c.Likes, &c.Shares, &c.Saves, &c.PublishedAt, &c.Ready)
+		&c.Plays, &c.Likes, &c.Shares, &c.Saves, &c.PublishedAt, &c.Ready, &c.CaptionLanguage)
 	if c.PublishedAt.Unix() == 0 {
 		c.PublishedAt = time.Time{}
 	}
@@ -292,8 +292,8 @@ func (r *Repo) Add(ctx context.Context, clips []domain.Clip) (int, error) {
 }
 
 func (r *Repo) Fetched(ctx context.Context, c domain.Clip, bytes int64) error {
-	return r.exec(ctx, "shelve a clip", `UPDATE clips SET ready_at = now(), bytes = $2, width = $3, height = $4, duration_s = $5, refusals = 0
-		WHERE id = $1`, c.ID, bytes, c.Width, c.Height, c.DurationS)
+	return r.exec(ctx, "shelve a clip", `UPDATE clips SET ready_at = now(), bytes = $2, width = $3, height = $4, duration_s = $5,
+		caption_language = $6, refusals = 0 WHERE id = $1`, c.ID, bytes, c.Width, c.Height, c.DurationS, c.CaptionLanguage)
 }
 
 func (r *Repo) Refused(ctx context.Context, id string) error {
@@ -317,7 +317,7 @@ func (r *Repo) Bytes(ctx context.Context) (total int64, err error) {
 	return total, err
 }
 
-// Spare is what may go: seen by somebody, or a week unseen, and in nobody's
+// Spare is what may go: seen by somebody, or two days unseen, and in nobody's
 // queue. Six hours on disk at least, for a clip one profile has seen may be
 // fetched again for another, and would be the first to go again.
 func (r *Repo) Spare(ctx context.Context) ([]string, error) {
@@ -330,7 +330,7 @@ func (r *Repo) Spare(ctx context.Context) ([]string, error) {
 					SELECT FROM offers o WHERE o.clip_id = c.id AND o.at > now() - interval '1 day' AND NOT EXISTS (
 						SELECT FROM views v WHERE v.clip_id = o.clip_id AND v.user_id = o.user_id AND v.last_at >= o.at))
 		) c
-		WHERE seen_at < now() - interval '1 hour' OR seen_at IS NULL AND ready_at < now() - interval '7 days'
+		WHERE seen_at < now() - interval '1 hour' OR seen_at IS NULL AND ready_at < now() - interval '2 days'
 		ORDER BY seen_at NULLS LAST, ready_at`)
 }
 
@@ -354,12 +354,10 @@ func (r *Repo) Forget(ctx context.Context) error {
 	return r.exec(ctx, "forget old sweeps", `DELETE FROM sweeps WHERE at < now() - interval '30 days'`)
 }
 
-// FollowedChannels are read as their clips have been: the region and the
-// genre most of them are.
-func (r *Repo) FollowedChannels(ctx context.Context) ([]usecase.ChannelSource, error) {
+func (r *Repo) Channels(ctx context.Context, handles []string) ([]usecase.ChannelSource, error) {
 	return list(ctx, r.db, "channels to read", pgx.RowToStructByPos[usecase.ChannelSource],
 		`SELECT handle, mode() WITHIN GROUP (ORDER BY region), mode() WITHIN GROUP (ORDER BY genre)
-		FROM clips WHERE handle IN (SELECT handle FROM follows) GROUP BY handle ORDER BY handle`)
+		FROM clips WHERE handle = ANY ($1) GROUP BY handle ORDER BY handle`, handles)
 }
 
 func (r *Repo) Swept(ctx context.Context, region domain.Region, proxyBytes int64) error {

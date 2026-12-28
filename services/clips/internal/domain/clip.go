@@ -51,6 +51,8 @@ type Clip struct {
 	PublishedAt time.Time
 	// On disk, to be played.
 	Ready bool
+	// The language it is spoken in, as "en", when its captions are kept too.
+	CaptionLanguage string
 }
 
 // SourceURL is where TikTok shows it.

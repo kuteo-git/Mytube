@@ -115,6 +115,17 @@ func TestEveryKindOfFileSharesOneBudgetAndTheOldestGoesFirst(t *testing.T) {
 	c.want(false, "channels/UCaaaaaaaaaaaaaaaaaaaaaa", "chapters/0123456789abcdef.json", "voice-samples/0123456789012345678901234567890123456789.wav")
 }
 
+func TestAClipsWordsAreNeitherCountedNorRemoved(t *testing.T) {
+	c := newCache(t, domain.CachedVideo{ID: "aaaaaaaaaaa", MediaPath: "aaaaaaaaaaa/1080p.mp4"})
+	c.file("aaaaaaaaaaa/1080p.mp4", 1)
+	c.file("clip-7720719284049022221/clip.en.vtt", 90)
+	if freed, used := c.sweep(100); freed != 0 || used != 100 {
+		t.Fatalf("freed %d, used %d: a clip's captions pushed a video out", freed, used)
+	}
+	c.sweep(1)
+	c.want(true, "clip-7720719284049022221/clip.en.vtt")
+}
+
 func TestWatchingKeepsAVideosOldFiles(t *testing.T) {
 	c := newCache(t, domain.CachedVideo{ID: "aaaaaaaaaaa", LastAccessed: time.Now().Add(-24 * time.Hour)})
 	c.file("aaaaaaaaaaa/narration-tts/x.wav", 90)

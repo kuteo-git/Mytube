@@ -12,21 +12,27 @@ import (
 	"strconv"
 	"testing"
 
+	"github.com/lucnguyen/local-youtube/services/clips/internal/adapter/ytdlp"
 	"github.com/lucnguyen/local-youtube/services/clips/internal/domain"
 )
 
 // made is a downloader of clips ffmpeg makes up.
 type made []string
 
-func (m made) Download(_ context.Context, _ domain.Clip, path string) error {
+func (m made) Download(_ context.Context, clip domain.Clip, dir string) (string, error) {
 	if len(m) == 0 {
-		return errors.New("refused")
+		return "", errors.New("refused")
 	}
+	path := filepath.Join(dir, ytdlp.VideoFile)
 	out, err := exec.Command("ffmpeg", append(append([]string{"-nostdin", "-y"}, m...), "-shortest", "-pix_fmt", "yuv420p", path)...).CombinedOutput()
 	if err != nil {
-		return errors.New(string(out))
+		return "", errors.New(string(out))
 	}
-	return nil
+	if clip.Handle != "talker" {
+		return "", nil
+	}
+	return "en", errors.Join(os.WriteFile(filepath.Join(dir, ytdlp.CaptionsFile), []byte("WEBVTT"), 0o600),
+		os.WriteFile(filepath.Join(dir, ytdlp.AvatarFile), []byte("face"), 0o600))
 }
 
 func picture(seconds string) []string {
@@ -38,7 +44,7 @@ func fetch(t *testing.T, from made) (*Folder, domain.Clip, int64, error) {
 	if _, err := exec.LookPath("ffmpeg"); err != nil {
 		t.Skip("no ffmpeg")
 	}
-	f := New(t.TempDir(), from)
+	f := New(t.TempDir(), t.TempDir(), from)
 	clip, size, err := f.Fetch(context.Background(), domain.Clip{ID: "7", Handle: "a"})
 	return f, clip, size, err
 }
@@ -52,14 +58,14 @@ func TestAClipComesWithItsPictureAndAtOneLoudness(t *testing.T) {
 	if clip.Width != 90 || clip.Height != 160 || clip.DurationS < 5.9 || clip.DurationS > 6.2 {
 		t.Fatalf("%+v", clip)
 	}
-	info, err := os.Stat(f.path("7", "mp4"))
+	info, err := os.Stat(f.path("7", video))
 	if err != nil || info.Size() != size {
 		t.Fatalf("%v, %d bytes said", err, size)
 	}
-	if _, err := os.Stat(f.path("7", "jpg")); err != nil {
+	if _, err := os.Stat(f.path("7", cover)); err != nil {
 		t.Fatal(err)
 	}
-	said, _ := exec.Command("ffmpeg", "-nostdin", "-i", f.path("7", "mp4"), "-af", "ebur128", "-f", "null", "-").CombinedOutput()
+	said, _ := exec.Command("ffmpeg", "-nostdin", "-i", f.path("7", video), "-af", "ebur128", "-f", "null", "-").CombinedOutput()
 	all := regexp.MustCompile(`I:\s+(-[0-9.]+) LUFS`).FindAllSubmatch(said, -1)
 	if len(all) == 0 {
 		t.Fatalf("no loudness in %s", said)
@@ -82,6 +88,51 @@ func TestAClipWithNoSoundIsKeptAsItCame(t *testing.T) {
 	}
 }
 
+func TestAClipsWordsLiveInTheLibraryForAsLongAsTheClip(t *testing.T) {
+	f, _, _, err := fetch(t, picture("6"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	clip, _, err := f.Fetch(context.Background(), domain.Clip{ID: "8", Handle: "talker"})
+	if err != nil || clip.CaptionLanguage != "en" {
+		t.Fatalf("%+v, %v", clip, err)
+	}
+	words := filepath.Join(f.library, "clip-8", "clip.en.vtt")
+	if !exists(words) || !exists(f.path("8", avatar)) || exists(filepath.Join(f.library, "clip-7")) {
+		t.Fatal("the captions and the avatar are not where they belong")
+	}
+
+	// A film's, a video's, and one of a clip that went as it was translated.
+	for _, folder := range []string{"plex-9", "dQw4w9WgXcQ", "clip-9"} {
+		if err := os.Mkdir(filepath.Join(f.library, folder), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := f.Tidy(); err != nil {
+		t.Fatal(err)
+	}
+	left, _ := filepath.Glob(filepath.Join(f.library, "*"))
+	if len(left) != 3 || !exists(words) {
+		t.Fatalf("tidied down to %v", left)
+	}
+
+	if err := f.Remove("8"); err != nil || exists(filepath.Dir(words)) || exists(f.path("8", avatar)) || exists(f.path("8", video)) {
+		t.Fatalf("something of the clip is left, %v", err)
+	}
+	if !exists(f.path("7", video)) || !exists(filepath.Join(f.library, "plex-9")) {
+		t.Fatal("something else's was removed")
+	}
+}
+
+func TestTheLibraryIsLeftAloneWhileTheClipsDriveIsAway(t *testing.T) {
+	f := New(filepath.Join(t.TempDir(), "away"), t.TempDir(), nil)
+	words := filepath.Join(f.library, "clip-7")
+	_ = os.Mkdir(words, 0o700)
+	if err := f.Tidy(); err != nil || !exists(words) {
+		t.Fatalf("captions removed for want of a drive, %v", err)
+	}
+}
+
 func TestAClipRefusedOrTooShortLeavesNothing(t *testing.T) {
 	for name, from := range map[string]made{"refused": nil, "a blink": picture("2")} {
 		f, _, _, err := fetch(t, from)
@@ -95,7 +146,7 @@ func TestAClipRefusedOrTooShortLeavesNothing(t *testing.T) {
 }
 
 func TestTheFolderIsNeverMade(t *testing.T) {
-	f := New(filepath.Join(t.TempDir(), "drive", "clips"), nil)
+	f := New(filepath.Join(t.TempDir(), "drive", "clips"), t.TempDir(), nil)
 	if f.There() {
 		t.Fatal("a folder that is not there is")
 	}
@@ -105,8 +156,8 @@ func TestTheFolderIsNeverMade(t *testing.T) {
 }
 
 func TestFilesAreServedInRangesAndNothingElseIs(t *testing.T) {
-	f := New(t.TempDir(), nil)
-	_ = os.WriteFile(f.path("7", "mp4"), []byte("0123456789"), 0o600)
+	f := New(t.TempDir(), t.TempDir(), nil)
+	_ = os.WriteFile(f.path("7", video), []byte("0123456789"), 0o600)
 	_ = os.WriteFile(filepath.Join(f.root, "secret.txt"), []byte("no"), 0o600)
 	get := func(path string) *httptest.ResponseRecorder {
 		r := httptest.NewRequest(http.MethodGet, path, nil)

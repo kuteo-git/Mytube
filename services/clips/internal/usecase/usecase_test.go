@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -33,6 +34,8 @@ type shelf struct {
 	proxy    int64
 	spare    []string
 	disliked []string
+	followed []string
+	watched  []domain.Watched
 }
 
 func newShelf(clips ...domain.Clip) *shelf {
@@ -104,7 +107,10 @@ func (s *shelf) Mark(_ context.Context, _ string, clips []domain.Clip) ([]domain
 
 func (s *shelf) Taste(_ context.Context, user string) (domain.Taste, bool, error) {
 	g, known := s.genres[user]
-	return domain.NewTaste(g, nil, s.disliked, nil), known, nil
+	if !known {
+		return domain.NewTaste(nil, nil, nil, nil), false, nil
+	}
+	return domain.NewTaste(g, s.followed, s.disliked, s.watched), known, nil
 }
 
 func (s *shelf) GuessGenres(_ context.Context, user string, g []domain.Genre) error {
@@ -169,8 +175,13 @@ func (s *shelf) Gone(_ context.Context, id string) (int64, error) {
 	delete(s.bytes, id)
 	return b, nil
 }
-func (s *shelf) Forget(context.Context) error                              { return nil }
-func (s *shelf) FollowedChannels(context.Context) ([]ChannelSource, error) { return nil, nil }
+func (s *shelf) Forget(context.Context) error { return nil }
+func (s *shelf) Channels(_ context.Context, handles []string) (out []ChannelSource, _ error) {
+	for _, h := range handles {
+		out = append(out, ChannelSource{Handle: h, Region: domain.VN, Genre: domain.Beauty})
+	}
+	return out, nil
+}
 func (s *shelf) LastSweep(_ context.Context, r domain.Region) (time.Time, error) {
 	return s.swept[r], nil
 }
@@ -204,6 +215,7 @@ type drive struct {
 
 func (d *drive) There() bool            { return !d.away }
 func (d *drive) IDs() ([]string, error) { return d.ids, nil }
+func (d *drive) Tidy() error            { return nil }
 func (d *drive) Remove(id string) error { d.removed = append(d.removed, id); return nil }
 func (d *drive) Fetch(_ context.Context, c domain.Clip) (domain.Clip, int64, error) {
 	d.mu.Lock()
@@ -221,6 +233,7 @@ type tiktok struct {
 	fails bool
 	// Called in the middle of a listing.
 	during func()
+	read   []string
 }
 
 func (t *tiktok) Explore(_ context.Context, r domain.Region, most int64) ([]domain.Found, int64, error) {
@@ -233,7 +246,16 @@ func (t *tiktok) Explore(_ context.Context, r domain.Region, most int64) ([]doma
 	}
 	return clipsFound(r, 100), 1000, nil
 }
-func (t *tiktok) Channel(context.Context, ChannelSource) ([]domain.Found, error) { return nil, nil }
+func (t *tiktok) Channel(_ context.Context, from ChannelSource) (out []domain.Found, _ error) {
+	t.read = append(t.read, from.Handle)
+	if t.fails {
+		return nil, errors.New("refused")
+	}
+	for i := range 15 {
+		out = append(out, domain.Found{Clip: domain.Clip{ID: fmt.Sprint(from.Handle, "-", i), Handle: from.Handle, Region: from.Region, Genre: from.Genre, DurationS: 30}})
+	}
+	return out, nil
+}
 
 func clipsFound(r domain.Region, n int) (out []domain.Found) {
 	for _, c := range listed(r, n, false) {
@@ -380,6 +402,71 @@ func TestTheProxyIsLeftAloneOnceTheDaysShareIsSpent(t *testing.T) {
 	if len(tk.asked) != 1 || tk.asked[0] != domain.VN {
 		t.Fatalf("explored %v", tk.asked)
 	}
+}
+
+func TestALikeHasTheChannelReadAndAFewOfItsClipsFetchedThoughTheStockIsFull(t *testing.T) {
+	s := newShelf(append(listed(domain.VN, 60, true), listed(domain.US, 60, true)...)...)
+	s.genres["u"] = []domain.Genre{domain.Music}
+	s.swept[domain.VN], s.swept[domain.US] = start, start
+	for i := range s.clips {
+		s.clips[i].Genre = domain.Music
+	}
+	tk, d := &tiktok{}, &drive{}
+	k := keeper(s, d, tk)
+	_ = k.Gather(ctx)
+	if len(tk.read) != 0 {
+		t.Fatalf("read %v for nobody", tk.read)
+	}
+	s.watched = []domain.Watched{{Handle: "liked", Genre: domain.Beauty, WatchedS: 20, DurationS: 60, Reaction: domain.Like}}
+	s.followed = []string{"friend"}
+	if err := errors.Join(k.Gather(ctx), k.Fill(ctx), k.Gather(ctx)); err != nil {
+		t.Fatal(err)
+	}
+	slices.Sort(tk.read)
+	if !slices.Equal(tk.read, []string{"friend", "liked"}) {
+		t.Fatalf("read %v, want each once", tk.read)
+	}
+	n := map[string]int{}
+	for _, id := range d.fetched {
+		n[s.find(id).Handle]++
+	}
+	if n["liked"] != ofAChannel || n["friend"] != ofAChannel || len(d.fetched) != 2*ofAChannel {
+		t.Fatalf("fetched %v", n)
+	}
+}
+
+func TestAChannelRefusedIsNotAskedForEveryMinute(t *testing.T) {
+	s := newShelf()
+	s.genres["u"], s.followed = nil, []string{"friend"}
+	s.swept[domain.VN], s.swept[domain.US] = start, start
+	tk := &tiktok{fails: true}
+	k := keeper(s, &drive{}, tk)
+	_, _ = k.Gather(ctx), k.Gather(ctx)
+	if len(tk.read) != 1 {
+		t.Fatalf("asked %d times", len(tk.read))
+	}
+	k.now = func() time.Time { return start.Add(channelEvery) }
+	s.swept[domain.VN], s.swept[domain.US] = start.Add(channelEvery), start.Add(channelEvery)
+	if _ = k.Gather(ctx); len(tk.read) != 2 {
+		t.Fatal("never asked again")
+	}
+}
+
+func TestTheChannelsDoNotHideAnExplorePageThatGaveNothing(t *testing.T) {
+	s := newShelf()
+	k := NewKeeper(s, emptyPage{&tiktok{}}, &drive{}, []ChannelSource{{Handle: "nasa", Region: domain.US}}, 10_000,
+		func() time.Time { return start }, quiet)
+	_ = k.Gather(ctx)
+	k.now = func() time.Time { return start.Add(4*time.Hour + time.Minute) }
+	if due, _ := k.due(ctx, domain.US); !due || len(s.clips) == 0 {
+		t.Fatalf("read again: %v, with %d clips of the channels", due, len(s.clips))
+	}
+}
+
+type emptyPage struct{ *tiktok }
+
+func (emptyPage) Explore(context.Context, domain.Region, int64) ([]domain.Found, int64, error) {
+	return nil, 500, nil
 }
 
 func TestOnlyWhatIsLeftOfTheDaysShareMayBeSpent(t *testing.T) {

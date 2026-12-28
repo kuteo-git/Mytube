@@ -3,6 +3,7 @@ package domain
 import (
 	"fmt"
 	"math/rand/v2"
+	"slices"
 	"testing"
 )
 
@@ -141,6 +142,69 @@ func TestADislikedChannelIsHiddenUnlessItIsFollowed(t *testing.T) {
 	}
 	if got := Choose(clips, NewTaste(nil, []string{"bad"}, []string{"bad"}, nil), nil, 2, rng()); len(got) != 2 {
 		t.Fatalf("chose %v of a channel that is followed", got)
+	}
+}
+
+func TestHowLongAClipWasWatchedSaysHowMuchItWasLiked(t *testing.T) {
+	for _, c := range []struct {
+		watched, lasts, want float64
+	}{
+		{30, 120, 1}, {12, 12, 1}, {15, 120, 0.5}, {6, 6, 0.5}, {8, 60, 0}, {1, 30, -1}, {1, 0, 0}, {2.5, 6, 0},
+	} {
+		if got := (Watched{WatchedS: c.watched, DurationS: c.lasts}).feeling(); got != c.want {
+			t.Errorf("%v s of %v says %v, want %v", c.watched, c.lasts, got, c.want)
+		}
+	}
+}
+
+func seenOf(handle string, reaction Reaction, watched float64, times int) (out []Watched) {
+	for range times {
+		out = append(out, Watched{Genre: Beauty, Handle: handle, WatchedS: watched, DurationS: 60, Reaction: reaction})
+	}
+	return out
+}
+
+func TestAChannelIsAFavouriteFromOneLikeUntilItsClipsAreSkipped(t *testing.T) {
+	liked, long, skips := seenOf("a", Like, 20, 1), seenOf("a", NoReaction, 31, 1), seenOf("a", NoReaction, 1, 4)
+	for name, c := range map[string]struct {
+		taste Taste
+		want  bool
+	}{
+		"liked":            {NewTaste(nil, nil, nil, liked), true},
+		"watched long":     {NewTaste(nil, nil, nil, long), true},
+		"glanced at":       {NewTaste(nil, nil, nil, seenOf("a", NoReaction, 8, 1)), false},
+		"skipped since":    {NewTaste(nil, nil, nil, append(skips, liked...)), false},
+		"followed already": {NewTaste(nil, []string{"a"}, nil, liked), false},
+		"disliked since":   {NewTaste(nil, nil, []string{"a"}, liked), false},
+	} {
+		if got := len(c.taste.Favourites(5)) == 1; got != c.want {
+			t.Errorf("%s: a favourite is %v, want %v", name, got, c.want)
+		}
+	}
+}
+
+func TestTheFavouritesAreTheStrongestAndThenTheLatest(t *testing.T) {
+	seen := append(seenOf("latest", Like, 40, 1), seenOf("long", NoReaction, 40, 1)...)
+	seen = append(seen, seenOf("earlier", Like, 40, 1)...)
+	if got := NewTaste(nil, nil, nil, seen).Favourites(2); !slices.Equal(got, []string{"latest", "earlier"}) {
+		t.Fatalf("%v", got)
+	}
+}
+
+func TestAFavouriteHasOneInFiveWhateverItsGenreAndNoMore(t *testing.T) {
+	clips := pool(20, Music, Tech)
+	for i := range 20 {
+		clips = append(clips, Clip{ID: fmt.Sprint("f", i), Handle: "liked", Region: Regions[i%2], Genre: Beauty, Plays: 1000, Likes: 900})
+	}
+	got := Choose(clips, NewTaste([]Genre{Music}, nil, nil, seenOf("liked", Like, 40, 1)), nil, 40, rng())
+	var at []int
+	for i, c := range got {
+		if c.Handle == "liked" {
+			at = append(at, i)
+		}
+	}
+	if len(at) != 8 || at[0] != 0 {
+		t.Fatalf("of 40 the liked channel's are at %v", at)
 	}
 }
 

@@ -22,6 +22,7 @@ import (
 
 	"github.com/lucnguyen/local-youtube/gen/go/catalog/v1/catalogv1connect"
 	"github.com/lucnguyen/local-youtube/gen/go/clips/v1/clipsv1connect"
+	"github.com/lucnguyen/local-youtube/internal/mediaroot"
 	"github.com/lucnguyen/local-youtube/internal/proxycfg"
 	"github.com/lucnguyen/local-youtube/services/clips/internal/adapter/catalog"
 	"github.com/lucnguyen/local-youtube/services/clips/internal/adapter/media"
@@ -34,15 +35,33 @@ import (
 )
 
 // Read beside the American explore page, which answers nothing under games,
-// sport and technology.
-var americanChannels = []usecase.ChannelSource{
-	{Handle: "ign", Region: domain.US, Genre: domain.Games},
-	{Handle: "espn", Region: domain.US, Genre: domain.Sport},
-	{Handle: "openai", Region: domain.US, Genre: domain.Tech},
-	{Handle: "wired", Region: domain.US, Genre: domain.Tech},
-	{Handle: "mkbhd", Region: domain.US, Genre: domain.Tech},
-	{Handle: "sciencechannel", Region: domain.US, Genre: domain.Knowledge},
-	{Handle: "nasa", Region: domain.US, Genre: domain.Knowledge},
+// sport and news, and nothing at all on some days. Each gave its newest clips
+// on 2026-12-29; a handle that is somebody else's gives one, years old.
+var americans = map[domain.Genre][]string{
+	domain.Music:         {"billboard", "rollingstone", "genius"},
+	domain.Comedy:        {"comedycentral", "nbcsnl", "fallontonight"},
+	domain.Tech:          {"openai", "wired", "mkbhd"},
+	domain.Knowledge:     {"sciencechannel", "nasa", "natgeo"},
+	domain.Games:         {"ign", "xbox", "playstation"},
+	domain.News:          {"cnn", "nbcnews", "apnews"},
+	domain.Sport:         {"espn", "nba", "nfl", "ufc"},
+	domain.Food:          {"tasty", "foodnetwork"},
+	domain.Entertainment: {"netflix", "vanityfair", "disneyplus"},
+	domain.Animals:       {"thedodo", "sandiegozoo"},
+	domain.Cars:          {"topgear", "motortrend", "donutmedia"},
+	domain.Life:          {"archdigest", "apartmenttherapy"},
+	domain.Beauty:        {"allure", "sephora"},
+	domain.Fashion:       {"voguemagazine"},
+	domain.Animation:     {"cartoonnetwork", "pixar", "crunchyroll"},
+}
+
+func americanChannels() (out []usecase.ChannelSource) {
+	for genre, handles := range americans {
+		for _, handle := range handles {
+			out = append(out, usecase.ChannelSource{Handle: handle, Region: domain.US, Genre: genre})
+		}
+	}
+	return out
 }
 
 // tikTok is the explore page and yt-dlp's channels, as one listing.
@@ -69,7 +88,7 @@ func main() {
 		configDir  = env("CONFIG_DIR", "./data")
 		root       = env("CLIPS_ROOT", "./clips")
 		// Apart from the library's own limit, which counts YouTube's videos.
-		maxBytes, err = strconv.ParseInt(env("CLIPS_MAX_BYTES", "2147483648"), 10, 64)
+		maxBytes, err = strconv.ParseInt(env("CLIPS_MAX_BYTES", "4294967296"), 10, 64)
 	)
 	if err != nil || maxBytes <= 0 {
 		logger.Error("CLIPS_MAX_BYTES is no size", "value", os.Getenv("CLIPS_MAX_BYTES"))
@@ -103,14 +122,15 @@ func main() {
 
 	proxy := proxycfg.New(configDir)
 	repo := postgres.New(pool)
-	download := ytdlp.New(env("YTDLP_PATH", "yt-dlp"))
-	files := media.New(root, download)
+	download := ytdlp.New(env("YTDLP_PATH", "yt-dlp"), logger)
+	library, _ := mediaroot.Resolve(configDir, env("MEDIA_ROOT", "./media"))
+	files := media.New(root, library, download)
 	if !files.There() {
 		logger.Warn("the clips' folder is not there: none are fetched until it is", "root", root)
 	}
 	keeper := usecase.NewKeeper(repo,
 		tikTok{tiktok.New(func() string { return proxy.URLFor(proxycfg.Clips) }), download},
-		files, americanChannels, maxBytes, time.Now, logger)
+		files, americanChannels(), maxBytes, time.Now, logger)
 	clips := usecase.NewClips(repo, catalog.New(catalogv1connect.NewCatalogServiceClient(catalogHTTP, catalogURL)), keeper.Wake, logger)
 	go keeper.Run(ctx)
 

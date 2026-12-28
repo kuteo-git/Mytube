@@ -11,8 +11,8 @@ option go_package = "github.com/lucnguyen/local-youtube/services/clips/gen/clips
 // in the catalogue, and none reaches the feeds, the history or the
 // recommendations.
 //
-// The bytes are served over plain HTTP beside this, at /media/{id}.mp4 and
-// /media/{id}.jpg, which the gateway passes on.
+// The bytes are served over plain HTTP beside this, at /media/{id}.mp4,
+// /media/{id}.jpg and /media/{id}-avatar.jpg, which the gateway passes on.
 service ClipsService {
   // The next clips for a profile: on disk, never seen by it, half of them
   // Vietnamese and half American. Fewer than asked, or none, when no more are
@@ -66,6 +66,9 @@ message Clip {
   Reaction reaction = 12;
   bool saved = 13;
   bool followed = 14;
+  // What the clip speaks, as "en", when its captions are kept: then the
+  // library holds them, under the id clip-{id}. Empty with none.
+  string caption_language = 15;
 }
 
 message NextRequest {

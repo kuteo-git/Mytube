@@ -12,6 +12,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/lucnguyen/local-youtube/internal/mediaroot"
 	"github.com/lucnguyen/local-youtube/services/catalog/internal/domain"
 )
 
@@ -179,6 +180,10 @@ func (e *Evictor) scan(ctx context.Context) ([]cacheItem, int64, error) {
 	var used int64
 	var folders []string
 	for _, entry := range entries {
+		// The words of a TikTok clip, which go with the clip.
+		if _, is := mediaroot.ClipID(entry.Name()); is {
+			continue
+		}
 		path := filepath.Join(e.root, entry.Name())
 		switch {
 		case !entry.IsDir():

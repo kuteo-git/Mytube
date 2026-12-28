@@ -29,6 +29,7 @@ func (c *clipsService) Next(_ context.Context, r *connect.Request[clipsv1.NextRe
 	return connect.NewResponse(&clipsv1.NextResponse{Clips: []*clipsv1.Clip{{
 		Id: "7", Handle: "kenh", ChannelName: "Kênh", Text: "chữ", Genre: "music", Region: clipsv1.Region_REGION_VN,
 		Width: 576, Height: 1024, DurationS: 12.5, Likes: 9, Reaction: clipsv1.Reaction_REACTION_LIKE, Saved: true,
+		CaptionLanguage: "en",
 	}}}), nil
 }
 
@@ -76,7 +77,8 @@ func TestTheNextClipsAsThePhoneReadsThem(t *testing.T) {
 	service := &clipsService{}
 	w := askClips(&Gateway{logger: discardLogger(), clips: service}, "GET", "/api/clips/next?count=8&have=1,2", "")
 	want := `{"clips":[{"id":"7","handle":"kenh","channelName":"Kênh","text":"chữ","genre":"music","region":"vn",` +
-		`"width":576,"height":1024,"durationSeconds":12.5,"likes":9,"reaction":"like","saved":true,"followed":false}]}`
+		`"width":576,"height":1024,"durationSeconds":12.5,"likes":9,"reaction":"like","saved":true,"followed":false,` +
+		`"captions":{"language":"en","videoId":"clip-7","url":"/media/clip-7/clip.en.vtt","vietnameseUrl":"/media/clip-7/clip.vi-mt.vtt"}}]}`
 	if got := strings.TrimSpace(w.Body.String()); w.Code != 200 || got != want {
 		t.Fatalf("%d\n got %s\nwant %s", w.Code, got, want)
 	}
@@ -86,6 +88,15 @@ func TestTheNextClipsAsThePhoneReadsThem(t *testing.T) {
 	askClips(&Gateway{logger: discardLogger(), clips: service}, "GET", "/api/clips/next?count=8&have=", "")
 	if len(service.next.GetHave()) != 0 {
 		t.Fatalf("an empty list is %q", service.next.GetHave())
+	}
+}
+
+func TestCaptionsAreOfferedInVietnameseOnlyWhenTheyAreNot(t *testing.T) {
+	if got := clipCaptions(&clipsv1.Clip{Id: "7"}); got != nil {
+		t.Errorf("a clip nobody speaks in has %+v", got)
+	}
+	if got := clipCaptions(&clipsv1.Clip{Id: "7", CaptionLanguage: "vi"}); got == nil || got.VietnameseURL != "" {
+		t.Errorf("a Vietnamese clip has %+v", got)
 	}
 }
 
@@ -137,6 +148,9 @@ func TestAClipsBytesPassThroughInRanges(t *testing.T) {
 	}
 	if asked != "/media/7.mp4" || rangeAsked != "bytes=0-1" {
 		t.Fatalf("asked %s, %s", asked, rangeAsked)
+	}
+	if askClips(g, "GET", "/api/clips/7/avatar", ""); asked != "/media/7-avatar.jpg" {
+		t.Fatalf("asked %s", asked)
 	}
 	service.Close()
 	if w := askClips(g, "GET", "/api/clips/7/cover", ""); w.Code != http.StatusBadGateway {

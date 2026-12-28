@@ -2,6 +2,7 @@ package domain
 
 import (
 	"math/rand/v2"
+	"slices"
 	"sort"
 )
 
@@ -9,9 +10,11 @@ const (
 	// One in this many is from outside the genres chosen, so that a taste can
 	// widen.
 	oneOutside = 8
-	// A followed channel's new clips come first, but not one after another.
-	betweenFollowed = 2
-	sameGenreInARow = 2
+	// A followed channel's new clips come first, but not one after another;
+	// and a favourite's after them, one clip in five.
+	betweenFollowed   = 2
+	betweenFavourites = 4
+	sameGenreInARow   = 2
 	// How far back the two regions are balanced over.
 	balancedOver = 10
 )
@@ -103,16 +106,19 @@ func (c *chooser) from(region Region) string {
 	if n := len(c.after); n > 0 {
 		keep(func(x candidate) bool { return x.Handle != c.after[n-1].Handle })
 	}
-	followedLately := false
-	for _, clip := range last(c.after, betweenFollowed) {
-		followedLately = followedLately || c.taste.Followed[clip.Handle]
-	}
-	if !followedLately {
-		for _, x := range left {
-			if c.taste.Followed[x.Handle] {
-				keep(func(x candidate) bool { return c.taste.Followed[x.Handle] })
-				return best(left)
-			}
+	for _, first := range []struct {
+		of      func(handle string) bool
+		between int
+	}{
+		{func(h string) bool { return c.taste.Followed[h] }, betweenFollowed},
+		{c.taste.favourite, betweenFavourites},
+	} {
+		if slices.ContainsFunc(last(c.after, first.between), func(x Clip) bool { return first.of(x.Handle) }) {
+			// Had its turn: out of the draw below too, or it would win its genre's.
+			keep(func(x candidate) bool { return !first.of(x.Handle) })
+		} else if slices.ContainsFunc(left, func(x candidate) bool { return first.of(x.Handle) }) {
+			keep(func(x candidate) bool { return first.of(x.Handle) })
+			return best(left)
 		}
 	}
 	if late := last(c.after, sameGenreInARow); len(late) == sameGenreInARow && late[0].Genre == late[1].Genre {

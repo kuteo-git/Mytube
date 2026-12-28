@@ -12,10 +12,11 @@ import (
 	"github.com/lucnguyen/local-youtube/services/clips/internal/domain"
 )
 
-// Against the real clips schema, inside a transaction that is rolled back, so
-// nothing is left behind. Skipped unless CLIPS_TEST_DATABASE_URL is set:
+// Against the clips schema, inside a transaction that is rolled back. In a
+// database of its own: the TRUNCATE below would hold up the service's. Skipped
+// unless CLIPS_TEST_DATABASE_URL is set:
 //
-//	CLIPS_TEST_DATABASE_URL='postgres://clips_svc:clips_dev@localhost:5432/localyoutube?search_path=clips' \
+//	CLIPS_TEST_DATABASE_URL='postgres://clips_svc:clips_dev@localhost:5432/clips_test?search_path=clips' \
 //	  go test ./services/clips/internal/adapter/postgres/
 func inTx(t *testing.T) (*Repo, context.Context) {
 	t.Helper()
@@ -76,13 +77,17 @@ func ids(clips []domain.Clip) []string {
 
 func TestAClipFoundAgainKeepsItsPlaceAndBringsItsCounts(t *testing.T) {
 	r, ctx := stocked(t, "1")
+	spoken := clip("1")
+	spoken.CaptionLanguage = "en"
+	must(t, r.Fetched(ctx, spoken, 100))
 	again := clip("1")
 	again.Likes, again.Genre = 99, domain.News
 	added, err := r.Add(ctx, []domain.Clip{again, clip("2")})
 	must(t, err)
 	got, err := r.ByID(ctx, []string{"2", "1"})
 	must(t, err)
-	if added != 1 || len(got) != 2 || got[0].ID != "2" || got[0].Ready || !got[1].Ready || got[1].Likes != 99 || got[1].Genre != domain.Tech {
+	if added != 1 || len(got) != 2 || got[0].ID != "2" || got[0].Ready || !got[1].Ready || got[1].Likes != 99 || got[1].Genre != domain.Tech ||
+		got[0].CaptionLanguage != "" || got[1].CaptionLanguage != "en" {
 		t.Fatalf("added %d, got %+v", added, got)
 	}
 	if !got[0].PublishedAt.IsZero() {
@@ -161,7 +166,7 @@ func TestWhatMayBeDeleted(t *testing.T) {
 	r, ctx := stocked(t, "fresh", "seen", "just seen", "just fetched", "saved", "queued by another", "stale", "stale but queued")
 	_, err := r.db.Exec(ctx, `UPDATE clips SET ready_at = now() - interval '7 hours' WHERE id <> 'just fetched'`)
 	must(t, err)
-	_, err = r.db.Exec(ctx, `UPDATE clips SET ready_at = now() - interval '8 days' WHERE id LIKE 'stale%'`)
+	_, err = r.db.Exec(ctx, `UPDATE clips SET ready_at = now() - interval '3 days' WHERE id LIKE 'stale%'`)
 	must(t, err)
 	must(t, r.Offered(ctx, "a", []string{"seen", "just seen", "just fetched"}))
 	must(t, r.Offered(ctx, "b", []string{"queued by another", "stale but queued"}))
@@ -234,9 +239,8 @@ func TestSavedNewestFirstAndAProfileForgotten(t *testing.T) {
 
 func TestWhatTheKeeperAsks(t *testing.T) {
 	r, ctx := stocked(t, "1")
-	must(t, r.SetFollowed(ctx, "a", "h1", true))
 	must(t, r.GuessGenres(ctx, "a", nil))
-	sources, err := r.FollowedChannels(ctx)
+	sources, err := r.Channels(ctx, []string{"h1", "nobody"})
 	must(t, err)
 	if len(sources) != 1 || sources[0].Handle != "h1" || sources[0].Region != domain.VN || sources[0].Genre != domain.Tech {
 		t.Fatalf("%+v", sources)
