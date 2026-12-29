@@ -785,7 +785,7 @@ the catalogue: it reaches no feed, no history and no recommendation, and the
 clips service (:8189, schema `clips`) owns it from the finding to the bytes.
 
 ```
-GET  /api/clips/next?count=&have=     unseen, on disk, the countries chosen turn about
+GET  /api/clips/next?count=&have=     unseen, on disk, the countries chosen by their shares
 GET  /api/clips/{id}/file | /cover | /avatar    bytes in ranges, passed through
 POST /api/clips/{id}/speech?voice=&style=   speak its first lines before it is swiped to
 POST /api/clips/{id}/view             {watchedSeconds, loops}; safe to repeat
@@ -798,12 +798,22 @@ GET | PUT /api/clips/regions          {"keys": [...]}, of vn, us, kr, jp; empty 
 
 - **`Next` never waits for TikTok.** It chooses among the files that are here.
   The `Keeper` finds and fetches ahead of it: 40 for a profile at rest, 100 for
-  one swiping, as much of each country as of any other.
-- **The countries a profile chose take turns, eight clips at a time**
-  (`chooser.turns`, `regionInARow`): then the one shown longest ago is next,
-  which is even for any number of them, and one with nothing left is passed
-  over. Turning about at every clip, as it first did, was even too, and
-  tiresome to watch. One not chosen is not shown even of
+  one swiping, of each country as much as its share.
+- **A profile has Vietnam alone until it ticks more, and nothing ticks one for
+  it.** Those ticked share the clips by how long each one's hold (`shares`),
+  starting from the languages of the last 100 videos watched on Mytube, films
+  left out (`Lean`; YouTube seldom says where a video is from, and of 40
+  channels' own pages the language gave the same shares within .01). None is
+  under a tenth. English counts as American.
+- **The countries take turns, a run of each as long as its share of 40 clips**
+  (`chooser.turns`): then the one shown longest ago is next, and one with
+  nothing left is passed over. Turning about at every clip was even too, and
+  tiresome to watch; runs of eight for all missed the shares by up to .10.
+- **A country held less is pulled back by its most viewed clips**, the top tenth
+  by views of all found there: every pick of one at the least share, half of
+  one under an even share. They are few (some 27 in Japan on the first day), so
+  ordinary clips follow when they run out. One toss for both `Ways`, or their
+  odds would not be of the same clips. A country not chosen is not shown even of
   a channel followed (`Taste.Hides`), nor read by the keeper while no profile
   wants it. Adding one takes a line in each of `domain.Regions`, `sweeps`,
   `places` and the two wire maps, and a migration for the two CHECKs on
@@ -834,6 +844,19 @@ GET | PUT /api/clips/regions          {"keys": [...]}, of vn, us, kr, jp; empty 
   each was to: weighed by those, every view counts for both, and 1,100 are
   enough where a plain comparison of the two halves needs over 8,000. The one
   that loses goes, with the columns.
+- **Mytube leans the genres too**: the one watched most there comes half as
+  often again until its clips are watched, then ever less. It is read again
+  daily, by the first ask, with 500 ms at most; a failure is left for ten
+  minutes. Only the first reading guesses the ticks. The other way, from clips
+  to the videos recommended, waits for the recommendation trial's end
+  (2027-01-26).
+- **A genre not ticked whose clips hold long counts as ticked** (`Taste.Wants`),
+  the ticks unchanged. The lean has no say in it: somebody may untick a genre
+  they watch all day on Mytube.
+- **A weekly report proposes, and changes nothing** (`scripts/clips-report.py`,
+  sent to the household on Sundays from outside the repository): only what 30
+  clips on both sides show beyond chance, for all the questions asked together.
+  What touches how clips are chosen waits for the trial of the two ways.
 - **Not done: clips like the ones somebody liked.** Tried on those 52 watches:
   how alike a clip's words are to the ones watched longest ranked them hardly
   better than chance (rho +0.13, p 0.19), with no like yet among them.
