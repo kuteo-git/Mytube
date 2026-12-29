@@ -45,6 +45,7 @@ enum Region {
   REGION_VN = 1;
   REGION_US = 2;
   REGION_KR = 3;
+  REGION_JP = 4;
 }
 
 enum Reaction {

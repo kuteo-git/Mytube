@@ -66,8 +66,9 @@ func TestTheRegionsChosenTurnAboutEightClipsAtATime(t *testing.T) {
 		{Taste{}, []Region{VN, US}},
 		{in(US, KR), []Region{US, KR}},
 		{in(VN, US, KR), []Region{VN, US, KR}},
+		{in(VN, US, KR, JP), []Region{VN, US, KR, JP}},
 	} {
-		got, lengths := runs(choose(pool(40, Music, Tech, Comedy), c.taste, nil, 48, rng()))
+		got, lengths := runs(choose(pool(40, Music, Tech, Comedy), c.taste, nil, 96, rng()))
 		for _, n := range lengths {
 			if n != 8 {
 				t.Fatalf("of %v came runs of %v", c.of, lengths)
@@ -200,6 +201,32 @@ func TestADislikedChannelIsHiddenUnlessItIsFollowed(t *testing.T) {
 	}
 	if got := choose(clips, NewTaste(nil, nil, []string{"bad"}, []string{"bad"}, nil), nil, 2, rng()); len(got) != 2 {
 		t.Fatalf("chose %v of a channel that is followed", got)
+	}
+}
+
+func TestAClipForChildrenIsHiddenUnlessItsChannelIsFollowed(t *testing.T) {
+	for caption, want := range map[string]bool{
+		"Lấy số #roblox #kechuyenroblox":            true,
+		"Bắt Quả Tang #minecraft":                   true,
+		"#regularshow #cartoonnetwork":              true,
+		"Aloo BGD thông báo cái gì 2K12 nhò":        true,
+		"수천번 밀어내야 했는데~ #연애 #08":                     true,
+		"青春 #高校生":                                   true,
+		"The Doom Slayer is coming #gaming":         false,
+		"Đề thi Ngữ văn lớp 12 ở Đồng Nai hay thật": false,
+		"2026 is one for the books #2026recap":      false,
+		"kiểm tra bằng lái #2025 #xehoi":            false,
+	} {
+		clip := Clip{ID: "1", Handle: "a", Caption: caption, Region: VN}
+		if got := in(VN).Hides(clip); got != want {
+			t.Errorf("%q hidden: %v", caption, got)
+		}
+		if NewTaste(nil, []Region{VN}, []string{"a"}, nil, nil).Hides(clip) {
+			t.Errorf("%q hidden though its channel is followed", caption)
+		}
+	}
+	if !in(US).Hides(Clip{ID: "1", Handle: "pixar", Caption: "poor rex!!!", Region: US}) {
+		t.Error("a children's channel is shown")
 	}
 }
 

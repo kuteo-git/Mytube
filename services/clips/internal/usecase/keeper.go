@@ -98,9 +98,9 @@ const (
 	channelEvery = 6 * time.Hour
 
 	tick = time.Minute
-	// Of the proxy, for each region read through it: a share of its own, so
-	// that one read all morning leaves the other its evening.
-	proxyBytesADay = 5 << 19
+	// Of the proxy, for each of the three regions read through it: a share of
+	// its own, so that one read all morning leaves the others their evening.
+	proxyBytesADay = 5 << 20 / 3
 )
 
 // How often a region is read: as a habit, and at most when clips run out. The
@@ -112,6 +112,7 @@ var sweeps = map[domain.Region]struct {
 	domain.VN: {6 * time.Hour, 20 * time.Minute, false},
 	domain.US: {12 * time.Hour, 4 * time.Hour, true},
 	domain.KR: {12 * time.Hour, 4 * time.Hour, true},
+	domain.JP: {12 * time.Hour, 4 * time.Hour, true},
 }
 
 // Keeper keeps clips on disk ahead of whoever swipes. One loop finds them and

@@ -15,12 +15,13 @@ const (
 	VN Region = "vn"
 	US Region = "us"
 	KR Region = "kr"
+	JP Region = "jp"
 )
 
 // Regions is every country clips are found in, as they are listed to choose
 // from; a profile has the first ones until it chooses.
 var (
-	Regions      = []Region{VN, US, KR}
+	Regions      = []Region{VN, US, KR, JP}
 	firstRegions = []Region{VN, US}
 )
 

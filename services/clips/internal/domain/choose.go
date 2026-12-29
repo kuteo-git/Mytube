@@ -17,10 +17,11 @@ const (
 	sameGenreInARow   = 2
 	// Clips of one region on end, before the next has its turn.
 	regionInARow = 8
-	// LooksBack is how many of the last clips shown the rules ask about: a run
-	// of each region.
-	LooksBack = 3 * regionInARow
 )
+
+// LooksBack is how many of the last clips shown the rules ask about: a run of
+// each region.
+var LooksBack = len(Regions) * regionInARow
 
 // Pick is a clip chosen, and how likely each way of reading the taste was to
 // choose it there.

@@ -165,6 +165,7 @@ var regions = map[domain.Region]clipsv1.Region{
 	domain.VN: clipsv1.Region_REGION_VN,
 	domain.US: clipsv1.Region_REGION_US,
 	domain.KR: clipsv1.Region_REGION_KR,
+	domain.JP: clipsv1.Region_REGION_JP,
 }
 
 func toClips(clips []domain.MarkedClip) []*clipsv1.Clip {

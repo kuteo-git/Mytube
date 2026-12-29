@@ -454,7 +454,7 @@ func TestEveryRegionIsReadNowAndThenAndNotAllTheTime(t *testing.T) {
 	}
 }
 
-func TestTheStockIsAThirdOfEachOfThreeRegions(t *testing.T) {
+func TestTheStockIsAsMuchOfEachRegion(t *testing.T) {
 	var clips []domain.Clip
 	for _, region := range domain.Regions {
 		clips = append(clips, listed(region, 100, false)...)
@@ -463,11 +463,11 @@ func TestTheStockIsAThirdOfEachOfThreeRegions(t *testing.T) {
 	n := map[domain.Region]int{}
 	for i, c := range picked {
 		n[c.Region]++
-		if c.Region != domain.Regions[i%3] {
+		if c.Region != domain.Regions[i%len(domain.Regions)] {
 			t.Fatalf("not in turn: %v at %d", c.Region, i)
 		}
 	}
-	if len(picked) != 39 || n[domain.KR] != 13 {
+	if len(picked) != 40 || n[domain.KR] != 10 {
 		t.Fatalf("%v", n)
 	}
 }

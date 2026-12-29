@@ -793,7 +793,7 @@ PUT  /api/clips/{id}/reaction         {"reaction": "like" | "dislike" | "none"}
 PUT | DELETE /api/clips/{id}/saved    GET /api/clips/saved?offset=
 PUT | DELETE /api/clip-channels/{handle}    GET /api/clip-channels
 GET | PUT /api/clips/genres           {"keys": [...]}; empty is every genre
-GET | PUT /api/clips/regions          {"keys": [...]}, of vn, us, kr; empty is refused
+GET | PUT /api/clips/regions          {"keys": [...]}, of vn, us, kr, jp; empty is refused
 ```
 
 - **`Next` never waits for TikTok.** It chooses among the files that are here.
@@ -811,6 +811,11 @@ GET | PUT /api/clips/regions          {"keys": [...]}, of vn, us, kr; empty is r
 - **A clip seen is never offered again.** Views are kept for good, a clip
   somebody saw is never forgotten, and the phone names what it holds and has
   not yet reported (`have`).
+- **Clips for children and school pupils are hidden** (`Clip.ForChildren`), as
+  they are by their hashtags, unless the channel is followed: Roblox and
+  Minecraft, cartoons, exams, a teenager's year of birth. Of 362 watches the 37
+  such clips were gone past within 3 s in 38 %, the rest in 22 % (p 0.04).
+  TikTok marks no audience on a clip, so one that says nothing gets through.
 - **A channel disliked once is hidden**, until the dislike is taken back or the
   channel is followed (`Taste.Hides`).
 - **A channel liked is read for more** (`Taste.Favourites`): one like, one save
@@ -842,10 +847,11 @@ GET | PUT /api/clips/regions          {"keys": [...]}, of vn, us, kr; empty is r
   queue the caption prefetch never lets end. `speech` makes the first 15 s of
   the next clips' lines, translated ones only, behind whatever is waited for.
 - **What TikTok lists goes by the address that asks.** The Vietnamese clips are
-  asked for from here. The American and Korean ones go through the household's
-  proxy with `__cr.us` or `__cr.kr` after the user name, a connection a tab, for one address is often
+  asked for from here. The American, Korean and Japanese ones go through the household's
+  proxy with `__cr.us`, `__cr.kr` or `__cr.jp` after the user name, a connection a tab, for one address is often
   refused and the next is not. Only listings go there, never a video, and a
-  listing stops where its country's 2.5 MB of the day do (`sweeps`). With the
+  listing stops where its country's third of 5 MB a day does (`sweeps`): Japan answered all 21 tabs,
+  for 2 MB, so eight are asked for. With the
   proxy off there are only the channels named in `cmd/clips`.
 - **TikTok names none of its 21 tabs.** `domain.Categories` was read off the
   hashtags under them, and a hashtag that says more wins (`GenreOf`).

@@ -36,7 +36,8 @@ type place struct {
 	// for the household's own country, asked for from its own address.
 	proxied           string
 	country, language string
-	// The others came back empty.
+	// The others came back empty, or for Japan would spend more of the proxy
+	// than its share: a tab is some 100 KB.
 	tabs []int
 }
 
@@ -44,6 +45,7 @@ var places = map[domain.Region]place{
 	domain.VN: {"", "VN", "vi", []int{100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120}},
 	domain.US: {"__cr.us", "US", "en", []int{105, 106, 107, 108, 110, 111, 113, 115, 116, 117, 118}},
 	domain.KR: {"__cr.kr", "KR", "ko", []int{104, 105, 107, 111, 119}},
+	domain.JP: {"__cr.jp", "JP", "ja", []int{100, 107, 110, 111, 113, 115, 116, 118}},
 }
 
 var (

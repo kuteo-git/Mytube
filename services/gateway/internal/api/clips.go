@@ -82,6 +82,7 @@ var clipRegions = map[clipsv1.Region]string{
 	clipsv1.Region_REGION_VN: "vn",
 	clipsv1.Region_REGION_US: "us",
 	clipsv1.Region_REGION_KR: "kr",
+	clipsv1.Region_REGION_JP: "jp",
 }
 
 var clipReactions = map[string]clipsv1.Reaction{

@@ -191,9 +191,10 @@ func (t Taste) Regions() []Region {
 }
 
 // Hides is whether a clip is never shown: it is from a region not chosen, or
-// its channel has a clip disliked and is not followed.
+// from a channel not followed and is for children, or a clip of that channel
+// was disliked.
 func (t Taste) Hides(c Clip) bool {
-	return !slices.Contains(t.Regions(), c.Region) || t.disliked[c.Handle] && !t.Followed[c.Handle]
+	return !slices.Contains(t.Regions(), c.Region) || !t.Followed[c.Handle] && (t.disliked[c.Handle] || c.ForChildren())
 }
 
 // Favourites are the channels liked without being followed, up to most: by

@@ -29,6 +29,7 @@ const (
 	Region_REGION_VN          Region = 1
 	Region_REGION_US          Region = 2
 	Region_REGION_KR          Region = 3
+	Region_REGION_JP          Region = 4
 )
 
 // Enum value maps for Region.
@@ -38,12 +39,14 @@ var (
 		1: "REGION_VN",
 		2: "REGION_US",
 		3: "REGION_KR",
+		4: "REGION_JP",
 	}
 	Region_value = map[string]int32{
 		"REGION_UNSPECIFIED": 0,
 		"REGION_VN":          1,
 		"REGION_US":          2,
 		"REGION_KR":          3,
+		"REGION_JP":          4,
 	}
 )
 
@@ -1648,12 +1651,13 @@ const file_clips_v1_clips_proto_rawDesc = "" +
 	"\x15ChooseRegionsResponse\"0\n" +
 	"\x15DeleteUserDataRequest\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\"\x18\n" +
-	"\x16DeleteUserDataResponse*M\n" +
+	"\x16DeleteUserDataResponse*\\\n" +
 	"\x06Region\x12\x16\n" +
 	"\x12REGION_UNSPECIFIED\x10\x00\x12\r\n" +
 	"\tREGION_VN\x10\x01\x12\r\n" +
 	"\tREGION_US\x10\x02\x12\r\n" +
-	"\tREGION_KR\x10\x03*M\n" +
+	"\tREGION_KR\x10\x03\x12\r\n" +
+	"\tREGION_JP\x10\x04*M\n" +
 	"\bReaction\x12\x18\n" +
 	"\x14REACTION_UNSPECIFIED\x10\x00\x12\x11\n" +
 	"\rREACTION_LIKE\x10\x01\x12\x14\n" +

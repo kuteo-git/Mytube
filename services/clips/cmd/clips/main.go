@@ -48,13 +48,13 @@ var channels = map[domain.Region]map[domain.Genre][]string{
 		domain.News:          {"cnn", "nbcnews", "apnews"},
 		domain.Sport:         {"espn", "nba", "nfl", "ufc"},
 		domain.Food:          {"tasty", "foodnetwork"},
-		domain.Entertainment: {"netflix", "vanityfair", "disneyplus"},
+		domain.Entertainment: {"netflix", "vanityfair", "hbomax"},
 		domain.Animals:       {"thedodo", "sandiegozoo"},
 		domain.Cars:          {"topgear", "motortrend", "donutmedia"},
 		domain.Life:          {"archdigest", "apartmenttherapy"},
 		domain.Beauty:        {"allure", "sephora"},
 		domain.Fashion:       {"voguemagazine"},
-		domain.Animation:     {"cartoonnetwork", "pixar", "crunchyroll"},
+		domain.Animation:     {"crunchyroll"},
 	},
 	domain.KR: {
 		domain.Music:         {"bts_official_bighit", "aespa_official", "weverseofficial"},
@@ -62,6 +62,17 @@ var channels = map[domain.Region]map[domain.Genre][]string{
 		domain.Sport:         {"kbo.official", "kbl_official"},
 		domain.Fashion:       {"wkorea", "harpersbazaarkorea", "marieclairekorea"},
 		domain.Life:          {"visitseoul", "everland_official"},
+	},
+	domain.JP: {
+		domain.Music:         {"yoasobi_ayase_ikura", "nogizaka46_official", "avex_official"},
+		domain.Entertainment: {"netflixjapan", "fujitv_official", "ntv_official"},
+		domain.News:          {"nhk_news", "tbsnewsdig", "mainichi_news"},
+		domain.Sport:         {"jfa_samuraiblue", "dazn_jpn"},
+		domain.Games:         {"playstation_jp"},
+		domain.Tech:          {"gizmodojapan"},
+		domain.Food:          {"kurashiru.com"},
+		domain.Fashion:       {"ginza_magazine", "harpersbazaarjapan"},
+		domain.Animation:     {"aniplex_official", "kadokawa_anime"},
 	},
 }
 
