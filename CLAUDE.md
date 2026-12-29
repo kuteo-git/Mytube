@@ -889,7 +889,8 @@ GET | PUT /api/clips/regions          {"keys": [...]}, of vn, us, kr, jp; empty 
 - **Every clip is brought to -16 LUFS** in two passes, its picture copied. They
   come from -8 to -25, which is a hand on the volume at every other swipe.
 - **The cover is the file's own first frame**, so nothing moves when the picture
-  takes its place.
+  takes its place, unless that frame is black: then the frame most like the first
+  four seconds (`covered`).
 
 ## 4b. Code conventions
 
