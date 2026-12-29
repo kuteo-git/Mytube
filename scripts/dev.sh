@@ -144,6 +144,9 @@ mkdir -p "$MEDIA_ROOT"
 # the folder is there, rather than filling the startup disk.
 export CLIPS_ROOT="${CLIPS_ROOT:-${MEDIA_ROOT%/}-clips}"
 [ -d "$CLIPS_ROOT" ] || mkdir "$CLIPS_ROOT" || echo "no folder for clips at $CLIPS_ROOT" >&2
+# 20 GB. At the service's own 4, an evening of swiping ran one profile out of
+# clips: what is seen is kept six hours, and nothing could be fetched beside it.
+export CLIPS_MAX_BYTES="${CLIPS_MAX_BYTES:-21474836480}"
 
 pids=()
 cleanup() {

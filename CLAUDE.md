@@ -879,8 +879,8 @@ GET | PUT /api/clips/regions          {"keys": [...]}, of vn, us, kr, jp; empty 
   proxy off there are only the channels named in `cmd/clips`.
 - **TikTok names none of its 21 tabs.** `domain.Categories` was read off the
   hashtags under them, and a hashtag that says more wins (`GenreOf`).
-- **Files live in `CLIPS_ROOT`, beside the library and outside its limit**, 4 GB
-  at most (`CLIPS_MAX_BYTES`), saved clips beside that and kept for good. What
+- **Files live in `CLIPS_ROOT`, beside the library and outside its limit**, 20 GB
+  at most here (`CLIPS_MAX_BYTES` in `dev.sh`; 4 GB if unset), saved clips beside that and kept for good. What
   goes first is what somebody has seen, never one seen within the hour, fetched
   within six, or waiting in another profile's queue (`offers`, a row a profile:
   one mark a clip let one person's watching delete it under another's thumb);

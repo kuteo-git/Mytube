@@ -16,6 +16,12 @@
   clips somebody picked. A clip one device was offered and another picked by its
   cover leaves the trial too.
 
+### Room for more clips
+
+- **`dev.sh` gives clips 20 GB in place of 4.** One profile watched every clip it
+  could be shown while the store was full of what others had yet to see, and of
+  what it had seen less than six hours before: nothing went, so nothing came.
+
 ## 0.1.75 — 2026-12-29: TikTok's short videos in the browser
 
 ### The phone app's TikTok tab, on the web
