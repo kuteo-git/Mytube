@@ -101,6 +101,8 @@ export class ClipPager {
 
   private look() {
     if (this.finger || this.going || this.height === 0) return
+    // A window made another size: the browser moves the pages, and rests, before it says so.
+    if (this.reel.clientHeight !== this.height) return this.fit()
     const near = Math.min(this.lastPage(), Math.max(0, Math.round(this.reel.scrollTop / this.height)))
     if (near === this.page) return
     this.page = near

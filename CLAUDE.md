@@ -1033,6 +1033,11 @@ Every element either does something real or is dropped.
   only once the graph runs: routed into a sleeping one, the picture stands still.
   Every press wakes the graph (`ClipDeck.unlock`), for an iPhone allows it nowhere
   else.
+- **A pause is not always somebody's**: Chrome pauses a clip that will not load,
+  after its `error`, and that one is the watchdog's to open again or pass.
+- **A window made another size moves the pages, and rests, before the size is
+  told** (`scrollend` before `ResizeObserver`): the page is read only at the
+  height it was measured for, or a phone turned over turned the clip.
 - **A clip stopped from outside says so** (headphones out, a call), or the next
   press only catches up with it. **A key held down turns one clip**, for a clip
   turned to is a clip seen.

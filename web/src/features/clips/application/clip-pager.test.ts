@@ -101,4 +101,17 @@ describe('ClipPager', () => {
     vi.advanceTimersByTime(600)
     expect(events.onTurn).not.toHaveBeenCalled()
   })
+
+  it('stays on it too when the browser has put the page back, and come to rest, before saying the size', () => {
+    pager.goTo(2)
+    vi.advanceTimersByTime(600)
+    events.onTurn.mockClear()
+    height = 334
+    scrollTo(668)
+    reel.dispatchEvent(new Event('scrollend'))
+    resize()
+    vi.advanceTimersByTime(600)
+    expect(events.onTurn).not.toHaveBeenCalled()
+    expect(reel.scrollTop).toBe(668)
+  })
 })

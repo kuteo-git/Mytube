@@ -98,9 +98,10 @@ export class ClipDeck {
     const events = ['loadeddata', 'playing', 'pause', 'waiting', 'error', 'emptied'] as const
     events.forEach((name) => video.addEventListener(name, refresh))
     // Headphones taken out, a call, a media key: it stands, and has to say so,
-    // or the next press only catches up with it.
+    // or the next press only catches up with it. Chrome pauses a clip that will
+    // not load too, and that one is the watchdog's.
     const stopped = () => {
-      if (this.wanted && video === this.current && video.paused) this.setPlaying(false)
+      if (this.wanted && video === this.current && video.paused && !video.error) this.setPlaying(false)
     }
     video.addEventListener('pause', stopped)
     this.cleanups.push(() => {

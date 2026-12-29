@@ -166,6 +166,17 @@ describe('ClipDeck', () => {
     expect(video(0).paused).toBe(false)
   })
 
+  it('does not take the pause a browser gives a clip that will not load for one of its viewer', () => {
+    deck.turnTo(0)
+    Object.defineProperty(video(0), 'error', { configurable: true, value: { code: 4 } })
+    video(0).pause()
+    video(0).dispatchEvent(new Event('error'))
+    expect(deck.store.get().playing).toBe(true)
+    vi.advanceTimersByTime(8_000)
+    expect(onGivenUp).toHaveBeenCalledWith(0)
+    Reflect.deleteProperty(video(0), 'error')
+  })
+
   it('does not take the pause of the clip it left for one of the clip it plays', () => {
     deck.turnTo(0)
     deck.turnTo(1)
