@@ -19,6 +19,7 @@ import (
 	"github.com/lucnguyen/local-youtube/gen/go/cast/v1/castv1connect"
 	catalogv1 "github.com/lucnguyen/local-youtube/gen/go/catalog/v1"
 	"github.com/lucnguyen/local-youtube/gen/go/catalog/v1/catalogv1connect"
+	"github.com/lucnguyen/local-youtube/gen/go/clips/v1/clipsv1connect"
 	ingestv1 "github.com/lucnguyen/local-youtube/gen/go/ingest/v1"
 	"github.com/lucnguyen/local-youtube/gen/go/ingest/v1/ingestv1connect"
 	recsysv1 "github.com/lucnguyen/local-youtube/gen/go/recsys/v1"
@@ -117,6 +118,9 @@ type Gateway struct {
 	liveResolves *liveResolveCache
 	// Playing on the household's speakers; see cast.go.
 	cast castv1connect.CastServiceClient
+	// clips serves files as well as calls, at the same address.
+	clips        clipsv1connect.ClipsServiceClient
+	clipsBaseURL string
 	// Cutting the sound out of a downloaded video for a speaker, one ffmpeg per
 	// video however many ask; see cast_audio.go. A field so tests can count it.
 	extractAudio func(ctx context.Context, src, dst string) error
@@ -155,9 +159,11 @@ func NewGateway(
 	recsys recsysv1connect.RecommendationServiceClient,
 	ingest ingestv1connect.IngestServiceClient,
 	cast castv1connect.CastServiceClient,
+	clips clipsv1connect.ClipsServiceClient,
 	logger *slog.Logger,
 	devUserID string,
 	ingestBaseURL string,
+	clipsBaseURL string,
 	mediaRoot string,
 	configDir string,
 ) *Gateway {
@@ -176,6 +182,8 @@ func NewGateway(
 		logger:           logger,
 		devUserID:        devUserID,
 		ingestBaseURL:    ingestBaseURL,
+		clips:            clips,
+		clipsBaseURL:     clipsBaseURL,
 		streamClient:     &http.Client{},
 		mediaRoot:        mediaRoot,
 		configDir:        configDir,
@@ -369,6 +377,7 @@ func (g *Gateway) Routes() http.Handler {
 	mux.HandleFunc("POST /api/videos/{id}/audio/narrated", g.handlePrepareNarratedAudio)
 	mux.HandleFunc("GET /api/videos/{id}/audio/narrated.wav", g.handleNarratedStream)
 	g.castRoutes(mux)
+	g.clipRoutes(mux)
 
 	// Downloads are never requested directly: they are a side effect of asking
 	// to play something. These endpoints only report on them.

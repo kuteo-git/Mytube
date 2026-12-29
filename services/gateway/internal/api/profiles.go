@@ -14,6 +14,7 @@ import (
 	"connectrpc.com/connect"
 
 	catalogv1 "github.com/lucnguyen/local-youtube/gen/go/catalog/v1"
+	clipsv1 "github.com/lucnguyen/local-youtube/gen/go/clips/v1"
 	ingestv1 "github.com/lucnguyen/local-youtube/gen/go/ingest/v1"
 	recsysv1 "github.com/lucnguyen/local-youtube/gen/go/recsys/v1"
 )
@@ -253,6 +254,14 @@ func (g *Gateway) handleDeleteProfile(w http.ResponseWriter, r *http.Request) {
 		UserId: target,
 	})); err != nil {
 		g.logger.Warn("delete profile: recsys", "profile", target, "error", err)
+		g.writeErr(w, r, err)
+		return
+	}
+
+	if _, err := g.clips.DeleteUserData(ctx, connect.NewRequest(&clipsv1.DeleteUserDataRequest{
+		UserId: target,
+	})); err != nil {
+		g.logger.Warn("delete profile: clips", "profile", target, "error", err)
 		g.writeErr(w, r, err)
 		return
 	}

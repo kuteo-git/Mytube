@@ -10,6 +10,8 @@ import (
 
 	catalogv1 "github.com/lucnguyen/local-youtube/gen/go/catalog/v1"
 	"github.com/lucnguyen/local-youtube/gen/go/catalog/v1/catalogv1connect"
+	clipsv1 "github.com/lucnguyen/local-youtube/gen/go/clips/v1"
+	"github.com/lucnguyen/local-youtube/gen/go/clips/v1/clipsv1connect"
 	ingestv1 "github.com/lucnguyen/local-youtube/gen/go/ingest/v1"
 	"github.com/lucnguyen/local-youtube/gen/go/ingest/v1/ingestv1connect"
 	recsysv1 "github.com/lucnguyen/local-youtube/gen/go/recsys/v1"
@@ -64,6 +66,18 @@ func (i ingestRecorder) RemoveAccount(
 	return connect.NewResponse(&ingestv1.RemoveAccountResponse{}), nil
 }
 
+type clipsRecorder struct {
+	clipsv1connect.ClipsServiceClient
+	rec *deleteRecorder
+}
+
+func (c clipsRecorder) DeleteUserData(
+	_ context.Context, _ *connect.Request[clipsv1.DeleteUserDataRequest],
+) (*connect.Response[clipsv1.DeleteUserDataResponse], error) {
+	c.rec.order = append(c.rec.order, "clips")
+	return connect.NewResponse(&clipsv1.DeleteUserDataResponse{}), nil
+}
+
 func gatewayForDelete(t *testing.T) (*Gateway, *deleteRecorder) {
 	t.Helper()
 	rec := &deleteRecorder{}
@@ -71,6 +85,7 @@ func gatewayForDelete(t *testing.T) (*Gateway, *deleteRecorder) {
 	g.logger = discardLogger()
 	g.catalog = rec
 	g.recsys = recsysRecorder{rec: rec}
+	g.clips = clipsRecorder{rec: rec}
 	g.ingest = ingestRecorder{rec: rec}
 	return g, rec
 }
@@ -90,7 +105,7 @@ func deleteProfile(t *testing.T, g *Gateway, id, asUser string) *httptest.Respon
 // The entry goes last, so pressing the button again finishes what a failed run
 // started.
 //
-// Three services and a file, and nothing spans them. While the profile is still
+// Four services and a file, and nothing spans them. While the profile is still
 // in profiles.json it is still in the picker and still deletable; every step is
 // idempotent, so a second press is a repair rather than a mess. The other
 // ordering is what left `u_test_empty` in recsys.impressions with no entry
@@ -103,7 +118,7 @@ func TestDeletingAProfileRemovesTheEntryLast(t *testing.T) {
 		t.Fatalf("DELETE = %d, body %s", w.Code, w.Body.String())
 	}
 
-	want := []string{"catalog", "recsys", "ingest"}
+	want := []string{"catalog", "recsys", "clips", "ingest"}
 	if len(rec.order) != len(want) {
 		t.Fatalf("legs ran: %v, want %v", rec.order, want)
 	}

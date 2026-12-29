@@ -5,7 +5,7 @@
 #
 # Ports: gateway 8180 (the only one the browser talks to), catalog 8181,
 # recsys 8182, ingest 8183, logview 8184, transcript 8185, cast 8186,
-# castbridge 8187, TTS 8002, translate 8005, embed 8188, Vite 5173.
+# castbridge 8187, clips 8189, TTS 8002, translate 8005, embed 8188, Vite 5173.
 # Chosen off the 808x block because other projects on this machine hold 8080
 # and 8082 permanently.
 # Requires Postgres to be running:
@@ -138,6 +138,13 @@ export YTDLP_PLAYER_CLIENT="${YTDLP_PLAYER_CLIENT:-visionos}"
 # exists to record.
 mkdir -p "$MEDIA_ROOT"
 
+# Where TikTok's clips are kept, apart from the library: eviction there counts
+# every file under MEDIA_ROOT as a YouTube video's. Without -p on purpose. With
+# the drive not mounted this fails, and the clips service keeps nothing until
+# the folder is there, rather than filling the startup disk.
+export CLIPS_ROOT="${CLIPS_ROOT:-${MEDIA_ROOT%/}-clips}"
+[ -d "$CLIPS_ROOT" ] || mkdir "$CLIPS_ROOT" || echo "no folder for clips at $CLIPS_ROOT" >&2
+
 pids=()
 cleanup() {
   # Nothing started yet is the ordinary case for every failure above: the
@@ -187,7 +194,7 @@ fi
 # emulator's netsimd kept a closed connection to :8180 after a restart, and the
 # login agent refused to start the stack every ten seconds (2026-12-15).
 busy=""
-for port in 8180 8181 8182 8183 8184 8186 5173; do
+for port in 8180 8181 8182 8183 8184 8186 8189 5173; do
   if pid=$(lsof -ti:"$port" -sTCP:LISTEN 2>/dev/null | head -1); then
     busy+=$'\n'"  :$port held by pid $pid ($(ps -o comm= -p "$pid" 2>/dev/null | xargs basename 2>/dev/null))"
   fi
@@ -210,6 +217,7 @@ go build -o "$LOG_DIR/ingest" ./services/ingest/cmd/ingest
 go build -o "$LOG_DIR/gateway" ./services/gateway/cmd/gateway
 go build -o "$LOG_DIR/logview" ./services/logview/cmd/logview
 go build -o "$LOG_DIR/cast" ./services/cast/cmd/cast
+go build -o "$LOG_DIR/clips" ./services/clips/cmd/clips
 
 # Logs are appended to, not overwritten.
 #
@@ -222,7 +230,7 @@ go build -o "$LOG_DIR/cast" ./services/cast/cmd/cast
 # and loses its oldest, which is the right half to lose and needs no second file
 # to go looking in.
 LOG_CEILING_BYTES="${LOG_CEILING_BYTES:-52428800}"   # 50 MiB
-for name in catalog recsys ingest gateway logview cast castbridge translate tts; do
+for name in catalog recsys ingest gateway logview cast clips castbridge translate tts; do
   file="$LOG_DIR/$name.log"
   [ -f "$file" ] || continue
   size=$(wc -c <"$file" | tr -d ' ')
@@ -240,6 +248,9 @@ done
 # Sessions on the household's speakers. It reads the R1s from
 # data/cast-devices.json and finds the Nest speakers through castbridge below.
 "$LOG_DIR/cast"    >>"$LOG_DIR/cast.log"    2>&1 & pids+=($!)
+# Short TikTok videos, for the phone app. Without its schema it says so in its
+# log and is DOWN in the list below; nothing else asks it for anything.
+"$LOG_DIR/clips"   >>"$LOG_DIR/clips.log"   2>&1 & pids+=($!)
 # The log viewer, on a port of its own. Deliberately not part of the gateway:
 # the moment logs are wanted is the moment something has stopped working.
 "$LOG_DIR/logview" >>"$LOG_DIR/logview.log" 2>&1 & pids+=($!)
@@ -413,7 +424,7 @@ fi
 # of ports as though they were all listening.
 sleep 1
 echo
-for entry in "8181:catalog" "8182:recsys" "8183:ingest" "8180:gateway" "8184:logview" "8186:cast" "8187:castbridge" "8005:translate" "8188:embed" "8002:speech" "$TRANSCRIPT_PORT:transcript"; do
+for entry in "8181:catalog" "8182:recsys" "8183:ingest" "8180:gateway" "8184:logview" "8186:cast" "8189:clips" "8187:castbridge" "8005:translate" "8188:embed" "8002:speech" "$TRANSCRIPT_PORT:transcript"; do
   port="${entry%%:*}"
   name="${entry##*:}"
   if lsof -ti:"$port" -sTCP:LISTEN >/dev/null 2>&1; then

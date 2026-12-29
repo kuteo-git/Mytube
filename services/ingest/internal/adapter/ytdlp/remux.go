@@ -9,7 +9,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/lucnguyen/local-youtube/services/ingest/internal/adapter/proxycfg"
+	"github.com/lucnguyen/local-youtube/internal/proxycfg"
 )
 
 // RemuxStream is a live 1080p stream assembled on the fly.

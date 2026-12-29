@@ -24,7 +24,7 @@ import (
 	"time"
 
 	"github.com/lrstanley/go-ytdlp"
-	"github.com/lucnguyen/local-youtube/services/ingest/internal/adapter/proxycfg"
+	"github.com/lucnguyen/local-youtube/internal/proxycfg"
 	"github.com/lucnguyen/local-youtube/services/ingest/internal/domain"
 )
 

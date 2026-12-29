@@ -22,6 +22,7 @@ import (
 	catalogv1 "github.com/lucnguyen/local-youtube/gen/go/catalog/v1"
 	ingestv1 "github.com/lucnguyen/local-youtube/gen/go/ingest/v1"
 	recsysv1 "github.com/lucnguyen/local-youtube/gen/go/recsys/v1"
+	"github.com/lucnguyen/local-youtube/internal/mediaroot"
 )
 
 // Cold translation: translate a video's subtitles into Vietnamese the moment it
@@ -502,20 +503,27 @@ func (g *Gateway) coldTranslateSweepOnce(ctx context.Context) bool {
 		if !loadColdConfig(g.coldConfigPath()).Enabled {
 			return true
 		}
-		next := g.coldRescan(ctx, tried)
-		if next == "" {
+		video, clip := g.coldRescan(ctx, tried), coldNext(g.coldClips(), tried)
+		if video == "" && clip == "" {
 			return true
 		}
 		if !running {
 			g.coldTranslate.sweepRunning(true)
 			running = true
 		}
-		reached, yielded := g.runColdTranslate(ctx, next, tried)
-		if !reached {
-			return false
-		}
-		if !yielded {
-			tried[next] = true
+		// A TikTok clip after every video, being a minute's work at most: behind
+		// them all, it would wait for a queue the prefetch keeps from ending.
+		for _, next := range []string{video, clip} {
+			if next == "" || ctx.Err() != nil {
+				continue
+			}
+			reached, yielded := g.runColdTranslate(ctx, next, tried)
+			if !reached {
+				return false
+			}
+			if !yielded {
+				tried[next] = true
+			}
 		}
 	}
 }
@@ -624,13 +632,28 @@ func coldVideoSeconds(path string) float64 {
 	return last
 }
 
-// coldCandidates lists the videos that still want a Vietnamese track, ordered
-// for the sweep: short videos first (newest caption first), long ones last.
+// coldCandidates lists the library's videos that still want a Vietnamese
+// track, ordered for the sweep: short videos first (newest caption first), long
+// ones last. The clips are not among them: the settings page's queue and the
+// caption prefetch, which stops at five waiting, are the library's.
+func (g *Gateway) coldCandidates() []coldCandidate {
+	return g.coldFolders(func(name string) bool { return !isClipFolder(name) })
+}
+
+// coldClips is the same of the TikTok clips.
+func (g *Gateway) coldClips() []coldCandidate { return g.coldFolders(isClipFolder) }
+
+func isClipFolder(name string) bool {
+	_, is := mediaroot.ClipID(name)
+	return is
+}
+
+// coldFolders is the folders of one kind the sweep has work in.
 //
 // MEDIA_ROOT can be an external disk that is not mounted (CLAUDE.md §8.1), so a
 // read that fails is an empty library, not an error worth logging on every
 // sweep.
-func (g *Gateway) coldCandidates() []coldCandidate {
+func (g *Gateway) coldFolders(ofKind func(name string) bool) []coldCandidate {
 	entries, err := os.ReadDir(g.mediaRoot)
 	if err != nil {
 		return nil
@@ -638,7 +661,7 @@ func (g *Gateway) coldCandidates() []coldCandidate {
 	wm := g.coldWatermark()
 	var cands []coldCandidate
 	for _, e := range entries {
-		if !e.IsDir() {
+		if !e.IsDir() || !ofKind(e.Name()) {
 			continue
 		}
 		videoID := e.Name()
@@ -1051,7 +1074,8 @@ func (g *Gateway) runColdTranslate(ctx context.Context, videoID string, tried ma
 		}
 		// Asked between batches, so turning cold off, or a more urgent video,
 		// takes effect within a batch rather than at the end of a long video.
-		if i > 0 && (!loadColdConfig(g.coldConfigPath()).Enabled || g.coldRescan(ctx, tried) != videoID) {
+		// A clip is seen through: it is short, and heads no queue.
+		if i > 0 && (!loadColdConfig(g.coldConfigPath()).Enabled || !isClipFolder(videoID) && g.coldRescan(ctx, tried) != videoID) {
 			g.logger.Info("cold translate yielded", "video", videoID,
 				"done", coldTranslatedCount(cues, translations), "cues", len(cues))
 			g.coldTranslate.yield()

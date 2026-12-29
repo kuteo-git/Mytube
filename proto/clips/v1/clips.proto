@@ -1,0 +1,174 @@
+syntax = "proto3";
+
+package clips.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/lucnguyen/local-youtube/services/clips/gen/clips/v1;clipsv1";
+
+// The clips service finds short TikTok videos, keeps the next ones on disk and
+// chooses which a profile is shown. It owns them end to end: none is a video
+// in the catalogue, and none reaches the feeds, the history or the
+// recommendations.
+//
+// The bytes are served over plain HTTP beside this, at /media/{id}.mp4,
+// /media/{id}.jpg and /media/{id}-avatar.jpg, which the gateway passes on.
+service ClipsService {
+  // The next clips for a profile: on disk, never seen by it, half of them
+  // Vietnamese and half American. Fewer than asked, or none, when no more are
+  // ready; `Next` itself sends for more.
+  rpc Next(NextRequest) returns (NextResponse);
+  // A clip was shown. Safe to repeat: the longest watch and most loops stand.
+  rpc RecordView(RecordViewRequest) returns (RecordViewResponse);
+  rpc SetReaction(SetReactionRequest) returns (SetReactionResponse);
+  // Saving keeps the file for good; taking it back leaves it to eviction.
+  rpc SetSaved(SetSavedRequest) returns (SetSavedResponse);
+  // Newest saved first.
+  rpc ListSaved(ListSavedRequest) returns (ListSavedResponse);
+  rpc SetFollowed(SetFollowedRequest) returns (SetFollowedResponse);
+  rpc ListFollowed(ListFollowedRequest) returns (ListFollowedResponse);
+  // Every genre, and whether this profile wants it. Until the profile chooses,
+  // the ones its Mytube history suggests.
+  rpc ListGenres(ListGenresRequest) returns (ListGenresResponse);
+  // Replaces the choice. An empty list is every genre.
+  rpc ChooseGenres(ChooseGenresRequest) returns (ChooseGenresResponse);
+  // Every region there is, and whether this profile's clips come from it.
+  rpc ListRegions(ListRegionsRequest) returns (ListRegionsResponse);
+  // Replaces the choice, of one region at least.
+  rpc ChooseRegions(ChooseRegionsRequest) returns (ChooseRegionsResponse);
+  // Everything a removed profile left here.
+  rpc DeleteUserData(DeleteUserDataRequest) returns (DeleteUserDataResponse);
+}
+
+enum Region {
+  REGION_UNSPECIFIED = 0;
+  REGION_VN = 1;
+  REGION_US = 2;
+  REGION_KR = 3;
+  REGION_JP = 4;
+}
+
+enum Reaction {
+  // No reaction, or one taken back.
+  REACTION_UNSPECIFIED = 0;
+  REACTION_LIKE = 1;
+  REACTION_DISLIKE = 2;
+}
+
+message Clip {
+  string id = 1;
+  // The channel's @name, without the @.
+  string handle = 2;
+  string channel_name = 3;
+  string text = 4;
+  string genre = 5;
+  Region region = 6;
+  int32 width = 7;
+  int32 height = 8;
+  double duration_s = 9;
+  int64 likes = 10;
+  google.protobuf.Timestamp published_at = 11;
+  // As the asking profile left them.
+  Reaction reaction = 12;
+  bool saved = 13;
+  bool followed = 14;
+  // What the clip speaks, as "en", when its captions are kept: then the
+  // library holds them, under the id clip-{id}. Empty with none.
+  string caption_language = 15;
+}
+
+message NextRequest {
+  string user_id = 1;
+  int32 count = 2;
+  // Clips the phone holds already, or has shown and not yet reported.
+  repeated string have = 3;
+}
+message NextResponse {
+  repeated Clip clips = 1;
+}
+
+message RecordViewRequest {
+  string user_id = 1;
+  string clip_id = 2;
+  double watched_s = 3;
+  int32 loops = 4;
+}
+message RecordViewResponse {}
+
+message SetReactionRequest {
+  string user_id = 1;
+  string clip_id = 2;
+  Reaction reaction = 3;
+}
+message SetReactionResponse {}
+
+message SetSavedRequest {
+  string user_id = 1;
+  string clip_id = 2;
+  bool saved = 3;
+}
+message SetSavedResponse {}
+
+message ListSavedRequest {
+  string user_id = 1;
+  int32 limit = 2;
+  int32 offset = 3;
+}
+message ListSavedResponse {
+  repeated Clip clips = 1;
+}
+
+message SetFollowedRequest {
+  string user_id = 1;
+  string handle = 2;
+  bool followed = 3;
+}
+message SetFollowedResponse {}
+
+message FollowedChannel {
+  string handle = 1;
+  string name = 2;
+}
+message ListFollowedRequest {
+  string user_id = 1;
+}
+message ListFollowedResponse {
+  repeated FollowedChannel channels = 1;
+}
+
+message Genre {
+  string key = 1;
+  bool chosen = 2;
+}
+message ListGenresRequest {
+  string user_id = 1;
+}
+message ListGenresResponse {
+  repeated Genre genres = 1;
+}
+message ChooseGenresRequest {
+  string user_id = 1;
+  repeated string keys = 2;
+}
+message ChooseGenresResponse {}
+
+message RegionChoice {
+  Region region = 1;
+  bool chosen = 2;
+}
+message ListRegionsRequest {
+  string user_id = 1;
+}
+message ListRegionsResponse {
+  repeated RegionChoice regions = 1;
+}
+message ChooseRegionsRequest {
+  string user_id = 1;
+  repeated Region regions = 2;
+}
+message ChooseRegionsResponse {}
+
+message DeleteUserDataRequest {
+  string user_id = 1;
+}
+message DeleteUserDataResponse {}

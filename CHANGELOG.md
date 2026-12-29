@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.1.74 — 2026-12-29: short TikTok videos for the phone app
+
+### A service that keeps the next clips ready
+
+- **`services/clips` (:8189, schema `clips`)** finds short TikTok videos from
+  Vietnam, America, Korea and Japan, keeps the next ones on disk, and chooses
+  which a profile is shown: by the countries and genres it ticked, by what it
+  watches on Mytube, and by what it watched out, skipped, liked and saved. A clip seen is never
+  offered again. Routes under `/api/clips` and `/api/clip-channels`.
+- **Measured on the running service, 2026-12-29:** a profile turning to a clip a
+  second, 60 of them: none missing, none twice, the slowest call 20 ms. Twelve clips fetched and evened in 10 to 17 s.
+- **A sweep of the Vietnamese tabs lists 380 clips and costs the proxy nothing;**
+  an American one listed 71 for 0.67 MB. Asked over one kept connection every
+  American tab came back empty; over a connection each, asked up to three
+  times, six of eleven answered.
+- **A channel disliked is hidden**, and a clip in one profile's queue is not
+  deleted because another has seen it.
+- **A country comes as much as it is watched**, never under a tenth, starting from
+  the languages of what is watched on Mytube, and the countries are shuffled.
+  Vietnam alone until others are ticked. 200 clips of all four on a test server:
+  none twice, each country within .04 of its share, p95 of the call 19 to 21 ms.
+  That it makes anybody watch longer is not shown.
+- **`scripts/clips-report.py`** says what a week's views show beyond chance, and
+  proposes; it changes nothing.
+- **`proxycfg` moved to `internal/`**, now that two services read it.
+- **Required before it runs**: `db/bootstrap.sql` again, as a superuser, for the
+  role and the schema, then every file of `services/clips/migrations`, in order,
+  as `clips_svc`. Without them the service is DOWN and everything else runs.
+
 ## 0.1.73 — 2026-12-28: channels nobody opens stand down
 
 ### Channels nobody opens stand down

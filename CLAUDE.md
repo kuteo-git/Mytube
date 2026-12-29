@@ -459,7 +459,7 @@ magnitude:
   `instant` trap again — everything looks fine until the month's allowance is
   gone. Turning it *off* never asks; a confirmation on the way out of an
   expensive state is a toll on doing the safe thing.
-- **The switches are read per call, through `proxycfg`,** and the *use* is named
+- **The switches are read per call, through `internal/proxycfg`,** and the *use* is named
   explicitly at each of the nine yt-dlp call sites. It cannot be derived from
   `purpose`: `purposeMedia` covers resolving, downloading, subtitles **and**
   comments, so deriving it would have moved every download onto a metered proxy
@@ -777,6 +777,118 @@ the gateway; the plan, its review and what was built are in
   voice's sample) goes before a watched video's narration, which goes before
   a video nobody watches. On the television the video is only paused while
   the agent answers, and its pass, still polled, kept the engine.
+
+### Short TikTok videos (2026-12-29, `services/clips`)
+
+For the phone app's TikTok tab, and for nothing else. A clip is not a video of
+the catalogue: it reaches no feed, no history and no recommendation, and the
+clips service (:8189, schema `clips`) owns it from the finding to the bytes.
+
+```
+GET  /api/clips/next?count=&have=     unseen, on disk, the countries chosen by their shares
+GET  /api/clips/{id}/file | /cover | /avatar    bytes in ranges, passed through
+POST /api/clips/{id}/speech?voice=&style=   speak its first lines before it is swiped to
+POST /api/clips/{id}/view             {watchedSeconds, loops}; safe to repeat
+PUT  /api/clips/{id}/reaction         {"reaction": "like" | "dislike" | "none"}
+PUT | DELETE /api/clips/{id}/saved    GET /api/clips/saved?offset=
+PUT | DELETE /api/clip-channels/{handle}    GET /api/clip-channels
+GET | PUT /api/clips/genres           {"keys": [...]}; empty is every genre
+GET | PUT /api/clips/regions          {"keys": [...]}, of vn, us, kr, jp; empty is refused
+```
+
+- **`Next` never waits for TikTok.** It chooses among the files that are here.
+  The `Keeper` finds and fetches ahead of it: 40 for a profile at rest, 100 for
+  one swiping, of each country as much as its share.
+- **A profile has Vietnam alone until it ticks more, and nothing ticks one for
+  it.** Those ticked share the clips by how long each one's hold (`shares`),
+  starting from the languages of the last 100 videos watched on Mytube, films
+  left out (`Lean`; YouTube seldom says where a video is from, and of 40
+  channels' own pages the language gave the same shares within .01). None is
+  under a tenth. English counts as American.
+- **The countries' clips are shuffled together** (`chooser.region`): each clip's
+  country is drawn by the shares, whatever came before. Each in turn, and then
+  a run of each, were both tried and both felt like a pattern.
+- **A country held less is pulled back by its most viewed clips**, the top tenth
+  by views of all found there: every pick of one at the least share, half of
+  one under an even share. They are few (some 27 in Japan on the first day), so
+  ordinary clips follow when they run out. One toss for both `Ways`, or their
+  odds would not be of the same clips. A country not chosen is not shown even of
+  a channel followed (`Taste.Hides`), nor read by the keeper while no profile
+  wants it. Adding one takes a line in each of `domain.Regions`,
+  `ofLanguage`, `sweeps`, `places`, the two wire maps and the weekly report's
+  names, and a migration for the two CHECKs on
+  `region`; a test fails for each one forgotten.
+- **A clip seen is never offered again.** Views are kept for good, a clip
+  somebody saw is never forgotten, and the phone names what it holds and has
+  not yet reported (`have`).
+- **Clips for children and school pupils are hidden** (`Clip.ForChildren`), as
+  they are by their hashtags, unless the channel is followed: Roblox and
+  Minecraft, cartoons, exams, a teenager's year of birth. Of 362 watches the 37
+  such clips were gone past within 3 s in 38 %, the rest in 22 % (p 0.04).
+  TikTok marks no audience on a clip, so one that says nothing gets through.
+- **A channel disliked once is hidden**, until the dislike is taken back or the
+  channel is followed (`Taste.Hides`).
+- **A channel liked is read for more** (`Taste.Favourites`): one like, one save
+  or one long watch is enough. It is asked for its newest clips within a minute
+  and every six hours after, as a followed one is, three of them are kept ready
+  whatever else is, and one clip in five is a favourite's. A watch is judged in
+  seconds as well as in shares (`feeling`): of the first 52, none reached 30 s
+  and 19 passed 10.
+- **Two ways of reading a taste are tried side by side** (`domain.Ways`, since
+  2026-12-29). By feeling, the first: over 282 watches its order had nothing to
+  do with how long a clip was then watched (rho +0.09, p 0.45), for a genre half
+  watched and one glanced at both leave no mark. By seconds, the new one: how
+  long a genre's clips hold beside the others (rho +0.16, p 0.03), and a
+  favourite takes a like, a save or a second long watch. A coin picks which
+  chooses each clip, and `views.odds_feeling` and `odds_seconds` keep how likely
+  each was to: weighed by those, every view counts for both, and 1,100 are
+  enough where a plain comparison of the two halves needs over 8,000. The one
+  that loses goes, with the columns.
+- **Mytube leans the genres too**: the one watched most there comes half as
+  often again until its clips are watched, then ever less. It is read again
+  daily, by the first ask, with 500 ms at most; a failure is left for ten
+  minutes. Only the first reading guesses the ticks. The other way, from clips
+  to the videos recommended, waits for the recommendation trial's end
+  (2027-01-26).
+- **A genre not ticked whose clips hold long counts as ticked** (`Taste.Wants`),
+  the ticks unchanged. The lean has no say in it: somebody may untick a genre
+  they watch all day on Mytube.
+- **A weekly report proposes, and changes nothing** (`scripts/clips-report.py`,
+  sent to the household on Sundays from outside the repository): only what 30
+  clips on both sides show beyond chance, for all the questions asked together.
+  What touches how clips are chosen waits for the trial of the two ways.
+- **Not done: clips like the ones somebody liked.** Tried on those 52 watches:
+  how alike a clip's words are to the ones watched longest ranked them hardly
+  better than chance (rho +0.13, p 0.19), with no like yet among them.
+- **A clip's captions are kept as a video's** (`clip-<id>` in the library,
+  `mediaroot.ClipFolder`), so translating, narrating and the four voices are the
+  video's own code. They and the channel's picture come from the page yt-dlp
+  reads for the clip: yt-dlp itself says a TikTok clip has no subtitles. Only
+  the language spoken is kept, never TikTok's own translation. The library's
+  eviction passes these folders over; they go with their clip.
+- **The sweep takes one clip after every video**, or clips would wait behind a
+  queue the caption prefetch never lets end. `speech` makes the first 15 s of
+  the next clips' lines, translated ones only, behind whatever is waited for.
+- **What TikTok lists goes by the address that asks.** The Vietnamese clips are
+  asked for from here. The American, Korean and Japanese ones go through the household's
+  proxy with `__cr.us`, `__cr.kr` or `__cr.jp` after the user name, a connection a tab, for one address is often
+  refused and the next is not. Only listings go there, never a video, and a
+  listing stops where its country's third of 5 MB a day does (`sweeps`): Japan answered all 21 tabs,
+  for 2 MB, so eight are asked for. With the
+  proxy off there are only the channels named in `cmd/clips`.
+- **TikTok names none of its 21 tabs.** `domain.Categories` was read off the
+  hashtags under them, and a hashtag that says more wins (`GenreOf`).
+- **Files live in `CLIPS_ROOT`, beside the library and outside its limit**, 4 GB
+  at most (`CLIPS_MAX_BYTES`), saved clips beside that and kept for good. What
+  goes first is what somebody has seen, never one seen within the hour, fetched
+  within six, or waiting in another profile's queue (`offers`, a row a profile:
+  one mark a clip let one person's watching delete it under another's thumb);
+  one nobody has seen goes after two days. The service never makes
+  the folder, so a drive that is away is not replaced by the startup disk.
+- **Every clip is brought to -16 LUFS** in two passes, its picture copied. They
+  come from -8 to -25, which is a hand on the volume at every other swipe.
+- **The cover is the file's own first frame**, so nothing moves when the picture
+  takes its place.
 
 ## 4b. Code conventions
 
@@ -1342,7 +1454,7 @@ the Smart TV browser it was for would still have needed HTTPS (risk 3) to play.
 
 ### Build status
 
-- 5 services (`catalog` 8181 · `recsys` 8182 · `ingest` 8183 · `cast` 8186) + `gateway` 8180 + `logview` 8184 + web 5173, and `castbridge` 8187 (Python, loopback only).
+- 6 services (`catalog` 8181 · `recsys` 8182 · `ingest` 8183 · `cast` 8186 · `clips` 8189) + `gateway` 8180 + `logview` 8184 + web 5173, and `castbridge` 8187 (Python, loopback only).
 - Postgres 17, one schema and one role per service.
 - `scripts/dev.sh` runs the stack; `scripts/stop.sh` stops by port. `make check` = buf lint + tsc + go build.
 
