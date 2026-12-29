@@ -63,7 +63,8 @@ func (s *Server) Next(ctx context.Context, req *connect.Request[clipsv1.NextRequ
 
 func (s *Server) Covers(ctx context.Context, req *connect.Request[clipsv1.CoversRequest]) (*connect.Response[clipsv1.CoversResponse], error) {
 	count := min(max(int(req.Msg.GetCount()), 1), mostAtOnce)
-	clips, err := s.clips.Covers(ctx, req.Msg.GetUserId(), count, req.Msg.GetKeep())
+	keep := req.Msg.GetKeep()
+	clips, err := s.clips.Covers(ctx, req.Msg.GetUserId(), count, keep[:min(len(keep), mostAtOnce)])
 	if err != nil {
 		return nil, toConnect(err)
 	}
