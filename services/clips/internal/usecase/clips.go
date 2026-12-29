@@ -17,7 +17,7 @@ type Shelf interface {
 	// LastSeen is what the profile saw last, oldest first.
 	LastSeen(ctx context.Context, userID string, n int) ([]domain.Clip, error)
 	ByID(ctx context.Context, ids []string) ([]domain.Clip, error)
-	Offered(ctx context.Context, userID string, ids []string) error
+	Offered(ctx context.Context, userID string, picks []domain.Pick) error
 	Mark(ctx context.Context, userID string, clips []domain.Clip) ([]domain.MarkedClip, error)
 
 	// Taste is false for a profile that has never opened the clips.
@@ -39,9 +39,6 @@ type Shelf interface {
 type History interface {
 	Topics(ctx context.Context, userID string) ([]string, error)
 }
-
-// recently is how much of what was just seen the next clips are chosen after.
-const recently = 10
 
 type Clips struct {
 	shelf   Shelf
@@ -67,7 +64,7 @@ func (c *Clips) Next(ctx context.Context, userID string, count int, have []strin
 	if err != nil {
 		return nil, err
 	}
-	seen, err := c.shelf.LastSeen(ctx, userID, recently)
+	seen, err := c.shelf.LastSeen(ctx, userID, domain.LooksBack)
 	if err != nil {
 		return nil, err
 	}
@@ -89,18 +86,16 @@ func (c *Clips) Next(ctx context.Context, userID string, count int, have []strin
 	chosen := domain.Choose(pool, taste, append(seen, held...), count, rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64())))
 	c.wake()
 
-	ids := make([]string, len(chosen))
 	regions := map[domain.Region]int{}
-	for i, clip := range chosen {
-		ids[i] = clip.ID
+	for _, clip := range chosen {
 		regions[clip.Region]++
 	}
 	c.logger.Info("next clips", "profile", userID, "asked", count, "given", len(chosen),
 		"regions", regions, "ready", len(pool))
-	if err := c.shelf.Offered(ctx, userID, ids); err != nil {
+	if err := c.shelf.Offered(ctx, userID, chosen); err != nil {
 		return nil, err
 	}
-	return c.shelf.Mark(ctx, userID, chosen)
+	return c.shelf.Mark(ctx, userID, domain.Clips(chosen))
 }
 
 // taste is the profile's, guessed from its Mytube history the first time.

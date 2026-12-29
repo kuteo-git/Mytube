@@ -799,10 +799,11 @@ GET | PUT /api/clips/regions          {"keys": [...]}, of vn, us, kr; empty is r
 - **`Next` never waits for TikTok.** It chooses among the files that are here.
   The `Keeper` finds and fetches ahead of it: 40 for a profile at rest, 100 for
   one swiping, as much of each country as of any other.
-- **The countries a profile chose take turns** (`chooser.turns`): the one shown
-  longest ago is next, which is even for any number of them, and one with
-  nothing left is passed over. A count of the last ten was as even, but gave a
-  country just chosen three clips in a row. One not chosen is not shown even of
+- **The countries a profile chose take turns, eight clips at a time**
+  (`chooser.turns`, `regionInARow`): then the one shown longest ago is next,
+  which is even for any number of them, and one with nothing left is passed
+  over. Turning about at every clip, as it first did, was even too, and
+  tiresome to watch. One not chosen is not shown even of
   a channel followed (`Taste.Hides`), nor read by the keeper while no profile
   wants it. Adding one takes a line in each of `domain.Regions`, `sweeps`,
   `places` and the two wire maps, and a migration for the two CHECKs on
@@ -818,6 +819,16 @@ GET | PUT /api/clips/regions          {"keys": [...]}, of vn, us, kr; empty is r
   whatever else is, and one clip in five is a favourite's. A watch is judged in
   seconds as well as in shares (`feeling`): of the first 52, none reached 30 s
   and 19 passed 10.
+- **Two ways of reading a taste are tried side by side** (`domain.Ways`, since
+  2026-12-29). By feeling, the first: over 282 watches its order had nothing to
+  do with how long a clip was then watched (rho +0.09, p 0.45), for a genre half
+  watched and one glanced at both leave no mark. By seconds, the new one: how
+  long a genre's clips hold beside the others (rho +0.16, p 0.03), and a
+  favourite takes a like, a save or a second long watch. A coin picks which
+  chooses each clip, and `views.odds_feeling` and `odds_seconds` keep how likely
+  each was to: weighed by those, every view counts for both, and 1,100 are
+  enough where a plain comparison of the two halves needs over 8,000. The one
+  that loses goes, with the columns.
 - **Not done: clips like the ones somebody liked.** Tried on those 52 watches:
   how alike a clip's words are to the ones watched longest ranked them hardly
   better than chance (rho +0.13, p 0.19), with no like yet among them.

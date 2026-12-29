@@ -492,7 +492,7 @@ func missing(unseen []domain.Clip, taste domain.Taste, target int) (picked []dom
 		}
 	}
 	for handle, clips := range sought {
-		picked = append(picked, domain.Choose(clips, taste, nil, ofAChannel-has[handle], random)...)
+		picked = append(picked, domain.Clips(domain.Choose(clips, taste, nil, ofAChannel-has[handle], random))...)
 	}
 	regions := taste.Regions()
 	each := target / len(regions)
@@ -519,10 +519,10 @@ func missing(unseen []domain.Clip, taste domain.Taste, target int) (picked []dom
 		if need <= 0 {
 			continue
 		}
-		picks := domain.Choose(wanted, taste, nil, need, random)
+		picks := domain.Clips(domain.Choose(wanted, taste, nil, need, random))
 		if len(picks) < need {
 			short = append(short, region)
-			picks = append(picks, domain.Choose(others, taste, nil, max(0, each-ready-len(picks)), random)...)
+			picks = append(picks, domain.Clips(domain.Choose(others, taste, nil, max(0, each-ready-len(picks)), random))...)
 		}
 		turns[at] = picks
 		longest = max(longest, len(picks))

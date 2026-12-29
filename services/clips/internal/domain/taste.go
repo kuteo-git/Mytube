@@ -46,6 +46,35 @@ func (w Watched) feeling() float64 {
 	return sum
 }
 
+// long is a watch that says the clip was liked.
+func (w Watched) long() bool { return w.feeling() >= 1 }
+
+// seconds is how long the clip held, a like or a save counting as a minute.
+func (w Watched) seconds() float64 {
+	switch {
+	case w.Reaction == Dislike:
+		return 0
+	case w.Reaction == Like || w.Saved:
+		return max(w.WatchedS, 60)
+	}
+	return w.WatchedS
+}
+
+// Way is how a liking is read from what was watched. Two are tried side by
+// side, until what was watched of each says which is the better.
+type Way string
+
+const (
+	// By what each watch says for or against, adding up.
+	ByFeeling Way = "feeling"
+	// By how long a genre's clips hold beside the profile's others, which tells
+	// apart genres that are all half watched; and a channel is a favourite for a
+	// like, a save or a second long watch, not for one.
+	BySeconds Way = "seconds"
+)
+
+var Ways = []Way{ByFeeling, BySeconds}
+
 // Taste is how much a profile wants each genre and channel, 1 being neither
 // more nor less than any other.
 type Taste struct {
@@ -53,10 +82,12 @@ type Taste struct {
 	regions  []Region
 	Followed map[string]bool
 	disliked map[string]bool
-	genres   map[Genre]float64
+	genres   map[Way]map[Genre]float64
 	channels map[string]float64
 	// Liked enough to be read for more, the strongest first.
 	favourites []string
+	// Those of them that are so by seconds too.
+	sure map[string]bool
 }
 
 // The watches it takes before a genre or a channel is believed half way: one
@@ -68,6 +99,11 @@ const (
 	// long watch, until some thirteen clips of it leave no mark or three are
 	// skipped.
 	favouriteFrom = 1.2
+	// By seconds: the clips before a genre is believed half way, and how much
+	// more often it comes for holding longer. Three makes a genre watched for
+	// twelve seconds beside one for five some four times as frequent.
+	secondsDoubt = 8
+	secondsPull  = 3
 )
 
 // NewTaste is of the genres and regions chosen, the channels followed, those a
@@ -83,8 +119,21 @@ func NewTaste(chosen []Genre, regions []Region, followed, disliked []string, see
 	for _, h := range disliked {
 		t.disliked[h] = true
 	}
-	t.genres = learn(seen, func(w Watched) Genre { return w.Genre }, genreDoubt)
+	t.genres = map[Way]map[Genre]float64{
+		ByFeeling: learn(seen, func(w Watched) Genre { return w.Genre }, genreDoubt),
+		BySeconds: learnSeconds(seen),
+	}
 	t.channels = learn(seen, func(w Watched) string { return w.Handle }, channelDoubt)
+	t.sure = map[string]bool{}
+	long := map[string]int{}
+	for _, w := range seen {
+		if w.long() {
+			long[w.Handle]++
+		}
+		if w.Reaction == Like || w.Saved || long[w.Handle] >= 2 {
+			t.sure[w.Handle] = true
+		}
+	}
 	met := map[string]bool{}
 	for _, w := range seen {
 		if h := w.Handle; !met[h] && !t.Followed[h] && !t.disliked[h] && t.channel(h) >= favouriteFrom {
@@ -104,10 +153,31 @@ func learn[K comparable](seen []Watched, of func(Watched) K, doubt float64) map[
 	}
 	out := map[K]float64{}
 	for k, s := range sum {
-		out[k] = math.Min(3, math.Max(0.2, math.Exp(s/(n[k]+doubt))))
+		out[k] = weight(s / (n[k] + doubt))
 	}
 	return out
 }
+
+// learnSeconds goes by the logarithm, or one clip left playing would be worth
+// ten that were watched.
+func learnSeconds(seen []Watched) map[Genre]float64 {
+	mean := 0.0
+	for _, w := range seen {
+		mean += math.Log1p(w.seconds()) / float64(len(seen))
+	}
+	sum, n := map[Genre]float64{}, map[Genre]float64{}
+	for _, w := range seen {
+		sum[w.Genre] += math.Log1p(w.seconds()) - mean
+		n[w.Genre]++
+	}
+	out := map[Genre]float64{}
+	for g, s := range sum {
+		out[g] = weight(secondsPull * s / (n[g] + secondsDoubt))
+	}
+	return out
+}
+
+func weight(liking float64) float64 { return math.Min(3, math.Max(0.2, math.Exp(liking))) }
 
 // Wants is whether a genre is among those chosen; with none chosen, any is.
 func (t Taste) Wants(g Genre) bool { return len(t.Chosen) == 0 || t.Chosen[g] }
@@ -126,17 +196,20 @@ func (t Taste) Hides(c Clip) bool {
 	return !slices.Contains(t.Regions(), c.Region) || t.disliked[c.Handle] && !t.Followed[c.Handle]
 }
 
-// Favourites are the channels liked without being followed, up to most.
+// Favourites are the channels liked without being followed, up to most: by
+// feeling, which has all that are so by seconds.
 func (t Taste) Favourites(most int) []string { return t.favourites[:min(most, len(t.favourites))] }
 
-func (t Taste) favourite(handle string) bool { return slices.Contains(t.favourites, handle) }
+func (t Taste) favourite(handle string, way Way) bool {
+	return slices.Contains(t.favourites, handle) && (way == ByFeeling || t.sure[handle])
+}
 
 // Seeks is whether a channel's clips are wanted for being its own, whatever
 // their genre.
-func (t Taste) Seeks(handle string) bool { return t.Followed[handle] || t.favourite(handle) }
+func (t Taste) Seeks(handle string) bool { return t.Followed[handle] || t.favourite(handle, ByFeeling) }
 
-func (t Taste) genre(g Genre) float64 {
-	if w, ok := t.genres[g]; ok {
+func (t Taste) genre(g Genre, way Way) float64 {
+	if w, ok := t.genres[way][g]; ok {
 		return w
 	}
 	return 1

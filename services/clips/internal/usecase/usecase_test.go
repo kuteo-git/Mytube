@@ -132,8 +132,10 @@ func (s *shelf) RecordView(_ context.Context, v domain.View) error {
 	s.views[v.UserID] = append(s.views[v.UserID], v.ClipID)
 	return nil
 }
-func (s *shelf) Offered(_ context.Context, _ string, ids []string) error {
-	s.offered = append(s.offered, ids...)
+func (s *shelf) Offered(_ context.Context, _ string, picks []domain.Pick) error {
+	for _, p := range picks {
+		s.offered = append(s.offered, p.ID)
+	}
 	return nil
 }
 func (s *shelf) SetReaction(context.Context, string, string, domain.Reaction) error { return nil }

@@ -89,9 +89,16 @@ func (r *Repo) ByID(ctx context.Context, ids []string) ([]domain.Clip, error) {
 	return r.clips(ctx, "clips by id", `JOIN unnest($1::text[]) WITH ORDINALITY AS asked (id, at) USING (id) ORDER BY asked.at`, ids)
 }
 
-func (r *Repo) Offered(ctx context.Context, userID string, ids []string) error {
-	return r.exec(ctx, "mark clips offered", `INSERT INTO offers (user_id, clip_id) SELECT $1, unnest($2::text[])
-		ON CONFLICT (user_id, clip_id) DO UPDATE SET at = now()`, userID, ids)
+func (r *Repo) Offered(ctx context.Context, userID string, picks []domain.Pick) error {
+	ids := make([]string, len(picks))
+	feeling, seconds := make([]float64, len(picks)), make([]float64, len(picks))
+	for i, p := range picks {
+		ids[i], feeling[i], seconds[i] = p.ID, p.Odds[domain.ByFeeling], p.Odds[domain.BySeconds]
+	}
+	return r.exec(ctx, "mark clips offered", `INSERT INTO offers (user_id, clip_id, odds_feeling, odds_seconds)
+		SELECT $1, * FROM unnest($2::text[], $3::float8[], $4::float8[])
+		ON CONFLICT (user_id, clip_id) DO UPDATE SET at = now(), odds_feeling = excluded.odds_feeling, odds_seconds = excluded.odds_seconds`,
+		userID, ids, feeling, seconds)
 }
 
 func (r *Repo) Mark(ctx context.Context, userID string, clips []domain.Clip) ([]domain.MarkedClip, error) {
@@ -197,7 +204,9 @@ func keys[K ~string](of []K) []string {
 // ----- what a profile did
 
 func (r *Repo) RecordView(ctx context.Context, v domain.View) error {
-	return r.exec(ctx, "record a view", `INSERT INTO views (user_id, clip_id, watched_s, loops) VALUES ($1, $2, $3, $4)
+	return r.exec(ctx, "record a view", `INSERT INTO views (user_id, clip_id, watched_s, loops, odds_feeling, odds_seconds)
+		SELECT $1, $2, $3, $4, o.odds_feeling, o.odds_seconds
+		FROM (SELECT) one LEFT JOIN offers o ON o.user_id = $1 AND o.clip_id = $2
 		ON CONFLICT (user_id, clip_id) DO UPDATE SET watched_s = greatest(views.watched_s, excluded.watched_s),
 			loops = greatest(views.loops, excluded.loops), last_at = now()`, v.UserID, v.ClipID, v.WatchedS, v.Loops)
 }

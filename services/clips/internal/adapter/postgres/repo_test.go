@@ -66,6 +66,13 @@ func stocked(t *testing.T, ids ...string) (*Repo, context.Context) {
 	return r, ctx
 }
 
+func picks(ids ...string) (out []domain.Pick) {
+	for _, id := range ids {
+		out = append(out, domain.Pick{Clip: clip(id), Odds: map[domain.Way]float64{domain.ByFeeling: 0.25, domain.BySeconds: 0.5}})
+	}
+	return out
+}
+
 func ids(clips []domain.Clip) []string {
 	out := []string{}
 	for _, c := range clips {
@@ -146,6 +153,27 @@ func TestMarksAreTheProfilesOwnAndATasteIsLearnedFromThem(t *testing.T) {
 	}
 }
 
+func TestAViewKeepsTheOddsItsClipWasChosenWithAfterTheOfferIsForgotten(t *testing.T) {
+	r, ctx := stocked(t, "chosen", "opened by a link")
+	must(t, r.Offered(ctx, "a", picks("chosen")))
+	must(t, r.RecordView(ctx, domain.View{UserID: "a", ClipID: "chosen", WatchedS: 2}))
+	must(t, r.RecordView(ctx, domain.View{UserID: "a", ClipID: "opened by a link", WatchedS: 2}))
+	_, err := r.db.Exec(ctx, `UPDATE offers SET at = now() - interval '2 days'`)
+	must(t, err)
+	must(t, r.Forget(ctx))
+	must(t, r.RecordView(ctx, domain.View{UserID: "a", ClipID: "chosen", WatchedS: 9}))
+	var feeling, seconds, watched float64
+	must(t, r.db.QueryRow(ctx, `SELECT odds_feeling, odds_seconds, watched_s FROM views WHERE clip_id = 'chosen'`).Scan(&feeling, &seconds, &watched))
+	if feeling != 0.25 || seconds != 0.5 || watched != 9 {
+		t.Fatalf("odds %v and %v, watched %v", feeling, seconds, watched)
+	}
+	var without int
+	must(t, r.db.QueryRow(ctx, `SELECT count(*) FROM views WHERE odds_feeling IS NULL AND odds_seconds IS NULL`).Scan(&without))
+	if without != 1 {
+		t.Fatalf("%d views without odds, want the one never offered", without)
+	}
+}
+
 func TestAMarkOnAClipThatIsNotHere(t *testing.T) {
 	for name, mark := range map[string]func(*Repo, context.Context) error{
 		"view": func(r *Repo, ctx context.Context) error {
@@ -168,8 +196,8 @@ func TestWhatMayBeDeleted(t *testing.T) {
 	must(t, err)
 	_, err = r.db.Exec(ctx, `UPDATE clips SET ready_at = now() - interval '3 days' WHERE id LIKE 'stale%'`)
 	must(t, err)
-	must(t, r.Offered(ctx, "a", []string{"seen", "just seen", "just fetched"}))
-	must(t, r.Offered(ctx, "b", []string{"queued by another", "stale but queued"}))
+	must(t, r.Offered(ctx, "a", picks("seen", "just seen", "just fetched")))
+	must(t, r.Offered(ctx, "b", picks("queued by another", "stale but queued")))
 	for _, id := range []string{"seen", "just seen", "just fetched", "saved", "queued by another"} {
 		must(t, r.RecordView(ctx, domain.View{UserID: "a", ClipID: id}))
 	}
