@@ -5,8 +5,11 @@ package usecase
 import (
 	"context"
 	"log/slog"
+	"math"
 	"math/rand/v2"
 	"slices"
+	"sync"
+	"time"
 
 	"github.com/lucnguyen/local-youtube/services/clips/internal/domain"
 )
@@ -21,9 +24,10 @@ type Shelf interface {
 	Offered(ctx context.Context, userID string, picks []domain.Pick) error
 	Mark(ctx context.Context, userID string, clips []domain.Clip) ([]domain.MarkedClip, error)
 
-	// Taste is false for a profile that has never opened the clips.
-	Taste(ctx context.Context, userID string) (domain.Taste, bool, error)
-	GuessGenres(ctx context.Context, userID string, genres []domain.Genre) error
+	Taste(ctx context.Context, userID string) (domain.Taste, error)
+	// KeepLean leaves what the profile chose as it is; one that never opened the
+	// clips starts from the genres the lean guesses.
+	KeepLean(ctx context.Context, userID string, lean domain.Lean) error
 	ChooseGenres(ctx context.Context, userID string, genres []domain.Genre) error
 	ChooseRegions(ctx context.Context, userID string, regions []domain.Region) error
 
@@ -36,10 +40,17 @@ type Shelf interface {
 	DeleteUserData(ctx context.Context, userID string) error
 }
 
-// History is what a profile has watched on Mytube, as the topics of it.
+// History is what a profile watched last on Mytube.
 type History interface {
-	Topics(ctx context.Context, userID string) ([]string, error)
+	Lean(ctx context.Context, userID string) (domain.Lean, error)
 }
+
+const (
+	leanLasts = 24 * time.Hour
+	// A clip is not kept waiting for what may be read a minute later.
+	leanWithin = 500 * time.Millisecond
+	leanAgain  = 10 * time.Minute
+)
 
 type Clips struct {
 	shelf   Shelf
@@ -47,10 +58,15 @@ type Clips struct {
 	// Tells the keeper there are fewer clips ready than there were.
 	wake   func()
 	logger *slog.Logger
+	now    func() time.Time
+
+	mu sync.Mutex
+	// When the history of a profile that could not be read is tried again.
+	leanAfter map[string]time.Time
 }
 
 func NewClips(shelf Shelf, history History, wake func(), logger *slog.Logger) *Clips {
-	return &Clips{shelf: shelf, history: history, wake: wake, logger: logger}
+	return &Clips{shelf: shelf, history: history, wake: wake, logger: logger, now: time.Now, leanAfter: map[string]time.Time{}}
 }
 
 // Next is up to count clips the profile has neither seen nor holds: have are
@@ -93,32 +109,44 @@ func (c *Clips) Next(ctx context.Context, userID string, count int, have []strin
 	for _, clip := range chosen {
 		regions[clip.Region]++
 	}
+	shares := map[domain.Region]float64{}
+	for _, region := range taste.Regions() {
+		shares[region] = math.Round(100*taste.Share(region).Of) / 100
+	}
 	c.logger.Info("next clips", "profile", userID, "asked", count, "given", len(chosen),
-		"regions", regions, "ready", len(pool))
+		"regions", regions, "shares", shares, "ready", len(pool))
 	if err := c.shelf.Offered(ctx, userID, chosen); err != nil {
 		return nil, err
 	}
 	return c.shelf.Mark(ctx, userID, domain.Clips(chosen))
 }
 
-// taste is the profile's, guessed from its Mytube history the first time.
+// taste is the profile's, with what it watched on Mytube read again daily.
 func (c *Clips) taste(ctx context.Context, userID string) (domain.Taste, error) {
-	taste, known, err := c.shelf.Taste(ctx, userID)
-	if err != nil || known {
+	taste, err := c.shelf.Taste(ctx, userID)
+	if err != nil || !c.leanIsDue(userID, taste.Lean) {
 		return taste, err
 	}
-	topics, err := c.history.Topics(ctx, userID)
+	reading, done := context.WithTimeout(ctx, leanWithin)
+	defer done()
+	lean, err := c.history.Lean(reading, userID)
 	if err != nil {
-		// Nothing chosen is every genre, and nothing is written, so the next
-		// time asks again.
-		c.logger.Warn("guess a taste", "profile", userID, "error", err)
+		c.logger.Warn("read what a profile watches on Mytube", "profile", userID, "error", err)
+		c.mu.Lock()
+		c.leanAfter[userID] = c.now().Add(leanAgain)
+		c.mu.Unlock()
 		return taste, nil
 	}
-	if err := c.shelf.GuessGenres(ctx, userID, domain.GuessGenres(topics)); err != nil {
+	if err := c.shelf.KeepLean(ctx, userID, lean); err != nil {
 		return taste, err
 	}
-	taste, _, err = c.shelf.Taste(ctx, userID)
-	return taste, err
+	return c.shelf.Taste(ctx, userID)
+}
+
+func (c *Clips) leanIsDue(userID string, lean domain.Lean) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.now().Sub(lean.ReadAt) >= leanLasts && !c.now().Before(c.leanAfter[userID])
 }
 
 func (c *Clips) Genres(ctx context.Context, userID string) (map[domain.Genre]bool, error) {

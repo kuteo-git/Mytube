@@ -2,7 +2,6 @@ package domain
 
 import (
 	"regexp"
-	"sort"
 	"strings"
 )
 
@@ -79,33 +78,12 @@ func GenreOf(under Genre, caption string) Genre {
 	return under
 }
 
-// The library's topics and YouTube's categories, as genres of clips.
+// The library's topics and YouTube's categories, as genres of clips. Film &
+// Animation is mostly series and films here, and seldom anime.
 var ofTopic = map[string]Genre{
 	"tech": Tech, "ai": Tech, "science & technology": Tech, "gaming": Games,
 	"music": Music, "vietnamese music": Music, "comedy": Comedy, "education": Knowledge,
-	"news & politics": News, "sports": Sport, "film & animation": Animation,
+	"news & politics": News, "sports": Sport, "film & animation": Drama,
 	"pets & animals": Animals, "autos & vehicles": Cars, "travel & events": Food,
 	"howto & style": Beauty, "entertainment": Entertainment,
-}
-
-// mostGuessed keeps a guess a choice: with every genre in it, it says nothing.
-const mostGuessed = 5
-
-// GuessGenres is what a profile probably likes, from the topics of what it
-// has watched, the most watched first. Nil when they say nothing.
-func GuessGenres(topics []string) []Genre {
-	count := map[Genre]int{}
-	for _, topic := range topics {
-		if g, ok := ofTopic[strings.ToLower(topic)]; ok {
-			count[g]++
-		}
-	}
-	var out []Genre
-	for _, g := range Genres {
-		if count[g] > 0 {
-			out = append(out, g)
-		}
-	}
-	sort.SliceStable(out, func(i, j int) bool { return count[out[i]] > count[out[j]] })
-	return out[:min(len(out), mostGuessed)]
 }

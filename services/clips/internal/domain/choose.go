@@ -15,13 +15,11 @@ const (
 	betweenFollowed   = 2
 	betweenFavourites = 4
 	sameGenreInARow   = 2
-	// Clips of one region on end, before the next has its turn.
-	regionInARow = 8
 )
 
 // LooksBack is how many of the last clips shown the rules ask about: a run of
-// each region.
-var LooksBack = len(Regions) * regionInARow
+// each region, and some to spare for shares that have moved since.
+const LooksBack = cycle + 8
 
 // Pick is a clip chosen, and how likely each way of reading the taste was to
 // choose it there.
@@ -40,10 +38,11 @@ func Clips(picks []Pick) []Clip {
 }
 
 // Choose picks up to count of pool to be shown after recent (oldest first):
-// the taste's regions turn about, a run of each, mostly the genres it chose,
-// drawn as often as it likes them, and of each genre the best. The same channel
-// never comes twice in a row, nor one genre three times, while there is
-// anything else. Each pick is by one of the Ways, by the toss of a coin.
+// the taste's regions turn about, a run of each as long as its share, mostly
+// the genres it chose, drawn as often as it likes them, and of each genre the
+// best. The same channel never comes twice in a row, nor one genre three times,
+// while there is anything else. Each pick is by one of the Ways, by the toss of
+// a coin.
 func Choose(pool []Clip, taste Taste, recent []Clip, count int, random *rand.Rand) []Pick {
 	c := chooser{taste: taste, random: random, after: append([]Clip(nil), recent...), left: map[Region][]candidate{}}
 	quality := qualities(pool)
@@ -89,14 +88,14 @@ func (c *chooser) next() (Pick, bool) {
 
 // turns is the taste's regions in the order they are to be tried: the one whose
 // run is not over, then the one last shown longest ago, those never shown in
-// any order. A count of what each has had would be as even, but give a region
-// just chosen several runs to catch up.
+// any order. Every region has its run in each cycle, long or short: to count
+// what each has had would give a region just chosen several runs to catch up.
 func (c *chooser) turns() []Region {
 	lastAt := map[Region]int{}
 	for i, clip := range c.after {
 		lastAt[clip.Region] = i + 1
 	}
-	if region, n := c.run(); n > 0 && n < regionInARow {
+	if region, n := c.run(); n > 0 && n < c.taste.Share(region).InARow {
 		lastAt[region] = -1
 	}
 	turns := slices.Clone(c.taste.Regions())
@@ -118,9 +117,11 @@ func (c *chooser) run() (region Region, n int) {
 
 func (c *chooser) pick(region Region) Pick {
 	left := c.left[region]
+	// Tossed once, for both ways are to choose from the same clips.
+	mostViewed := c.random.Float64() < c.taste.Share(region).MostViewed
 	odds := map[Way]map[string]float64{}
 	for _, way := range Ways {
-		odds[way] = c.odds(left, way)
+		odds[way] = c.odds(left, way, mostViewed)
 	}
 	toss := odds[Ways[c.random.IntN(len(Ways))]]
 	at, picked := c.random.Float64(), -1
@@ -144,7 +145,7 @@ func (c *chooser) pick(region Region) Pick {
 
 // odds narrows a region's clips rule by rule, dropping any rule that would
 // leave nothing, and says how likely each of what is left is to be next.
-func (c *chooser) odds(left []candidate, way Way) map[string]float64 {
+func (c *chooser) odds(left []candidate, way Way, mostViewed bool) map[string]float64 {
 	if n := len(c.after); n > 0 {
 		left = keep(left, func(x candidate) bool { return x.Handle != c.after[n-1].Handle })
 	}
@@ -171,7 +172,11 @@ func (c *chooser) odds(left []candidate, way Way) map[string]float64 {
 		share   float64
 	}{{true, 1.0 / oneOutside}, {false, 1 - 1.0/oneOutside}} {
 		byGenre := map[Genre][]candidate{}
-		for _, x := range keep(left, func(x candidate) bool { return c.taste.Wants(x.Genre) != side.outside }) {
+		clips := keep(left, func(x candidate) bool { return c.taste.Wants(x.Genre) != side.outside })
+		if mostViewed {
+			clips = keep(clips, func(x candidate) bool { return x.MostViewed })
+		}
+		for _, x := range clips {
 			byGenre[x.Genre] = append(byGenre[x.Genre], x)
 		}
 		total := 0.0

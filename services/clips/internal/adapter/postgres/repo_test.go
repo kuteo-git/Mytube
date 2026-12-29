@@ -3,9 +3,11 @@ package postgres
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -49,6 +51,14 @@ func must(t *testing.T, err error) {
 	if err != nil {
 		t.Fatal(err)
 	}
+}
+
+func lean(genres ...domain.Genre) domain.Lean {
+	l := domain.Lean{Genres: map[domain.Genre]int{}}
+	for _, g := range genres {
+		l.Genres[g] = 1
+	}
+	return l
 }
 
 func clip(id string) domain.Clip {
@@ -139,17 +149,20 @@ func TestMarksAreTheProfilesOwnAndATasteIsLearnedFromThem(t *testing.T) {
 	}
 
 	must(t, r.SetReaction(ctx, "a", "1", domain.NoReaction))
-	must(t, r.GuessGenres(ctx, "a", []domain.Genre{domain.Music}))
+	must(t, r.KeepLean(ctx, "a", lean(domain.Music)))
 	must(t, r.ChooseGenres(ctx, "a", []domain.Genre{domain.Tech}))
-	must(t, r.GuessGenres(ctx, "a", []domain.Genre{domain.Games}))
+	must(t, r.KeepLean(ctx, "a", lean(domain.Games)))
 	must(t, r.RecordView(ctx, domain.View{UserID: "a", ClipID: "1"}))
-	taste, known, err := r.Taste(ctx, "a")
+	taste, err := r.Taste(ctx, "a")
 	must(t, err)
-	if !known || !taste.Wants(domain.Tech) || taste.Wants(domain.Music) || !taste.Followed["h2"] {
-		t.Fatalf("known %v, %+v", known, taste)
+	if !taste.Wants(domain.Tech) || taste.Wants(domain.Music) || !taste.Followed["h2"] {
+		t.Fatalf("%+v", taste)
 	}
-	if _, known, _ := r.Taste(ctx, "b"); known {
-		t.Fatal("a profile that never came is known")
+	if taste.Lean.Genres[domain.Games] != 1 || time.Since(taste.Lean.ReadAt) > time.Minute {
+		t.Fatalf("the lean read last is not kept: %+v", taste.Lean)
+	}
+	if taste, err := r.Taste(ctx, "b"); err != nil || !taste.Lean.ReadAt.IsZero() {
+		t.Fatalf("a profile that never came: %+v, %v", taste.Lean, err)
 	}
 }
 
@@ -267,7 +280,7 @@ func TestSavedNewestFirstAndAProfileForgotten(t *testing.T) {
 
 func TestWhatTheKeeperAsks(t *testing.T) {
 	r, ctx := stocked(t, "1")
-	must(t, r.GuessGenres(ctx, "a", nil))
+	must(t, r.KeepLean(ctx, "a", lean()))
 	sources, err := r.Channels(ctx, []string{"h1", "nobody"})
 	must(t, err)
 	if len(sources) != 1 || sources[0].Handle != "h1" || sources[0].Region != domain.VN || sources[0].Genre != domain.Tech {
@@ -302,17 +315,52 @@ func TestClipsOfEveryRegionAreKept(t *testing.T) {
 
 func TestTheRegionsChosenAndTheGenresDoNotUndoEachOther(t *testing.T) {
 	r, ctx := inTx(t)
-	must(t, r.GuessGenres(ctx, "a", []domain.Genre{domain.Tech}))
-	taste, _, err := r.Taste(ctx, "a")
+	must(t, r.KeepLean(ctx, "a", lean(domain.Tech)))
+	taste, err := r.Taste(ctx, "a")
 	must(t, err)
 	if !slices.Equal(taste.Regions(), domain.Taste{}.Regions()) {
 		t.Fatalf("a new profile has %v", taste.Regions())
 	}
 	must(t, r.ChooseRegions(ctx, "a", []domain.Region{domain.KR}))
 	must(t, r.ChooseGenres(ctx, "a", []domain.Genre{domain.Music}))
-	taste, _, err = r.Taste(ctx, "a")
+	taste, err = r.Taste(ctx, "a")
 	must(t, err)
 	if !slices.Equal(taste.Regions(), []domain.Region{domain.KR}) || !taste.Chosen[domain.Music] || len(taste.Chosen) != 1 {
 		t.Fatalf("%v of %v", taste.Chosen, taste.Regions())
+	}
+}
+
+func TestTheMostViewedAreATenthOfARegionSeenOrNot(t *testing.T) {
+	r, ctx := inTx(t)
+	for i := range 20 {
+		for _, region := range []domain.Region{domain.VN, domain.JP} {
+			c := clip(fmt.Sprint(region, i))
+			c.Region, c.Plays = region, int64(100+i)
+			if region == domain.VN {
+				c.Plays *= 1000
+			}
+			_, err := r.Add(ctx, []domain.Clip{c})
+			must(t, err)
+			must(t, r.Fetched(ctx, c, 1))
+		}
+	}
+	most := func() (out []string) {
+		ready, err := r.ReadyFor(ctx, "a")
+		must(t, err)
+		for _, c := range ready {
+			if c.MostViewed {
+				out = append(out, c.ID)
+			}
+		}
+		slices.Sort(out)
+		return out
+	}
+	if got := most(); !slices.Equal(got, []string{"jp17", "jp18", "jp19", "vn17", "vn18", "vn19"}) {
+		t.Fatalf("most viewed: %v", got)
+	}
+	must(t, r.RecordView(ctx, domain.View{UserID: "a", ClipID: "jp19"}))
+	must(t, r.RecordView(ctx, domain.View{UserID: "a", ClipID: "jp18"}))
+	if got := most(); !slices.Equal(got, []string{"jp17", "vn17", "vn18", "vn19"}) {
+		t.Fatalf("with the first two seen: %v", got)
 	}
 }

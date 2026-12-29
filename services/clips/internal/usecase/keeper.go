@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"maps"
+	"math"
 	"math/rand/v2"
 	"slices"
 	"sync"
@@ -19,7 +20,7 @@ type Stock interface {
 	// Watchers are the profiles that have opened the clips, and when each
 	// last saw one.
 	Watchers(ctx context.Context) ([]Watcher, error)
-	Taste(ctx context.Context, userID string) (domain.Taste, bool, error)
+	Taste(ctx context.Context, userID string) (domain.Taste, error)
 	// Unseen is every clip the profile has not seen, on disk or not, without
 	// those TikTok refused to the end. For no profile, those nobody has seen.
 	Unseen(ctx context.Context, userID string) ([]domain.Clip, error)
@@ -253,7 +254,7 @@ func (k *Keeper) tastes(ctx context.Context) ([]domain.Taste, error) {
 	}
 	out := make([]domain.Taste, len(watchers))
 	for i, w := range watchers {
-		if out[i], _, err = k.stock.Taste(ctx, w.UserID); err != nil {
+		if out[i], err = k.stock.Taste(ctx, w.UserID); err != nil {
 			return nil, err
 		}
 	}
@@ -446,7 +447,7 @@ func (k *Keeper) wanted(ctx context.Context) ([]domain.Clip, error) {
 		if i < len(active) {
 			target = activeStock
 		}
-		taste, _, err := k.stock.Taste(ctx, w.UserID)
+		taste, err := k.stock.Taste(ctx, w.UserID)
 		if err != nil {
 			return nil, err
 		}
@@ -473,8 +474,8 @@ func (k *Keeper) wanted(ctx context.Context) ([]domain.Clip, error) {
 	return out, nil
 }
 
-// missing is what to fetch for a stock of target, as much of each region the
-// taste chose, the regions turn about; and the regions that have not enough to choose from.
+// missing is what to fetch for a stock of target, of each region as much as its
+// share, the regions turn about; and the regions that have not enough to choose from.
 // The stock is of the genres the profile wants: others only make up the
 // number, or a taste for something rare would fetch the rest without end. A
 // few of each channel sought come before it and are not counted in it: the
@@ -496,34 +497,43 @@ func missing(unseen []domain.Clip, taste domain.Taste, target int) (picked []dom
 		picked = append(picked, domain.Clips(domain.Choose(clips, taste, nil, ofAChannel-has[handle], random))...)
 	}
 	regions := taste.Regions()
-	each := target / len(regions)
 	turns := make([][]domain.Clip, len(regions))
 	longest := 0
 	for at, region := range regions {
-		ready, readyWanted := 0, 0
-		var wanted, others []domain.Clip
+		share := taste.Share(region)
+		each := max(share.InARow, int(math.Round(share.Of*float64(target))))
+		ready, readyWanted, readyMost := 0, 0, 0
+		var wanted, most, others []domain.Clip
 		for _, clip := range unseen {
 			wants := taste.Wants(clip.Genre)
 			switch {
 			case clip.Region != region, taste.Hides(clip), taste.Seeks(clip.Handle):
 			case clip.Ready && wants:
 				ready, readyWanted = ready+1, readyWanted+1
+				if clip.MostViewed {
+					readyMost++
+				}
 			case clip.Ready:
 				ready++
+			case wants && clip.MostViewed && share.MostViewed > 0:
+				most = append(most, clip)
 			case wants:
 				wanted = append(wanted, clip)
 			default:
 				others = append(others, clip)
 			}
 		}
-		need := each - readyWanted
-		if need <= 0 {
-			continue
-		}
-		picks := domain.Clips(domain.Choose(wanted, taste, nil, need, random))
-		if len(picks) < need {
-			short = append(short, region)
-			picks = append(picks, domain.Clips(domain.Choose(others, taste, nil, max(0, each-ready-len(picks)), random))...)
+		// Besides the number: a region pulled back by its most viewed clips has
+		// none of them for being full of others.
+		needMost := int(math.Ceil(share.MostViewed*float64(each))) - readyMost
+		picks := domain.Clips(domain.Choose(most, taste, nil, max(0, needMost), random))
+		if need := each - readyWanted - len(picks); need > 0 {
+			more := domain.Clips(domain.Choose(append(wanted, left(most, picks)...), taste, nil, need, random))
+			picks = append(picks, more...)
+			if len(more) < need {
+				short = append(short, region)
+				picks = append(picks, domain.Clips(domain.Choose(others, taste, nil, max(0, each-ready-len(picks)), random))...)
+			}
 		}
 		turns[at] = picks
 		longest = max(longest, len(picks))
@@ -536,6 +546,13 @@ func missing(unseen []domain.Clip, taste domain.Taste, target int) (picked []dom
 		}
 	}
 	return picked, short
+}
+
+// left is the clips not picked.
+func left(clips, picked []domain.Clip) []domain.Clip {
+	return slices.DeleteFunc(slices.Clone(clips), func(c domain.Clip) bool {
+		return slices.ContainsFunc(picked, func(p domain.Clip) bool { return p.ID == c.ID })
+	})
 }
 
 // starve has regions read again sooner than out of habit.

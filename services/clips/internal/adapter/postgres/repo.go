@@ -29,11 +29,15 @@ type Repo struct{ db DB }
 func New(db DB) *Repo { return &Repo{db: db} }
 
 const columns = `c.id, c.handle, c.channel_name, c.caption, c.genre, c.region, c.width, c.height, c.duration_s,
-	c.plays, c.likes, c.shares, c.saves, coalesce(c.published_at, 'epoch'), c.ready_at IS NOT NULL, c.caption_language`
+	c.plays, c.likes, c.shares, c.saves, coalesce(c.published_at, 'epoch'), c.ready_at IS NOT NULL, c.caption_language, c.plays >= most.plays`
+
+// The views from which a clip is among the most viewed tenth of its region,
+// seen or not.
+const mostViewed = `(SELECT region, percentile_disc(0.9) WITHIN GROUP (ORDER BY plays) AS plays FROM clips GROUP BY region) most`
 
 func scan(row pgx.CollectableRow) (c domain.Clip, err error) {
 	err = row.Scan(&c.ID, &c.Handle, &c.ChannelName, &c.Caption, &c.Genre, &c.Region, &c.Width, &c.Height, &c.DurationS,
-		&c.Plays, &c.Likes, &c.Shares, &c.Saves, &c.PublishedAt, &c.Ready, &c.CaptionLanguage)
+		&c.Plays, &c.Likes, &c.Shares, &c.Saves, &c.PublishedAt, &c.Ready, &c.CaptionLanguage, &c.MostViewed)
 	if c.PublishedAt.Unix() == 0 {
 		c.PublishedAt = time.Time{}
 	}
@@ -41,7 +45,7 @@ func scan(row pgx.CollectableRow) (c domain.Clip, err error) {
 }
 
 func (r *Repo) clips(ctx context.Context, what, rest string, args ...any) ([]domain.Clip, error) {
-	return list(ctx, r.db, what, scan, `SELECT `+columns+` FROM clips c `+rest, args...)
+	return list(ctx, r.db, what, scan, `SELECT `+columns+` FROM clips c JOIN `+mostViewed+` ON most.region = c.region `+rest, args...)
 }
 
 func list[T any](ctx context.Context, db DB, what string, scan pgx.RowToFunc[T], sql string, args ...any) ([]T, error) {
@@ -143,44 +147,46 @@ func reaction(liked *bool) domain.Reaction {
 // change, and what was skipped in spring says little in winter.
 const remembered = 500
 
-func (r *Repo) Taste(ctx context.Context, userID string) (domain.Taste, bool, error) {
+func (r *Repo) Taste(ctx context.Context, userID string) (domain.Taste, error) {
 	var genres []domain.Genre
 	var regions []domain.Region
-	err := r.db.QueryRow(ctx, `SELECT genres, regions FROM tastes WHERE user_id = $1`, userID).Scan(&genres, &regions)
-	known := !errors.Is(err, pgx.ErrNoRows)
-	if known && err != nil {
-		return domain.Taste{}, false, fmt.Errorf("a profile's genres and regions: %w", err)
+	var lean domain.Lean
+	err := r.db.QueryRow(ctx, `SELECT genres, regions, coalesce(lean, '{}'), coalesce(lean_at, 'epoch') FROM tastes WHERE user_id = $1`, userID).
+		Scan(&genres, &regions, &lean, &lean.ReadAt)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return domain.Taste{}, fmt.Errorf("a profile's genres, regions and lean: %w", err)
 	}
 	followed, err := list(ctx, r.db, "channels followed", pgx.RowTo[string], `SELECT handle FROM follows WHERE user_id = $1`, userID)
 	if err != nil {
-		return domain.Taste{}, false, err
+		return domain.Taste{}, err
 	}
 	disliked, err := list(ctx, r.db, "channels disliked", pgx.RowTo[string],
 		`SELECT DISTINCT c.handle FROM reactions r JOIN clips c ON c.id = r.clip_id WHERE r.user_id = $1 AND NOT r.liked`, userID)
 	if err != nil {
-		return domain.Taste{}, false, err
+		return domain.Taste{}, err
 	}
 	seen, err := list(ctx, r.db, "clips watched", func(row pgx.CollectableRow) (w domain.Watched, err error) {
 		var liked *bool
-		err = row.Scan(&w.Genre, &w.Handle, &w.WatchedS, &w.DurationS, &liked, &w.Saved)
+		err = row.Scan(&w.Region, &w.Genre, &w.Handle, &w.WatchedS, &w.DurationS, &liked, &w.Saved)
 		w.Reaction = reaction(liked)
 		return w, err
-	}, `SELECT c.genre, c.handle, v.watched_s, c.duration_s, r.liked, s.clip_id IS NOT NULL
+	}, `SELECT c.region, c.genre, c.handle, v.watched_s, c.duration_s, r.liked, s.clip_id IS NOT NULL
 		FROM views v
 		JOIN clips c ON c.id = v.clip_id
 		LEFT JOIN reactions r USING (user_id, clip_id)
 		LEFT JOIN saved s USING (user_id, clip_id)
 		WHERE v.user_id = $1 ORDER BY v.last_at DESC LIMIT $2`, userID, remembered)
 	if err != nil {
-		return domain.Taste{}, false, err
+		return domain.Taste{}, err
 	}
-	return domain.NewTaste(genres, regions, followed, disliked, seen), known, nil
+	return domain.NewTaste(genres, regions, followed, disliked, seen, lean), nil
 }
 
-// GuessGenres never replaces what is there: a guess made late must not undo a
-// choice.
-func (r *Repo) GuessGenres(ctx context.Context, userID string, genres []domain.Genre) error {
-	return r.exec(ctx, "keep a guess", `INSERT INTO tastes (user_id, genres) VALUES ($1, $2) ON CONFLICT DO NOTHING`, userID, keys(genres))
+// KeepLean guesses the genres of a profile with none kept, and never replaces
+// those that are: a guess made late must not undo a choice.
+func (r *Repo) KeepLean(ctx context.Context, userID string, lean domain.Lean) error {
+	return r.exec(ctx, "keep a lean", `INSERT INTO tastes (user_id, genres, lean, lean_at) VALUES ($1, $2, $3, now())
+		ON CONFLICT (user_id) DO UPDATE SET lean = excluded.lean, lean_at = excluded.lean_at`, userID, keys(lean.Guess()), lean)
 }
 
 func (r *Repo) ChooseGenres(ctx context.Context, userID string, genres []domain.Genre) error {

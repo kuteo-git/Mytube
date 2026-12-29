@@ -45,7 +45,7 @@ func regionsOf(clips []Clip) (out []Region) {
 	return out
 }
 
-func in(regions ...Region) Taste { return NewTaste(nil, regions, nil, nil, nil) }
+func in(regions ...Region) Taste { return NewTaste(nil, regions, nil, nil, nil, Lean{}) }
 
 // runs is each region's clips on end, as they came.
 func runs(clips []Clip) (regions []Region, lengths []int) {
@@ -58,19 +58,19 @@ func runs(clips []Clip) (regions []Region, lengths []int) {
 	return regions, lengths
 }
 
-func TestTheRegionsChosenTurnAboutEightClipsAtATime(t *testing.T) {
+func TestTheRegionsChosenTurnAboutARunAtATime(t *testing.T) {
 	for _, c := range []struct {
 		taste Taste
 		of    []Region
 	}{
-		{Taste{}, []Region{VN, US}},
 		{in(US, KR), []Region{US, KR}},
 		{in(VN, US, KR), []Region{VN, US, KR}},
 		{in(VN, US, KR, JP), []Region{VN, US, KR, JP}},
 	} {
-		got, lengths := runs(choose(pool(40, Music, Tech, Comedy), c.taste, nil, 96, rng()))
-		for _, n := range lengths {
-			if n != 8 {
+		got, lengths := runs(choose(pool(40, Music, Tech, Comedy), c.taste, nil, 120, rng()))
+		run := c.taste.Share(c.of[0]).InARow
+		for _, n := range lengths[:len(lengths)-1] {
+			if n != run {
 				t.Fatalf("of %v came runs of %v", c.of, lengths)
 			}
 		}
@@ -84,25 +84,32 @@ func TestTheRegionsChosenTurnAboutEightClipsAtATime(t *testing.T) {
 	}
 }
 
+func TestAProfileThatChoseNoRegionHasVietnamAlone(t *testing.T) {
+	got, _ := runs(choose(pool(40, Music, Tech, Comedy), in(), nil, 96, rng()))
+	if !slices.Equal(got, []Region{VN}) {
+		t.Fatalf("came %v", got)
+	}
+}
+
 func TestARunGoesOnFromWhatWasJustShown(t *testing.T) {
 	recent := []Clip{{ID: "a", Region: US}, {ID: "b", Region: VN}, {ID: "c", Region: VN}, {ID: "d", Region: VN}}
-	got, lengths := runs(choose(pool(20, Music, Tech), Taste{}, recent, 13, rng()))
-	if !slices.Equal(got, []Region{VN, US}) || !slices.Equal(lengths, []int{5, 8}) {
+	got, lengths := runs(choose(pool(20, Music, Tech), in(VN, US), recent, 37, rng()))
+	if !slices.Equal(got, []Region{VN, US}) || !slices.Equal(lengths, []int{17, 20}) {
 		t.Fatalf("after three Vietnamese clips came %v %v", got, lengths)
 	}
 }
 
 func TestARegionTakenOffEndsItsRunAndANewOneTakesItsTurn(t *testing.T) {
 	recent := []Clip{{ID: "a", Region: VN}, {ID: "b", Region: US}}
-	got, lengths := runs(choose(pool(20, Music, Tech), in(VN, KR), recent, 16, rng()))
-	if !slices.Equal(got, []Region{KR, VN}) || !slices.Equal(lengths, []int{8, 8}) {
+	got, lengths := runs(choose(pool(20, Music, Tech), in(VN, KR), recent, 40, rng()))
+	if !slices.Equal(got, []Region{KR, VN}) || !slices.Equal(lengths, []int{20, 20}) {
 		t.Fatalf("came %v %v", got, lengths)
 	}
 }
 
 func TestARegionNotChosenIsNotShownThoughItsChannelIsFollowed(t *testing.T) {
 	clips := append(pool(5, Music), Clip{ID: "f", Handle: "friend", Region: KR, Genre: Music})
-	for _, c := range choose(clips, NewTaste(nil, []Region{VN}, []string{"friend"}, nil, nil), nil, 50, rng()) {
+	for _, c := range choose(clips, NewTaste(nil, []Region{VN}, []string{"friend"}, nil, nil, Lean{}), nil, 50, rng()) {
 		if c.Region != VN {
 			t.Fatalf("%s is shown", c.ID)
 		}
@@ -116,13 +123,13 @@ func TestOneRegionGoesOnWhenTheOtherHasNone(t *testing.T) {
 			vn = append(vn, c)
 		}
 	}
-	if got := choose(vn, Taste{}, nil, 15, rng()); len(got) != 15 {
+	if got := choose(vn, in(VN, US), nil, 15, rng()); len(got) != 15 {
 		t.Fatalf("%d clips of 15", len(got))
 	}
 }
 
 func TestNoClipComesTwiceAndTheEndIsTheEnd(t *testing.T) {
-	got := choose(pool(3, Music, Tech), Taste{}, nil, 50, rng())
+	got := choose(pool(3, Music, Tech), in(VN, US), nil, 50, rng())
 	seen := map[string]bool{}
 	for _, c := range got {
 		if seen[c.ID] {
@@ -136,7 +143,7 @@ func TestNoClipComesTwiceAndTheEndIsTheEnd(t *testing.T) {
 }
 
 func TestMostAreOfTheGenresChosen(t *testing.T) {
-	taste := NewTaste([]Genre{Tech, Knowledge}, nil, nil, nil, nil)
+	taste := NewTaste([]Genre{Tech, Knowledge}, nil, nil, nil, nil, Lean{})
 	got := choose(pool(60, Genres...), taste, nil, 160, rng())
 	s := share(got, func(c Clip) bool { return c.Genre == Tech || c.Genre == Knowledge })
 	if s < 0.7 || s > 0.95 {
@@ -145,7 +152,7 @@ func TestMostAreOfTheGenresChosen(t *testing.T) {
 }
 
 func TestNeitherAChannelTwiceInARowNorAGenreThreeTimes(t *testing.T) {
-	got := choose(pool(40, Music, Tech, Comedy, News), NewTaste([]Genre{Music}, nil, nil, nil, nil), nil, 80, rng())
+	got := choose(pool(40, Music, Tech, Comedy, News), NewTaste([]Genre{Music}, nil, nil, nil, nil, Lean{}), nil, 80, rng())
 	for i := 1; i < len(got); i++ {
 		if got[i].Handle == got[i-1].Handle {
 			t.Fatalf("%s then %s", got[i-1].ID, got[i].ID)
@@ -161,7 +168,7 @@ func TestAFollowedChannelComesFirstButNotAlone(t *testing.T) {
 	for i := range 6 {
 		clips = append(clips, Clip{ID: fmt.Sprint("f", i), Handle: "friend", Region: Region([]Region{VN, US}[i%2]), Genre: Beauty})
 	}
-	got := choose(clips, NewTaste([]Genre{Music}, nil, []string{"friend"}, nil, nil), nil, 12, rng())
+	got := choose(clips, NewTaste([]Genre{Music}, nil, []string{"friend"}, nil, nil, Lean{}), nil, 12, rng())
 	at := []int{}
 	for i, c := range got {
 		if c.Handle == "friend" {
@@ -184,7 +191,7 @@ func TestWhatIsSkippedIsShownLessAndWhatIsLikedMore(t *testing.T) {
 		seen = append(seen, Watched{Genre: Comedy, WatchedS: 1, DurationS: 30, Handle: "x"},
 			Watched{Genre: Tech, WatchedS: 30, DurationS: 30, Handle: "y", Reaction: Like})
 	}
-	got := choose(pool(80, Comedy, Tech, News), NewTaste(nil, nil, nil, nil, seen), nil, 120, rng())
+	got := choose(pool(80, Comedy, Tech, News), NewTaste(nil, nil, nil, nil, seen, Lean{}), nil, 120, rng())
 	of := func(g Genre) float64 { return share(got, func(c Clip) bool { return c.Genre == g }) }
 	if of(Comedy) >= of(News) || of(News) >= of(Tech) {
 		t.Fatalf("comedy %.2f news %.2f tech %.2f, want them rising", of(Comedy), of(News), of(Tech))
@@ -196,10 +203,10 @@ func TestADislikedChannelIsHiddenUnlessItIsFollowed(t *testing.T) {
 		{ID: "a", Handle: "bad", Region: VN, Genre: Music, Plays: 1000, Likes: 900},
 		{ID: "b", Handle: "good", Region: VN, Genre: Music, Plays: 1000, Likes: 10},
 	}
-	if got := choose(clips, NewTaste(nil, nil, nil, []string{"bad"}, nil), nil, 2, rng()); len(got) != 1 || got[0].ID != "b" {
+	if got := choose(clips, NewTaste(nil, nil, nil, []string{"bad"}, nil, Lean{}), nil, 2, rng()); len(got) != 1 || got[0].ID != "b" {
 		t.Fatalf("chose %v", got)
 	}
-	if got := choose(clips, NewTaste(nil, nil, []string{"bad"}, []string{"bad"}, nil), nil, 2, rng()); len(got) != 2 {
+	if got := choose(clips, NewTaste(nil, nil, []string{"bad"}, []string{"bad"}, nil, Lean{}), nil, 2, rng()); len(got) != 2 {
 		t.Fatalf("chose %v of a channel that is followed", got)
 	}
 }
@@ -221,7 +228,7 @@ func TestAClipForChildrenIsHiddenUnlessItsChannelIsFollowed(t *testing.T) {
 		if got := in(VN).Hides(clip); got != want {
 			t.Errorf("%q hidden: %v", caption, got)
 		}
-		if NewTaste(nil, []Region{VN}, []string{"a"}, nil, nil).Hides(clip) {
+		if NewTaste(nil, []Region{VN}, []string{"a"}, nil, nil, Lean{}).Hides(clip) {
 			t.Errorf("%q hidden though its channel is followed", caption)
 		}
 	}
@@ -255,12 +262,12 @@ func TestAChannelIsAFavouriteFromOneLikeUntilItsClipsAreSkipped(t *testing.T) {
 		taste Taste
 		want  bool
 	}{
-		"liked":            {NewTaste(nil, nil, nil, nil, liked), true},
-		"watched long":     {NewTaste(nil, nil, nil, nil, long), true},
-		"glanced at":       {NewTaste(nil, nil, nil, nil, seenOf("a", NoReaction, 8, 1)), false},
-		"skipped since":    {NewTaste(nil, nil, nil, nil, append(skips, liked...)), false},
-		"followed already": {NewTaste(nil, nil, []string{"a"}, nil, liked), false},
-		"disliked since":   {NewTaste(nil, nil, nil, []string{"a"}, liked), false},
+		"liked":            {NewTaste(nil, nil, nil, nil, liked, Lean{}), true},
+		"watched long":     {NewTaste(nil, nil, nil, nil, long, Lean{}), true},
+		"glanced at":       {NewTaste(nil, nil, nil, nil, seenOf("a", NoReaction, 8, 1), Lean{}), false},
+		"skipped since":    {NewTaste(nil, nil, nil, nil, append(skips, liked...), Lean{}), false},
+		"followed already": {NewTaste(nil, nil, []string{"a"}, nil, liked, Lean{}), false},
+		"disliked since":   {NewTaste(nil, nil, nil, []string{"a"}, liked, Lean{}), false},
 	} {
 		if got := len(c.taste.Favourites(5)) == 1; got != c.want {
 			t.Errorf("%s: a favourite is %v, want %v", name, got, c.want)
@@ -274,7 +281,7 @@ func TestEachClipSaysHowLikelyEachWayWasToChooseIt(t *testing.T) {
 		seen = append(seen, Watched{Genre: Games, WatchedS: 5, DurationS: 60, Handle: "x"},
 			Watched{Genre: News, WatchedS: 14, DurationS: 60, Handle: "y"})
 	}
-	taste := NewTaste([]Genre{Games, News}, []Region{VN}, nil, nil, seen)
+	taste := NewTaste([]Genre{Games, News}, []Region{VN}, nil, nil, seen, Lean{})
 	clips := pool(1, Games, News)
 	n := map[Genre]float64{}
 	for i := range 4000 {
@@ -297,7 +304,7 @@ func TestOneLongWatchMakesNoFavouriteBySeconds(t *testing.T) {
 	clips := append(pool(5, Music), Clip{ID: "f", Handle: "a", Region: VN, Genre: Beauty})
 	odds := func(seen []Watched) map[Way]float64 {
 		for i := range 100 {
-			taste := NewTaste([]Genre{Music}, []Region{VN}, nil, nil, seen)
+			taste := NewTaste([]Genre{Music}, []Region{VN}, nil, nil, seen, Lean{})
 			if first := Choose(clips, taste, nil, 1, rand.New(rand.NewPCG(uint64(i), 7)))[0]; first.ID == "f" {
 				return first.Odds
 			}
@@ -323,7 +330,7 @@ func TestOneLongWatchMakesNoFavouriteBySeconds(t *testing.T) {
 func TestTheFavouritesAreTheStrongestAndThenTheLatest(t *testing.T) {
 	seen := append(seenOf("latest", Like, 40, 1), seenOf("long", NoReaction, 40, 1)...)
 	seen = append(seen, seenOf("earlier", Like, 40, 1)...)
-	if got := NewTaste(nil, nil, nil, nil, seen).Favourites(2); !slices.Equal(got, []string{"latest", "earlier"}) {
+	if got := NewTaste(nil, nil, nil, nil, seen, Lean{}).Favourites(2); !slices.Equal(got, []string{"latest", "earlier"}) {
 		t.Fatalf("%v", got)
 	}
 }
@@ -333,7 +340,7 @@ func TestAFavouriteHasOneInFiveWhateverItsGenreAndNoMore(t *testing.T) {
 	for i := range 20 {
 		clips = append(clips, Clip{ID: fmt.Sprint("f", i), Handle: "liked", Region: Regions[i%2], Genre: Beauty, Plays: 1000, Likes: 900})
 	}
-	got := choose(clips, NewTaste([]Genre{Music}, nil, nil, nil, seenOf("liked", Like, 40, 1)), nil, 40, rng())
+	got := choose(clips, NewTaste([]Genre{Music}, nil, nil, nil, seenOf("liked", Like, 40, 1), Lean{}), nil, 40, rng())
 	var at []int
 	for i, c := range got {
 		if c.Handle == "liked" {
@@ -375,15 +382,5 @@ func TestWhatNobodyWantsIsLeftOut(t *testing.T) {
 	}
 	if !(Found{Clip: good}).Wanted() {
 		t.Error("an ordinary clip was left out")
-	}
-}
-
-func TestTastesAreGuessedFromWhatWasWatched(t *testing.T) {
-	got := GuessGenres([]string{"Gaming", "Tech", "AI", "Tech", "Something else"})
-	if len(got) != 2 || got[0] != Tech || got[1] != Games {
-		t.Fatalf("guessed %v", got)
-	}
-	if GuessGenres([]string{"Something else"}) != nil {
-		t.Fatal("a guess was made from nothing")
 	}
 }

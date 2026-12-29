@@ -8,6 +8,7 @@ import (
 
 // Watched is one clip a profile has seen, and what it made of it.
 type Watched struct {
+	Region    Region
 	Genre     Genre
 	Handle    string
 	WatchedS  float64
@@ -82,7 +83,13 @@ type Taste struct {
 	regions  []Region
 	Followed map[string]bool
 	disliked map[string]bool
-	genres   map[Way]map[Genre]float64
+	// What was watched on Mytube.
+	Lean Lean
+	// By the clips watched and the lean.
+	genres map[Way]map[Genre]float64
+	// The genres whose clips hold long, chosen or not.
+	held     map[Genre]bool
+	shares   map[Region]Share
 	channels map[string]float64
 	// Liked enough to be read for more, the strongest first.
 	favourites []string
@@ -104,12 +111,17 @@ const (
 	// twelve seconds beside one for five some four times as frequent.
 	secondsDoubt = 8
 	secondsPull  = 3
+	// A genre not chosen that is drawn this much more often for being watched
+	// is as good as chosen.
+	heldFrom = 2
 )
 
 // NewTaste is of the genres and regions chosen, the channels followed, those a
-// clip of which was disliked, and what was watched, the latest first.
-func NewTaste(chosen []Genre, regions []Region, followed, disliked []string, seen []Watched) Taste {
-	t := Taste{Chosen: map[Genre]bool{}, regions: regions, Followed: map[string]bool{}, disliked: map[string]bool{}}
+// clip of which was disliked, what was watched, the latest first, and what was
+// watched on Mytube.
+func NewTaste(chosen []Genre, regions []Region, followed, disliked []string, seen []Watched, lean Lean) Taste {
+	t := Taste{Chosen: map[Genre]bool{}, regions: regions, Followed: map[string]bool{}, disliked: map[string]bool{},
+		Lean: lean, held: map[Genre]bool{}, genres: map[Way]map[Genre]float64{ByFeeling: {}, BySeconds: {}}}
 	for _, g := range chosen {
 		t.Chosen[g] = true
 	}
@@ -119,11 +131,19 @@ func NewTaste(chosen []Genre, regions []Region, followed, disliked []string, see
 	for _, h := range disliked {
 		t.disliked[h] = true
 	}
-	t.genres = map[Way]map[Genre]float64{
-		ByFeeling: learn(seen, func(w Watched) Genre { return w.Genre }, genreDoubt),
-		BySeconds: learnSeconds(seen),
+	felt := feelings(seen, func(w Watched) Genre { return w.Genre })
+	held := tallyOf(seen, func(w Watched) (Genre, bool) { return w.Genre, true }, math.Inf(1))
+	for _, g := range Genres {
+		t.genres[ByFeeling][g] = weight(felt.sum[g], felt.n[g], genreDoubt, lean.genre(g))
+		t.genres[BySeconds][g] = weight(secondsPull*held.sum[g], held.n[g], secondsDoubt, lean.genre(g))
+		t.held[g] = weight(secondsPull*held.sum[g], held.n[g], secondsDoubt, 0) >= heldFrom
 	}
-	t.channels = learn(seen, func(w Watched) string { return w.Handle }, channelDoubt)
+	t.shares = shares(t.Regions(), seen, lean)
+	t.channels = map[string]float64{}
+	of := feelings(seen, func(w Watched) string { return w.Handle })
+	for h, sum := range of.sum {
+		t.channels[h] = weight(sum, of.n[h], channelDoubt, 0)
+	}
 	t.sure = map[string]bool{}
 	long := map[string]int{}
 	for _, w := range seen {
@@ -145,42 +165,55 @@ func NewTaste(chosen []Genre, regions []Region, followed, disliked []string, see
 	return t
 }
 
-func learn[K comparable](seen []Watched, of func(Watched) K, doubt float64) map[K]float64 {
-	sum, n := map[K]float64{}, map[K]float64{}
-	for _, w := range seen {
-		sum[of(w)] += w.feeling()
-		n[of(w)]++
-	}
-	out := map[K]float64{}
-	for k, s := range sum {
-		out[k] = weight(s / (n[k] + doubt))
-	}
-	return out
+// tally is how much was made of each of something, and how many clips say so.
+type tally[K comparable] struct {
+	sum, n map[K]float64
+	all    int
 }
 
-// learnSeconds goes by the logarithm, or one clip left playing would be worth
-// ten that were watched.
-func learnSeconds(seen []Watched) map[Genre]float64 {
+func feelings[K comparable](seen []Watched, of func(Watched) K) tally[K] {
+	t := tally[K]{sum: map[K]float64{}, n: map[K]float64{}}
+	for _, w := range seen {
+		t.sum[of(w)] += w.feeling()
+		t.n[of(w)]++
+	}
+	return t
+}
+
+// tallyOf is how long the clips of each hold, more or less than those of all
+// that count. By the logarithm, or one clip left playing would be worth ten
+// that were watched.
+func tallyOf[K comparable](seen []Watched, of func(Watched) (K, bool), longest float64) tally[K] {
+	t := tally[K]{sum: map[K]float64{}, n: map[K]float64{}}
 	mean := 0.0
 	for _, w := range seen {
-		mean += math.Log1p(w.seconds()) / float64(len(seen))
+		if k, counts := of(w); counts {
+			held := math.Log1p(min(w.seconds(), longest))
+			t.sum[k] += held
+			t.n[k]++
+			t.all++
+			mean += held
+		}
 	}
-	sum, n := map[Genre]float64{}, map[Genre]float64{}
-	for _, w := range seen {
-		sum[w.Genre] += math.Log1p(w.seconds()) - mean
-		n[w.Genre]++
+	for k := range t.sum {
+		t.sum[k] -= mean / float64(t.all) * t.n[k]
 	}
-	out := map[Genre]float64{}
-	for g, s := range sum {
-		out[g] = weight(secondsPull * s / (n[g] + secondsDoubt))
-	}
-	return out
+	return t
 }
 
-func weight(liking float64) float64 { return math.Min(3, math.Max(0.2, math.Exp(liking))) }
+// weight is how much something is wanted, as it leans until it is watched:
+// the lean counts as so many watches as there is doubt.
+func weight(liking, n, doubt, lean float64) float64 {
+	return math.Min(3, math.Max(0.2, math.Exp((liking+doubt*lean)/(n+doubt))))
+}
 
-// Wants is whether a genre is among those chosen; with none chosen, any is.
-func (t Taste) Wants(g Genre) bool { return len(t.Chosen) == 0 || t.Chosen[g] }
+// Wants is whether a genre is among those chosen, or its clips hold as if it
+// were; with none chosen, any is. The lean has no say: a genre is unticked by
+// somebody who may watch it all day on Mytube.
+func (t Taste) Wants(g Genre) bool { return len(t.Chosen) == 0 || t.Chosen[g] || t.held[g] }
+
+// Share is a chosen region's part of the clips.
+func (t Taste) Share(r Region) Share { return t.shares[r] }
 
 // Regions is where the clips are from, never none.
 func (t Taste) Regions() []Region {

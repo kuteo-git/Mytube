@@ -22,7 +22,7 @@ const (
 // from; a profile has the first ones until it chooses.
 var (
 	Regions      = []Region{VN, US, KR, JP}
-	firstRegions = []Region{VN, US}
+	firstRegions = []Region{VN}
 )
 
 type Reaction int
@@ -51,6 +51,8 @@ type Clip struct {
 	PublishedAt time.Time
 	// On disk, to be played.
 	Ready bool
+	// Among the tenth of all those found in its region that have most views.
+	MostViewed bool
 	// The language it is spoken in, as "en", when its captions are kept too.
 	CaptionLanguage string
 }
