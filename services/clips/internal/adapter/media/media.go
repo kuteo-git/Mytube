@@ -125,7 +125,7 @@ func (f *Folder) Tidy() error {
 	return errors.Join(failed...)
 }
 
-// Fetch brings a clip in, evens its loudness and cuts its first frame. The
+// Fetch brings a clip in, evens its loudness and cuts its cover. The
 // files appear whole or not at all, and are on nobody's shelf until all have.
 func (f *Folder) Fetch(ctx context.Context, clip domain.Clip) (domain.Clip, int64, error) {
 	if !name.MatchString(clip.ID + video) {
@@ -147,7 +147,7 @@ func (f *Folder) Fetch(ctx context.Context, clip domain.Clip) (domain.Clip, int6
 	if !domain.GoodLength(clip.DurationS) {
 		return clip, 0, fmt.Errorf("%.0f seconds long", clip.DurationS)
 	}
-	if _, err := ffmpeg(ctx, "-i", came, "-frames:v", "1", "-vf", "scale='min(720,iw)':-2", "-q:v", "4", first); err != nil {
+	if err := covered(ctx, came, first); err != nil {
 		return clip, 0, err
 	}
 	// A clip that cannot be evened is played as it came.
@@ -210,6 +210,35 @@ func run(ctx context.Context, tool string, args ...string) (stdout, stderr []byt
 func ffmpeg(ctx context.Context, args ...string) (said []byte, err error) {
 	_, said, err = run(ctx, "ffmpeg", append([]string{"-nostdin", "-hide_banner", "-y"}, args...)...)
 	return said, err
+}
+
+// covered cuts the clip's first frame, or, when that is black, the frame most
+// like its first seconds. Not the first bright one: a clip that opens on black
+// fades in, and that frame is a dim one half way.
+func covered(ctx context.Context, clip, to string) error {
+	const fit = "scale='min(720,iw)':-2"
+	if _, err := ffmpeg(ctx, "-i", clip, "-frames:v", "1", "-vf", fit, "-q:v", "4", to); err != nil {
+		return err
+	}
+	if !black(ctx, to) {
+		return nil
+	}
+	_, err := ffmpeg(ctx, "-t", "4", "-i", clip, "-frames:v", "1", "-vf", "thumbnail=n=120,"+fit, "-q:v", "4", to)
+	return err
+}
+
+var brightness = regexp.MustCompile(`signalstats\.YAVG=([0-9.]+)`)
+
+// black is a picture of a mean brightness under 8 of 255: 49 of 970 first
+// frames were, 2026-12-29.
+func black(ctx context.Context, picture string) bool {
+	said, err := ffmpeg(ctx, "-i", picture, "-vf", "signalstats,metadata=print", "-f", "null", "-")
+	found := brightness.FindSubmatch(said)
+	if err != nil || found == nil {
+		return false
+	}
+	mean, err := strconv.ParseFloat(string(found[1]), 64)
+	return err == nil && mean < 8
 }
 
 func probed(ctx context.Context, clip domain.Clip, path string) (domain.Clip, error) {

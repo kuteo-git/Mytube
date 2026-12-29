@@ -22,6 +22,19 @@
   could be shown while the store was full of what others had yet to see, and of
   what it had seen less than six hours before: nothing went, so nothing came.
 
+### A clip that opens on black has a cover
+
+- **The cover of a clip whose first frame is black is the frame most like its
+  first four seconds** (`covered`). 49 of the 970 clips on disk were black cards
+  on the television's Home. The first bright frame was tried and is a dim one:
+  such a clip fades in. Three of the 49 stay dark, as the clips are. Any other
+  clip keeps its first frame.
+
+### TikTok's page is called Short videos
+
+- In the menu, its title and its switch in Settings, Video ngắn in Vietnamese,
+  as in the app. The address stays `/tiktok`, and a shared link is TikTok's.
+
 ## 0.1.75 — 2026-12-29: TikTok's short videos in the browser
 
 ### The phone app's TikTok tab, on the web

@@ -53,7 +53,7 @@ export const en = {
     profile: 'Profile',
     charts: 'Charts',
     films: 'Films',
-    tiktok: 'TikTok',
+    tiktok: 'Short videos',
   },
 
   agentSettings: {
@@ -772,7 +772,7 @@ export const en = {
     unreachable: 'Could not reach the server',
     savedTitle: 'Saved clips',
     noSaved: 'No saved clips',
-    noSavedDetail: 'Press Save on a TikTok clip and it stays here, kept at home.',
+    noSavedDetail: 'Press Save on a short video and it stays here, kept at home.',
     followedTitle: 'Followed channels',
     noFollowed: 'No channels followed',
     noFollowedDetail: 'Follow a channel on a clip and its new clips come first.',
@@ -781,9 +781,9 @@ export const en = {
     regionsTitle: 'Countries',
     regionsDetail:
       'Clips come from the countries ticked here, more of them from those watched longer. At least one stays ticked.',
-    settingsTitle: 'TikTok',
+    settingsTitle: 'Short videos',
     settingsMenu: 'Short clips chosen for this profile',
-    settingsTab: 'Show TikTok in the menu',
+    settingsTab: 'Show Short videos in the menu',
     settingsTabHint: 'On this browser only.',
     regions: { vn: 'Vietnam', us: 'United States', kr: 'South Korea', jp: 'Japan' },
     genres: {

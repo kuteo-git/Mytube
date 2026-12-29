@@ -79,6 +79,52 @@ func TestAClipComesWithItsPictureAndAtOneLoudness(t *testing.T) {
 	}
 }
 
+// The colour in the middle of a cover, red, green and blue.
+func middle(t *testing.T, path string) (at [3]byte) {
+	t.Helper()
+	out, err := exec.Command("ffmpeg", "-nostdin", "-i", path, "-vf", "crop=2:2,scale=1:1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-").Output()
+	if err != nil || len(out) != 3 {
+		t.Fatalf("%v, %d bytes", err, len(out))
+	}
+	copy(at[:], out)
+	return at
+}
+
+// inTurn is a clip of whole colours, [seconds] of the first and then the second.
+func inTurn(first, seconds, second string) []string {
+	colour := func(name, long string) []string {
+		return []string{"-f", "lavfi", "-i", "color=" + name + ":size=90x160:rate=10:duration=" + long}
+	}
+	return append(append(colour(first, seconds), colour(second, "6")...), "-filter_complex", "concat=n=2")
+}
+
+func TestAClipThatOpensOnBlackIsShownByWhatFollows(t *testing.T) {
+	f, _, _, err := fetch(t, inTurn("black", "1", "red"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if at := middle(t, f.path("7", cover)); at[0] < 200 {
+		t.Fatalf("the cover is %v, want red", at)
+	}
+}
+
+func TestAnyOtherClipIsShownByItsFirstFrame(t *testing.T) {
+	f, _, _, err := fetch(t, inTurn("blue", "0.5", "red"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if at := middle(t, f.path("7", cover)); at[2] < 200 {
+		t.Fatalf("the cover is %v, want blue", at)
+	}
+}
+
+func TestAClipBlackForLongIsStillKept(t *testing.T) {
+	f, _, _, err := fetch(t, inTurn("black", "5", "red"))
+	if err != nil || !exists(f.path("7", cover)) {
+		t.Fatal(err)
+	}
+}
+
 func TestAClipWithNoSoundIsKeptAsItCame(t *testing.T) {
 	f, _, _, err := fetch(t, picture("6"))
 	if err != nil {

@@ -64,7 +64,7 @@ export const vi: Dictionary = {
     profile: 'Hồ sơ',
     charts: 'Bảng xếp hạng',
     films: 'Phim',
-    tiktok: 'TikTok',
+    tiktok: 'Video ngắn',
   },
 
   agentSettings: {
@@ -801,7 +801,7 @@ export const vi: Dictionary = {
     unreachable: 'Không kết nối được tới máy chủ',
     savedTitle: 'Clip đã lưu',
     noSaved: 'Chưa lưu clip nào',
-    noSavedDetail: 'Bấm Lưu ở một clip TikTok, clip sẽ nằm ở đây và được giữ ở nhà.',
+    noSavedDetail: 'Bấm Lưu ở một video ngắn, video sẽ nằm ở đây và được giữ ở nhà.',
     followedTitle: 'Kênh đang theo dõi',
     noFollowed: 'Chưa theo dõi kênh nào',
     noFollowedDetail: 'Bấm Theo dõi ở một clip, clip mới của kênh đó sẽ được ưu tiên.',
@@ -810,9 +810,9 @@ export const vi: Dictionary = {
     regionsTitle: 'Quốc gia',
     regionsDetail:
       'Clip được lấy từ các nước được chọn ở đây, nước nào xem lâu hơn thì ra nhiều hơn. Luôn phải chọn ít nhất một nước.',
-    settingsTitle: 'TikTok',
+    settingsTitle: 'Video ngắn',
     settingsMenu: 'Clip ngắn chọn riêng cho hồ sơ này',
-    settingsTab: 'Hiện TikTok trên menu',
+    settingsTab: 'Hiện Video ngắn trên menu',
     settingsTabHint: 'Chỉ áp dụng cho trình duyệt này.',
     regions: { vn: 'Việt Nam', us: 'Mỹ', kr: 'Hàn Quốc', jp: 'Nhật Bản' },
     genres: {
