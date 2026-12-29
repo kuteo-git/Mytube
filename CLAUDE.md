@@ -780,7 +780,7 @@ the gateway; the plan, its review and what was built are in
 
 ### Short TikTok videos (2026-12-29, `services/clips`)
 
-For the phone app's TikTok tab, and for nothing else. A clip is not a video of
+For the phone app's TikTok tab and the web's `/tiktok`, and for nothing else. A clip is not a video of
 the catalogue: it reaches no feed, no history and no recommendation, and the
 clips service (:8189, schema `clips`) owns it from the finding to the bytes.
 
@@ -990,7 +990,7 @@ Every element either does something real or is dropped.
 - **Opening a video from either list plays *that list*.** `?list=playlist:<id>` and `?list=watch-later` join the queue kinds the URL already carries (`queue.ts`), so next is the next entry and the rail names what it is playing from. Without it a playlist was only a way of finding something to leave it by — press next and you were in the recommender.
 - **Watch later is built to match the playlist page exactly**: same heading and count, same grid, same card variant, same behaviour on opening. They are the same kind of thing, and any difference between them is one the viewer has to learn for no reason.
 - **A card in either page is the same `fromYouTube` variant.** Two variants would be two chances for the two pages to drift; the menu offers only what belongs to this library — mark watched, and Save.
-- On a phone they live under **From YouTube** at the top of Settings, beside Library. The bottom bar is full at five, and what earns a place there is what you move between while browsing.
+- On a phone they live under **From YouTube** at the top of Settings, beside Library. The bottom bar is full at six, and what earns a place there is what you move between while browsing.
 
 **Playlists are per member, and Watch later is not one of them.** A playlist has a name, is created and can be deleted; Watch later has none of those, so as a row in `playlists` it would be a playlist that is not one — and YouTube keeps them apart for the same reason.
 
@@ -1015,9 +1015,33 @@ Every element either does something real or is dropped.
 - **Session state stays per member.** One person's is not another's business (`accounts.go`), and the member who can fix it is the one who already sees the banner.
 - **Do not exercise a live cookie file by hand — copy it first.** Three times in one day both sessions died within minutes of manual `yt-dlp --cookies data/cookies/*.txt` runs against the jar the service was using; the third time was five minutes after measuring two playlist sizes that way. Three for three is not proof — Google also simply does this — but the cost of being wrong is a dead session for the whole household, and the cost of the precaution is `cp`.
 
+### TikTok on the web (2026-12-29, `web/src/features/clips`)
+
+- **The browser scrolls, three `<video>` elements play.** Scroll snapping turns
+  the pages; the elements are made once per page load, stand in the pages near
+  the one showing (its number modulo three) and are never made again, because
+  Safari grants sound to an element, by a press, and a swipe is no press.
+- **What lies over the clips is inside the scroller**, sticky, and first in it: a
+  swipe begun on a button turns the clip.
+- **The wheel and two fingers are ours** (`WheelTurns`, `useClipGestures`), with
+  listeners that are not passive; the browser would turn several pages for one
+  roll of a trackpad, and zoom the page.
+- **A clip is reported seen as it is turned to, and how long as it is left**, under
+  the profile it was watched in, whoever is chosen by the time it is sent.
+- **The clip's level is `video.volume`.** Only where that does not stick, an
+  iPhone, does a clip go through the audio graph, and only while it is spoken
+  over.
+- **The video player `yields`** while the page is a clip's (`isClipsStage`): paused,
+  unseen, no countdown, no keys, no lock screen, and no `play()` of its own. A new
+  way of starting it must ask that first.
+- **Two switches are the video player's** (`caption-prefs.ts`, `narration-prefs.ts`),
+  read again when it is given the screen back. Whether a clip fills a phone, the
+  voice its translation is read in and the tab itself are this browser's
+  (`clip-prefs.ts`).
+
 ### Films on the web (2026-12-16)
 
-- **One Films entry** in the sidebar and the bottom bar, after Home, only
+- **One Films entry** in the sidebar and the bottom bar, after TikTok, only
   while the gateway's Plex answers (asked once per load, never taken away
   mid-use). `/films` is the phone app's tab: Continue watching and one
   shelf per library (`tabShelves`; genres are not shelves of the tab), no

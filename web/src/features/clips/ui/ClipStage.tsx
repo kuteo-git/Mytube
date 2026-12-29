@@ -176,7 +176,7 @@ export function ClipStage({ feed, onClose }: { feed: ClipFeed; /** Of a shelf op
         Escape: () => setMenu(null),
       }
       // On a button it presses that button.
-      if (!target.closest('button, a')) acts[' '] = playOrPause
+      if (!target.closest('button')) acts[' '] = playOrPause
       hear()
       const act = acts[event.key]
       if (!act) return
@@ -306,7 +306,9 @@ export function ClipStage({ feed, onClose }: { feed: ClipFeed; /** Of a shelf op
                   onClick={onClose ?? (() => setMenu(menu === 'corner' ? null : 'corner'))}
                   className={clsx(
                     'pointer-events-auto absolute top-0 left-[calc(100%+18px)] grid size-13 place-items-center rounded-full bg-surface transition-colors hover:bg-surface-hover',
-                    'max-[700px]:top-[calc(var(--safe-top)+8px)] max-[700px]:right-3 max-[700px]:left-auto max-[700px]:size-12 max-[700px]:bg-[rgb(40_40_40/0.55)] max-[700px]:backdrop-blur-sm',
+                    // On a phone held sideways the avatar reaches the top: this goes to the far side.
+                  'min-[700px]:[@media(max-height:480px)]:left-[calc(50%+50cqw-80px)]',
+                  'max-[700px]:top-[calc(var(--safe-top)+8px)] max-[700px]:right-3 max-[700px]:left-auto max-[700px]:size-12 max-[700px]:bg-[rgb(40_40_40/0.55)] max-[700px]:backdrop-blur-sm',
                     LEAVING,
                     !shown && PHONE_AWAY,
                   )}
