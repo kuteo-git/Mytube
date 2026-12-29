@@ -325,6 +325,23 @@ func TestAClipSeenIsNeverGivenAgainNorOneThePhoneHolds(t *testing.T) {
 	}
 }
 
+func TestAClipSeenAndStillOnThePhoneCountsOnceInARun(t *testing.T) {
+	s := newShelf(append(listed(domain.VN, 60, true), listed(domain.US, 60, true)...)...)
+	clips := NewClips(s, topics{}, func() {}, quiet)
+	first, _ := clips.Next(ctx, "u", 5, nil)
+	var held []string
+	for _, c := range first {
+		held = append(held, c.ID)
+		_ = clips.RecordView(ctx, domain.View{UserID: "u", ClipID: c.ID})
+	}
+	then, _ := clips.Next(ctx, "u", 4, held)
+	for i, c := range then {
+		if same := c.Region == first[0].Region; same != (i < 3) {
+			t.Fatalf("after five of %s, clip %d is of %s: want a run of eight", first[0].Region, i, c.Region)
+		}
+	}
+}
+
 func TestOneProfilesViewsAreNotAnothers(t *testing.T) {
 	s := newShelf(listed(domain.VN, 5, true)...)
 	clips := NewClips(s, topics{}, func() {}, quiet)

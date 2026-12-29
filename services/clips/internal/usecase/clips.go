@@ -6,6 +6,7 @@ import (
 	"context"
 	"log/slog"
 	"math/rand/v2"
+	"slices"
 
 	"github.com/lucnguyen/local-youtube/services/clips/internal/domain"
 )
@@ -83,6 +84,8 @@ func (c *Clips) Next(ctx context.Context, userID string, count int, have []strin
 			pool = append(pool, clip)
 		}
 	}
+	// Seen, and on the phone still.
+	seen = slices.DeleteFunc(seen, func(clip domain.Clip) bool { return holds[clip.ID] })
 	chosen := domain.Choose(pool, taste, append(seen, held...), count, rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64())))
 	c.wake()
 
