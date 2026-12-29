@@ -62,6 +62,30 @@ func TestTheExplorePageIsReadWithItsCookies(t *testing.T) {
 	}
 }
 
+func TestATabThatListsNothingIsAskedForAgain(t *testing.T) {
+	asked := map[string]int{}
+	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !strings.Contains(r.URL.Path, "item_list") {
+			return
+		}
+		tab := r.URL.Query().Get("categoryType")
+		if asked[tab]++; asked[tab] == 1 || tab == "118" {
+			_, _ = fmt.Fprint(w, `{"itemList": []}`)
+			return
+		}
+		_, _ = fmt.Fprint(w, answer)
+	}))
+	defer proxy.Close()
+	e := &Explorer{base: "http://tiktok.test/", proxy: func() string { return proxy.URL }}
+	found, _, err := e.Explore(context.Background(), domain.JP, 1<<20)
+	if len(found) != 7*3 {
+		t.Fatalf("%d clips, want those of every tab but the one that never answers", len(found))
+	}
+	if err == nil || !strings.Contains(err.Error(), "tab 118") {
+		t.Fatalf("the tab that never answers is not told of: %v", err)
+	}
+}
+
 func TestAmericaIsAskedThroughTheProxyAndPaidFor(t *testing.T) {
 	var user string
 	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

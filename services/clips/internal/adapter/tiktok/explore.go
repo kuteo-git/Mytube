@@ -242,6 +242,10 @@ func parse(body []byte, region domain.Region, under domain.Genre) ([]domain.Foun
 	if err := json.Unmarshal(body, &l); err != nil {
 		return nil, fmt.Errorf("read the listing: %w", err)
 	}
+	// To some addresses it lists nothing, though the tab has clips.
+	if len(l.Items) == 0 {
+		return nil, errors.New("nothing listed")
+	}
 	out := make([]domain.Found, 0, len(l.Items))
 	for _, i := range l.Items {
 		found := domain.Found{
