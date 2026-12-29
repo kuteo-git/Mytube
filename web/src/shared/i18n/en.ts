@@ -411,7 +411,9 @@ export const en = {
       neverScanned: 'No scan has run yet.',
     },
     storage: {
-      softCeiling: 'Oldest removed first when full',
+      youtube: 'YouTube',
+      youtubeHolds: 'With its pictures, captions and narration',
+      softCeiling: 'When full, watched short videos go first, then the oldest',
       freeOnDisk: 'Free on disk',
       videosOnDisk: 'Videos on disk',
       nextRemoved: 'Next to be removed',
@@ -516,7 +518,7 @@ export const en = {
         'Saved. Restart the app for it to take effect — three services read this when they start.',
       budgetTitle: 'Cache budget',
       budgetDescription:
-        'The most all cached files may take together: videos, thumbnails, narration, captions and translations. When it is full, whatever was used longest ago is removed first, and fetched again when needed.',
+        'The most all cached files may take together: videos, short videos, thumbnails, narration, captions and translations. When it is full, short videos already watched are removed first, then whatever was used longest ago, and fetched again when needed. What is saved is kept.',
       budgetSize: 'Size (GB)',
       budgetInvalid: 'Enter a number of at least 1.',
       budgetSaved: 'Saved. It takes effect within a minute.',
@@ -924,7 +926,7 @@ export const en = {
 
   storagePage: {
     fillsPast:
-      'When the cache fills, whatever was used longest ago is removed first. These are the downloaded videos next in line; metadata and history are kept.',
+      'When the cache fills, short videos already watched are removed first, then whatever was used longest ago. These are the downloaded videos next in line; metadata and history are kept.',
     bannerFull:
       'The cache holds {{used}}, over its {{budget}} budget, and what is left is saved or in use. Raise the budget or remove some saved videos.',
     manage: 'Manage storage',

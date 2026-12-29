@@ -30,6 +30,17 @@
   such a clip fades in. Three of the 49 stay dark, as the clips are. Any other
   clip keeps its first frame.
 
+### The library and the short videos share one limit
+
+- **One size on the Storage page is for both**, and the page says how much each
+  takes. When it is reached, short videos somebody has watched go first, then
+  whatever was used longest ago, of either kind; saved ones stay and are
+  counted. They had a limit of their own, in `dev.sh`, seen nowhere.
+- **Short videos are kept in `short/`, in the library's folder.** `CLIPS_ROOT`
+  and `CLIPS_MAX_BYTES` are gone. Whoever ran an earlier build moves the files
+  of `<library>-clips` there with the server stopped: started on an empty
+  folder, the clips service forgets what it had.
+
 ### TikTok's page is called Short videos
 
 - In the menu, its title and its switch in Settings, Video ngắn in Vietnamese,

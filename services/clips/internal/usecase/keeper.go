@@ -31,12 +31,11 @@ type Stock interface {
 
 	// OnDisk is the clips it believes are there.
 	OnDisk(ctx context.Context) (map[string]bool, error)
-	Bytes(ctx context.Context) (int64, error)
-	// Spare is what may be deleted, first to last: never a saved clip, one
+	// Spare is what may be deleted: never a saved clip, one
 	// seen within the hour, one a phone may still hold, or one nobody has seen
 	// in its first two days.
-	Spare(ctx context.Context) ([]string, error)
-	Gone(ctx context.Context, id string) (bytes int64, err error)
+	Spare(ctx context.Context) ([]domain.Spare, error)
+	Gone(ctx context.Context, id string) error
 	// Forget drops clips never fetched and long found, and old sweeps.
 	Forget(ctx context.Context) error
 
@@ -125,7 +124,6 @@ type Keeper struct {
 	// Read beside the explore page of their region, some of whose tabs come
 	// back empty.
 	channels []ChannelSource
-	maxBytes int64
 	now      func() time.Time
 	logger   *slog.Logger
 
@@ -140,9 +138,9 @@ type Keeper struct {
 	asked map[string]time.Time
 }
 
-func NewKeeper(stock Stock, listings Listings, files Files, channels []ChannelSource, maxBytes int64, now func() time.Time, logger *slog.Logger) *Keeper {
+func NewKeeper(stock Stock, listings Listings, files Files, channels []ChannelSource, now func() time.Time, logger *slog.Logger) *Keeper {
 	return &Keeper{
-		stock: stock, listings: listings, files: files, channels: channels, maxBytes: maxBytes, now: now, logger: logger,
+		stock: stock, listings: listings, files: files, channels: channels, now: now, logger: logger,
 		fetchNow: make(chan struct{}, 1), gatherNow: make(chan struct{}, 1), hungry: map[domain.Region]bool{}, asked: map[string]time.Time{},
 	}
 }
@@ -206,7 +204,7 @@ func (k *Keeper) reconcile(ctx context.Context) error {
 		delete(believed, id)
 	}
 	for id := range believed {
-		if _, err := k.stock.Gone(ctx, id); err != nil {
+		if err := k.stock.Gone(ctx, id); err != nil {
 			return err
 		}
 	}
@@ -377,17 +375,9 @@ func (k *Keeper) sweep(ctx context.Context, region domain.Region) error {
 }
 
 // Fill fetches until every profile has its stock, or there is nothing left to
-// fetch or no room to put it.
+// fetch.
 func (k *Keeper) Fill(ctx context.Context) error {
 	for ctx.Err() == nil {
-		room, err := k.makeRoom(ctx)
-		if err != nil {
-			return err
-		}
-		if !room {
-			k.logger.Warn("no room for more clips", "max_bytes", k.maxBytes)
-			return nil
-		}
 		wanted, err := k.wanted(ctx)
 		if err != nil || len(wanted) == 0 {
 			return err
@@ -399,30 +389,24 @@ func (k *Keeper) Fill(ctx context.Context) error {
 	return ctx.Err()
 }
 
-func (k *Keeper) makeRoom(ctx context.Context) (bool, error) {
-	total, err := k.stock.Bytes(ctx)
-	if err != nil || total < k.maxBytes {
-		return err == nil, err
-	}
+// Spare is what may be deleted to make room.
+func (k *Keeper) Spare(ctx context.Context) ([]domain.Spare, error) { return k.stock.Spare(ctx) }
+
+// Evict deletes a clip that may still be: since it was listed, somebody may
+// have saved it or been offered it.
+func (k *Keeper) Evict(ctx context.Context, id string) error {
 	spare, err := k.stock.Spare(ctx)
 	if err != nil {
-		return false, err
+		return err
 	}
-	for _, id := range spare {
-		if total < k.maxBytes {
-			break
-		}
-		// Off the shelf first, so that a file missing is never one on offer.
-		bytes, err := k.stock.Gone(ctx, id)
-		if err != nil {
-			return false, err
-		}
-		if err := k.files.Remove(id); err != nil {
-			return false, err
-		}
-		total -= bytes
+	if !slices.ContainsFunc(spare, func(s domain.Spare) bool { return s.ID == id }) {
+		return domain.ErrNotFound
 	}
-	return total < k.maxBytes, nil
+	// Off the shelf first, so that a file missing is never one on offer.
+	if err := k.stock.Gone(ctx, id); err != nil {
+		return err
+	}
+	return k.files.Remove(id)
 }
 
 // wanted is the next few to fetch: whoever is swiping first, then those who

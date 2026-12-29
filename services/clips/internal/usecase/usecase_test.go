@@ -24,7 +24,6 @@ var (
 type shelf struct {
 	mu       sync.Mutex
 	clips    []domain.Clip
-	bytes    map[string]int64
 	refusals map[string]int
 	views    map[string][]string
 	seenAt   map[string]time.Time
@@ -43,7 +42,7 @@ type shelf struct {
 }
 
 func newShelf(clips ...domain.Clip) *shelf {
-	return &shelf{clips: clips, bytes: map[string]int64{}, refusals: map[string]int{}, views: map[string][]string{},
+	return &shelf{clips: clips, refusals: map[string]int{}, views: map[string][]string{},
 		seenAt: map[string]time.Time{}, genres: map[string][]domain.Genre{}, leans: map[string]domain.Lean{}, swept: map[domain.Region]time.Time{},
 		regions: map[string][]domain.Region{}, proxy: map[domain.Region]int64{}}
 }
@@ -165,11 +164,10 @@ func (s *shelf) Add(_ context.Context, clips []domain.Clip) (int, error) {
 	s.clips = append(s.clips, clips...)
 	return len(clips), nil
 }
-func (s *shelf) Fetched(_ context.Context, c domain.Clip, bytes int64) error {
+func (s *shelf) Fetched(_ context.Context, c domain.Clip, _ int64) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.find(c.ID).Ready = true
-	s.bytes[c.ID] = bytes
 	return nil
 }
 func (s *shelf) Refused(_ context.Context, id string) error { s.refusals[id]++; return nil }
@@ -182,20 +180,14 @@ func (s *shelf) OnDisk(context.Context) (map[string]bool, error) {
 	}
 	return out, nil
 }
-func (s *shelf) Bytes(context.Context) (total int64, _ error) {
-	for _, b := range s.bytes {
-		total += b
+func (s *shelf) Spare(context.Context) (out []domain.Spare, _ error) {
+	for _, id := range s.spare {
+		out = append(out, domain.Spare{ID: id})
 	}
-	return total, nil
+	return out, nil
 }
-func (s *shelf) Spare(context.Context) ([]string, error) { return s.spare, nil }
-func (s *shelf) Gone(_ context.Context, id string) (int64, error) {
-	s.find(id).Ready = false
-	b := s.bytes[id]
-	delete(s.bytes, id)
-	return b, nil
-}
-func (s *shelf) Forget(context.Context) error { return nil }
+func (s *shelf) Gone(_ context.Context, id string) error { s.find(id).Ready = false; return nil }
+func (s *shelf) Forget(context.Context) error            { return nil }
 func (s *shelf) Channels(_ context.Context, handles []string) (out []ChannelSource, _ error) {
 	for _, h := range handles {
 		out = append(out, ChannelSource{Handle: h, Region: domain.VN, Genre: domain.Beauty})
@@ -302,7 +294,7 @@ func listed(r domain.Region, n int, ready bool) (out []domain.Clip) {
 }
 
 func keeper(s *shelf, d *drive, t *tiktok) *Keeper {
-	return NewKeeper(s, t, d, nil, 10_000, func() time.Time { return start }, quiet)
+	return NewKeeper(s, t, d, nil, func() time.Time { return start }, quiet)
 }
 
 func TestAClipSeenIsNeverGivenAgainNorOneThePhoneHolds(t *testing.T) {
@@ -750,7 +742,7 @@ func TestAChannelRefusedIsNotAskedForEveryMinute(t *testing.T) {
 func TestTheChannelsDoNotHideAnExplorePageThatGaveNothing(t *testing.T) {
 	s := newShelf()
 	s.genres["u"] = nil
-	k := NewKeeper(s, emptyPage{&tiktok{}}, &drive{}, []ChannelSource{{Handle: "nasa", Region: domain.US}}, 10_000,
+	k := NewKeeper(s, emptyPage{&tiktok{}}, &drive{}, []ChannelSource{{Handle: "nasa", Region: domain.US}},
 		func() time.Time { return start }, quiet)
 	_ = k.Gather(ctx)
 	k.now = func() time.Time { return start.Add(4*time.Hour + time.Minute) }
@@ -830,24 +822,16 @@ func TestAnOutageIsNotCountedAgainstTheClips(t *testing.T) {
 	}
 }
 
-func TestRoomIsMadeOfWhatMaySpare(t *testing.T) {
-	s := newShelf(append(listed(domain.VN, 3, true), listed(domain.US, 60, false)...)...)
-	s.bytes = map[string]int64{"vn0": 4_000, "vn1": 4_000, "vn2": 4_000}
-	s.spare = []string{"vn1", "vn2"}
+func TestOnlyAClipThatMayGoIsEvicted(t *testing.T) {
+	s := newShelf(listed(domain.VN, 3, true)...)
+	s.spare = []string{"vn1"}
 	d := &drive{}
 	k := keeper(s, d, &tiktok{})
-	if room, err := k.makeRoom(ctx); err != nil || !room {
-		t.Fatal("no room was made", err)
+	if err := k.Evict(ctx, "vn1"); err != nil || s.find("vn1").Ready || !slices.Equal(d.removed, []string{"vn1"}) {
+		t.Fatalf("%v, removed %v", err, d.removed)
 	}
-	if len(d.removed) != 1 || d.removed[0] != "vn1" {
-		t.Fatalf("removed %v, want only what was needed", d.removed)
-	}
-	s.spare = nil
-	s.bytes["vn0"] = 20_000
-	d.fetched = nil
-	_ = k.Fill(ctx)
-	if len(d.fetched) != 0 {
-		t.Fatal("clips were fetched with no room for them")
+	if err := k.Evict(ctx, "vn0"); !errors.Is(err, domain.ErrNotFound) || !s.find("vn0").Ready || len(d.removed) != 1 {
+		t.Fatalf("a clip somebody saved since it was listed: %v, removed %v", err, d.removed)
 	}
 }
 

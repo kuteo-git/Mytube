@@ -33,15 +33,46 @@ func (f *fakeEvictionRepo) MarkEvicted(_ context.Context, videoID string) error 
 	return nil
 }
 
+// fakeClips is a clips service, its files in the cache.
+type fakeClips struct {
+	c     *cache
+	spare []domain.SpareClip
+	err   error
+}
+
+func (f *fakeClips) Spare(context.Context) ([]domain.SpareClip, error) { return f.spare, f.err }
+
+func (f *fakeClips) Evict(_ context.Context, id string) error {
+	for _, path := range []string{"short/" + id + ".mp4", "clip-" + id} {
+		if err := os.RemoveAll(filepath.Join(f.c.root, path)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 type cache struct {
-	t    *testing.T
-	root string
-	repo *fakeEvictionRepo
-	now  time.Time
+	t     *testing.T
+	root  string
+	repo  *fakeEvictionRepo
+	clips *fakeClips
+	now   time.Time
+	// Of the last sweep.
+	ofClips int64
+}
+
+// clip is a short video of 100 bytes, its words 100 more, that may go.
+func (c *cache) clip(id string, days float64, seen bool) {
+	c.file("short/"+id+".mp4", days)
+	c.file("clip-"+id+"/clip.en.vtt", days)
+	c.clips.spare = append(c.clips.spare, domain.SpareClip{
+		ID: id, Bytes: 100, UsedAt: c.now.Add(-time.Duration(days * 24 * float64(time.Hour))), Seen: seen,
+	})
 }
 
 func newCache(t *testing.T, videos ...domain.CachedVideo) *cache {
 	c := &cache{t: t, root: t.TempDir(), repo: &fakeEvictionRepo{videos: map[string]domain.CachedVideo{}}, now: time.Now()}
+	c.clips = &fakeClips{c: c}
 	for _, v := range videos {
 		c.repo.videos[v.ID] = v
 	}
@@ -68,13 +99,14 @@ func (c *cache) file(path string, days float64) {
 
 func (c *cache) sweep(budget int64) (freed, used int64) {
 	c.t.Helper()
-	e := NewEvictor(c.repo, c.root, func() (int64, error) { return budget, nil }, slog.New(slog.DiscardHandler))
+	e := NewEvictor(c.repo, c.clips, c.root, func() (int64, error) { return budget, nil }, slog.New(slog.DiscardHandler))
 	freed, err := e.SweepOnce(context.Background())
 	if err != nil {
 		c.t.Fatal(err)
 	}
-	used, _ = e.CacheUsage()
-	return freed, used
+	usage := e.Usage()
+	c.ofClips = usage.Clips
+	return freed, usage.Used
 }
 
 func (c *cache) want(present bool, paths ...string) {
@@ -115,15 +147,68 @@ func TestEveryKindOfFileSharesOneBudgetAndTheOldestGoesFirst(t *testing.T) {
 	c.want(false, "channels/UCaaaaaaaaaaaaaaaaaaaaaa", "chapters/0123456789abcdef.json", "voice-samples/0123456789012345678901234567890123456789.wav")
 }
 
-func TestAClipsWordsAreNeitherCountedNorRemoved(t *testing.T) {
+func TestAClipSomebodySawGoesBeforeAnythingElse(t *testing.T) {
 	c := newCache(t, domain.CachedVideo{ID: "aaaaaaaaaaa", MediaPath: "aaaaaaaaaaa/1080p.mp4"})
-	c.file("aaaaaaaaaaa/1080p.mp4", 1)
-	c.file("clip-7720719284049022221/clip.en.vtt", 90)
-	if freed, used := c.sweep(100); freed != 0 || used != 100 {
-		t.Fatalf("freed %d, used %d: a clip's captions pushed a video out", freed, used)
+	c.file("aaaaaaaaaaa/1080p.mp4", 90)
+	c.clip("71", 0.06, true)
+	c.clip("72", 2, true)
+	c.clip("73", 5, false)
+
+	if freed, used := c.sweep(700); freed != 0 || used != 700 || c.ofClips != 600 {
+		t.Fatalf("at the budget: freed %d, used %d, %d of clips", freed, used, c.ofClips)
 	}
-	c.sweep(1)
-	c.want(true, "clip-7720719284049022221/clip.en.vtt")
+	if freed, used := c.sweep(600); freed != 200 || used != 500 || c.ofClips != 400 {
+		t.Fatalf("freed %d, used %d, %d of clips", freed, used, c.ofClips)
+	}
+	c.want(false, "short/72.mp4", "clip-72")
+	c.clips.spare = []domain.SpareClip{c.clips.spare[0], c.clips.spare[2]}
+	c.sweep(400)
+	c.want(false, "short/71.mp4")
+	c.want(true, "aaaaaaaaaaa/1080p.mp4", "short/73.mp4")
+}
+
+func TestAClipNobodySawGoesInItsTurn(t *testing.T) {
+	c := newCache(t, domain.CachedVideo{ID: "aaaaaaaaaaa", MediaPath: "aaaaaaaaaaa/1080p.mp4"}, domain.CachedVideo{ID: "bbbbbbbbbbb", MediaPath: "bbbbbbbbbbb/1080p.mp4"})
+	c.file("aaaaaaaaaaa/1080p.mp4", 9)
+	c.clip("71", 5, false)
+	c.file("bbbbbbbbbbb/1080p.mp4", 3)
+	c.sweep(350)
+	c.want(false, "aaaaaaaaaaa")
+	c.want(true, "short/71.mp4", "bbbbbbbbbbb/1080p.mp4")
+	c.sweep(200)
+	c.want(false, "short/71.mp4")
+	c.want(true, "bbbbbbbbbbb/1080p.mp4")
+}
+
+func TestAClipThatMayNotGoIsCountedAndStays(t *testing.T) {
+	c := newCache(t)
+	c.clip("71", 90, true)
+	c.clips.spare = nil
+	if freed, used := c.sweep(1); freed != 0 || used != 200 {
+		t.Fatalf("freed %d, used %d", freed, used)
+	}
+}
+
+func TestVideosAreNotRemovedForClipsNobodyCanAskAbout(t *testing.T) {
+	c := newCache(t, domain.CachedVideo{ID: "aaaaaaaaaaa", MediaPath: "aaaaaaaaaaa/1080p.mp4"})
+	c.file("aaaaaaaaaaa/1080p.mp4", 90)
+	c.clips.err = errors.New("the clips service is down")
+	e := NewEvictor(c.repo, c.clips, c.root, func() (int64, error) { return 1, nil }, slog.New(slog.DiscardHandler))
+
+	c.clip("71", 1, true)
+	if _, err := e.SweepOnce(context.Background()); err == nil {
+		t.Error("swept without asking about the clips")
+	}
+	c.want(true, "aaaaaaaaaaa/1080p.mp4")
+
+	// A server with no clips has nobody to ask.
+	if err := errors.Join(os.RemoveAll(filepath.Join(c.root, "short")), os.RemoveAll(filepath.Join(c.root, "clip-71"))); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.SweepOnce(context.Background()); err != nil {
+		t.Error(err)
+	}
+	c.want(false, "aaaaaaaaaaa")
 }
 
 func TestWatchingKeepsAVideosOldFiles(t *testing.T) {
@@ -184,14 +269,14 @@ func TestNothingIsRemovedWhenWhatIsKnownCannotBeTrusted(t *testing.T) {
 	budget := func(n int64, err error) func() (int64, error) { return func() (int64, error) { return n, err } }
 	quiet := slog.New(slog.DiscardHandler)
 
-	if _, err := NewEvictor(c.repo, c.root, budget(1, errors.New("bad file")), quiet).SweepOnce(context.Background()); err == nil {
+	if _, err := NewEvictor(c.repo, c.clips, c.root, budget(1, errors.New("bad file")), quiet).SweepOnce(context.Background()); err == nil {
 		t.Error("swept to a budget it could not read")
 	}
-	if _, err := NewEvictor(c.repo, filepath.Join(c.root, "unplugged"), budget(1, nil), quiet).SweepOnce(context.Background()); err == nil {
+	if _, err := NewEvictor(c.repo, c.clips, filepath.Join(c.root, "unplugged"), budget(1, nil), quiet).SweepOnce(context.Background()); err == nil {
 		t.Error("an unplugged drive read as an empty cache")
 	}
 	c.repo.err = errors.New("database down")
-	if _, err := NewEvictor(c.repo, c.root, budget(1, nil), quiet).SweepOnce(context.Background()); err == nil {
+	if _, err := NewEvictor(c.repo, c.clips, c.root, budget(1, nil), quiet).SweepOnce(context.Background()); err == nil {
 		t.Error("swept without the catalog")
 	}
 	c.want(true, "thumbnails/ccccccccccc.jpg")

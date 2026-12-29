@@ -889,6 +889,7 @@ func (g *Gateway) handleStorage(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, storageResponse{
 		UsedBytes:          resp.Msg.GetUsedBytes(),
+		ClipsBytes:         resp.Msg.GetClipsBytes(),
 		BudgetBytes:        resp.Msg.GetBudgetBytes(),
 		DiskFreeBytes:      resp.Msg.GetDiskFreeBytes(),
 		VideoCount:         resp.Msg.GetVideoCount(),

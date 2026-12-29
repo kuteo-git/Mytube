@@ -66,6 +66,10 @@ const (
 	// ClipsServiceDeleteUserDataProcedure is the fully-qualified name of the ClipsService's
 	// DeleteUserData RPC.
 	ClipsServiceDeleteUserDataProcedure = "/clips.v1.ClipsService/DeleteUserData"
+	// ClipsServiceListSpareProcedure is the fully-qualified name of the ClipsService's ListSpare RPC.
+	ClipsServiceListSpareProcedure = "/clips.v1.ClipsService/ListSpare"
+	// ClipsServiceEvictProcedure is the fully-qualified name of the ClipsService's Evict RPC.
+	ClipsServiceEvictProcedure = "/clips.v1.ClipsService/Evict"
 )
 
 // ClipsServiceClient is a client for the clips.v1.ClipsService service.
@@ -99,6 +103,12 @@ type ClipsServiceClient interface {
 	ChooseRegions(context.Context, *connect.Request[v1.ChooseRegionsRequest]) (*connect.Response[v1.ChooseRegionsResponse], error)
 	// Everything a removed profile left here.
 	DeleteUserData(context.Context, *connect.Request[v1.DeleteUserDataRequest]) (*connect.Response[v1.DeleteUserDataResponse], error)
+	// For the catalogue's sweep, which keeps the clips and the library under one
+	// limit; the clips service deletes nothing to make room by itself.
+	// What may be deleted: never a saved clip, or one a phone may still hold.
+	ListSpare(context.Context, *connect.Request[v1.ListSpareRequest]) (*connect.Response[v1.ListSpareResponse], error)
+	// Deletes one of those. Not found when it may not be deleted any more.
+	Evict(context.Context, *connect.Request[v1.EvictRequest]) (*connect.Response[v1.EvictResponse], error)
 }
 
 // NewClipsServiceClient constructs a client for the clips.v1.ClipsService service. By default, it
@@ -190,6 +200,18 @@ func NewClipsServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(clipsServiceMethods.ByName("DeleteUserData")),
 			connect.WithClientOptions(opts...),
 		),
+		listSpare: connect.NewClient[v1.ListSpareRequest, v1.ListSpareResponse](
+			httpClient,
+			baseURL+ClipsServiceListSpareProcedure,
+			connect.WithSchema(clipsServiceMethods.ByName("ListSpare")),
+			connect.WithClientOptions(opts...),
+		),
+		evict: connect.NewClient[v1.EvictRequest, v1.EvictResponse](
+			httpClient,
+			baseURL+ClipsServiceEvictProcedure,
+			connect.WithSchema(clipsServiceMethods.ByName("Evict")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -208,6 +230,8 @@ type clipsServiceClient struct {
 	listRegions    *connect.Client[v1.ListRegionsRequest, v1.ListRegionsResponse]
 	chooseRegions  *connect.Client[v1.ChooseRegionsRequest, v1.ChooseRegionsResponse]
 	deleteUserData *connect.Client[v1.DeleteUserDataRequest, v1.DeleteUserDataResponse]
+	listSpare      *connect.Client[v1.ListSpareRequest, v1.ListSpareResponse]
+	evict          *connect.Client[v1.EvictRequest, v1.EvictResponse]
 }
 
 // Next calls clips.v1.ClipsService.Next.
@@ -275,6 +299,16 @@ func (c *clipsServiceClient) DeleteUserData(ctx context.Context, req *connect.Re
 	return c.deleteUserData.CallUnary(ctx, req)
 }
 
+// ListSpare calls clips.v1.ClipsService.ListSpare.
+func (c *clipsServiceClient) ListSpare(ctx context.Context, req *connect.Request[v1.ListSpareRequest]) (*connect.Response[v1.ListSpareResponse], error) {
+	return c.listSpare.CallUnary(ctx, req)
+}
+
+// Evict calls clips.v1.ClipsService.Evict.
+func (c *clipsServiceClient) Evict(ctx context.Context, req *connect.Request[v1.EvictRequest]) (*connect.Response[v1.EvictResponse], error) {
+	return c.evict.CallUnary(ctx, req)
+}
+
 // ClipsServiceHandler is an implementation of the clips.v1.ClipsService service.
 type ClipsServiceHandler interface {
 	// The next clips for a profile: on disk, never seen by it, half of them
@@ -306,6 +340,12 @@ type ClipsServiceHandler interface {
 	ChooseRegions(context.Context, *connect.Request[v1.ChooseRegionsRequest]) (*connect.Response[v1.ChooseRegionsResponse], error)
 	// Everything a removed profile left here.
 	DeleteUserData(context.Context, *connect.Request[v1.DeleteUserDataRequest]) (*connect.Response[v1.DeleteUserDataResponse], error)
+	// For the catalogue's sweep, which keeps the clips and the library under one
+	// limit; the clips service deletes nothing to make room by itself.
+	// What may be deleted: never a saved clip, or one a phone may still hold.
+	ListSpare(context.Context, *connect.Request[v1.ListSpareRequest]) (*connect.Response[v1.ListSpareResponse], error)
+	// Deletes one of those. Not found when it may not be deleted any more.
+	Evict(context.Context, *connect.Request[v1.EvictRequest]) (*connect.Response[v1.EvictResponse], error)
 }
 
 // NewClipsServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -393,6 +433,18 @@ func NewClipsServiceHandler(svc ClipsServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(clipsServiceMethods.ByName("DeleteUserData")),
 		connect.WithHandlerOptions(opts...),
 	)
+	clipsServiceListSpareHandler := connect.NewUnaryHandler(
+		ClipsServiceListSpareProcedure,
+		svc.ListSpare,
+		connect.WithSchema(clipsServiceMethods.ByName("ListSpare")),
+		connect.WithHandlerOptions(opts...),
+	)
+	clipsServiceEvictHandler := connect.NewUnaryHandler(
+		ClipsServiceEvictProcedure,
+		svc.Evict,
+		connect.WithSchema(clipsServiceMethods.ByName("Evict")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/clips.v1.ClipsService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ClipsServiceNextProcedure:
@@ -421,6 +473,10 @@ func NewClipsServiceHandler(svc ClipsServiceHandler, opts ...connect.HandlerOpti
 			clipsServiceChooseRegionsHandler.ServeHTTP(w, r)
 		case ClipsServiceDeleteUserDataProcedure:
 			clipsServiceDeleteUserDataHandler.ServeHTTP(w, r)
+		case ClipsServiceListSpareProcedure:
+			clipsServiceListSpareHandler.ServeHTTP(w, r)
+		case ClipsServiceEvictProcedure:
+			clipsServiceEvictHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -480,4 +536,12 @@ func (UnimplementedClipsServiceHandler) ChooseRegions(context.Context, *connect.
 
 func (UnimplementedClipsServiceHandler) DeleteUserData(context.Context, *connect.Request[v1.DeleteUserDataRequest]) (*connect.Response[v1.DeleteUserDataResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clips.v1.ClipsService.DeleteUserData is not implemented"))
+}
+
+func (UnimplementedClipsServiceHandler) ListSpare(context.Context, *connect.Request[v1.ListSpareRequest]) (*connect.Response[v1.ListSpareResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clips.v1.ClipsService.ListSpare is not implemented"))
+}
+
+func (UnimplementedClipsServiceHandler) Evict(context.Context, *connect.Request[v1.EvictRequest]) (*connect.Response[v1.EvictResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clips.v1.ClipsService.Evict is not implemented"))
 }

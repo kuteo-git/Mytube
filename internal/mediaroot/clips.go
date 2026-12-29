@@ -2,11 +2,13 @@ package mediaroot
 
 import "strings"
 
+// ClipsFolder is where the clips themselves are, under the media root.
+const ClipsFolder = "short"
+
 // A TikTok clip is no video of the library, and has one folder there all the
 // same, for its captions, their translation and the narration's sound: what
 // reads and speaks a video's captions then does a clip's. The clips service
-// makes the folder with the clip and removes it with the clip; the library's
-// own limit passes it by.
+// makes the folder with the clip and removes it with the clip.
 const clipPrefix = "clip-"
 
 // ClipFolder is the folder of the clip's name under the media root, and the

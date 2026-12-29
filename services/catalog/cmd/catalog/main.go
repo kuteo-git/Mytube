@@ -22,6 +22,7 @@ import (
 	"golang.org/x/net/http2/h2c"
 
 	"github.com/lucnguyen/local-youtube/gen/go/catalog/v1/catalogv1connect"
+	"github.com/lucnguyen/local-youtube/services/catalog/internal/adapter/clips"
 	"github.com/lucnguyen/local-youtube/services/catalog/internal/adapter/embed"
 	"github.com/lucnguyen/local-youtube/services/catalog/internal/adapter/postgres"
 	"github.com/lucnguyen/local-youtube/services/catalog/internal/adapter/rpc"
@@ -96,13 +97,13 @@ func main() {
 	semantic := usecase.NewSemantic(repo, embed.New(env("EMBED_URL", "http://127.0.0.1:8188")), mediaRoot, logger)
 	go semantic.RunIndexer(ctx)
 
-	evictor := usecase.NewEvictor(repo, mediaRoot, func() (int64, error) {
+	evictor := usecase.NewEvictor(repo, clips.New(env("CLIPS_URL", "http://localhost:8189")), mediaRoot, func() (int64, error) {
 		s, err := cachesettings.Load(configDir)
 		return s.BudgetBytes, err
 	}, logger)
 	go evictor.Run(ctx)
 
-	server := rpc.NewServer(usecase.NewCatalog(repo, evictor.CacheUsage), semantic)
+	server := rpc.NewServer(usecase.NewCatalog(repo, evictor.Usage), semantic)
 
 	mux := http.NewServeMux()
 	mux.Handle(catalogv1connect.NewCatalogServiceHandler(server))

@@ -340,20 +340,12 @@ func (r *Repo) OnDisk(ctx context.Context) (map[string]bool, error) {
 	return out, err
 }
 
-// Bytes is of what may one day be spared: saved clips are kept beside it, or
-// enough of them would leave no room for a new one.
-func (r *Repo) Bytes(ctx context.Context) (total int64, err error) {
-	err = r.db.QueryRow(ctx, `SELECT coalesce(sum(bytes), 0)::bigint FROM clips c
-		WHERE ready_at IS NOT NULL AND NOT EXISTS (SELECT FROM saved WHERE clip_id = c.id)`).Scan(&total)
-	return total, err
-}
-
 // Spare is what may go: seen by somebody, or two days unseen, and in nobody's
 // queue. Six hours on disk at least, for a clip one profile has seen may be
 // fetched again for another, and would be the first to go again.
-func (r *Repo) Spare(ctx context.Context) ([]string, error) {
-	return list(ctx, r.db, "clips to spare", pgx.RowTo[string], `SELECT id FROM (
-			SELECT c.id, c.ready_at, (SELECT max(last_at) FROM views WHERE clip_id = c.id) AS seen_at
+func (r *Repo) Spare(ctx context.Context) ([]domain.Spare, error) {
+	return list(ctx, r.db, "clips to spare", pgx.RowToStructByPos[domain.Spare], `SELECT id, bytes, coalesce(seen_at, ready_at), seen_at IS NOT NULL FROM (
+			SELECT c.id, c.bytes, c.ready_at, (SELECT max(last_at) FROM views WHERE clip_id = c.id) AS seen_at
 			FROM clips c
 			WHERE c.ready_at < now() - interval '6 hours'
 				AND NOT EXISTS (SELECT FROM saved WHERE clip_id = c.id)
@@ -361,14 +353,11 @@ func (r *Repo) Spare(ctx context.Context) ([]string, error) {
 					SELECT FROM offers o WHERE o.clip_id = c.id AND o.at > now() - interval '1 day' AND NOT EXISTS (
 						SELECT FROM views v WHERE v.clip_id = o.clip_id AND v.user_id = o.user_id AND v.last_at >= o.at))
 		) c
-		WHERE seen_at < now() - interval '1 hour' OR seen_at IS NULL AND ready_at < now() - interval '2 days'
-		ORDER BY seen_at NULLS LAST, ready_at`)
+		WHERE seen_at < now() - interval '1 hour' OR seen_at IS NULL AND ready_at < now() - interval '2 days'`)
 }
 
-func (r *Repo) Gone(ctx context.Context, id string) (bytes int64, err error) {
-	err = r.db.QueryRow(ctx, `WITH was AS (SELECT id, bytes FROM clips WHERE id = $1)
-		UPDATE clips c SET ready_at = NULL, bytes = 0 FROM was WHERE c.id = was.id RETURNING was.bytes`, id).Scan(&bytes)
-	return bytes, err
+func (r *Repo) Gone(ctx context.Context, id string) error {
+	return r.exec(ctx, "take a clip off the shelf", `UPDATE clips SET ready_at = NULL, bytes = 0 WHERE id = $1`, id)
 }
 
 func (r *Repo) Forget(ctx context.Context) error {

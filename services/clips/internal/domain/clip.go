@@ -34,6 +34,15 @@ const (
 )
 
 // Clip is a short TikTok video.
+// Spare is a clip on the disk that may be deleted.
+type Spare struct {
+	ID    string
+	Bytes int64
+	// When it was last watched, or else fetched.
+	UsedAt time.Time
+	Seen   bool
+}
+
 type Clip struct {
 	ID          string
 	Handle      string

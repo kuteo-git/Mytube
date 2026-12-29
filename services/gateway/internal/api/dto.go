@@ -142,6 +142,7 @@ type topicDTO struct {
 
 type storageResponse struct {
 	UsedBytes          int64      `json:"usedBytes"`
+	ClipsBytes         int64      `json:"clipsBytes"`
 	BudgetBytes        int64      `json:"budgetBytes"`
 	DiskFreeBytes      int64      `json:"diskFreeBytes"`
 	VideoCount         int32      `json:"videoCount"`

@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file clips/v1/clips.proto.
  */
 export const file_clips_v1_clips: GenFile = /*@__PURE__*/
-  fileDesc("ChRjbGlwcy92MS9jbGlwcy5wcm90bxIIY2xpcHMudjEizAIKBENsaXASCgoCaWQYASABKAkSDgoGaGFuZGxlGAIgASgJEhQKDGNoYW5uZWxfbmFtZRgDIAEoCRIMCgR0ZXh0GAQgASgJEg0KBWdlbnJlGAUgASgJEiAKBnJlZ2lvbhgGIAEoDjIQLmNsaXBzLnYxLlJlZ2lvbhINCgV3aWR0aBgHIAEoBRIOCgZoZWlnaHQYCCABKAUSEgoKZHVyYXRpb25fcxgJIAEoARINCgVsaWtlcxgKIAEoAxIwCgxwdWJsaXNoZWRfYXQYCyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiQKCHJlYWN0aW9uGAwgASgOMhIuY2xpcHMudjEuUmVhY3Rpb24SDQoFc2F2ZWQYDSABKAgSEAoIZm9sbG93ZWQYDiABKAgSGAoQY2FwdGlvbl9sYW5ndWFnZRgPIAEoCSI7CgtOZXh0UmVxdWVzdBIPCgd1c2VyX2lkGAEgASgJEg0KBWNvdW50GAIgASgFEgwKBGhhdmUYAyADKAkiLQoMTmV4dFJlc3BvbnNlEh0KBWNsaXBzGAEgAygLMg4uY2xpcHMudjEuQ2xpcCI9Cg1Db3ZlcnNSZXF1ZXN0Eg8KB3VzZXJfaWQYASABKAkSDQoFY291bnQYAiABKAUSDAoEa2VlcBgDIAMoCSIvCg5Db3ZlcnNSZXNwb25zZRIdCgVjbGlwcxgBIAMoCzIOLmNsaXBzLnYxLkNsaXAiZwoRUmVjb3JkVmlld1JlcXVlc3QSDwoHdXNlcl9pZBgBIAEoCRIPCgdjbGlwX2lkGAIgASgJEhEKCXdhdGNoZWRfcxgDIAEoARINCgVsb29wcxgEIAEoBRIOCgZwaWNrZWQYBSABKAgiFAoSUmVjb3JkVmlld1Jlc3BvbnNlIlwKElNldFJlYWN0aW9uUmVxdWVzdBIPCgd1c2VyX2lkGAEgASgJEg8KB2NsaXBfaWQYAiABKAkSJAoIcmVhY3Rpb24YAyABKA4yEi5jbGlwcy52MS5SZWFjdGlvbiIVChNTZXRSZWFjdGlvblJlc3BvbnNlIkIKD1NldFNhdmVkUmVxdWVzdBIPCgd1c2VyX2lkGAEgASgJEg8KB2NsaXBfaWQYAiABKAkSDQoFc2F2ZWQYAyABKAgiEgoQU2V0U2F2ZWRSZXNwb25zZSJCChBMaXN0U2F2ZWRSZXF1ZXN0Eg8KB3VzZXJfaWQYASABKAkSDQoFbGltaXQYAiABKAUSDgoGb2Zmc2V0GAMgASgFIjIKEUxpc3RTYXZlZFJlc3BvbnNlEh0KBWNsaXBzGAEgAygLMg4uY2xpcHMudjEuQ2xpcCJHChJTZXRGb2xsb3dlZFJlcXVlc3QSDwoHdXNlcl9pZBgBIAEoCRIOCgZoYW5kbGUYAiABKAkSEAoIZm9sbG93ZWQYAyABKAgiFQoTU2V0Rm9sbG93ZWRSZXNwb25zZSIvCg9Gb2xsb3dlZENoYW5uZWwSDgoGaGFuZGxlGAEgASgJEgwKBG5hbWUYAiABKAkiJgoTTGlzdEZvbGxvd2VkUmVxdWVzdBIPCgd1c2VyX2lkGAEgASgJIkMKFExpc3RGb2xsb3dlZFJlc3BvbnNlEisKCGNoYW5uZWxzGAEgAygLMhkuY2xpcHMudjEuRm9sbG93ZWRDaGFubmVsIiQKBUdlbnJlEgsKA2tleRgBIAEoCRIOCgZjaG9zZW4YAiABKAgiJAoRTGlzdEdlbnJlc1JlcXVlc3QSDwoHdXNlcl9pZBgBIAEoCSI1ChJMaXN0R2VucmVzUmVzcG9uc2USHwoGZ2VucmVzGAEgAygLMg8uY2xpcHMudjEuR2VucmUiNAoTQ2hvb3NlR2VucmVzUmVxdWVzdBIPCgd1c2VyX2lkGAEgASgJEgwKBGtleXMYAiADKAkiFgoUQ2hvb3NlR2VucmVzUmVzcG9uc2UiQAoMUmVnaW9uQ2hvaWNlEiAKBnJlZ2lvbhgBIAEoDjIQLmNsaXBzLnYxLlJlZ2lvbhIOCgZjaG9zZW4YAiABKAgiJQoSTGlzdFJlZ2lvbnNSZXF1ZXN0Eg8KB3VzZXJfaWQYASABKAkiPgoTTGlzdFJlZ2lvbnNSZXNwb25zZRInCgdyZWdpb25zGAEgAygLMhYuY2xpcHMudjEuUmVnaW9uQ2hvaWNlIkoKFENob29zZVJlZ2lvbnNSZXF1ZXN0Eg8KB3VzZXJfaWQYASABKAkSIQoHcmVnaW9ucxgCIAMoDjIQLmNsaXBzLnYxLlJlZ2lvbiIXChVDaG9vc2VSZWdpb25zUmVzcG9uc2UiKAoVRGVsZXRlVXNlckRhdGFSZXF1ZXN0Eg8KB3VzZXJfaWQYASABKAkiGAoWRGVsZXRlVXNlckRhdGFSZXNwb25zZSpcCgZSZWdpb24SFgoSUkVHSU9OX1VOU1BFQ0lGSUVEEAASDQoJUkVHSU9OX1ZOEAESDQoJUkVHSU9OX1VTEAISDQoJUkVHSU9OX0tSEAMSDQoJUkVHSU9OX0pQEAQqTQoIUmVhY3Rpb24SGAoUUkVBQ1RJT05fVU5TUEVDSUZJRUQQABIRCg1SRUFDVElPTl9MSUtFEAESFAoQUkVBQ1RJT05fRElTTElLRRACMsYHCgxDbGlwc1NlcnZpY2USNQoETmV4dBIVLmNsaXBzLnYxLk5leHRSZXF1ZXN0GhYuY2xpcHMudjEuTmV4dFJlc3BvbnNlEjsKBkNvdmVycxIXLmNsaXBzLnYxLkNvdmVyc1JlcXVlc3QaGC5jbGlwcy52MS5Db3ZlcnNSZXNwb25zZRJHCgpSZWNvcmRWaWV3EhsuY2xpcHMudjEuUmVjb3JkVmlld1JlcXVlc3QaHC5jbGlwcy52MS5SZWNvcmRWaWV3UmVzcG9uc2USSgoLU2V0UmVhY3Rpb24SHC5jbGlwcy52MS5TZXRSZWFjdGlvblJlcXVlc3QaHS5jbGlwcy52MS5TZXRSZWFjdGlvblJlc3BvbnNlEkEKCFNldFNhdmVkEhkuY2xpcHMudjEuU2V0U2F2ZWRSZXF1ZXN0GhouY2xpcHMudjEuU2V0U2F2ZWRSZXNwb25zZRJECglMaXN0U2F2ZWQSGi5jbGlwcy52MS5MaXN0U2F2ZWRSZXF1ZXN0GhsuY2xpcHMudjEuTGlzdFNhdmVkUmVzcG9uc2USSgoLU2V0Rm9sbG93ZWQSHC5jbGlwcy52MS5TZXRGb2xsb3dlZFJlcXVlc3QaHS5jbGlwcy52MS5TZXRGb2xsb3dlZFJlc3BvbnNlEk0KDExpc3RGb2xsb3dlZBIdLmNsaXBzLnYxLkxpc3RGb2xsb3dlZFJlcXVlc3QaHi5jbGlwcy52MS5MaXN0Rm9sbG93ZWRSZXNwb25zZRJHCgpMaXN0R2VucmVzEhsuY2xpcHMudjEuTGlzdEdlbnJlc1JlcXVlc3QaHC5jbGlwcy52MS5MaXN0R2VucmVzUmVzcG9uc2USTQoMQ2hvb3NlR2VucmVzEh0uY2xpcHMudjEuQ2hvb3NlR2VucmVzUmVxdWVzdBoeLmNsaXBzLnYxLkNob29zZUdlbnJlc1Jlc3BvbnNlEkoKC0xpc3RSZWdpb25zEhwuY2xpcHMudjEuTGlzdFJlZ2lvbnNSZXF1ZXN0Gh0uY2xpcHMudjEuTGlzdFJlZ2lvbnNSZXNwb25zZRJQCg1DaG9vc2VSZWdpb25zEh4uY2xpcHMudjEuQ2hvb3NlUmVnaW9uc1JlcXVlc3QaHy5jbGlwcy52MS5DaG9vc2VSZWdpb25zUmVzcG9uc2USUwoORGVsZXRlVXNlckRhdGESHy5jbGlwcy52MS5EZWxldGVVc2VyRGF0YVJlcXVlc3QaIC5jbGlwcy52MS5EZWxldGVVc2VyRGF0YVJlc3BvbnNlQpcBCgxjb20uY2xpcHMudjFCCkNsaXBzUHJvdG9QAVo6Z2l0aHViLmNvbS9sdWNuZ3V5ZW4vbG9jYWwteW91dHViZS9nZW4vZ28vY2xpcHMvdjE7Y2xpcHN2MaICA0NYWKoCCENsaXBzLlYxygIIQ2xpcHNcVjHiAhRDbGlwc1xWMVxHUEJNZXRhZGF0YeoCCUNsaXBzOjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp]);
+  fileDesc("ChRjbGlwcy92MS9jbGlwcy5wcm90bxIIY2xpcHMudjEizAIKBENsaXASCgoCaWQYASABKAkSDgoGaGFuZGxlGAIgASgJEhQKDGNoYW5uZWxfbmFtZRgDIAEoCRIMCgR0ZXh0GAQgASgJEg0KBWdlbnJlGAUgASgJEiAKBnJlZ2lvbhgGIAEoDjIQLmNsaXBzLnYxLlJlZ2lvbhINCgV3aWR0aBgHIAEoBRIOCgZoZWlnaHQYCCABKAUSEgoKZHVyYXRpb25fcxgJIAEoARINCgVsaWtlcxgKIAEoAxIwCgxwdWJsaXNoZWRfYXQYCyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiQKCHJlYWN0aW9uGAwgASgOMhIuY2xpcHMudjEuUmVhY3Rpb24SDQoFc2F2ZWQYDSABKAgSEAoIZm9sbG93ZWQYDiABKAgSGAoQY2FwdGlvbl9sYW5ndWFnZRgPIAEoCSI7CgtOZXh0UmVxdWVzdBIPCgd1c2VyX2lkGAEgASgJEg0KBWNvdW50GAIgASgFEgwKBGhhdmUYAyADKAkiLQoMTmV4dFJlc3BvbnNlEh0KBWNsaXBzGAEgAygLMg4uY2xpcHMudjEuQ2xpcCI9Cg1Db3ZlcnNSZXF1ZXN0Eg8KB3VzZXJfaWQYASABKAkSDQoFY291bnQYAiABKAUSDAoEa2VlcBgDIAMoCSIvCg5Db3ZlcnNSZXNwb25zZRIdCgVjbGlwcxgBIAMoCzIOLmNsaXBzLnYxLkNsaXAiZwoRUmVjb3JkVmlld1JlcXVlc3QSDwoHdXNlcl9pZBgBIAEoCRIPCgdjbGlwX2lkGAIgASgJEhEKCXdhdGNoZWRfcxgDIAEoARINCgVsb29wcxgEIAEoBRIOCgZwaWNrZWQYBSABKAgiFAoSUmVjb3JkVmlld1Jlc3BvbnNlIlwKElNldFJlYWN0aW9uUmVxdWVzdBIPCgd1c2VyX2lkGAEgASgJEg8KB2NsaXBfaWQYAiABKAkSJAoIcmVhY3Rpb24YAyABKA4yEi5jbGlwcy52MS5SZWFjdGlvbiIVChNTZXRSZWFjdGlvblJlc3BvbnNlIkIKD1NldFNhdmVkUmVxdWVzdBIPCgd1c2VyX2lkGAEgASgJEg8KB2NsaXBfaWQYAiABKAkSDQoFc2F2ZWQYAyABKAgiEgoQU2V0U2F2ZWRSZXNwb25zZSJCChBMaXN0U2F2ZWRSZXF1ZXN0Eg8KB3VzZXJfaWQYASABKAkSDQoFbGltaXQYAiABKAUSDgoGb2Zmc2V0GAMgASgFIjIKEUxpc3RTYXZlZFJlc3BvbnNlEh0KBWNsaXBzGAEgAygLMg4uY2xpcHMudjEuQ2xpcCJHChJTZXRGb2xsb3dlZFJlcXVlc3QSDwoHdXNlcl9pZBgBIAEoCRIOCgZoYW5kbGUYAiABKAkSEAoIZm9sbG93ZWQYAyABKAgiFQoTU2V0Rm9sbG93ZWRSZXNwb25zZSIvCg9Gb2xsb3dlZENoYW5uZWwSDgoGaGFuZGxlGAEgASgJEgwKBG5hbWUYAiABKAkiJgoTTGlzdEZvbGxvd2VkUmVxdWVzdBIPCgd1c2VyX2lkGAEgASgJIkMKFExpc3RGb2xsb3dlZFJlc3BvbnNlEisKCGNoYW5uZWxzGAEgAygLMhkuY2xpcHMudjEuRm9sbG93ZWRDaGFubmVsIiQKBUdlbnJlEgsKA2tleRgBIAEoCRIOCgZjaG9zZW4YAiABKAgiJAoRTGlzdEdlbnJlc1JlcXVlc3QSDwoHdXNlcl9pZBgBIAEoCSI1ChJMaXN0R2VucmVzUmVzcG9uc2USHwoGZ2VucmVzGAEgAygLMg8uY2xpcHMudjEuR2VucmUiNAoTQ2hvb3NlR2VucmVzUmVxdWVzdBIPCgd1c2VyX2lkGAEgASgJEgwKBGtleXMYAiADKAkiFgoUQ2hvb3NlR2VucmVzUmVzcG9uc2UiQAoMUmVnaW9uQ2hvaWNlEiAKBnJlZ2lvbhgBIAEoDjIQLmNsaXBzLnYxLlJlZ2lvbhIOCgZjaG9zZW4YAiABKAgiJQoSTGlzdFJlZ2lvbnNSZXF1ZXN0Eg8KB3VzZXJfaWQYASABKAkiPgoTTGlzdFJlZ2lvbnNSZXNwb25zZRInCgdyZWdpb25zGAEgAygLMhYuY2xpcHMudjEuUmVnaW9uQ2hvaWNlIkoKFENob29zZVJlZ2lvbnNSZXF1ZXN0Eg8KB3VzZXJfaWQYASABKAkSIQoHcmVnaW9ucxgCIAMoDjIQLmNsaXBzLnYxLlJlZ2lvbiIXChVDaG9vc2VSZWdpb25zUmVzcG9uc2UiKAoVRGVsZXRlVXNlckRhdGFSZXF1ZXN0Eg8KB3VzZXJfaWQYASABKAkiGAoWRGVsZXRlVXNlckRhdGFSZXNwb25zZSJhCglTcGFyZUNsaXASCgoCaWQYASABKAkSDQoFYnl0ZXMYAiABKAMSKwoHdXNlZF9hdBgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDAoEc2VlbhgEIAEoCCISChBMaXN0U3BhcmVSZXF1ZXN0IjcKEUxpc3RTcGFyZVJlc3BvbnNlEiIKBWNsaXBzGAEgAygLMhMuY2xpcHMudjEuU3BhcmVDbGlwIh8KDEV2aWN0UmVxdWVzdBIPCgdjbGlwX2lkGAEgASgJIg8KDUV2aWN0UmVzcG9uc2UqXAoGUmVnaW9uEhYKElJFR0lPTl9VTlNQRUNJRklFRBAAEg0KCVJFR0lPTl9WThABEg0KCVJFR0lPTl9VUxACEg0KCVJFR0lPTl9LUhADEg0KCVJFR0lPTl9KUBAEKk0KCFJlYWN0aW9uEhgKFFJFQUNUSU9OX1VOU1BFQ0lGSUVEEAASEQoNUkVBQ1RJT05fTElLRRABEhQKEFJFQUNUSU9OX0RJU0xJS0UQAjLGCAoMQ2xpcHNTZXJ2aWNlEjUKBE5leHQSFS5jbGlwcy52MS5OZXh0UmVxdWVzdBoWLmNsaXBzLnYxLk5leHRSZXNwb25zZRI7CgZDb3ZlcnMSFy5jbGlwcy52MS5Db3ZlcnNSZXF1ZXN0GhguY2xpcHMudjEuQ292ZXJzUmVzcG9uc2USRwoKUmVjb3JkVmlldxIbLmNsaXBzLnYxLlJlY29yZFZpZXdSZXF1ZXN0GhwuY2xpcHMudjEuUmVjb3JkVmlld1Jlc3BvbnNlEkoKC1NldFJlYWN0aW9uEhwuY2xpcHMudjEuU2V0UmVhY3Rpb25SZXF1ZXN0Gh0uY2xpcHMudjEuU2V0UmVhY3Rpb25SZXNwb25zZRJBCghTZXRTYXZlZBIZLmNsaXBzLnYxLlNldFNhdmVkUmVxdWVzdBoaLmNsaXBzLnYxLlNldFNhdmVkUmVzcG9uc2USRAoJTGlzdFNhdmVkEhouY2xpcHMudjEuTGlzdFNhdmVkUmVxdWVzdBobLmNsaXBzLnYxLkxpc3RTYXZlZFJlc3BvbnNlEkoKC1NldEZvbGxvd2VkEhwuY2xpcHMudjEuU2V0Rm9sbG93ZWRSZXF1ZXN0Gh0uY2xpcHMudjEuU2V0Rm9sbG93ZWRSZXNwb25zZRJNCgxMaXN0Rm9sbG93ZWQSHS5jbGlwcy52MS5MaXN0Rm9sbG93ZWRSZXF1ZXN0Gh4uY2xpcHMudjEuTGlzdEZvbGxvd2VkUmVzcG9uc2USRwoKTGlzdEdlbnJlcxIbLmNsaXBzLnYxLkxpc3RHZW5yZXNSZXF1ZXN0GhwuY2xpcHMudjEuTGlzdEdlbnJlc1Jlc3BvbnNlEk0KDENob29zZUdlbnJlcxIdLmNsaXBzLnYxLkNob29zZUdlbnJlc1JlcXVlc3QaHi5jbGlwcy52MS5DaG9vc2VHZW5yZXNSZXNwb25zZRJKCgtMaXN0UmVnaW9ucxIcLmNsaXBzLnYxLkxpc3RSZWdpb25zUmVxdWVzdBodLmNsaXBzLnYxLkxpc3RSZWdpb25zUmVzcG9uc2USUAoNQ2hvb3NlUmVnaW9ucxIeLmNsaXBzLnYxLkNob29zZVJlZ2lvbnNSZXF1ZXN0Gh8uY2xpcHMudjEuQ2hvb3NlUmVnaW9uc1Jlc3BvbnNlElMKDkRlbGV0ZVVzZXJEYXRhEh8uY2xpcHMudjEuRGVsZXRlVXNlckRhdGFSZXF1ZXN0GiAuY2xpcHMudjEuRGVsZXRlVXNlckRhdGFSZXNwb25zZRJECglMaXN0U3BhcmUSGi5jbGlwcy52MS5MaXN0U3BhcmVSZXF1ZXN0GhsuY2xpcHMudjEuTGlzdFNwYXJlUmVzcG9uc2USOAoFRXZpY3QSFi5jbGlwcy52MS5FdmljdFJlcXVlc3QaFy5jbGlwcy52MS5FdmljdFJlc3BvbnNlQpcBCgxjb20uY2xpcHMudjFCCkNsaXBzUHJvdG9QAVo6Z2l0aHViLmNvbS9sdWNuZ3V5ZW4vbG9jYWwteW91dHViZS9nZW4vZ28vY2xpcHMvdjE7Y2xpcHN2MaICA0NYWKoCCENsaXBzLlYxygIIQ2xpcHNcVjHiAhRDbGlwc1xWMVxHUEJNZXRhZGF0YeoCCUNsaXBzOjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp]);
 
 /**
  * @generated from message clips.v1.Clip
@@ -684,6 +684,102 @@ export const DeleteUserDataResponseSchema: GenMessage<DeleteUserDataResponse> = 
   messageDesc(file_clips_v1_clips, 29);
 
 /**
+ * @generated from message clips.v1.SpareClip
+ */
+export type SpareClip = Message<"clips.v1.SpareClip"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: int64 bytes = 2;
+   */
+  bytes: bigint;
+
+  /**
+   * When it was last watched, or else fetched.
+   *
+   * @generated from field: google.protobuf.Timestamp used_at = 3;
+   */
+  usedAt?: Timestamp;
+
+  /**
+   * Somebody has seen it, so it will not be shown to them again.
+   *
+   * @generated from field: bool seen = 4;
+   */
+  seen: boolean;
+};
+
+/**
+ * Describes the message clips.v1.SpareClip.
+ * Use `create(SpareClipSchema)` to create a new message.
+ */
+export const SpareClipSchema: GenMessage<SpareClip> = /*@__PURE__*/
+  messageDesc(file_clips_v1_clips, 30);
+
+/**
+ * @generated from message clips.v1.ListSpareRequest
+ */
+export type ListSpareRequest = Message<"clips.v1.ListSpareRequest"> & {
+};
+
+/**
+ * Describes the message clips.v1.ListSpareRequest.
+ * Use `create(ListSpareRequestSchema)` to create a new message.
+ */
+export const ListSpareRequestSchema: GenMessage<ListSpareRequest> = /*@__PURE__*/
+  messageDesc(file_clips_v1_clips, 31);
+
+/**
+ * @generated from message clips.v1.ListSpareResponse
+ */
+export type ListSpareResponse = Message<"clips.v1.ListSpareResponse"> & {
+  /**
+   * @generated from field: repeated clips.v1.SpareClip clips = 1;
+   */
+  clips: SpareClip[];
+};
+
+/**
+ * Describes the message clips.v1.ListSpareResponse.
+ * Use `create(ListSpareResponseSchema)` to create a new message.
+ */
+export const ListSpareResponseSchema: GenMessage<ListSpareResponse> = /*@__PURE__*/
+  messageDesc(file_clips_v1_clips, 32);
+
+/**
+ * @generated from message clips.v1.EvictRequest
+ */
+export type EvictRequest = Message<"clips.v1.EvictRequest"> & {
+  /**
+   * @generated from field: string clip_id = 1;
+   */
+  clipId: string;
+};
+
+/**
+ * Describes the message clips.v1.EvictRequest.
+ * Use `create(EvictRequestSchema)` to create a new message.
+ */
+export const EvictRequestSchema: GenMessage<EvictRequest> = /*@__PURE__*/
+  messageDesc(file_clips_v1_clips, 33);
+
+/**
+ * @generated from message clips.v1.EvictResponse
+ */
+export type EvictResponse = Message<"clips.v1.EvictResponse"> & {
+};
+
+/**
+ * Describes the message clips.v1.EvictResponse.
+ * Use `create(EvictResponseSchema)` to create a new message.
+ */
+export const EvictResponseSchema: GenMessage<EvictResponse> = /*@__PURE__*/
+  messageDesc(file_clips_v1_clips, 34);
+
+/**
  * @generated from enum clips.v1.Region
  */
 export enum Region {
@@ -888,6 +984,28 @@ export const ClipsService: GenService<{
     methodKind: "unary";
     input: typeof DeleteUserDataRequestSchema;
     output: typeof DeleteUserDataResponseSchema;
+  },
+  /**
+   * For the catalogue's sweep, which keeps the clips and the library under one
+   * limit; the clips service deletes nothing to make room by itself.
+   * What may be deleted: never a saved clip, or one a phone may still hold.
+   *
+   * @generated from rpc clips.v1.ClipsService.ListSpare
+   */
+  listSpare: {
+    methodKind: "unary";
+    input: typeof ListSpareRequestSchema;
+    output: typeof ListSpareResponseSchema;
+  },
+  /**
+   * Deletes one of those. Not found when it may not be deleted any more.
+   *
+   * @generated from rpc clips.v1.ClipsService.Evict
+   */
+  evict: {
+    methodKind: "unary";
+    input: typeof EvictRequestSchema;
+    output: typeof EvictResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_clips_v1_clips, 0);

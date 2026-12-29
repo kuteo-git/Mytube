@@ -87,7 +87,12 @@ func TestItCountsWhatIsAlreadyThere(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	// Not a video, and not counted.
+	// Not videos, and not counted.
+	for _, folder := range []string{"short", "clip-7720719284049022221"} {
+		if err := os.Mkdir(filepath.Join(dir, folder), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
 	if err := os.WriteFile(filepath.Join(dir, "notes.txt"), []byte("x"), 0o644); err != nil {
 		t.Fatal(err)
 	}

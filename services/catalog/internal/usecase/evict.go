@@ -3,6 +3,7 @@ package usecase
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 	"log/slog"
 	"os"
@@ -34,21 +35,23 @@ const (
 // and may hold somebody's own files, so the rest is counted and left alone.
 type Evictor struct {
 	repo   domain.EvictionRepository
+	clips  domain.Clips
 	root   string
 	budget func() (int64, error)
 	logger *slog.Logger
 	now    func() time.Time
-	used   atomic.Int64
+	// Of the last sweep.
+	used, ofClips atomic.Int64
 }
 
-func NewEvictor(repo domain.EvictionRepository, mediaRoot string, budget func() (int64, error), logger *slog.Logger) *Evictor {
-	return &Evictor{repo: repo, root: mediaRoot, budget: budget, logger: logger, now: time.Now}
+func NewEvictor(repo domain.EvictionRepository, clips domain.Clips, mediaRoot string, budget func() (int64, error), logger *slog.Logger) *Evictor {
+	return &Evictor{repo: repo, clips: clips, root: mediaRoot, budget: budget, logger: logger, now: time.Now}
 }
 
-// CacheUsage is what the last sweep left on the disk, and the budget now.
-func (e *Evictor) CacheUsage() (used, budget int64) {
-	budget, _ = e.budget()
-	return e.used.Load(), budget
+// Usage is what the last sweep left on the disk, and the budget now.
+func (e *Evictor) Usage() domain.CacheUsage {
+	budget, _ := e.budget()
+	return domain.CacheUsage{Used: e.used.Load(), Clips: e.ofClips.Load(), Budget: budget}
 }
 
 func (e *Evictor) Run(ctx context.Context) {
@@ -86,34 +89,54 @@ func (e *Evictor) SweepOnce(ctx context.Context) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
-	items, used, err := e.scan(ctx)
+	items, used, ofClips, err := e.scan(ctx)
 	if err != nil {
 		return 0, err
 	}
 	e.used.Store(used)
+	e.ofClips.Store(ofClips)
 	if used <= budget {
 		return 0, nil
 	}
+	if ofClips > 0 {
+		clips, err := e.spareClips(ctx)
+		if err != nil {
+			return 0, err
+		}
+		items = append(items, clips...)
+	}
 
-	slices.SortFunc(items, func(a, b cacheItem) int { return a.usedAt.Compare(b.usedAt) })
+	slices.SortFunc(items, func(a, b cacheItem) int {
+		if a.spent != b.spent {
+			if a.spent {
+				return -1
+			}
+			return 1
+		}
+		return a.usedAt.Compare(b.usedAt)
+	})
 	target := budget / 10 * 9
-	var freed int64
+	var freed, freedClips int64
 	for _, item := range items {
 		if used-freed <= target || ctx.Err() != nil {
 			break
 		}
-		if e.now().Sub(item.usedAt) < inUseFor {
+		if !item.spent && e.now().Sub(item.usedAt) < inUseFor {
 			break
 		}
 		if err := e.remove(ctx, item); err != nil {
 			// One bad path must not stop the sweep, or it would let the disk
 			// fill anyway.
-			e.logger.Warn("remove from cache", "path", item.paths[0], "error", err)
+			e.logger.Warn("remove from cache", "path", item.name(), "error", err)
 			continue
 		}
 		freed += item.bytes
+		if item.clip != "" {
+			freedClips += item.bytes
+		}
 	}
 	e.used.Store(used - freed)
+	e.ofClips.Store(ofClips - freedClips)
 	if used-freed > budget {
 		e.logger.Warn("cache still over budget: the rest is in use, saved, or not the cache's",
 			"used", used-freed, "budget", budget)
@@ -121,7 +144,24 @@ func (e *Evictor) SweepOnce(ctx context.Context) (int64, error) {
 	return freed, nil
 }
 
+// spareClips is the short videos that may go, each with its words.
+func (e *Evictor) spareClips(ctx context.Context) ([]cacheItem, error) {
+	spare, err := e.clips.Spare(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("ask which clips may go: %w", err)
+	}
+	items := make([]cacheItem, len(spare))
+	for i, c := range spare {
+		words := treeBytes(filepath.Join(e.root, mediaroot.ClipFolder(c.ID)))
+		items[i] = cacheItem{clip: c.ID, bytes: c.Bytes + words, usedAt: c.UsedAt, spent: c.Seen}
+	}
+	return items, nil
+}
+
 func (e *Evictor) remove(ctx context.Context, item cacheItem) error {
+	if item.clip != "" {
+		return e.clips.Evict(ctx, item.clip)
+	}
 	for _, path := range item.paths {
 		if err := os.RemoveAll(path); err != nil {
 			return err
@@ -148,6 +188,17 @@ type cacheItem struct {
 	usedAt time.Time
 	// mediaOf is the video whose downloaded file this is.
 	mediaOf string
+	// clip is the short video this is, for the clips service to remove.
+	clip string
+	// spent is of no more use to anybody, and goes before what is.
+	spent bool
+}
+
+func (i cacheItem) name() string {
+	if i.clip != "" {
+		return mediaroot.ClipFolder(i.clip)
+	}
+	return i.paths[0]
 }
 
 func (i *cacheItem) add(path string, bytes int64, at time.Time) {
@@ -169,22 +220,20 @@ var (
 	textName  = regexp.MustCompile(`^(.+\.vtt|narration\.vi\.json|narration-cues\.json|\.cold-translated)$`)
 )
 
-// scan reads the whole folder: what may be removed, and how much there is of
-// everything.
-func (e *Evictor) scan(ctx context.Context) ([]cacheItem, int64, error) {
+// scan reads the whole folder: what may be removed but for the short videos,
+// how much there is of everything, and how much of that is theirs.
+func (e *Evictor) scan(ctx context.Context) (items []cacheItem, used, ofClips int64, err error) {
 	entries, err := os.ReadDir(e.root)
 	if err != nil {
-		return nil, 0, err
+		return nil, 0, 0, err
 	}
-	var items []cacheItem
-	var used int64
 	var folders []string
 	for _, entry := range entries {
-		// The words of a TikTok clip, which go with the clip.
-		if _, is := mediaroot.ClipID(entry.Name()); is {
+		path := filepath.Join(e.root, entry.Name())
+		if _, words := mediaroot.ClipID(entry.Name()); words || entry.Name() == mediaroot.ClipsFolder {
+			ofClips += treeBytes(path)
 			continue
 		}
-		path := filepath.Join(e.root, entry.Name())
 		switch {
 		case !entry.IsDir():
 			used += treeBytes(path)
@@ -197,7 +246,7 @@ func (e *Evictor) scan(ctx context.Context) ([]cacheItem, int64, error) {
 		case entry.Name() == "channels":
 			channels, err := os.ReadDir(path)
 			if err != nil {
-				return nil, 0, err
+				return nil, 0, 0, err
 			}
 			for _, channel := range channels {
 				dir := filepath.Join(path, channel.Name())
@@ -216,11 +265,11 @@ func (e *Evictor) scan(ctx context.Context) ([]cacheItem, int64, error) {
 	// is eleven characters too.
 	videos, err := e.repo.CachedVideos(ctx, folders)
 	if err != nil {
-		return nil, 0, err
+		return nil, 0, 0, err
 	}
 	for _, name := range folders {
 		if ctx.Err() != nil {
-			return nil, 0, ctx.Err()
+			return nil, 0, 0, ctx.Err()
 		}
 		dir := filepath.Join(e.root, name)
 		video, known := videos[name]
@@ -230,7 +279,7 @@ func (e *Evictor) scan(ctx context.Context) ([]cacheItem, int64, error) {
 		}
 		used += e.videoFolder(dir, video, &items)
 	}
-	return items, used, nil
+	return items, used + ofClips, ofClips, nil
 }
 
 // files adds each file of dir whose name is known as an item of its own.

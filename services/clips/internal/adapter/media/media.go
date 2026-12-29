@@ -32,20 +32,23 @@ type Downloader interface {
 }
 
 type Folder struct {
-	root string
-	// The library's.
+	root     string
 	library  string
 	download Downloader
 }
 
-func New(root, library string, download Downloader) *Folder {
-	return &Folder{root, library, download}
+// New keeps the clips in a folder of the library's.
+func New(library string, download Downloader) *Folder {
+	return &Folder{filepath.Join(library, mediaroot.ClipsFolder), library, download}
 }
 
-// There is whether the folder is: it is made by whoever sets the server up,
-// never here, or a drive taken out would have its clips written to the
+// There is whether the folder is, made if only it is missing. Never the
+// library itself: a drive taken out would have its clips written to the
 // startup disk in its place.
 func (f *Folder) There() bool {
+	if err := os.Mkdir(f.root, 0o755); err != nil && !errors.Is(err, os.ErrExist) {
+		return false
+	}
 	info, err := os.Stat(f.root)
 	return err == nil && info.IsDir()
 }

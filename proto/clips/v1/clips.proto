@@ -43,6 +43,13 @@ service ClipsService {
   rpc ChooseRegions(ChooseRegionsRequest) returns (ChooseRegionsResponse);
   // Everything a removed profile left here.
   rpc DeleteUserData(DeleteUserDataRequest) returns (DeleteUserDataResponse);
+
+  // For the catalogue's sweep, which keeps the clips and the library under one
+  // limit; the clips service deletes nothing to make room by itself.
+  // What may be deleted: never a saved clip, or one a phone may still hold.
+  rpc ListSpare(ListSpareRequest) returns (ListSpareResponse);
+  // Deletes one of those. Not found when it may not be deleted any more.
+  rpc Evict(EvictRequest) returns (EvictResponse);
 }
 
 enum Region {
@@ -189,3 +196,20 @@ message DeleteUserDataRequest {
   string user_id = 1;
 }
 message DeleteUserDataResponse {}
+
+message SpareClip {
+  string id = 1;
+  int64 bytes = 2;
+  // When it was last watched, or else fetched.
+  google.protobuf.Timestamp used_at = 3;
+  // Somebody has seen it, so it will not be shown to them again.
+  bool seen = 4;
+}
+message ListSpareRequest {}
+message ListSpareResponse {
+  repeated SpareClip clips = 1;
+}
+message EvictRequest {
+  string clip_id = 1;
+}
+message EvictResponse {}

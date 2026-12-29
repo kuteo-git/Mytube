@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -234,17 +235,21 @@ func TestWhatMayBeDeleted(t *testing.T) {
 	must(t, err)
 	spare, err := r.Spare(ctx)
 	must(t, err)
-	if !slices.Equal(spare, []string{"seen", "stale"}) {
-		t.Fatalf("may be deleted: %v", spare)
+	slices.SortFunc(spare, func(a, b domain.Spare) int { return strings.Compare(a.ID, b.ID) })
+	if len(spare) != 2 || spare[0].ID != "seen" || !spare[0].Seen || spare[1].ID != "stale" || spare[1].Seen {
+		t.Fatalf("may be deleted: %+v", spare)
+	}
+	// Watched two hours ago, and fetched three days ago.
+	for i, want := range []time.Duration{2 * time.Hour, 72 * time.Hour} {
+		if ago := time.Since(spare[i].UsedAt); spare[i].Bytes != 100 || ago < want-time.Minute || ago > want+time.Minute {
+			t.Fatalf("%+v", spare[i])
+		}
 	}
 
-	freed, err := r.Gone(ctx, "seen")
-	must(t, err)
-	left, _ := r.Bytes(ctx)
+	must(t, r.Gone(ctx, "seen"))
 	disk, _ := r.OnDisk(ctx)
-	// Eight, less the one gone and the saved one, which takes no room.
-	if freed != 100 || left != 600 || disk["seen"] || !disk["fresh"] {
-		t.Fatalf("freed %d, %d left, on disk %v", freed, left, disk)
+	if disk["seen"] || !disk["fresh"] {
+		t.Fatalf("on disk %v", disk)
 	}
 	// Gone from the disk, and still never shown to who saw it.
 	_, err = r.db.Exec(ctx, `UPDATE clips SET found_at = now() - interval '40 days'`)

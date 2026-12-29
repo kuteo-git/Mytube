@@ -1678,6 +1678,236 @@ func (*DeleteUserDataResponse) Descriptor() ([]byte, []int) {
 	return file_clips_v1_clips_proto_rawDescGZIP(), []int{29}
 }
 
+type SpareClip struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Bytes int64                  `protobuf:"varint,2,opt,name=bytes,proto3" json:"bytes,omitempty"`
+	// When it was last watched, or else fetched.
+	UsedAt *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=used_at,json=usedAt,proto3" json:"used_at,omitempty"`
+	// Somebody has seen it, so it will not be shown to them again.
+	Seen          bool `protobuf:"varint,4,opt,name=seen,proto3" json:"seen,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SpareClip) Reset() {
+	*x = SpareClip{}
+	mi := &file_clips_v1_clips_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SpareClip) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SpareClip) ProtoMessage() {}
+
+func (x *SpareClip) ProtoReflect() protoreflect.Message {
+	mi := &file_clips_v1_clips_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SpareClip.ProtoReflect.Descriptor instead.
+func (*SpareClip) Descriptor() ([]byte, []int) {
+	return file_clips_v1_clips_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *SpareClip) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *SpareClip) GetBytes() int64 {
+	if x != nil {
+		return x.Bytes
+	}
+	return 0
+}
+
+func (x *SpareClip) GetUsedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.UsedAt
+	}
+	return nil
+}
+
+func (x *SpareClip) GetSeen() bool {
+	if x != nil {
+		return x.Seen
+	}
+	return false
+}
+
+type ListSpareRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListSpareRequest) Reset() {
+	*x = ListSpareRequest{}
+	mi := &file_clips_v1_clips_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListSpareRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListSpareRequest) ProtoMessage() {}
+
+func (x *ListSpareRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_clips_v1_clips_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListSpareRequest.ProtoReflect.Descriptor instead.
+func (*ListSpareRequest) Descriptor() ([]byte, []int) {
+	return file_clips_v1_clips_proto_rawDescGZIP(), []int{31}
+}
+
+type ListSpareResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Clips         []*SpareClip           `protobuf:"bytes,1,rep,name=clips,proto3" json:"clips,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListSpareResponse) Reset() {
+	*x = ListSpareResponse{}
+	mi := &file_clips_v1_clips_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListSpareResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListSpareResponse) ProtoMessage() {}
+
+func (x *ListSpareResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_clips_v1_clips_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListSpareResponse.ProtoReflect.Descriptor instead.
+func (*ListSpareResponse) Descriptor() ([]byte, []int) {
+	return file_clips_v1_clips_proto_rawDescGZIP(), []int{32}
+}
+
+func (x *ListSpareResponse) GetClips() []*SpareClip {
+	if x != nil {
+		return x.Clips
+	}
+	return nil
+}
+
+type EvictRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ClipId        string                 `protobuf:"bytes,1,opt,name=clip_id,json=clipId,proto3" json:"clip_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EvictRequest) Reset() {
+	*x = EvictRequest{}
+	mi := &file_clips_v1_clips_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EvictRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EvictRequest) ProtoMessage() {}
+
+func (x *EvictRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_clips_v1_clips_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EvictRequest.ProtoReflect.Descriptor instead.
+func (*EvictRequest) Descriptor() ([]byte, []int) {
+	return file_clips_v1_clips_proto_rawDescGZIP(), []int{33}
+}
+
+func (x *EvictRequest) GetClipId() string {
+	if x != nil {
+		return x.ClipId
+	}
+	return ""
+}
+
+type EvictResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EvictResponse) Reset() {
+	*x = EvictResponse{}
+	mi := &file_clips_v1_clips_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EvictResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EvictResponse) ProtoMessage() {}
+
+func (x *EvictResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_clips_v1_clips_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EvictResponse.ProtoReflect.Descriptor instead.
+func (*EvictResponse) Descriptor() ([]byte, []int) {
+	return file_clips_v1_clips_proto_rawDescGZIP(), []int{34}
+}
+
 var File_clips_v1_clips_proto protoreflect.FileDescriptor
 
 const file_clips_v1_clips_proto_rawDesc = "" +
@@ -1772,7 +2002,18 @@ const file_clips_v1_clips_proto_rawDesc = "" +
 	"\x15ChooseRegionsResponse\"0\n" +
 	"\x15DeleteUserDataRequest\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\"\x18\n" +
-	"\x16DeleteUserDataResponse*\\\n" +
+	"\x16DeleteUserDataResponse\"z\n" +
+	"\tSpareClip\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
+	"\x05bytes\x18\x02 \x01(\x03R\x05bytes\x123\n" +
+	"\aused_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x06usedAt\x12\x12\n" +
+	"\x04seen\x18\x04 \x01(\bR\x04seen\"\x12\n" +
+	"\x10ListSpareRequest\">\n" +
+	"\x11ListSpareResponse\x12)\n" +
+	"\x05clips\x18\x01 \x03(\v2\x13.clips.v1.SpareClipR\x05clips\"'\n" +
+	"\fEvictRequest\x12\x17\n" +
+	"\aclip_id\x18\x01 \x01(\tR\x06clipId\"\x0f\n" +
+	"\rEvictResponse*\\\n" +
 	"\x06Region\x12\x16\n" +
 	"\x12REGION_UNSPECIFIED\x10\x00\x12\r\n" +
 	"\tREGION_VN\x10\x01\x12\r\n" +
@@ -1782,7 +2023,7 @@ const file_clips_v1_clips_proto_rawDesc = "" +
 	"\bReaction\x12\x18\n" +
 	"\x14REACTION_UNSPECIFIED\x10\x00\x12\x11\n" +
 	"\rREACTION_LIKE\x10\x01\x12\x14\n" +
-	"\x10REACTION_DISLIKE\x10\x022\xc6\a\n" +
+	"\x10REACTION_DISLIKE\x10\x022\xc6\b\n" +
 	"\fClipsService\x125\n" +
 	"\x04Next\x12\x15.clips.v1.NextRequest\x1a\x16.clips.v1.NextResponse\x12;\n" +
 	"\x06Covers\x12\x17.clips.v1.CoversRequest\x1a\x18.clips.v1.CoversResponse\x12G\n" +
@@ -1798,7 +2039,9 @@ const file_clips_v1_clips_proto_rawDesc = "" +
 	"\fChooseGenres\x12\x1d.clips.v1.ChooseGenresRequest\x1a\x1e.clips.v1.ChooseGenresResponse\x12J\n" +
 	"\vListRegions\x12\x1c.clips.v1.ListRegionsRequest\x1a\x1d.clips.v1.ListRegionsResponse\x12P\n" +
 	"\rChooseRegions\x12\x1e.clips.v1.ChooseRegionsRequest\x1a\x1f.clips.v1.ChooseRegionsResponse\x12S\n" +
-	"\x0eDeleteUserData\x12\x1f.clips.v1.DeleteUserDataRequest\x1a .clips.v1.DeleteUserDataResponseB\x97\x01\n" +
+	"\x0eDeleteUserData\x12\x1f.clips.v1.DeleteUserDataRequest\x1a .clips.v1.DeleteUserDataResponse\x12D\n" +
+	"\tListSpare\x12\x1a.clips.v1.ListSpareRequest\x1a\x1b.clips.v1.ListSpareResponse\x128\n" +
+	"\x05Evict\x12\x16.clips.v1.EvictRequest\x1a\x17.clips.v1.EvictResponseB\x97\x01\n" +
 	"\fcom.clips.v1B\n" +
 	"ClipsProtoP\x01Z:github.com/lucnguyen/local-youtube/gen/go/clips/v1;clipsv1\xa2\x02\x03CXX\xaa\x02\bClips.V1\xca\x02\bClips\\V1\xe2\x02\x14Clips\\V1\\GPBMetadata\xea\x02\tClips::V1b\x06proto3"
 
@@ -1815,7 +2058,7 @@ func file_clips_v1_clips_proto_rawDescGZIP() []byte {
 }
 
 var file_clips_v1_clips_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_clips_v1_clips_proto_msgTypes = make([]protoimpl.MessageInfo, 30)
+var file_clips_v1_clips_proto_msgTypes = make([]protoimpl.MessageInfo, 35)
 var file_clips_v1_clips_proto_goTypes = []any{
 	(Region)(0),                    // 0: clips.v1.Region
 	(Reaction)(0),                  // 1: clips.v1.Reaction
@@ -1849,11 +2092,16 @@ var file_clips_v1_clips_proto_goTypes = []any{
 	(*ChooseRegionsResponse)(nil),  // 29: clips.v1.ChooseRegionsResponse
 	(*DeleteUserDataRequest)(nil),  // 30: clips.v1.DeleteUserDataRequest
 	(*DeleteUserDataResponse)(nil), // 31: clips.v1.DeleteUserDataResponse
-	(*timestamppb.Timestamp)(nil),  // 32: google.protobuf.Timestamp
+	(*SpareClip)(nil),              // 32: clips.v1.SpareClip
+	(*ListSpareRequest)(nil),       // 33: clips.v1.ListSpareRequest
+	(*ListSpareResponse)(nil),      // 34: clips.v1.ListSpareResponse
+	(*EvictRequest)(nil),           // 35: clips.v1.EvictRequest
+	(*EvictResponse)(nil),          // 36: clips.v1.EvictResponse
+	(*timestamppb.Timestamp)(nil),  // 37: google.protobuf.Timestamp
 }
 var file_clips_v1_clips_proto_depIdxs = []int32{
 	0,  // 0: clips.v1.Clip.region:type_name -> clips.v1.Region
-	32, // 1: clips.v1.Clip.published_at:type_name -> google.protobuf.Timestamp
+	37, // 1: clips.v1.Clip.published_at:type_name -> google.protobuf.Timestamp
 	1,  // 2: clips.v1.Clip.reaction:type_name -> clips.v1.Reaction
 	2,  // 3: clips.v1.NextResponse.clips:type_name -> clips.v1.Clip
 	2,  // 4: clips.v1.CoversResponse.clips:type_name -> clips.v1.Clip
@@ -1864,37 +2112,43 @@ var file_clips_v1_clips_proto_depIdxs = []int32{
 	0,  // 9: clips.v1.RegionChoice.region:type_name -> clips.v1.Region
 	25, // 10: clips.v1.ListRegionsResponse.regions:type_name -> clips.v1.RegionChoice
 	0,  // 11: clips.v1.ChooseRegionsRequest.regions:type_name -> clips.v1.Region
-	3,  // 12: clips.v1.ClipsService.Next:input_type -> clips.v1.NextRequest
-	5,  // 13: clips.v1.ClipsService.Covers:input_type -> clips.v1.CoversRequest
-	7,  // 14: clips.v1.ClipsService.RecordView:input_type -> clips.v1.RecordViewRequest
-	9,  // 15: clips.v1.ClipsService.SetReaction:input_type -> clips.v1.SetReactionRequest
-	11, // 16: clips.v1.ClipsService.SetSaved:input_type -> clips.v1.SetSavedRequest
-	13, // 17: clips.v1.ClipsService.ListSaved:input_type -> clips.v1.ListSavedRequest
-	15, // 18: clips.v1.ClipsService.SetFollowed:input_type -> clips.v1.SetFollowedRequest
-	18, // 19: clips.v1.ClipsService.ListFollowed:input_type -> clips.v1.ListFollowedRequest
-	21, // 20: clips.v1.ClipsService.ListGenres:input_type -> clips.v1.ListGenresRequest
-	23, // 21: clips.v1.ClipsService.ChooseGenres:input_type -> clips.v1.ChooseGenresRequest
-	26, // 22: clips.v1.ClipsService.ListRegions:input_type -> clips.v1.ListRegionsRequest
-	28, // 23: clips.v1.ClipsService.ChooseRegions:input_type -> clips.v1.ChooseRegionsRequest
-	30, // 24: clips.v1.ClipsService.DeleteUserData:input_type -> clips.v1.DeleteUserDataRequest
-	4,  // 25: clips.v1.ClipsService.Next:output_type -> clips.v1.NextResponse
-	6,  // 26: clips.v1.ClipsService.Covers:output_type -> clips.v1.CoversResponse
-	8,  // 27: clips.v1.ClipsService.RecordView:output_type -> clips.v1.RecordViewResponse
-	10, // 28: clips.v1.ClipsService.SetReaction:output_type -> clips.v1.SetReactionResponse
-	12, // 29: clips.v1.ClipsService.SetSaved:output_type -> clips.v1.SetSavedResponse
-	14, // 30: clips.v1.ClipsService.ListSaved:output_type -> clips.v1.ListSavedResponse
-	16, // 31: clips.v1.ClipsService.SetFollowed:output_type -> clips.v1.SetFollowedResponse
-	19, // 32: clips.v1.ClipsService.ListFollowed:output_type -> clips.v1.ListFollowedResponse
-	22, // 33: clips.v1.ClipsService.ListGenres:output_type -> clips.v1.ListGenresResponse
-	24, // 34: clips.v1.ClipsService.ChooseGenres:output_type -> clips.v1.ChooseGenresResponse
-	27, // 35: clips.v1.ClipsService.ListRegions:output_type -> clips.v1.ListRegionsResponse
-	29, // 36: clips.v1.ClipsService.ChooseRegions:output_type -> clips.v1.ChooseRegionsResponse
-	31, // 37: clips.v1.ClipsService.DeleteUserData:output_type -> clips.v1.DeleteUserDataResponse
-	25, // [25:38] is the sub-list for method output_type
-	12, // [12:25] is the sub-list for method input_type
-	12, // [12:12] is the sub-list for extension type_name
-	12, // [12:12] is the sub-list for extension extendee
-	0,  // [0:12] is the sub-list for field type_name
+	37, // 12: clips.v1.SpareClip.used_at:type_name -> google.protobuf.Timestamp
+	32, // 13: clips.v1.ListSpareResponse.clips:type_name -> clips.v1.SpareClip
+	3,  // 14: clips.v1.ClipsService.Next:input_type -> clips.v1.NextRequest
+	5,  // 15: clips.v1.ClipsService.Covers:input_type -> clips.v1.CoversRequest
+	7,  // 16: clips.v1.ClipsService.RecordView:input_type -> clips.v1.RecordViewRequest
+	9,  // 17: clips.v1.ClipsService.SetReaction:input_type -> clips.v1.SetReactionRequest
+	11, // 18: clips.v1.ClipsService.SetSaved:input_type -> clips.v1.SetSavedRequest
+	13, // 19: clips.v1.ClipsService.ListSaved:input_type -> clips.v1.ListSavedRequest
+	15, // 20: clips.v1.ClipsService.SetFollowed:input_type -> clips.v1.SetFollowedRequest
+	18, // 21: clips.v1.ClipsService.ListFollowed:input_type -> clips.v1.ListFollowedRequest
+	21, // 22: clips.v1.ClipsService.ListGenres:input_type -> clips.v1.ListGenresRequest
+	23, // 23: clips.v1.ClipsService.ChooseGenres:input_type -> clips.v1.ChooseGenresRequest
+	26, // 24: clips.v1.ClipsService.ListRegions:input_type -> clips.v1.ListRegionsRequest
+	28, // 25: clips.v1.ClipsService.ChooseRegions:input_type -> clips.v1.ChooseRegionsRequest
+	30, // 26: clips.v1.ClipsService.DeleteUserData:input_type -> clips.v1.DeleteUserDataRequest
+	33, // 27: clips.v1.ClipsService.ListSpare:input_type -> clips.v1.ListSpareRequest
+	35, // 28: clips.v1.ClipsService.Evict:input_type -> clips.v1.EvictRequest
+	4,  // 29: clips.v1.ClipsService.Next:output_type -> clips.v1.NextResponse
+	6,  // 30: clips.v1.ClipsService.Covers:output_type -> clips.v1.CoversResponse
+	8,  // 31: clips.v1.ClipsService.RecordView:output_type -> clips.v1.RecordViewResponse
+	10, // 32: clips.v1.ClipsService.SetReaction:output_type -> clips.v1.SetReactionResponse
+	12, // 33: clips.v1.ClipsService.SetSaved:output_type -> clips.v1.SetSavedResponse
+	14, // 34: clips.v1.ClipsService.ListSaved:output_type -> clips.v1.ListSavedResponse
+	16, // 35: clips.v1.ClipsService.SetFollowed:output_type -> clips.v1.SetFollowedResponse
+	19, // 36: clips.v1.ClipsService.ListFollowed:output_type -> clips.v1.ListFollowedResponse
+	22, // 37: clips.v1.ClipsService.ListGenres:output_type -> clips.v1.ListGenresResponse
+	24, // 38: clips.v1.ClipsService.ChooseGenres:output_type -> clips.v1.ChooseGenresResponse
+	27, // 39: clips.v1.ClipsService.ListRegions:output_type -> clips.v1.ListRegionsResponse
+	29, // 40: clips.v1.ClipsService.ChooseRegions:output_type -> clips.v1.ChooseRegionsResponse
+	31, // 41: clips.v1.ClipsService.DeleteUserData:output_type -> clips.v1.DeleteUserDataResponse
+	34, // 42: clips.v1.ClipsService.ListSpare:output_type -> clips.v1.ListSpareResponse
+	36, // 43: clips.v1.ClipsService.Evict:output_type -> clips.v1.EvictResponse
+	29, // [29:44] is the sub-list for method output_type
+	14, // [14:29] is the sub-list for method input_type
+	14, // [14:14] is the sub-list for extension type_name
+	14, // [14:14] is the sub-list for extension extendee
+	0,  // [0:14] is the sub-list for field type_name
 }
 
 func init() { file_clips_v1_clips_proto_init() }
@@ -1908,7 +2162,7 @@ func file_clips_v1_clips_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_clips_v1_clips_proto_rawDesc), len(file_clips_v1_clips_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   30,
+			NumMessages:   35,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
