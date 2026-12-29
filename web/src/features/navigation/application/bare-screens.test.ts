@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { backFallback, bareTitle, isBareScreen, isWatchScreen } from './bare-screens'
+import { backFallback, bareTitle, isBareScreen, isClipsStage, isWatchScreen } from './bare-screens'
 
 describe('which screens carry their own chrome', () => {
   it('counts everywhere you arrive on purpose', () => {
@@ -132,5 +132,19 @@ describe('what the back bar calls a screen', () => {
     // Null twice over for two different reasons, which is why callers ask
     // isBareScreen first.
     expect(bareTitle('/')).toBeNull()
+  })
+})
+
+describe('the TikTok screens', () => {
+  it('are a stage for the clips and pages for their lists', () => {
+    for (const p of ['/tiktok', '/tiktok/saved/7301']) {
+      expect(isClipsStage(p)).toBe(true)
+      expect(isBareScreen(p)).toBe(false)
+    }
+    for (const p of ['/tiktok/saved', '/tiktok/channels']) {
+      expect(isClipsStage(p)).toBe(false)
+      expect(isBareScreen(p)).toBe(true)
+      expect(backFallback(p)).toBe('/tiktok')
+    }
   })
 })

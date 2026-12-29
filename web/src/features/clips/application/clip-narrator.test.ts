@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ClipNarrator } from './clip-narrator'
 
 const line = (startSeconds: number, durationSeconds: number, url: string) => ({ startSeconds, durationSeconds, url })
-const clip = { isMoving: true, positionSeconds: 0, setLoudness: vi.fn<(share: number) => void>() }
+const clip = { isHeard: true, positionSeconds: 0, setLoudness: vi.fn<(share: number) => void>() }
 const speech = {
   prepare: vi.fn<(url: string) => void>(),
   speak: vi.fn<(url: string, level: number) => void>(),
@@ -16,7 +16,7 @@ const at = (seconds: number) => {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  Object.assign(clip, { isMoving: true, positionSeconds: 0 })
+  Object.assign(clip, { isHeard: true, positionSeconds: 0 })
   narrator = new ClipNarrator(clip, speech, { voice: 0.5, duck: 0.4 })
   narrator.setLines([line(1, 2, 'a'), line(4, 2, 'b')])
 })
@@ -38,7 +38,7 @@ describe('ClipNarrator', () => {
 
   it('is quiet while the clip stands still', () => {
     at(1.5)
-    clip.isMoving = false
+    clip.isHeard = false
     at(1.5)
     expect(speech.silence).toHaveBeenCalled()
     expect(clip.setLoudness).toHaveBeenLastCalledWith(1)

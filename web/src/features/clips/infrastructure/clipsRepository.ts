@@ -147,8 +147,10 @@ export const clipsRepository = {
   },
 
   /** Makes the clip's first lines ready before it is turned to. */
-  prepareSpeech: (id: string, style: TranslationStyle, voice: string) =>
-    apiJSON<void>(clipPath(id, `speech?${new URLSearchParams({ style, voice })}`), { method: 'POST' }),
+  prepareSpeech: (id: string, style: TranslationStyle, voice: string) => {
+    const query = new URLSearchParams({ style, voice })
+    return apiJSON<void>(clipPath(id, `speech?${query}`), { method: 'POST' })
+  },
 
   startNarration: (videoId: string, style: TranslationStyle, voice: string) =>
     apiJSON<unknown>(narrationPath(videoId, { from: '0', style, voice }), { method: 'POST' }),

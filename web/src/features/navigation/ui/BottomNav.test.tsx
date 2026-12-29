@@ -26,6 +26,7 @@ vi.mock('@/features/films/application/queries', () => ({
 
 afterEach(() => {
   filmsOffered = false
+  window.localStorage.clear()
 })
 
 function renderNav() {
@@ -37,12 +38,13 @@ function renderNav() {
 }
 
 describe('the mobile bottom bar', () => {
-  it('holds no more than five entries', () => {
-    // The ceiling is a finger, not a preference: five across a phone leaves each
-    // target around 44px wide, and a sixth takes every one of them below it.
+  it('holds no more than six entries', () => {
+    // The ceiling is a finger, not a preference: six across 390px leaves each
+    // target 65px wide, and a seventh no longer fits its label on a 360px one.
+    filmsOffered = true
     expect(screen.queryAllByRole('link')).toHaveLength(0)
     renderNav()
-    expect(screen.getAllByRole('link').length).toBeLessThanOrEqual(5)
+    expect(screen.getAllByRole('link').length).toBeLessThanOrEqual(6)
   })
 
   it('carries only the places you move between while browsing', () => {
@@ -53,7 +55,7 @@ describe('the mobile bottom bar', () => {
     // phone.
     renderNav()
     const hrefs = screen.getAllByRole('link').map((a) => a.getAttribute('href'))
-    expect(hrefs).toEqual(['/', '/subscriptions', '/history', '/settings'])
+    expect(hrefs).toEqual(['/', '/tiktok', '/subscriptions', '/history', '/settings'])
   })
 
   it('offers Settings, which has no other way in on a phone', () => {
@@ -85,11 +87,26 @@ describe('the mobile bottom bar', () => {
     )
   })
 
-  it('puts Films after Home once Plex answers, five entries in all', () => {
+  it('puts Films after TikTok once Plex answers, six entries in all', () => {
     filmsOffered = true
     renderNav()
     const hrefs = screen.getAllByRole('link').map((a) => a.getAttribute('href'))
-    expect(hrefs).toEqual(['/', '/films', '/subscriptions', '/history', '/settings'])
+    expect(hrefs).toEqual(['/', '/tiktok', '/films', '/subscriptions', '/history', '/settings'])
     for (const href of hrefs) expect(ROUTED).toContain(href)
+  })
+
+  it('has no TikTok where Settings took it away', () => {
+    window.localStorage.setItem('yt-tiktok-tab-v1', 'off')
+    renderNav()
+    expect(screen.queryByRole('link', { name: 'TikTok' })).not.toBeInTheDocument()
+  })
+
+  it('is out of reach while the clip has the screen to itself', () => {
+    render(
+      <MemoryRouter>
+        <BottomNav overClip={{ away: true }} />
+      </MemoryRouter>,
+    )
+    expect(screen.getByRole('navigation')).toHaveClass('invisible')
   })
 })

@@ -41,7 +41,7 @@ function makeVideo(): HTMLVideoElement {
   video.loop = true
   video.preload = 'auto'
   video.disableRemotePlayback = true
-  video.className = 'size-full object-contain'
+  video.className = 'size-full'
   return video
 }
 
@@ -97,9 +97,13 @@ export class ClipDeck {
     this.frames[index].append(video)
   }
 
+  /** Lets go of the players, which another deck may take. */
   close() {
     window.clearTimeout(this.watchdog)
     this.cleanups.splice(0).forEach((clean) => clean())
+    this.page = -1
+    this.clips = []
+    this.held.fill(null)
     for (const video of clipVideos()) {
       video.pause()
       video.removeAttribute('src')
@@ -119,6 +123,11 @@ export class ClipDeck {
   get isMoving(): boolean {
     const video = this.current
     return this.wanted && !!video && !video.paused && !video.error && video.readyState >= 2
+  }
+
+  /** Moving, and with its sound: what a voice may be spoken over. */
+  get isHeard(): boolean {
+    return this.isMoving && !this.store.get().muted
   }
 
   /** Seconds the current clip has been seen moving. */

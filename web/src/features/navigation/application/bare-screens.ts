@@ -43,6 +43,8 @@ const TITLES: Array<[test: (path: string) => boolean, title: string | null]> = [
   [(p) => p.startsWith('/channel/'), null],
   [(p) => p === '/saved', 'nav.saved'],
   [(p) => p === '/charts', 'nav.charts'],
+  [(p) => p === '/tiktok/saved', 'clips.savedTitle'],
+  [(p) => p === '/tiktok/channels', 'clips.followedTitle'],
   // A playlist names itself, like a channel, so the shell draws no bar for it
   // and the page draws its own — see the note above on null.
   [(p) => p.startsWith('/playlist/'), null],
@@ -83,6 +85,11 @@ export function isWatchScreen(pathname: string): boolean {
   return pathname === '/watch' || pathname.startsWith('/watch/')
 }
 
+/** Whether this path is clips from edge to edge: on a phone, with the tab bar over them and no top bar. */
+export function isClipsStage(pathname: string): boolean {
+  return pathname === '/tiktok' || pathname.startsWith('/tiktok/saved/')
+}
+
 /** Whether this path is one of those screens. */
 export function isBareScreen(pathname: string): boolean {
   return TITLES.some(([test]) => test(pathname))
@@ -106,5 +113,6 @@ export function bareTitle(pathname: string): string | null {
  */
 export function backFallback(pathname: string): string {
   if (pathname.startsWith(`${SEARCH_SETTINGS}/`)) return SEARCH_SETTINGS
+  if (pathname.startsWith('/tiktok/')) return '/tiktok'
   return pathname.startsWith('/settings/') ? '/settings' : '/'
 }

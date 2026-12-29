@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Channel } from '@/features/catalog/domain/video'
 import { Sidebar } from './Sidebar'
 
@@ -153,6 +153,7 @@ describe('Sidebar links', () => {
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
     expect(screen.getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual([
       '/',
+      '/tiktok',
       '/saved',
       '/history',
       '/charts',
@@ -173,19 +174,20 @@ describe('Sidebar films', () => {
     expect(hrefs().filter((h) => h?.startsWith('/films'))).toEqual([])
   })
 
-  it('draws one Films entry after Home once Plex answers, as on the phone', () => {
+  it('draws one Films entry after TikTok once Plex answers, as on the phone', () => {
     filmsOffered = true
     renderSidebar()
     expect(screen.queryByRole('heading', { name: 'Films' })).not.toBeInTheDocument()
-    expect(hrefs().slice(0, 3)).toEqual(['/', '/films', '/saved'])
+    expect(hrefs().slice(0, 4)).toEqual(['/', '/tiktok', '/films', '/saved'])
     expect(hrefs().filter((h) => h?.startsWith('/films'))).toEqual(['/films'])
   })
 
-  it('puts Films after Home on the mini rail too', () => {
+  it('puts Films in the same place on the mini rail', () => {
     filmsOffered = true
     renderSidebar(true)
     expect(hrefs()).toEqual([
       '/',
+      '/tiktok',
       '/films',
       '/saved',
       '/history',
@@ -195,5 +197,18 @@ describe('Sidebar films', () => {
       '/watch-later',
       '/playlists',
     ])
+  })
+})
+
+describe('Sidebar TikTok', () => {
+  afterEach(() => window.localStorage.clear())
+
+  it('comes right after Home, and goes when Settings takes it away', () => {
+    const { unmount } = renderSidebar()
+    expect(screen.getByRole('link', { name: 'TikTok' })).toHaveAttribute('href', '/tiktok')
+    unmount()
+    window.localStorage.setItem('yt-tiktok-tab-v1', 'off')
+    renderSidebar()
+    expect(screen.queryByRole('link', { name: 'TikTok' })).not.toBeInTheDocument()
   })
 })

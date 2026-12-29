@@ -3,7 +3,7 @@ import type { Speech } from './clip-speech'
 
 /** The clip being spoken over. */
 export interface SpokenClip {
-  readonly isMoving: boolean
+  readonly isHeard: boolean
   readonly positionSeconds: number
   /** As a share of the viewer's level. */
   setLoudness(share: number): void
@@ -45,7 +45,7 @@ export class ClipNarrator {
 
   tick() {
     if (this.lines.length === 0) return
-    if (!this.clip.isMoving) return this.hush()
+    if (!this.clip.isHeard) return this.hush()
     const at = this.clip.positionSeconds
     // Gone back into the line being said, it is said again: a clip comes round
     // to its start, and one line may be all there is in it.

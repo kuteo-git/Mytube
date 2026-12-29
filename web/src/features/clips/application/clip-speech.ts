@@ -1,4 +1,4 @@
-import { getAudioContext, onAudioGraphChanged, resumeAudio } from '@/features/watch/application/audio-graph'
+import { getAudioContext, resumeAudio } from '@/features/watch/application/audio-graph'
 import { connectOutput } from '@/features/watch/application/narration'
 
 /** The voice over a clip: one line at a time. */
@@ -19,23 +19,10 @@ const MOST_KEPT = 60
  */
 export class WebSpeech implements Speech {
   private readonly sounds = new Map<string, Promise<AudioBuffer | null>>()
-  private readonly forget: () => void
   private bus: GainNode | null = null
   private saying: AudioBufferSourceNode | null = null
   /** The line asked for last: one fetched too late is not said over it. */
   private wanted = ''
-
-  constructor() {
-    this.forget = onAudioGraphChanged(() => {
-      this.silence()
-      this.bus = null
-    })
-  }
-
-  close() {
-    this.forget()
-    this.silence()
-  }
 
   prepare(url: string) {
     void this.sound(url)
@@ -48,7 +35,8 @@ export class WebSpeech implements Speech {
     void this.sound(url).then((sound) => {
       const ctx = getAudioContext()
       if (!sound || !ctx || this.wanted !== url || this.saying) return
-      if (!this.bus) {
+      // The graph is built again when an iPhone takes its sound away.
+      if (this.bus?.context !== ctx) {
         this.bus = ctx.createGain()
         connectOutput(ctx, this.bus)
       }

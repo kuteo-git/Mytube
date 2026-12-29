@@ -1,10 +1,14 @@
 import { Navigate, Route } from 'react-router-dom'
 import { ChannelPage } from '@/pages/ChannelPage'
 import { ChartsPage } from '@/pages/ChartsPage'
+import { ClipChannelsPage } from '@/pages/ClipChannelsPage'
+import { ClipsPage } from '@/pages/ClipsPage'
 import { FilmsPage } from '@/pages/FilmsPage'
 import { FilmShelfPage } from '@/pages/FilmShelfPage'
 import { HistoryPage } from '@/pages/HistoryPage'
 import { HomePage } from '@/pages/HomePage'
+import { SavedClipPage } from '@/pages/SavedClipPage'
+import { SavedClipsPage } from '@/pages/SavedClipsPage'
 import { SavedPage } from '@/pages/SavedPage'
 import { WatchLaterPage } from '@/pages/WatchLaterPage'
 import { PlaylistsPage } from '@/pages/PlaylistsPage'
@@ -16,6 +20,7 @@ import { ActivityPage } from '@/pages/ActivityPage'
 import { AgentPage } from '@/pages/AgentPage'
 import {
   AdvancedSettingsPage,
+  ClipsSettingsPage,
   FeedSettingsPage,
   NarrationSettingsPage,
   ProfileSettingsPage,
@@ -53,6 +58,10 @@ export const pageRoutes = (
     <Route path="/activity" element={<Navigate to="/settings/activity" replace />} />
     <Route path="/history" element={<HistoryPage />} />
     <Route path="/charts" element={<ChartsPage />} />
+    <Route path="/tiktok" element={<ClipsPage />} />
+    <Route path="/tiktok/saved" element={<SavedClipsPage />} />
+    <Route path="/tiktok/saved/:clipId" element={<SavedClipPage />} />
+    <Route path="/tiktok/channels" element={<ClipChannelsPage />} />
     <Route path="/films" element={<FilmsPage />} />
     <Route path="/films/shelf/:shelfKey" element={<FilmShelfPage />} />
     <Route path="/films/shelf/:shelfKey/:filmId" element={<FilmShelfPage />} />
@@ -86,6 +95,7 @@ export const pageRoutes = (
     <Route path="/settings/search/services" element={<ServicesSettingsPage />} />
     <Route path="/settings/search/home" element={<HomeControlSettingsPage />} />
     <Route path="/settings/proxy" element={<ProxySettingsPage />} />
+    <Route path="/settings/tiktok" element={<ClipsSettingsPage />} />
     <Route path="/settings/plex" element={<PlexSettingsPage />} />
     <Route path="/settings/storage" element={<StoragePage />} />
     <Route path="/settings/activity" element={<ActivityPage />} />
