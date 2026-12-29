@@ -187,6 +187,19 @@ func TestAViewKeepsTheOddsItsClipWasChosenWithAfterTheOfferIsForgotten(t *testin
 	}
 }
 
+func TestAClipPickedByItsCoverIsKeptWithoutOdds(t *testing.T) {
+	r, ctx := stocked(t, "picked", "offered")
+	must(t, r.Offered(ctx, "a", picks("picked", "offered")))
+	must(t, r.RecordView(ctx, domain.View{UserID: "a", ClipID: "picked", Picked: true}))
+	must(t, r.RecordView(ctx, domain.View{UserID: "a", ClipID: "picked", WatchedS: 8, Picked: true}))
+	must(t, r.RecordView(ctx, domain.View{UserID: "a", ClipID: "offered", WatchedS: 8}))
+	var with []string
+	must(t, r.db.QueryRow(ctx, `SELECT array_agg(clip_id) FROM views WHERE odds_feeling IS NOT NULL OR odds_seconds IS NOT NULL`).Scan(&with))
+	if !slices.Equal(with, []string{"offered"}) {
+		t.Fatalf("kept with odds: %v", with)
+	}
+}
+
 func TestAMarkOnAClipThatIsNotHere(t *testing.T) {
 	for name, mark := range map[string]func(*Repo, context.Context) error{
 		"view": func(r *Repo, ctx context.Context) error {

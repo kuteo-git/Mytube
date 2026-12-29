@@ -121,6 +121,39 @@ func (c *Clips) Next(ctx context.Context, userID string, count int, have []strin
 	return c.shelf.Mark(ctx, userID, domain.Clips(chosen))
 }
 
+// Covers is up to count clips to pick from: those of keep that are still on
+// disk, unseen and not hidden, in their order, then others. It offers nothing,
+// and reads the taste as it stands: a profile that only has covers before it
+// does not watch clips.
+func (c *Clips) Covers(ctx context.Context, userID string, count int, keep []string) ([]domain.MarkedClip, error) {
+	taste, err := c.shelf.Taste(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	pool, err := c.shelf.ReadyFor(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	seen, err := c.shelf.LastSeen(ctx, userID, domain.LooksBack)
+	if err != nil {
+		return nil, err
+	}
+	var kept []domain.Clip
+	for _, id := range keep {
+		at := slices.IndexFunc(pool, func(clip domain.Clip) bool { return clip.ID == id })
+		if at < 0 {
+			continue
+		}
+		if !taste.Hides(pool[at]) {
+			kept = append(kept, pool[at])
+		}
+		pool = slices.Delete(pool, at, at+1)
+	}
+	kept = kept[:min(count, len(kept))]
+	others := domain.Choose(pool, taste, append(seen, kept...), count-len(kept), rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64())))
+	return c.shelf.Mark(ctx, userID, append(kept, domain.Clips(others)...))
+}
+
 // taste is the profile's, with what it watched on Mytube read again daily.
 func (c *Clips) taste(ctx context.Context, userID string) (domain.Taste, error) {
 	taste, err := c.shelf.Taste(ctx, userID)

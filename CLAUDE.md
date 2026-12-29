@@ -786,9 +786,10 @@ clips service (:8189, schema `clips`) owns it from the finding to the bytes.
 
 ```
 GET  /api/clips/next?count=&have=     unseen, on disk, the countries chosen by their shares
+GET  /api/clips/covers?count=&keep= to pick from (the TV's Home): keep's own first, while unseen; offers nothing
 GET  /api/clips/{id}/file | /cover | /avatar    bytes in ranges, passed through
 POST /api/clips/{id}/speech?voice=&style=   speak its first lines before it is swiped to
-POST /api/clips/{id}/view             {watchedSeconds, loops}; safe to repeat
+POST /api/clips/{id}/view             {watchedSeconds, loops, picked}; safe to repeat
 PUT  /api/clips/{id}/reaction         {"reaction": "like" | "dislike" | "none"}
 PUT | DELETE /api/clips/{id}/saved    GET /api/clips/saved?offset=
 PUT | DELETE /api/clip-channels/{handle}    GET /api/clip-channels

@@ -222,9 +222,9 @@ func keys[K ~string](of []K) []string {
 func (r *Repo) RecordView(ctx context.Context, v domain.View) error {
 	return r.exec(ctx, "record a view", `INSERT INTO views (user_id, clip_id, watched_s, loops, odds_feeling, odds_seconds)
 		SELECT $1, $2, $3, $4, o.odds_feeling, o.odds_seconds
-		FROM (SELECT) one LEFT JOIN offers o ON o.user_id = $1 AND o.clip_id = $2
+		FROM (SELECT) one LEFT JOIN offers o ON o.user_id = $1 AND o.clip_id = $2 AND NOT $5
 		ON CONFLICT (user_id, clip_id) DO UPDATE SET watched_s = greatest(views.watched_s, excluded.watched_s),
-			loops = greatest(views.loops, excluded.loops), last_at = now()`, v.UserID, v.ClipID, v.WatchedS, v.Loops)
+			loops = greatest(views.loops, excluded.loops), last_at = now()`, v.UserID, v.ClipID, v.WatchedS, v.Loops, v.Picked)
 }
 
 func (r *Repo) SetReaction(ctx context.Context, userID, clipID string, to domain.Reaction) error {

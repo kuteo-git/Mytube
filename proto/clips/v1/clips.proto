@@ -18,6 +18,11 @@ service ClipsService {
   // Vietnamese and half American. Fewer than asked, or none, when no more are
   // ready; `Next` itself sends for more.
   rpc Next(NextRequest) returns (NextResponse);
+  // Clips a profile may pick from by their covers: those of `keep` still on
+  // disk, unseen and not hidden, in the order given, then others chosen as
+  // `Next` chooses, up to count. Nothing is offered by it: no file is held for
+  // a cover, and none is counted as shown.
+  rpc Covers(CoversRequest) returns (CoversResponse);
   // A clip was shown. Safe to repeat: the longest watch and most loops stand.
   rpc RecordView(RecordViewRequest) returns (RecordViewResponse);
   rpc SetReaction(SetReactionRequest) returns (SetReactionResponse);
@@ -87,11 +92,23 @@ message NextResponse {
   repeated Clip clips = 1;
 }
 
+message CoversRequest {
+  string user_id = 1;
+  int32 count = 2;
+  repeated string keep = 3;
+}
+message CoversResponse {
+  repeated Clip clips = 1;
+}
+
 message RecordViewRequest {
   string user_id = 1;
   string clip_id = 2;
   double watched_s = 3;
   int32 loops = 4;
+  // Picked by its cover: it says nothing of how clips are chosen, and is kept
+  // without the odds it may have been offered with elsewhere.
+  bool picked = 5;
 }
 message RecordViewResponse {}
 

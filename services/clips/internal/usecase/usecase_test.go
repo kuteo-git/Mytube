@@ -339,6 +339,58 @@ func TestAClipSeenIsNeverGivenAgainNorOneThePhoneHolds(t *testing.T) {
 	}
 }
 
+func TestCoversAreUnseenAndOfferNothing(t *testing.T) {
+	s := newShelf(append(listed(domain.VN, 20, true), listed(domain.VN, 25, false)[20:]...)...)
+	clips := NewClips(s, topics{"Tech"}, func() {}, quiet)
+	for _, id := range []string{"vn0", "vn1", "vn2"} {
+		_ = clips.RecordView(ctx, domain.View{UserID: "u", ClipID: id})
+	}
+	got, err := clips.Covers(ctx, "u", 30, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids := map[string]bool{}
+	for _, c := range got {
+		ids[c.ID] = true
+	}
+	if len(got) != 17 || len(ids) != 17 || ids["vn0"] || ids["vn20"] {
+		t.Fatalf("%d covers, %d of them different, of 17 unseen on disk", len(got), len(ids))
+	}
+	if len(s.offered) != 0 {
+		t.Fatalf("%d offered by looking at covers", len(s.offered))
+	}
+	if _, known := s.genres["u"]; known || !s.leans["u"].ReadAt.IsZero() {
+		t.Fatal("looking at covers made the profile one that watches clips")
+	}
+}
+
+func TestCoversKeepTheirPlaceUntilSeenHiddenOrGone(t *testing.T) {
+	s := newShelf(listed(domain.VN, 40, true)...)
+	s.genres["u"] = nil
+	s.disliked = []string{"vn4"}
+	s.find("vn5").Ready = false
+	clips := NewClips(s, topics{}, func() {}, quiet)
+	_ = clips.RecordView(ctx, domain.View{UserID: "u", ClipID: "vn7"})
+	got, err := clips.Covers(ctx, "u", 6, []string{"vn9", "vn7", "vn2", "vn4", "nowhere", "vn5", "vn1", "vn9"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ids []string
+	for _, c := range got {
+		ids = append(ids, c.ID)
+	}
+	if len(ids) != 6 || !slices.Equal(ids[:3], []string{"vn9", "vn2", "vn1"}) {
+		t.Fatalf("covers %v", ids)
+	}
+	slices.Sort(ids)
+	if len(slices.Compact(ids)) != 6 {
+		t.Fatalf("one came twice: %v", ids)
+	}
+	if got, _ := clips.Covers(ctx, "u", 2, []string{"vn9", "vn2", "vn1"}); len(got) != 2 {
+		t.Fatalf("%d of the 2 asked", len(got))
+	}
+}
+
 func TestAFavouriteSeenFourClipsAgoIsNotNextAgain(t *testing.T) {
 	clip := func(id, handle string) domain.Clip {
 		return domain.Clip{ID: id, Handle: handle, Genre: domain.Music, Region: domain.VN, Ready: true}

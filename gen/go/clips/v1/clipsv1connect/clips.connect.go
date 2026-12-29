@@ -35,6 +35,8 @@ const (
 const (
 	// ClipsServiceNextProcedure is the fully-qualified name of the ClipsService's Next RPC.
 	ClipsServiceNextProcedure = "/clips.v1.ClipsService/Next"
+	// ClipsServiceCoversProcedure is the fully-qualified name of the ClipsService's Covers RPC.
+	ClipsServiceCoversProcedure = "/clips.v1.ClipsService/Covers"
 	// ClipsServiceRecordViewProcedure is the fully-qualified name of the ClipsService's RecordView RPC.
 	ClipsServiceRecordViewProcedure = "/clips.v1.ClipsService/RecordView"
 	// ClipsServiceSetReactionProcedure is the fully-qualified name of the ClipsService's SetReaction
@@ -72,6 +74,11 @@ type ClipsServiceClient interface {
 	// Vietnamese and half American. Fewer than asked, or none, when no more are
 	// ready; `Next` itself sends for more.
 	Next(context.Context, *connect.Request[v1.NextRequest]) (*connect.Response[v1.NextResponse], error)
+	// Clips a profile may pick from by their covers: those of `keep` still on
+	// disk, unseen and not hidden, in the order given, then others chosen as
+	// `Next` chooses, up to count. Nothing is offered by it: no file is held for
+	// a cover, and none is counted as shown.
+	Covers(context.Context, *connect.Request[v1.CoversRequest]) (*connect.Response[v1.CoversResponse], error)
 	// A clip was shown. Safe to repeat: the longest watch and most loops stand.
 	RecordView(context.Context, *connect.Request[v1.RecordViewRequest]) (*connect.Response[v1.RecordViewResponse], error)
 	SetReaction(context.Context, *connect.Request[v1.SetReactionRequest]) (*connect.Response[v1.SetReactionResponse], error)
@@ -109,6 +116,12 @@ func NewClipsServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			httpClient,
 			baseURL+ClipsServiceNextProcedure,
 			connect.WithSchema(clipsServiceMethods.ByName("Next")),
+			connect.WithClientOptions(opts...),
+		),
+		covers: connect.NewClient[v1.CoversRequest, v1.CoversResponse](
+			httpClient,
+			baseURL+ClipsServiceCoversProcedure,
+			connect.WithSchema(clipsServiceMethods.ByName("Covers")),
 			connect.WithClientOptions(opts...),
 		),
 		recordView: connect.NewClient[v1.RecordViewRequest, v1.RecordViewResponse](
@@ -183,6 +196,7 @@ func NewClipsServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 // clipsServiceClient implements ClipsServiceClient.
 type clipsServiceClient struct {
 	next           *connect.Client[v1.NextRequest, v1.NextResponse]
+	covers         *connect.Client[v1.CoversRequest, v1.CoversResponse]
 	recordView     *connect.Client[v1.RecordViewRequest, v1.RecordViewResponse]
 	setReaction    *connect.Client[v1.SetReactionRequest, v1.SetReactionResponse]
 	setSaved       *connect.Client[v1.SetSavedRequest, v1.SetSavedResponse]
@@ -199,6 +213,11 @@ type clipsServiceClient struct {
 // Next calls clips.v1.ClipsService.Next.
 func (c *clipsServiceClient) Next(ctx context.Context, req *connect.Request[v1.NextRequest]) (*connect.Response[v1.NextResponse], error) {
 	return c.next.CallUnary(ctx, req)
+}
+
+// Covers calls clips.v1.ClipsService.Covers.
+func (c *clipsServiceClient) Covers(ctx context.Context, req *connect.Request[v1.CoversRequest]) (*connect.Response[v1.CoversResponse], error) {
+	return c.covers.CallUnary(ctx, req)
 }
 
 // RecordView calls clips.v1.ClipsService.RecordView.
@@ -262,6 +281,11 @@ type ClipsServiceHandler interface {
 	// Vietnamese and half American. Fewer than asked, or none, when no more are
 	// ready; `Next` itself sends for more.
 	Next(context.Context, *connect.Request[v1.NextRequest]) (*connect.Response[v1.NextResponse], error)
+	// Clips a profile may pick from by their covers: those of `keep` still on
+	// disk, unseen and not hidden, in the order given, then others chosen as
+	// `Next` chooses, up to count. Nothing is offered by it: no file is held for
+	// a cover, and none is counted as shown.
+	Covers(context.Context, *connect.Request[v1.CoversRequest]) (*connect.Response[v1.CoversResponse], error)
 	// A clip was shown. Safe to repeat: the longest watch and most loops stand.
 	RecordView(context.Context, *connect.Request[v1.RecordViewRequest]) (*connect.Response[v1.RecordViewResponse], error)
 	SetReaction(context.Context, *connect.Request[v1.SetReactionRequest]) (*connect.Response[v1.SetReactionResponse], error)
@@ -295,6 +319,12 @@ func NewClipsServiceHandler(svc ClipsServiceHandler, opts ...connect.HandlerOpti
 		ClipsServiceNextProcedure,
 		svc.Next,
 		connect.WithSchema(clipsServiceMethods.ByName("Next")),
+		connect.WithHandlerOptions(opts...),
+	)
+	clipsServiceCoversHandler := connect.NewUnaryHandler(
+		ClipsServiceCoversProcedure,
+		svc.Covers,
+		connect.WithSchema(clipsServiceMethods.ByName("Covers")),
 		connect.WithHandlerOptions(opts...),
 	)
 	clipsServiceRecordViewHandler := connect.NewUnaryHandler(
@@ -367,6 +397,8 @@ func NewClipsServiceHandler(svc ClipsServiceHandler, opts ...connect.HandlerOpti
 		switch r.URL.Path {
 		case ClipsServiceNextProcedure:
 			clipsServiceNextHandler.ServeHTTP(w, r)
+		case ClipsServiceCoversProcedure:
+			clipsServiceCoversHandler.ServeHTTP(w, r)
 		case ClipsServiceRecordViewProcedure:
 			clipsServiceRecordViewHandler.ServeHTTP(w, r)
 		case ClipsServiceSetReactionProcedure:
@@ -400,6 +432,10 @@ type UnimplementedClipsServiceHandler struct{}
 
 func (UnimplementedClipsServiceHandler) Next(context.Context, *connect.Request[v1.NextRequest]) (*connect.Response[v1.NextResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clips.v1.ClipsService.Next is not implemented"))
+}
+
+func (UnimplementedClipsServiceHandler) Covers(context.Context, *connect.Request[v1.CoversRequest]) (*connect.Response[v1.CoversResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clips.v1.ClipsService.Covers is not implemented"))
 }
 
 func (UnimplementedClipsServiceHandler) RecordView(context.Context, *connect.Request[v1.RecordViewRequest]) (*connect.Response[v1.RecordViewResponse], error) {

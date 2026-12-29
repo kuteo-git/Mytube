@@ -79,6 +79,8 @@ type View struct {
 	ClipID   string
 	WatchedS float64
 	Loops    int
+	// Picked by its cover, and not dealt.
+	Picked bool
 }
 
 type Channel struct {

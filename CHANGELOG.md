@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+### Short videos to pick from, for the television's Home
+
+- **`GET /api/clips/covers?count=&keep=`**: clips a profile has not seen, chosen
+  as `/api/clips/next` chooses them. Those of `keep` still on disk, unseen and
+  not hidden come first, in their order, so a shelf asked again changes only
+  where it must.
+- **Looking at covers leaves no mark**: nothing is offered, so no file is held
+  for one, and a profile that has only seen covers is not one the stock is kept
+  for.
+- **A view says when its clip was picked by its cover** (`picked`), and is kept
+  without odds: the trial of the two ways of choosing is of clips dealt, not of
+  clips somebody picked. A clip one device was offered and another picked by its
+  cover leaves the trial too.
+
 ## 0.1.75 — 2026-12-29: TikTok's short videos in the browser
 
 ### The phone app's TikTok tab, on the web

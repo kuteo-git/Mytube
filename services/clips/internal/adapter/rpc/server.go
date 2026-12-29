@@ -61,9 +61,19 @@ func (s *Server) Next(ctx context.Context, req *connect.Request[clipsv1.NextRequ
 	return connect.NewResponse(&clipsv1.NextResponse{Clips: toClips(clips)}), nil
 }
 
+func (s *Server) Covers(ctx context.Context, req *connect.Request[clipsv1.CoversRequest]) (*connect.Response[clipsv1.CoversResponse], error) {
+	count := min(max(int(req.Msg.GetCount()), 1), mostAtOnce)
+	clips, err := s.clips.Covers(ctx, req.Msg.GetUserId(), count, req.Msg.GetKeep())
+	if err != nil {
+		return nil, toConnect(err)
+	}
+	return connect.NewResponse(&clipsv1.CoversResponse{Clips: toClips(clips)}), nil
+}
+
 func (s *Server) RecordView(ctx context.Context, req *connect.Request[clipsv1.RecordViewRequest]) (*connect.Response[clipsv1.RecordViewResponse], error) {
 	return done[clipsv1.RecordViewResponse](s.clips.RecordView(ctx, domain.View{
 		UserID: req.Msg.GetUserId(), ClipID: req.Msg.GetClipId(), WatchedS: req.Msg.GetWatchedS(), Loops: int(req.Msg.GetLoops()),
+		Picked: req.Msg.GetPicked(),
 	}))
 }
 

@@ -18,6 +18,7 @@ import (
 type clipsService struct {
 	clipsv1connect.ClipsServiceClient
 	next     *clipsv1.NextRequest
+	covers   *clipsv1.CoversRequest
 	view     *clipsv1.RecordViewRequest
 	reaction *clipsv1.SetReactionRequest
 	followed *clipsv1.SetFollowedRequest
@@ -32,6 +33,11 @@ func (c *clipsService) Next(_ context.Context, r *connect.Request[clipsv1.NextRe
 		Width: 576, Height: 1024, DurationS: 12.5, Likes: 9, Reaction: clipsv1.Reaction_REACTION_LIKE, Saved: true,
 		CaptionLanguage: "en",
 	}}}), nil
+}
+
+func (c *clipsService) Covers(_ context.Context, r *connect.Request[clipsv1.CoversRequest]) (*connect.Response[clipsv1.CoversResponse], error) {
+	c.covers = r.Msg
+	return connect.NewResponse(&clipsv1.CoversResponse{}), nil
 }
 
 func (c *clipsService) RecordView(_ context.Context, r *connect.Request[clipsv1.RecordViewRequest]) (*connect.Response[clipsv1.RecordViewResponse], error) {
@@ -103,6 +109,27 @@ func TestTheNextClipsAsThePhoneReadsThem(t *testing.T) {
 	askClips(&Gateway{logger: discardLogger(), clips: service}, "GET", "/api/clips/next?count=8&have=", "")
 	if len(service.next.GetHave()) != 0 {
 		t.Fatalf("an empty list is %q", service.next.GetHave())
+	}
+}
+
+func TestTheCoversOnATelevisionsHome(t *testing.T) {
+	service := &clipsService{}
+	w := askClips(&Gateway{logger: discardLogger(), clips: service}, "GET", "/api/clips/covers?count=10&keep=3,4", "")
+	if got := strings.TrimSpace(w.Body.String()); w.Code != 200 || got != `{"clips":[]}` {
+		t.Fatalf("no covers is %d %s", w.Code, got)
+	}
+	if r := service.covers; r.GetUserId() != "u_test" || r.GetCount() != 10 || !slices.Equal(r.GetKeep(), []string{"3", "4"}) {
+		t.Fatalf("asked %v", r)
+	}
+}
+
+func TestAViewSaysWhetherTheClipWasPicked(t *testing.T) {
+	service := &clipsService{}
+	g := &Gateway{logger: discardLogger(), clips: service}
+	for body, want := range map[string]bool{`{"watchedSeconds": 1, "loops": 0}`: false, `{"watchedSeconds": 1, "loops": 0, "picked": true}`: true} {
+		if askClips(g, "POST", "/api/clips/7/view", body); service.view.GetPicked() != want {
+			t.Errorf("%s is picked: %v", body, !want)
+		}
 	}
 }
 
