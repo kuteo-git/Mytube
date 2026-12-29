@@ -78,6 +78,21 @@ const controls = (page) =>
   await page.waitForTimeout(200)
   check('a press on the clip plays', !(await showing(page)).paused)
 
+  await page.evaluate(() => [...document.querySelectorAll('[data-testid=clip-stage] video')].find((v) => !v.paused).pause())
+  await page.waitForTimeout(200)
+  await page.keyboard.press(' ')
+  await page.waitForTimeout(300)
+  check('stopped from outside, one press plays it again', !(await showing(page)).paused)
+
+  const from = await at(page)
+  for (let i = 0; i < 20; i++) {
+    await page.keyboard.down('ArrowDown')
+    await page.waitForTimeout(33)
+  }
+  await page.keyboard.up('ArrowDown')
+  await page.waitForTimeout(1200)
+  check('a key held down is one clip', (await at(page)) === from + 1, String(await at(page)))
+
   const over = await controls(page)
   await page.mouse.move(300, 450)
   await page.waitForTimeout(400)
@@ -115,13 +130,19 @@ const controls = (page) =>
   const cdp = await page.context().newCDPSession(page)
   const touch = (type, ...points) =>
     cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y, id = 0]) => ({ x, y, id })) })
+  // By the touch's own clock, none waited for: a finger whose moves come 50 ms
+  // apart, as they do when each is, has stopped to a browser, and turns nothing.
   const swipe = async (from, to) => {
-    await touch('touchStart', [180, from])
-    for (let i = 1; i <= 10; i++) {
-      await touch('touchMove', [180, from + ((to - from) * i) / 10])
-      await page.waitForTimeout(16)
+    let seconds = Date.now() / 1000
+    const send = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints, timestamp: seconds })
+    const sent = [send('touchStart', [{ x: 180, y: from }])]
+    for (let i = 1; i <= 20; i++) {
+      await page.waitForTimeout(8)
+      seconds += 0.008
+      sent.push(send('touchMove', [{ x: 180, y: from + ((to - from) * i) / 20 }]))
     }
-    await touch('touchEnd')
+    sent.push(send('touchEnd', []))
+    await Promise.all(sent)
     await page.waitForTimeout(900)
   }
 

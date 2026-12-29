@@ -36,6 +36,14 @@ describe('ClipNarrator', () => {
     expect(speech.speak).toHaveBeenLastCalledWith('b', 0.5)
   })
 
+  it('makes the next line ready once, not at every look', () => {
+    for (const seconds of [0.1, 0.2, 0.3]) at(seconds)
+    expect(speech.prepare.mock.calls).toEqual([['a']])
+    at(1.1)
+    at(1.2)
+    expect(speech.prepare.mock.calls).toEqual([['a'], ['b']])
+  })
+
   it('is quiet while the clip stands still', () => {
     at(1.5)
     clip.isHeard = false

@@ -1,6 +1,6 @@
 import clsx from 'clsx'
 import { ArrowDown, ArrowUp, Loader2, Menu, Pause, Play, VolumeX, X } from 'lucide-react'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAgentOverlay } from '@/features/agent/application/agent-overlay'
 import { usePlayer } from '@/features/watch/application/player-context'
@@ -13,6 +13,7 @@ import { useStore } from '../application/store'
 import { useClipControls } from '../application/use-clip-controls'
 import { useClipGestures } from '../application/use-clip-gestures'
 import { useClipPlayback } from '../application/use-clip-playback'
+import { useClipPresses } from '../application/use-clip-presses'
 import { mayFill, type Clip } from '../domain/clip'
 import { PLAYERS } from '../domain/turning'
 import { clipCoverURL } from '../infrastructure/clipsRepository'
@@ -23,9 +24,6 @@ import { ClipSubtitle } from './ClipSubtitle'
 import { ClipTime } from './ClipTime'
 import { CornerMenu } from './CornerMenu'
 
-const STEP_SECONDS = 5
-/** Between the two taps of a double one. */
-const DOUBLE_MS = 280
 /** A clip this long without a picture is said to be on its way. */
 const LATE_MS = 1_000
 /** The finger has meant it by then. */
@@ -88,6 +86,8 @@ export function ClipStage({ feed, onClose }: { feed: ClipFeed; /** Of a shelf op
   const controls = useClipControls(!playing || late || !clip || menu !== null)
   const { shown, show, hold, hide, toggle, touched } = controls
 
+  const shownNow = useRef(shown)
+
   // The page before the clips are drawn is the page they are drawn on.
   useLayoutEffect(() => {
     /** How far the finger has gone one way. */
@@ -109,7 +109,7 @@ export function ClipStage({ feed, onClose }: { feed: ClipFeed; /** Of a shelf op
         if (px === 0) return
         if (dragged === 0) {
           from = current.page
-          wasShown = !clipBars.get().away
+          wasShown = shownNow.current
         }
         dragged = Math.sign(px) === Math.sign(dragged) ? dragged + px : px
         if (Math.abs(dragged) < SLOP_PX) return
@@ -130,6 +130,7 @@ export function ClipStage({ feed, onClose }: { feed: ClipFeed; /** Of a shelf op
   }, [deck, clips])
 
   useEffect(() => {
+    shownNow.current = shown
     clipBars.set({ away: !shown })
     return () => clipBars.set({ away: false })
   }, [shown])
@@ -140,68 +141,16 @@ export function ClipStage({ feed, onClose }: { feed: ClipFeed; /** Of a shelf op
   }, [])
   useClipGestures(stage, { onTurn: turnBy, onPinch: pinch })
 
-  const seekBy = useCallback(
-    (seconds: number) => {
-      deck.seekTo(deck.positionSeconds + seconds)
-      touched()
-    },
-    [deck, touched],
-  )
-
-  /** Whether the press being heard is the one that gave sound, which is all it was for. */
-  const gaveSound = useRef(false)
-  const hear = useCallback(() => {
-    const { muted, playing } = deck.store.get()
-    gaveSound.current = muted && playing
-    deck.unlock()
-  }, [deck])
-
-  const playOrPause = useCallback(() => {
-    if (!gaveSound.current) playback.toggle()
-    gaveSound.current = false
-    touched()
-  }, [playback, touched])
-
-  useEffect(() => {
-    if (covered) return
-    const pressed = (event: KeyboardEvent) => {
-      if (event.metaKey || event.ctrlKey || event.altKey) return
-      const target = event.target as HTMLElement
-      if (target.closest('input, textarea, select, [contenteditable]')) return
-      const acts: Record<string, () => void> = {
-        ArrowDown: () => turnBy(1),
-        ArrowUp: () => turnBy(-1),
-        ArrowRight: () => seekBy(STEP_SECONDS),
-        ArrowLeft: () => seekBy(-STEP_SECONDS),
-        Escape: () => setMenu(null),
-      }
-      // On a button it presses that button.
-      if (!target.closest('button')) acts[' '] = playOrPause
-      hear()
-      const act = acts[event.key]
-      if (!act) return
-      event.preventDefault()
-      act()
-    }
-    document.addEventListener('keydown', pressed)
-    return () => document.removeEventListener('keydown', pressed)
-  }, [covered, turnBy, seekBy, playOrPause, hear])
-
-  const byTouch = useRef(false)
-  const tapped = useRef({ at: -Infinity, alone: 0 })
-  const press = (event: MouseEvent) => {
-    const target = event.target as Element
-    if (menu && !target.closest('[data-clip-menu], button')) return setMenu(null)
-    if (!target.closest('[data-clip]')) return
-    if (!byTouch.current) return playOrPause()
-    window.clearTimeout(tapped.current.alone)
-    if (event.timeStamp - tapped.current.at < DOUBLE_MS) {
-      seekBy(event.clientX > window.innerWidth / 2 ? STEP_SECONDS : -STEP_SECONDS)
-    } else {
-      tapped.current.alone = window.setTimeout(toggle, DOUBLE_MS)
-    }
-    tapped.current.at = event.timeStamp
-  }
+  const closeMenu = useCallback(() => setMenu(null), [])
+  const { pressPlay, presses } = useClipPresses(deck, {
+    covered,
+    playOrPause: useCallback(() => playback.toggle(), [playback]),
+    turnBy,
+    onUsed: touched,
+    onTap: toggle,
+    menuOpen: menu !== null,
+    closeMenu,
+  })
 
   return (
     <>
@@ -209,9 +158,7 @@ export function ClipStage({ feed, onClose }: { feed: ClipFeed; /** Of a shelf op
         ref={stage}
         data-testid="clip-stage"
         className={clsx('relative size-full overflow-hidden bg-bg', STAGE)}
-        onPointerDownCapture={(e) => {
-          byTouch.current = e.pointerType !== 'mouse'
-        }}
+        {...presses}
         onPointerMove={(e) => {
           if (e.pointerType !== 'mouse') return
           const { left, right, top, bottom } = over.current!.getBoundingClientRect()
@@ -219,8 +166,6 @@ export function ClipStage({ feed, onClose }: { feed: ClipFeed; /** Of a shelf op
           else hide()
         }}
         onPointerLeave={(e) => e.pointerType === 'mouse' && hide()}
-        onClickCapture={hear}
-        onClick={press}
       >
         <div
           ref={reel}
@@ -247,7 +192,7 @@ export function ClipStage({ feed, onClose }: { feed: ClipFeed; /** Of a shelf op
                     <button
                       type="button"
                       aria-label={t(playing ? 'ui.pause' : 'ui.play')}
-                      onClick={playOrPause}
+                      onClick={pressPlay}
                       className={clsx(
                         'pointer-events-auto absolute top-1/2 left-1/2 -mt-8 -ml-8 size-16',
                         DISC,
@@ -307,8 +252,8 @@ export function ClipStage({ feed, onClose }: { feed: ClipFeed; /** Of a shelf op
                   className={clsx(
                     'pointer-events-auto absolute top-0 left-[calc(100%+18px)] grid size-13 place-items-center rounded-full bg-surface transition-colors hover:bg-surface-hover',
                     // On a phone held sideways the avatar reaches the top: this goes to the far side.
-                  'min-[700px]:[@media(max-height:480px)]:left-[calc(50%+50cqw-80px)]',
-                  'max-[700px]:top-[calc(var(--safe-top)+8px)] max-[700px]:right-3 max-[700px]:left-auto max-[700px]:size-12 max-[700px]:bg-[rgb(40_40_40/0.55)] max-[700px]:backdrop-blur-sm',
+                    'min-[700px]:[@media(max-height:480px)]:left-[calc(50%+50cqw-80px)]',
+                    'max-[700px]:top-[calc(var(--safe-top)+8px)] max-[700px]:right-3 max-[700px]:left-auto max-[700px]:size-12 max-[700px]:bg-[rgb(40_40_40/0.55)] max-[700px]:backdrop-blur-sm',
                     LEAVING,
                     !shown && PHONE_AWAY,
                   )}

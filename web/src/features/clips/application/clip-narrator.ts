@@ -30,6 +30,8 @@ export class ClipNarrator {
   private lines: SpokenLine[] = []
   private saying: SpokenLine | null = null
   private last = 0
+  /** The line made ready last: asked for once, one that fails is not asked for at every tick. */
+  private readied = ''
 
   constructor(
     private readonly clip: SpokenClip,
@@ -54,8 +56,9 @@ export class ClipNarrator {
     const due = lineAt(this.lines, at)
     if (!due) this.hush()
     else if (due.url !== this.saying?.url) this.say(due)
-    const next = this.lines.find((line) => line.startSeconds > at)
-    if (next) this.speech.prepare(next.url)
+    const next = this.lines.find((line) => line.startSeconds > at)?.url ?? ''
+    if (next && next !== this.readied) this.speech.prepare(next)
+    this.readied = next
   }
 
   private say(line: SpokenLine) {

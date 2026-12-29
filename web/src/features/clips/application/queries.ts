@@ -4,6 +4,9 @@ import type { ClipChoice } from '../domain/clip'
 import { clipsRepository } from '../infrastructure/clipsRepository'
 import { feedFor } from './clip-feed'
 
+/** The server's page of saved clips: with fewer, there are no more. */
+export const SAVED_PAGE = 60
+
 /** Changed by a press on a clip, which tells no query: always read again. */
 const FRESH = { staleTime: 0 }
 
@@ -35,7 +38,7 @@ export function useClipChoices(kind: ClipChoiceKind) {
   const me = useProfileScope()
   const client = useQueryClient()
   const queryKey = ['clip-choices', kind, me]
-  const { data } = useQuery({ queryKey, queryFn: CHOICES[kind].read, ...FRESH })
+  const { data, isError } = useQuery({ queryKey, queryFn: CHOICES[kind].read, ...FRESH })
   const { mutate } = useMutation({
     // One after another: told together, the last to arrive would be kept, not the last ticked.
     scope: { id: `clip-choices-${kind}` },
@@ -51,5 +54,5 @@ export function useClipChoices(kind: ClipChoiceKind) {
     client.setQueryData(queryKey, next)
     mutate(next)
   }
-  return { choices: data, toggle }
+  return { choices: data, isError, toggle }
 }

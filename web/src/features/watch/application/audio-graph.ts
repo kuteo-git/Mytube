@@ -103,8 +103,8 @@ let attached = new WeakSet<HTMLMediaElement>()
  * The same elements again, strongly held, because a rebuild has to re-route
  * them and a WeakSet cannot be walked.
  *
- * Two entries — the player's two layers — and the player holds them for its own
- * life anyway, so this keeps nothing alive that was not already.
+ * The player's two layers, and the three TikTok turns through: each is held for
+ * its owner's own life anyway, so this keeps nothing alive that was not already.
  */
 let routed: { el: HTMLMediaElement; equalised: boolean }[] = []
 

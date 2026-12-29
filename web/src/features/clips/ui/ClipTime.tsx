@@ -48,7 +48,11 @@ export function ClipTime({ clip, deck, className, onUsed }: { clip: Clip; deck: 
           setDrag(shareAt(e))
           onUsed()
         }}
-        onPointerMove={(e) => drag !== null && setDrag(shareAt(e))}
+        onPointerMove={(e) => {
+          if (drag === null) return
+          setDrag(shareAt(e))
+          onUsed()
+        }}
         onPointerUp={(e) => {
           if (drag === null) return
           deck.seekTo(shareAt(e) * length)

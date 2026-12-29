@@ -12,7 +12,7 @@ const DETAIL = { genres: 'clips.genresDetail', regions: 'clips.regionsDetail' } 
 export function ClipChoiceDialog({ kind, onClose }: { kind: ClipChoiceKind; onClose: () => void }) {
   const { t } = useTranslation()
   const name = useChoiceName(kind)
-  const { choices = [], toggle } = useClipChoices(kind)
+  const { choices = [], isError, toggle } = useClipChoices(kind)
   // Clips have to come from somewhere, while no genre ticked is every genre.
   const only = kind === 'regions' && choices.filter((c) => c.chosen).length === 1
 
@@ -32,6 +32,7 @@ export function ClipChoiceDialog({ kind, onClose }: { kind: ClipChoiceKind; onCl
       </div>
       <p className="pt-2 pb-3 text-sm text-text-2">{t(DETAIL[kind])}</p>
       <div className="-mx-3 -mb-3 max-h-[55dvh] overflow-y-auto overscroll-contain">
+        {isError && choices.length === 0 && <p className="px-3 py-4 text-sm">{t('clips.unreachable')}</p>}
         {choices.map(({ key, chosen }) => (
           <button
             key={key}

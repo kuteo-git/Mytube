@@ -1,5 +1,7 @@
 import {
   attachElement,
+  audioState,
+  getAudioContext,
   isAttached,
   onAudioGraphChanged,
   resumeAudio,
@@ -86,14 +88,25 @@ export class ClipDeck {
     this.cleanups.push(onAudioGraphChanged(() => this.afterGraphChange()))
     // Pressing the menu was a press: loading in it is what an iPhone asks for,
     // and by the time the clips are here it is over.
-    if (navigator.userActivation?.isActive) clipVideos().forEach((video) => video.load())
+    if (!navigator.userActivation?.isActive) return
+    clipVideos().forEach((video) => video.load())
+    this.wakeSound()
   }
 
   private fit(video: HTMLVideoElement, index: number) {
     const refresh = () => this.refresh()
     const events = ['loadeddata', 'playing', 'pause', 'waiting', 'error', 'emptied'] as const
     events.forEach((name) => video.addEventListener(name, refresh))
-    this.cleanups.push(() => events.forEach((name) => video.removeEventListener(name, refresh)))
+    // Headphones taken out, a call, a media key: it stands, and has to say so,
+    // or the next press only catches up with it.
+    const stopped = () => {
+      if (this.wanted && video === this.current && video.paused) this.setPlaying(false)
+    }
+    video.addEventListener('pause', stopped)
+    this.cleanups.push(() => {
+      events.forEach((name) => video.removeEventListener(name, refresh))
+      video.removeEventListener('pause', stopped)
+    })
     this.frames[index].append(video)
   }
 
@@ -122,7 +135,7 @@ export class ClipDeck {
 
   get isMoving(): boolean {
     const video = this.current
-    return this.wanted && !!video && !video.paused && !video.error && video.readyState >= 2
+    return this.wanted && !!video && !video.paused && !video.error && video.readyState >= 3
   }
 
   /** Moving, and with its sound: what a voice may be spoken over. */
@@ -156,8 +169,9 @@ export class ClipDeck {
   /** Plays `page`, and quiets the one it leaves. */
   turnTo(page: number) {
     if (page === this.page) return
-    this.current?.pause()
+    const left = this.current
     this.page = page
+    left?.pause()
     this.watchedMs = 0
     this.movingSince = null
     window.clearTimeout(this.watchdog)
@@ -182,11 +196,18 @@ export class ClipDeck {
     this.watch()
   }
 
+  /** An iPhone starts the page's own sound, the voice's, in a press and nowhere else. */
+  private wakeSound() {
+    getAudioContext()
+    resumeAudio()
+  }
+
   /**
    * Gives sound to all three, inside the press that allows it: an element not
    * asked to play in one is refused later, when a swipe turns to it.
    */
   unlock() {
+    this.wakeSound()
     if (!this.store.get().muted) return
     this.store.set({ muted: false })
     clipVideos().forEach((video, i) => {
@@ -211,9 +232,9 @@ export class ClipDeck {
     video.volume = isAttached(video) ? 1 : level
     // An iPhone keeps its own volume whatever a page sets, so there the clip
     // goes through the audio graph, and only from its first line: an element
-    // once in it is silent whenever the phone puts the graph to sleep.
+    // once in it stands still for as long as the graph sleeps.
     const kept = Math.abs(video.volume - level) > 0.01
-    if (kept && this.loudness < 1) attachElement(video, { equalised: false })
+    if (kept && this.loudness < 1 && audioState() === 'running') attachElement(video, { equalised: false })
     if (!isAttached(video)) return
     this.routed.add(video)
     setElementGain(video, level)

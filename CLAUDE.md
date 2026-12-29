@@ -1029,8 +1029,15 @@ Every element either does something real or is dropped.
 - **A clip is reported seen as it is turned to, and how long as it is left**, under
   the profile it was watched in, whoever is chosen by the time it is sent.
 - **The clip's level is `video.volume`.** Only where that does not stick, an
-  iPhone, does a clip go through the audio graph, and only while it is spoken
-  over.
+  iPhone, does a clip go through the audio graph, from its first spoken line and
+  only once the graph runs: routed into a sleeping one, the picture stands still.
+  Every press wakes the graph (`ClipDeck.unlock`), for an iPhone allows it nowhere
+  else.
+- **A clip stopped from outside says so** (headphones out, a call), or the next
+  press only catches up with it. **A key held down turns one clip**, for a clip
+  turned to is a clip seen.
+- **A finger drawn by a test keeps its own clock** (`e2e/clips.mjs`): moves 50 ms
+  apart are a finger that has stopped, and the page swings back.
 - **The video player `yields`** while the page is a clip's (`isClipsStage`): paused,
   unseen, no countdown, no keys, no lock screen, and no `play()` of its own. A new
   way of starting it must ask that first.

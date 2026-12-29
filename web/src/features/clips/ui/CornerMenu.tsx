@@ -2,7 +2,7 @@ import { Bookmark, Globe, Tag, Users } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { navigateWithTransition } from '@/shared/ui/PageLink'
-import { useClipChoices, useFollowedChannels, useSavedClips, type ClipChoiceKind } from '../application/queries'
+import { SAVED_PAGE, useClipChoices, useFollowedChannels, useSavedClips, type ClipChoiceKind } from '../application/queries'
 import { ClipMenu, MenuRow } from './ClipMenu'
 import { useChoiceName } from './use-choice-name'
 
@@ -17,8 +17,7 @@ export function CornerMenu({ className, onChoose }: { className: string; onChoos
       <MenuRow
         icon={Bookmark}
         label={t('clips.savedTitle')}
-        // Its first page: nobody counts past it.
-        detail={saved && (saved.length < 60 ? String(saved.length) : `${saved.length}+`)}
+        detail={saved && (saved.length < SAVED_PAGE ? String(saved.length) : `${saved.length}+`)}
         onClick={() => navigateWithTransition(navigate, '/tiktok/saved')}
       />
       <MenuRow

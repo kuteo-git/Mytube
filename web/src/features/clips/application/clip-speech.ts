@@ -64,7 +64,7 @@ export class WebSpeech implements Speech {
       .then((bytes) => (bytes && ctx ? ctx.decodeAudioData(bytes) : null))
       .catch(() => null)
     this.sounds.set(url, sound)
-    // One that did not come is asked for again the next time round.
+    // One that did not come is asked for again when it is due.
     void sound.then((got) => got ?? this.sounds.delete(url))
     if (this.sounds.size > MOST_KEPT) this.sounds.delete(this.sounds.keys().next().value!)
     return sound

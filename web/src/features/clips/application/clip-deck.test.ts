@@ -1,6 +1,27 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ClipDeck } from './clip-deck'
 
+const graph = vi.hoisted(() => ({
+  state: null as string | null,
+  attached: new Set<Element>(),
+  gains: new Map<Element, number>(),
+}))
+vi.mock('@/features/watch/application/audio-graph', () => ({
+  getAudioContext: () => {
+    graph.state ??= 'suspended'
+  },
+  resumeAudio: () => {
+    if (graph.state && navigator.userActivation?.isActive) graph.state = 'running'
+  },
+  audioState: () => graph.state,
+  attachElement: (el: Element) => graph.attached.add(el),
+  isAttached: (el: Element) => graph.attached.has(el),
+  setElementGain: (el: Element, level: number) => graph.gains.set(el, level),
+  onAudioGraphChanged: () => () => undefined,
+}))
+const pressing = (isActive: boolean) =>
+  Object.defineProperty(navigator, 'userActivation', { configurable: true, value: { isActive } })
+
 const clips = ['a', 'b', 'c', 'd'].map((id) => ({ id, url: `/${id}.mp4` }))
 const refusal = () => Promise.reject(new DOMException('no', 'NotAllowedError'))
 
@@ -133,5 +154,58 @@ describe('ClipDeck', () => {
     expect(video(0).volume).toBeCloseTo(0.8)
     deck.setLoudness(0.5)
     expect(video(0).volume).toBeCloseTo(0.4)
+  })
+
+  it('says it stands when something outside stopped it, and one press plays it again', () => {
+    deck.turnTo(0)
+    loaded(0)
+    video(0).pause()
+    video(0).dispatchEvent(new Event('pause'))
+    expect(deck.store.get().playing).toBe(false)
+    deck.setPlaying(true)
+    expect(video(0).paused).toBe(false)
+  })
+
+  it('does not take the pause of the clip it left for one of the clip it plays', () => {
+    deck.turnTo(0)
+    deck.turnTo(1)
+    video(0).dispatchEvent(new Event('pause'))
+    expect(deck.store.get().playing).toBe(true)
+  })
+})
+
+describe('where a page cannot set how loud a clip is', () => {
+  beforeEach(() => {
+    vi.spyOn(HTMLMediaElement.prototype, 'volume', 'get').mockReturnValue(1)
+    vi.spyOn(HTMLMediaElement.prototype, 'volume', 'set').mockImplementation(() => undefined)
+    deck.turnTo(0)
+  })
+  afterEach(() => {
+    pressing(false)
+    graph.state = null
+    graph.attached.clear()
+    graph.gains.clear()
+  })
+
+  it('leaves the clip alone while the page’s sound sleeps: put through it, the clip would freeze', () => {
+    graph.state = 'suspended'
+    deck.setLoudness(0.5)
+    expect(graph.attached.size).toBe(0)
+  })
+
+  it('wakes the page’s sound in any press, and then turns the clip down through it and up again', () => {
+    pressing(true)
+    deck.unlock()
+    deck.setLoudness(0.5)
+    expect(graph.gains.get(video(0))).toBeCloseTo(0.4)
+    deck.setLoudness(1)
+    expect(graph.gains.get(video(0))).toBeCloseTo(0.8)
+  })
+
+  it('takes the press on the menu that opened the page for one', () => {
+    deck.close()
+    pressing(true)
+    deck.mount(frames)
+    expect(graph.state).toBe('running')
   })
 })
