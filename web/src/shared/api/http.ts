@@ -32,9 +32,15 @@ export class HttpError extends Error {
  * `X-User-Id` is a value, and the gateway would take it at face value: the
  * absence is what triggers its fallback, and that fallback is what keeps an
  * install that predates profiles working exactly as it did.
+ *
+ * `profile` is for what somebody did before the browser changed hands and is
+ * told only now: it is theirs, not the next person's.
  */
-export function apiFetch(input: string, init?: RequestInit): Promise<Response> {
-  const profile = currentProfileID()
+export function apiFetch(
+  input: string,
+  init?: RequestInit,
+  profile: string = currentProfileID(),
+): Promise<Response> {
   const headers = new Headers(init?.headers)
   if (profile) headers.set('X-User-Id', profile)
   return fetch(input, { ...init, headers })

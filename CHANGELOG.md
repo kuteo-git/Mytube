@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.1.75 — 2026-12-29: TikTok's short videos in the browser
+
+### The phone app's TikTok tab, on the web
+
+- **`/tiktok`, after Home in the sidebar and the phone's bottom bar**, which now
+  holds six at most; Settings → TikTok takes it away, per browser. The same
+  clips, tastes and countries as the phone app, from the same routes: a clip
+  seen on one is not offered on the other.
+- **On a wide window** the clip stands upright in the middle, its buttons beside
+  it, the title, the pause button and the seek line there while the pointer is.
+  A roll of the wheel is one clip whatever the wheel; ↑ ↓ turn, ← → go 5 s, Space
+  pauses. **On a phone** it fills the glass, the bar lying on it, and what lies on
+  it goes with a swipe up or after 5 s; two fingers show it whole or filled.
+- **Subtitles, their translation and the Vietnamese voice**, on the video player's
+  own two switches. The voice is the server's narration, a file a line; the
+  player's own narration engine is not touched.
+- **A video that was playing waits**, paused and unseen, and is back in its corner
+  when the page is left. A clip goes on from where it was left.
+- **Sound is let in by a press.** Opened from the menu it is there; opened by its
+  address the clip plays muted under "Turn sound on". Measured in Safari on iOS
+  26.5 (simulator): a swipe never grants sound, one tap grants it to every clip
+  after it.
+- **Saved clips and followed channels are pages**; genres and countries a dialog.
+- `web/e2e/clips.mjs` drives it in Chrome against a gateway that is not the
+  household's.
+
 ## 0.1.74 — 2026-12-29: short TikTok videos for the phone app
 
 ### A service that keeps the next clips ready

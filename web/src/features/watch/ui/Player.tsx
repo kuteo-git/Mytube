@@ -114,6 +114,7 @@ import {
 import { narratingNow, spokenLanguageOf } from '@/features/watch/application/narration-language'
 import { useNarrationPress } from '@/features/watch/application/use-narration-press'
 import { useSpokenLanguage } from '@/features/watch/application/use-spoken-language'
+import { loadCaptions, saveCaptions } from '@/features/watch/application/caption-prefs'
 import { useVideoTranslation } from '@/features/watch/application/use-video-translation'
 import { TRANSLATION_STYLES, partialPercent } from '@/features/watch/domain/translation-style'
 import { centreCues } from '@/features/watch/application/cue-placement'
@@ -380,6 +381,7 @@ export function Player({
   registerPlayhead,
   listQuery = '',
   autoplay = true,
+  yields = false,
 }: {
   videoId: string
   hue: number
@@ -445,6 +447,12 @@ export function Player({
    * a restart: something offered back should wait to be accepted.
    */
   autoplay?: boolean
+  /**
+   * Something else has the screen and the sound, TikTok's clips: this waits,
+   * paused and unseen, asks the server for nothing, and nothing but its viewer
+   * starts it again.
+   */
+  yields?: boolean
 }) {
   const { t } = useTranslation()
   const mini = variant !== 'full'
@@ -599,12 +607,10 @@ export function Player({
   const [loadFailed, setLoadFailed] = useState(false)
   // Language code of the active caption track, or null for off. Tracks arrive
   // shortly after playback starts.
-  const [captions, setCaptionsRaw] = useState<string | null>(
-    () => window.localStorage.getItem('yt-player-captions') || null,
-  )
+  const [captions, setCaptionsRaw] = useState(loadCaptions)
+  const wantsMachine = captions === MACHINE_LANGUAGE && !yields
   const setCaptions = useCallback((next: string | null) => {
-    if (next) window.localStorage.setItem('yt-player-captions', next)
-    else window.localStorage.removeItem('yt-player-captions')
+    saveCaptions(next)
     setCaptionsRaw(next)
   }, [])
   const captionsRef = useRef<string | null>(null)
@@ -619,12 +625,12 @@ export function Player({
   // the film's default track, and a film chosen in English is not Vietnamese.
   const askedLanguage = useSpokenLanguage(
     videoId,
-    !filmStream && playable && narrationPrefs.speak && narrationPress === 'none',
+    !yields && !filmStream && playable && narrationPrefs.speak && narrationPress === 'none',
   )
   const spokenLanguage = filmStream
     ? spokenLanguageOf(playingLanguage(filmStream, filmChoice))
     : askedLanguage
-  const narrationSpeaks = narratingNow(narrationPrefs.speak, narrationPress, spokenLanguage)
+  const narrationSpeaks = !yields && narratingNow(narrationPrefs.speak, narrationPress, spokenLanguage)
   // Reading aloud is the only thing narration still decides. Showing the
   // translated text is choosing its track in the subtitle list, like any other
   // language the video carries.
@@ -1106,7 +1112,7 @@ export function Player({
   // do, and sat on "Not started" — which reads exactly like the switch having
   // done nothing at all.
   useEffect(() => {
-    if (!narrationOn && captions !== MACHINE_LANGUAGE) return
+    if (!narrationOn && !wantsMachine) return
     log('cue source', {
       videoId,
       tracks: subtitles.map((s) => s.language).join(',') || '(none)',
@@ -1139,7 +1145,7 @@ export function Player({
     // two different keys is how the pass ended up waiting on a fetch nobody had
     // started — see whenCuesReady. Repeating the call is free: the same address
     // is a no-op.
-  }, [narrationOn, captions, subtitleKey, videoId])
+  }, [narrationOn, wantsMachine, subtitleKey, videoId])
 
   // Tell narration which video it is for, so synthesised clips are filed beside
   // that video. Not folded into the translation pass: the realtime engine has
@@ -1153,8 +1159,8 @@ export function Player({
   // something to read aloud, and when neither is true it is work with no reader
   // — paid for in requests to a translator that is shared with everything else.
   useEffect(() => {
-    if (!narrationOn && captions !== MACHINE_LANGUAGE) cancelTranslationPass()
-  }, [narrationOn, captions])
+    if (!narrationOn && !wantsMachine) cancelTranslationPass()
+  }, [narrationOn, wantsMachine])
 
   // Anchor the background translation pass wherever the viewer actually is.
   // Only the batch engine has a pass; NLLB translates as it speaks.
@@ -1170,7 +1176,7 @@ export function Player({
     // There is no third switch. Both of these say what the viewer wants in
     // words about the thing itself; a separate "auto translate" only qualified
     // them, and being on by default it read as broken in both directions.
-    if (!narrationOn && captions !== MACHINE_LANGUAGE) return
+    if (!narrationOn && !wantsMachine) return
     // Same gate as the source-choice effect above, for the same reason and at
     // greater cost: a pass started against an empty caption list spends tokens
     // on a video whose own Vietnamese track is seconds away.
@@ -1187,7 +1193,7 @@ export function Player({
     startTranslationPass(videoId, el ? el.currentTime : 0)
   }, [
     narrationOn,
-    captions,
+    wantsMachine,
     videoId,
     subtitles,
     hasVi,
@@ -1368,6 +1374,22 @@ export function Player({
     return () => window.clearTimeout(timer)
   }, [countdown, onPlayNext])
 
+  useEffect(() => {
+    if (!yields) return
+    front()?.pause()
+    setCountdown(null)
+    cancelNarrationPregen()
+    if (document.pictureInPictureElement) void document.exitPictureInPicture()
+    const { speak } = loadNarrationPrefs()
+    return () => {
+      // The clips turn the same two switches, and the last press on either wins.
+      setCaptionsRaw(loadCaptions())
+      const now = loadNarrationPrefs()
+      setNarrationPrefs(now)
+      if (now.speak !== speak) recordNarrationPress('none')
+    }
+  }, [yields, front, recordNarrationPress])
+
   const toggle = useCallback(() => {
     resetAutoplayChain()
     const element = front()
@@ -1407,13 +1429,13 @@ export function Player({
   // is only half of that answer.
   const [speechProgress, setSpeechProgress] = useState(pregenProgress)
   useEffect(() => {
-    if (!narrationOn && captions !== MACHINE_LANGUAGE) return
+    if (!narrationOn && !wantsMachine) return
     const id = window.setInterval(() => {
       setProgress(narrationProgress())
       setSpeechProgress(pregenProgress())
     }, 500)
     return () => window.clearInterval(id)
-  }, [narrationOn, captions])
+  }, [narrationOn, wantsMachine])
 
   // Translations are filed under the model that produced them, so the player
   // has to know which model is configured before it reads or writes the cache.
@@ -1579,7 +1601,7 @@ export function Player({
   // the voice's progress entirely on a video that came with Vietnamese — the
   // one case where nothing has to be translated and the wait is all synthesis.
   const showTranslateStatus =
-    canTranslate && (narrationOn || captions === MACHINE_LANGUAGE)
+    canTranslate && (narrationOn || wantsMachine)
   // Only shown to someone who asked to hear it: choosing the translated
   // subtitle track produces no speech, so a synthesis bar there would report on
   // work that is not happening.
@@ -1626,7 +1648,7 @@ export function Player({
 
   // The translation menu's data is asked for only while it is offered.
   const readsTranslation =
-    canTranslate && !isLive && (narrationSpeaks || captions === MACHINE_LANGUAGE)
+    canTranslate && !isLive && (narrationSpeaks || wantsMachine)
   const { translation, choose: chooseStyle } = useVideoTranslation(
     videoId,
     readsTranslation,
@@ -1804,7 +1826,7 @@ export function Player({
   // Keyboard control. Space and arrows are the conventions people already know,
   // and they are what a TV remote maps onto.
   useEffect(() => {
-    if (!playable) return
+    if (!playable || yields) return
 
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null
@@ -1832,7 +1854,7 @@ export function Player({
 
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [playable, toggle, seekBy])
+  }, [playable, yields, toggle, seekBy])
 
   // Report progress on a timer and on unmount rather than on every timeupdate,
   // so a watch session costs a handful of requests instead of hundreds.
@@ -2029,6 +2051,10 @@ export function Player({
   useEffect(() => {
     const session = navigator.mediaSession
     if (!session) return
+    if (yields) {
+      session.metadata = null
+      return
+    }
 
     if (typeof MediaMetadata !== 'undefined') {
       session.metadata = new MediaMetadata({
@@ -2063,11 +2089,13 @@ export function Player({
         }
       }
     }
-  }, [title, channelTitle, thumbnailURL, onPlayNext, seekTo, front])
+  }, [title, channelTitle, thumbnailURL, onPlayNext, seekTo, front, yields])
 
   useEffect(() => {
-    if (navigator.mediaSession) navigator.mediaSession.playbackState = playing ? 'playing' : 'paused'
-  }, [playing])
+    if (navigator.mediaSession) {
+      navigator.mediaSession.playbackState = yields ? 'none' : playing ? 'playing' : 'paused'
+    }
+  }, [playing, yields])
 
   // Asked of the element rather than of the document, because iPhone answers no
   // to the document and yes to the video. A control that cannot do anything must
@@ -2351,7 +2379,8 @@ export function Player({
         // Clicking the picture toggles playback, the way every video
         // player on the web behaves.
         onClick={tapPicture}
-        onPlay={() => {
+        onPlay={(e) => {
+          if (yields) return e.currentTarget.pause()
           // The element's sound reaches the speakers through the audio
           // graph, so a context that is not running is a video playing
           // in silence. Whatever started this was almost certainly a
@@ -2455,7 +2484,7 @@ export function Player({
           // own is not an offer.
           const reopenPlaying = reopenPlayingRef.current
           reopenPlayingRef.current = undefined
-          if (reopenPlaying ?? autoplay) {
+          if (!yields && (reopenPlaying ?? autoplay)) {
             element
               .play()
               .catch((err) =>
@@ -2505,7 +2534,7 @@ export function Player({
         }}
         onEnded={() => {
           setPlaying(false)
-          if (!autoplayEnabled || !onPlayNext) return
+          if (yields || !autoplayEnabled || !onPlayNext) return
           // Three hops with nobody touching anything means nobody
           // is here.
           if (autoplayChainExhausted()) return

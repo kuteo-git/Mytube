@@ -103,10 +103,10 @@ let attached = new WeakSet<HTMLMediaElement>()
  * The same elements again, strongly held, because a rebuild has to re-route
  * them and a WeakSet cannot be walked.
  *
- * Two entries — the player's two layers — and the player holds them for its own
- * life anyway, so this keeps nothing alive that was not already.
+ * The player's two layers, and the three TikTok turns through: each is held for
+ * its owner's own life anyway, so this keeps nothing alive that was not already.
  */
-let routed: HTMLMediaElement[] = []
+let routed: { el: HTMLMediaElement; equalised: boolean }[] = []
 
 /** The last settings applied, so a rebuilt graph does not come back flat. */
 let lastEq: EqSettings | null = null
@@ -305,7 +305,7 @@ function rebuildGraph(): void {
 
   const fresh = getGraph()
   if (!fresh) return
-  elements.forEach((el) => attachElement(el))
+  elements.forEach(({ el, equalised }) => attachElement(el, { equalised }))
   // The viewer's own settings, which live in the nodes that were just thrown
   // away. Without this the equaliser and the room come back flat and silently.
   if (lastEq) applyEq(lastEq)
@@ -419,22 +419,29 @@ function armResume(ctx: AudioContext): void {
  * Returns false when the browser has no usable Web Audio at all, in which case
  * the element is left alone and plays the ordinary way — untouched by the
  * equaliser, but audible, which is the half that matters.
+ *
+ * `equalised: false` is a TikTok clip: here only for its loudness, on a phone
+ * that lets no page set an element's own, and past the filters and the room,
+ * or its sound would change the moment a voice is switched on over it.
  */
-export function attachElement(el: HTMLMediaElement | null | undefined): boolean {
+export function attachElement(
+  el: HTMLMediaElement | null | undefined,
+  { equalised = true }: { equalised?: boolean } = {},
+): boolean {
   if (!el) return false
   if (attached.has(el)) return true
   try {
     const g = getGraph()
     if (!g) return false
     const source = g.ctx.createMediaElementSource(el)
-    if (!routed.includes(el)) routed.push(el)
+    if (!routed.some((r) => r.el === el)) routed.push({ el, equalised })
     const gain = g.ctx.createGain()
     // Starts silent. The player sets the real value from `levelsFor` on the very
     // next effect, and starting at 1 would let a hidden layer that is already
     // playing be heard for a frame.
     gain.gain.value = 0
     source.connect(gain)
-    gain.connect(g.eqInput)
+    gain.connect(equalised ? g.eqInput : g.ctx.destination)
     elementGains.set(el, gain)
     attached.add(el)
     return true

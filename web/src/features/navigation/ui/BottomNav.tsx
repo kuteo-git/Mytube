@@ -1,24 +1,26 @@
 import clsx from 'clsx'
-import { Clapperboard, Clock, Home, Settings, Users } from 'lucide-react'
+import { Clapperboard, Clock, Home, Settings, SquarePlay, Users } from 'lucide-react'
 import type { ComponentType } from 'react'
 import {} from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { TranslationKey } from '@/shared/i18n/en'
 import { TabLink } from '@/shared/ui/PageLink'
 import { useFilmsOffered } from '@/features/films/application/queries'
+import { useClipsTab } from '@/features/clips/application/clip-prefs'
 
 /**
  * The mobile shell's navigation, replacing the sidebar rail below the breakpoint.
  *
- * Five entries, every one with a real route. youtube's own bar carries Shorts,
+ * Six entries at most, every one with a real route. youtube's own bar carries Shorts,
  * Subscriptions and You, none of which exist here — putting them in would be
  * exactly the dead button the charter forbids, so the bar reflects this app
  * rather than that one.
  *
- * Five is the ceiling rather than a coincidence: past that the targets fall
- * below the 44px a finger needs. What is here is what the bar is *for* — the
- * places you move between while browsing — and everything else was moved to the
- * top of Settings rather than being stranded: Storage, Activity, and now Saved.
+ * Six is the ceiling rather than a coincidence: across 390px that leaves each
+ * target 65px wide and 56 tall, and a seventh would no longer fit its label on
+ * a 360px screen. What is here is what the bar is *for*, the places you move
+ * between while browsing. Everything else was moved to the top of Settings
+ * rather than being stranded: Storage, Activity, and now Saved.
  *
  * Saved is the one worth justifying, since it is content rather than a
  * diagnostic. It is a list you go to when you have decided to watch something
@@ -41,10 +43,12 @@ const ITEMS: Item[] = [
 ]
 
 /**
- * Films, after Home as on the phone app's bar, only while the server's Plex
- * answers; the fifth and last entry the bar has room for.
+ * Films, as on the phone app's bar, only while the server's Plex answers.
  */
 const FILMS: Item = { icon: Clapperboard, label: 'nav.films', to: '/films' }
+
+/** TikTok's short clips, after Home; a switch in Settings takes it away. */
+const CLIPS: Item = { icon: SquarePlay, label: 'nav.tiktok', to: '/tiktok' }
 
 /**
  * @param opacity 1 normally. Below that only while the watch layer is being
@@ -52,15 +56,25 @@ const FILMS: Item = { icon: Clapperboard, label: 'nav.films', to: '/films' }
  * same rate that page is revealed. Hidden from assistive technology and from
  * the pointer while it is on its way in, because a control at a third of its
  * opacity is not yet a control.
+ * @param overClip on the TikTok page, where the bar lies on the clip and goes
+ * away with the rest of what does.
  */
-export function BottomNav({ opacity = 1 }: { opacity?: number }) {
+export function BottomNav({ opacity = 1, overClip }: { opacity?: number; overClip?: { away: boolean } }) {
   const { t } = useTranslation()
   const arriving = opacity < 1
-  const items = useFilmsOffered() ? [ITEMS[0], FILMS, ...ITEMS.slice(1)] : ITEMS
+  const filmsOffered = useFilmsOffered()
+  const [clipsOffered] = useClipsTab()
+  const [home, ...rest] = ITEMS
+  const items = [home, ...(clipsOffered ? [CLIPS] : []), ...(filmsOffered ? [FILMS] : []), ...rest]
   return (
     <nav
-      className="fixed inset-x-0 bottom-0 z-50 flex h-14 items-stretch border-t border-white/10
-                 bg-bg min-[700px]:hidden"
+      className={clsx(
+        'fixed inset-x-0 bottom-0 z-50 flex h-14 items-stretch border-t border-white/10 min-[700px]:hidden',
+        overClip
+          ? 'bg-bg/70 backdrop-blur-md transition-[translate,opacity,visibility] duration-200 ease-out'
+          : 'bg-bg',
+        overClip?.away && 'invisible translate-y-full opacity-0',
+      )}
       // The bar is its own 3.5rem and nothing more.
       //
       // It used to grow by `--safe-bottom` and pad the labels clear of the home

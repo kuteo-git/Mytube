@@ -885,7 +885,7 @@ let _quietLoggedAt = -Infinity
  * speech into a rasp and cut each clip off after about a second. The theory was
  * worth an hour to test and the test answered it.
  */
-function connectOutput(ctx: AudioContext, node: GainNode) {
+export function connectOutput(ctx: AudioContext, node: GainNode) {
   const limiter = ctx.createDynamicsCompressor()
   // Ratio and knee chosen to catch peaks rather than to squash the whole
   // signal: below the threshold nothing is touched at all.

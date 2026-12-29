@@ -16,6 +16,7 @@ import {
   KeyRound,
   SlidersHorizontal,
   Sparkles,
+  SquarePlay,
   Trash2,
   UserRound,
 } from 'lucide-react'
@@ -131,6 +132,7 @@ const SECTION_ICONS: Record<SettingsPath, typeof Bookmark> = {
   '/settings/search': Sparkles,
   '/settings/proxy': Globe,
   '/settings/plex': Clapperboard,
+  '/settings/tiktok': SquarePlay,
   '/settings/storage': HardDrive,
   '/settings/activity': Activity,
   '/settings/advanced': SlidersHorizontal,

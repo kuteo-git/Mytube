@@ -10,6 +10,7 @@ import { ColdTranslateSettings, NarrationSettings, TranslationSettings } from '.
 import { ProxySettings } from '@/features/settings/ui/ProxySettings'
 import { SettingsBackButton } from '@/features/settings/ui/SettingsBackButton'
 import { PlexSettings } from '@/features/films/ui/PlexSettings'
+import { ClipsSettings } from '@/features/clips/ui/ClipsSettings'
 import { AgentSettings } from '@/features/settings/ui/AgentSettings'
 import { AgentReach } from '@/features/settings/ui/AgentReach'
 import { HaSettings, HaSwitch } from '@/features/settings/ui/HaSettings'
@@ -80,6 +81,15 @@ export function PlexSettingsPage() {
   return (
     <SettingsScreen>
       <PlexSettings headless={isMobile} />
+    </SettingsScreen>
+  )
+}
+
+export function ClipsSettingsPage() {
+  const { isMobile } = usePlayer()
+  return (
+    <SettingsScreen>
+      <ClipsSettings headless={isMobile} />
     </SettingsScreen>
   )
 }

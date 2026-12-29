@@ -28,3 +28,16 @@ shadow DOM and are not in the page, so `mode === 'showing'` with a non-empty
 `no Settings button — the subtitle rows are unreachable`; built from the fix
 it reports a showing `en` track with cues. A loop nobody has watched go red is
 a loop nobody should believe.
+
+# Turning the clips
+
+`clips.mjs` drives `/tiktok` in Chromium: a trackpad's roll, the keys, the
+pointer, fingers, and the sound a browser holds back.
+
+```sh
+node e2e/clips.mjs <base> <profile>     # neither has a default
+```
+
+Every clip turned to is written down as seen, and what a profile sees decides
+what it is offered. Run it against a gateway in front of a clips service with a
+database of its own, never the household's.

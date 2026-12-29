@@ -4,7 +4,7 @@ import { Routes, useLocation, useNavigate } from 'react-router-dom'
 import { pageRoutes } from './routes'
 import { useScrollRestoration } from '@/features/navigation/application/use-scroll-restoration'
 import { readSidebarExpanded, writeSidebarExpanded } from '@/features/navigation/application/sidebar-expanded'
-import { backFallback, bareTitle, isWatchScreen } from '@/features/navigation/application/bare-screens'
+import { backFallback, bareTitle, isClipsStage, isWatchScreen } from '@/features/navigation/application/bare-screens'
 import { observeDirection } from '@/features/navigation/application/page-transition'
 import { BackBar } from '@/features/catalog/ui/BackBar'
 import { BottomNav } from '@/features/navigation/ui/BottomNav'
@@ -23,6 +23,8 @@ import { currentItem } from '@/features/cast/domain/cast'
 import { hueFromId } from '@/shared/lib/hue'
 import { mediaURL } from '@/shared/lib/media'
 import { AgentOverlay } from '@/features/agent/ui/AgentOverlay'
+import { clipBars } from '@/features/clips/application/clip-bars'
+import { useStore } from '@/features/clips/application/store'
 import { useTranslation } from 'react-i18next'
 import type { TranslationKey } from '@/shared/i18n/en'
 
@@ -44,6 +46,8 @@ function AppShellInner() {
   const location = useLocation()
   const { pathname } = location
   const isWatch = isWatchScreen(pathname)
+  const onClips = isClipsStage(pathname)
+  const barsAway = useStore(clipBars).away
 
   // Keeps the root describing the last navigation for the one path nothing
   // here can wrap: the browser's own back gesture, which offers no callback to
@@ -111,7 +115,7 @@ function AppShellInner() {
     watchIsALayer && dragOffset !== null ? dismissFade(dragOffset, window.innerHeight) : 0
 
   // Put back whatever this browser was in the middle of, in the corner, paused.
-  const resuming = useResumeLastWatched(isWatch)
+  const resuming = useResumeLastWatched(isWatch || onClips)
 
   // Room at the foot of the page for the miniplayer to sit over.
   //
@@ -135,8 +139,9 @@ function AppShellInner() {
   // a bar that no longer reaches up to meet it.
   // No bar, no room for one. A screen that draws its own chrome — the watch
   // layer, a channel — would otherwise end in a band of nothing.
+  // Nor on TikTok's stage, which goes on under the bar.
   const navReserve = isMobile && !chromeHidden ? BOTTOM_NAV_HEIGHT : 0
-  const reservedBottom = mode === 'mini' || resuming ? miniReserve : navReserve || undefined
+  const reservedBottom = onClips ? undefined : mode === 'mini' || resuming ? miniReserve : navReserve || undefined
 
   // The watch page keeps the rail as every page does, whole or narrow as it
   // was left: a drawer over the picture was a different gesture for the same
@@ -202,7 +207,7 @@ function AppShellInner() {
       )}
 
       <TopBar
-        opacity={chromeHidden ? fade : 1}
+        opacity={chromeHidden || (onClips && isMobile) ? fade : 1}
         onToggleSidebar={() => {
           setSlideMargin(true)
           setExpanded((e) => {
@@ -285,7 +290,7 @@ function AppShellInner() {
             within the content and has to travel with it. The miniplayer is
             `fixed`, which is measured from the viewport wherever it sits —
             `overflow` does not trap it, only a transformed ancestor would. */}
-        <PlayerHost canGoBack={canGoBack} />
+        <PlayerHost canGoBack={canGoBack} yields={onClips} />
       </main>
 
       {/* The watch screen itself, over the page it was opened from.
@@ -318,7 +323,7 @@ function AppShellInner() {
           bottom rather than being lifted into the middle of the page. */}
       <AgentOverlay />
 
-      <BottomNav opacity={chromeHidden ? fade : 1} />
+      <BottomNav opacity={chromeHidden ? fade : 1} overClip={onClips ? { away: barsAway } : undefined} />
     </div>
   )
 }
@@ -330,7 +335,14 @@ function AppShellInner() {
  * element's position and size change. That is what keeps the `<video>` — its
  * buffer, its position, its playback — intact across every transition.
  */
-function PlayerHost({ canGoBack }: { canGoBack: boolean }) {
+function PlayerHost({
+  canGoBack,
+  yields,
+}: {
+  canGoBack: boolean
+  /** TikTok has the screen and the sound: whatever played waits, unseen. */
+  yields: boolean
+}) {
   const {
     state,
     mode,
@@ -446,6 +458,7 @@ function PlayerHost({ canGoBack }: { canGoBack: boolean }) {
         mode === 'mini' && 'shadow-2xl shadow-black/60 ring-1 ring-white/10',
       )}
       style={{
+        visibility: yields ? 'hidden' : undefined,
         position: placement.position,
         top: placement.rect.top,
         left: placement.rect.left,
@@ -531,6 +544,7 @@ function PlayerHost({ canGoBack }: { canGoBack: boolean }) {
           registerPlayhead={registerPlayhead}
           listQuery={state.listQuery}
           autoplay={state.autoplay !== false}
+          yields={yields}
         />
       )}
     </div>
