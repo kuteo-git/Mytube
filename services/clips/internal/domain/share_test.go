@@ -30,14 +30,15 @@ func wantShares(t *testing.T, name string, taste Taste, want map[Region]float64,
 	sum := 0.0
 	for r, s := range of(taste) {
 		sum += s
-		if s < leastShare-1e-9 {
+		// Asked the right way round: nothing is true of NaN.
+		if !(s >= leastShare-1e-9) {
 			t.Errorf("%s: %s has %.3f, under the least", name, r, s)
 		}
-		if w, ok := want[r]; ok && math.Abs(s-w) > within {
+		if w, ok := want[r]; ok && !(math.Abs(s-w) <= within) {
 			t.Errorf("%s: %s has %.3f, want %.3f", name, r, s, w)
 		}
 	}
-	if math.Abs(sum-1) > 1e-9 {
+	if !(math.Abs(sum-1) <= 1e-9) {
 		t.Errorf("%s: the shares add up to %f", name, sum)
 	}
 }

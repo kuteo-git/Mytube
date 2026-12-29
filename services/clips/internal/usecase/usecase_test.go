@@ -339,6 +339,24 @@ func TestAClipSeenIsNeverGivenAgainNorOneThePhoneHolds(t *testing.T) {
 	}
 }
 
+func TestAFavouriteSeenFourClipsAgoIsNotNextAgain(t *testing.T) {
+	clip := func(id, handle string) domain.Clip {
+		return domain.Clip{ID: id, Handle: handle, Genre: domain.Music, Region: domain.VN, Ready: true}
+	}
+	s := newShelf(clip("1", "liked"), clip("2", "a"), clip("3", "b"), clip("4", "c"), clip("5", "liked"), clip("6", "d"))
+	s.genres["u"] = nil
+	s.watched = []domain.Watched{{Handle: "liked", Genre: domain.Music, WatchedS: 20, DurationS: 60, Reaction: domain.Like}}
+	clips := NewClips(s, topics{}, func() {}, quiet)
+	for _, id := range []string{"1", "2", "3", "4"} {
+		_ = clips.RecordView(ctx, domain.View{UserID: "u", ClipID: id})
+	}
+	for range 20 {
+		if got, _ := clips.Next(ctx, "u", 1, nil); got[0].Handle == "liked" {
+			t.Fatal("a favourite came twice in five clips")
+		}
+	}
+}
+
 func TestAClipSeenAndStillOnThePhoneCountsOnce(t *testing.T) {
 	clip := func(id string, genre domain.Genre) domain.Clip {
 		return domain.Clip{ID: id, Handle: id, Genre: genre, Region: domain.VN, Ready: true}
