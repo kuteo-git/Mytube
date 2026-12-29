@@ -58,29 +58,31 @@ func runs(clips []Clip) (regions []Region, lengths []int) {
 	return regions, lengths
 }
 
-func TestTheRegionsChosenTurnAboutARunAtATime(t *testing.T) {
-	for _, c := range []struct {
-		taste Taste
-		of    []Region
-	}{
-		{in(US, KR), []Region{US, KR}},
-		{in(VN, US, KR), []Region{VN, US, KR}},
-		{in(VN, US, KR, JP), []Region{VN, US, KR, JP}},
-	} {
-		got, lengths := runs(choose(pool(40, Music, Tech, Comedy), c.taste, nil, 120, rng()))
-		run := c.taste.Share(c.of[0]).InARow
-		for _, n := range lengths[:len(lengths)-1] {
-			if n != run {
-				t.Fatalf("of %v came runs of %v", c.of, lengths)
-			}
+func TestTheRegionsChosenAreShuffled(t *testing.T) {
+	regions, lengths := runs(choose(pool(100, Music, Tech, Comedy), in(VN, US), nil, 400, rng()))
+	// Neither one region for long nor each in turn: by a coin, half the runs
+	// are of one clip and some are of five.
+	ones := 0
+	for _, n := range lengths {
+		if n == 1 {
+			ones++
 		}
-		for i := range got[:len(got)-len(c.of)+1] {
-			for _, r := range c.of {
-				if !slices.Contains(got[i:i+len(c.of)], r) {
-					t.Fatalf("of %v came %v: %s waits longer than its turn", c.of, got, r)
-				}
-			}
+	}
+	if s := float64(ones) / float64(len(regions)); s < 0.35 || s > 0.65 || slices.Max(lengths) < 4 || slices.Max(lengths) > 14 {
+		t.Fatalf("%.2f of the runs are of one clip: %v", s, lengths)
+	}
+}
+
+func TestWhatWasJustShownDoesNotSayWhereTheNextIsFrom(t *testing.T) {
+	recent := []Clip{{ID: "a", Region: VN}, {ID: "b", Region: VN}, {ID: "c", Region: VN}, {ID: "d", Region: VN}}
+	clips, random, vn := pool(5, Music, Tech), rng(), 0
+	for range 1000 {
+		if choose(clips, in(VN, US), recent, 1, random)[0].Region == VN {
+			vn++
 		}
+	}
+	if vn < 450 || vn > 550 {
+		t.Fatalf("after four Vietnamese clips, %d of 1000 are Vietnamese", vn)
 	}
 }
 
@@ -88,22 +90,6 @@ func TestAProfileThatChoseNoRegionHasVietnamAlone(t *testing.T) {
 	got, _ := runs(choose(pool(40, Music, Tech, Comedy), in(), nil, 96, rng()))
 	if !slices.Equal(got, []Region{VN}) {
 		t.Fatalf("came %v", got)
-	}
-}
-
-func TestARunGoesOnFromWhatWasJustShown(t *testing.T) {
-	recent := []Clip{{ID: "a", Region: US}, {ID: "b", Region: VN}, {ID: "c", Region: VN}, {ID: "d", Region: VN}}
-	got, lengths := runs(choose(pool(20, Music, Tech), in(VN, US), recent, 37, rng()))
-	if !slices.Equal(got, []Region{VN, US}) || !slices.Equal(lengths, []int{17, 20}) {
-		t.Fatalf("after three Vietnamese clips came %v %v", got, lengths)
-	}
-}
-
-func TestARegionTakenOffEndsItsRunAndANewOneTakesItsTurn(t *testing.T) {
-	recent := []Clip{{ID: "a", Region: VN}, {ID: "b", Region: US}}
-	got, lengths := runs(choose(pool(20, Music, Tech), in(VN, KR), recent, 40, rng()))
-	if !slices.Equal(got, []Region{KR, VN}) || !slices.Equal(lengths, []int{20, 20}) {
-		t.Fatalf("came %v %v", got, lengths)
 	}
 }
 

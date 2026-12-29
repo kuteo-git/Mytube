@@ -330,6 +330,21 @@ func TestTheRegionsChosenAndTheGenresDoNotUndoEachOther(t *testing.T) {
 	}
 }
 
+func TestARegionChosenBeforeTheFirstLeanLeavesTheGenresToBeGuessed(t *testing.T) {
+	r, ctx := inTx(t)
+	must(t, r.ChooseRegions(ctx, "a", []domain.Region{domain.KR}))
+	must(t, r.KeepLean(ctx, "a", lean(domain.Tech)))
+	must(t, r.ChooseGenres(ctx, "none", nil))
+	must(t, r.KeepLean(ctx, "none", lean(domain.Tech)))
+	a, err := r.Taste(ctx, "a")
+	must(t, err)
+	none, err := r.Taste(ctx, "none")
+	must(t, err)
+	if !a.Chosen[domain.Tech] || !slices.Equal(a.Regions(), []domain.Region{domain.KR}) || len(none.Chosen) != 0 {
+		t.Fatalf("guessed %v of %v; for one that unticked all, %v", a.Chosen, a.Regions(), none.Chosen)
+	}
+}
+
 func TestTheMostViewedAreATenthOfARegionSeenOrNot(t *testing.T) {
 	r, ctx := inTx(t)
 	for i := range 20 {
@@ -341,7 +356,10 @@ func TestTheMostViewedAreATenthOfARegionSeenOrNot(t *testing.T) {
 			}
 			_, err := r.Add(ctx, []domain.Clip{c})
 			must(t, err)
-			must(t, r.Fetched(ctx, c, 1))
+			// On disk or not, all those found count.
+			if i >= 10 {
+				must(t, r.Fetched(ctx, c, 1))
+			}
 		}
 	}
 	most := func() (out []string) {

@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"maps"
 	"math"
 	"slices"
 	"testing"
@@ -20,6 +21,14 @@ func TestALeanIsReadOffTheVideosWatched(t *testing.T) {
 	}
 	if l.Genres[Music] != 1 || l.Genres[Games] != 1 || len(l.Genres) != 2 {
 		t.Errorf("genres %v", l.Genres)
+	}
+}
+
+func TestEveryRegionIsReadOffALanguage(t *testing.T) {
+	for _, region := range Regions {
+		if !slices.Contains(slices.Collect(maps.Values(ofLanguage)), region) {
+			t.Errorf("no language says %s", region)
+		}
 	}
 }
 

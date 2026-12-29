@@ -1,7 +1,9 @@
 package domain
 
 import (
+	"fmt"
 	"math"
+	"math/rand/v2"
 	"slices"
 	"testing"
 )
@@ -52,6 +54,23 @@ func TestTheSharesStartFromWhatIsWatchedOnMytube(t *testing.T) {
 		"nothing watched there":     {Regions, Lean{}, map[Region]float64{VN: .25, US: .25, KR: .25, JP: .25}},
 	} {
 		wantShares(t, name, NewTaste(nil, c.regions, nil, nil, nil, c.lean), c.want, 0.01)
+	}
+}
+
+// The numbers are the formula's, worked out apart from this code.
+func TestTheSharesAreExactlyThese(t *testing.T) {
+	for name, c := range map[string]struct {
+		seen []Watched
+		lean Lean
+		vn   float64
+	}{
+		"held longer, past a minute, with videos of a region not ticked": {slices.Concat(held(VN, Music, 5, 12), held(US, Music, 100, 4)),
+			Lean{Regions: map[Region]int{VN: 30, US: 10, KR: 60}}, 0.3155},
+		"a thousand videos count as a hundred": {slices.Concat(held(VN, Music, 6, 50), held(US, Music, 6, 50)), leaning(900, 100), 0.7000},
+	} {
+		if got := of(NewTaste(nil, []Region{VN, US}, nil, nil, c.seen, c.lean))[VN]; math.Abs(got-c.vn) > 0.0001 {
+			t.Errorf("%s: Vietnam has %.4f, want %.4f", name, got, c.vn)
+		}
 	}
 }
 
@@ -124,24 +143,6 @@ func leant(shares map[Region]int) Taste {
 	return NewTaste(nil, regions, nil, nil, nil, Lean{Regions: shares})
 }
 
-func TestTheRunsAreAsLongAsTheShares(t *testing.T) {
-	for _, c := range []struct{ shares, want map[Region]int }{
-		{map[Region]int{VN: 56, US: 24, KR: 10, JP: 10}, map[Region]int{VN: 22, US: 10, KR: 4, JP: 4}},
-		{map[Region]int{VN: 90, JP: 10}, map[Region]int{VN: 36, JP: 4}},
-		{map[Region]int{VN: 25, US: 25, KR: 25, JP: 25}, map[Region]int{VN: 10, US: 10, KR: 10, JP: 10}},
-		{map[Region]int{VN: 50, US: 50}, map[Region]int{VN: 20, US: 20}},
-	} {
-		taste := leant(c.shares)
-		got, lengths := runs(choose(pool(100, Music, Tech, Comedy), taste, nil, 160, rng()))
-		for i, n := range lengths[:len(lengths)-1] {
-			if n != c.want[got[i]] {
-				t.Errorf("of %v came runs of %v: %v", c.shares, got, lengths)
-				break
-			}
-		}
-	}
-}
-
 func TestAThousandClipsAreOfEachRegionByItsShare(t *testing.T) {
 	clips := pool(300, Music, Tech, Comedy)
 	profiles := []Taste{
@@ -160,27 +161,31 @@ func TestAThousandClipsAreOfEachRegionByItsShare(t *testing.T) {
 			profiles = append(profiles, leant(shares))
 		}
 	}
-	for _, taste := range profiles {
-		var got []Clip
-		// As a phone asks: a few at a time, after what came before.
-		left := clips
-		for len(got) < 1000 {
-			next := choose(left, taste, last(got, LooksBack), 200, rng())
-			got = append(got, next...)
-			had := map[string]bool{}
-			for _, c := range got {
-				had[c.ID] = true
+	for i, taste := range profiles {
+		t.Run(fmt.Sprint(i), func(t *testing.T) {
+			t.Parallel()
+			random := rand.New(rand.NewPCG(1, uint64(i)))
+			var got []Clip
+			// As a phone asks: a few at a time, after what came before.
+			left := clips
+			for len(got) < 1000 {
+				next := choose(left, taste, last(got, LooksBack), 200, random)
+				got = append(got, next...)
+				had := map[string]bool{}
+				for _, c := range got {
+					had[c.ID] = true
+				}
+				left = slices.DeleteFunc(slices.Clone(clips), func(c Clip) bool { return had[c.ID] })
+				if len(next) == 0 {
+					break
+				}
 			}
-			left = slices.DeleteFunc(slices.Clone(clips), func(c Clip) bool { return had[c.ID] })
-			if len(next) == 0 {
-				break
+			for r, want := range of(taste) {
+				if s := share(got, func(c Clip) bool { return c.Region == r }); math.Abs(s-want) > 0.05 {
+					t.Errorf("%s is %.3f of what came, its share %.3f of %v", r, s, want, of(taste))
+				}
 			}
-		}
-		for r, want := range of(taste) {
-			if s := share(got, func(c Clip) bool { return c.Region == r }); math.Abs(s-want) > 0.03 {
-				t.Errorf("%s is %.3f of what came, its share %.3f of %v", r, s, want, of(taste))
-			}
-		}
+		})
 	}
 }
 
@@ -188,27 +193,15 @@ func TestARegionJustChosenDoesNotCatchUp(t *testing.T) {
 	clips := pool(150, Music, Tech, Comedy)
 	before := choose(clips, in(VN, US, KR), nil, 400, rng())
 	taste := leant(map[Region]int{VN: 33, US: 33, KR: 17, JP: 17})
-	got := choose(clips, taste, last(before, LooksBack), 80, rng())
-	n, longest := 0, 0
-	regions, lengths := runs(got)
-	for i, r := range regions {
-		if r == JP {
-			n, longest = n+lengths[i], max(longest, lengths[i])
+	got := choose(clips, taste, last(before, LooksBack), 400, rng())
+	n := 0
+	for _, c := range got {
+		if c.Region == JP {
+			n++
 		}
 	}
-	if n < 10 || n > 20 || longest > 8 {
-		t.Fatalf("Japan has %d of the next 80, up to %d on end", n, longest)
-	}
-}
-
-func TestARegionWithTheLeastIsNeverLongAway(t *testing.T) {
-	got := choose(pool(100, Music, Tech, Comedy), leant(map[Region]int{VN: 70, US: 10, KR: 10, JP: 10}), nil, 300, rng())
-	for i := range got[:len(got)-LooksBack] {
-		for _, r := range Regions {
-			if !slices.ContainsFunc(got[i:i+LooksBack], func(c Clip) bool { return c.Region == r }) {
-				t.Fatalf("no clip of %s from %d on", r, i)
-			}
-		}
+	if n < 40 || n > 100 {
+		t.Fatalf("Japan has %d of the next 400, its share 68", n)
 	}
 }
 
@@ -236,33 +229,53 @@ func TestARegionHeldLessIsPulledBackByItsMostViewed(t *testing.T) {
 			t.Errorf("%s with %.2f: %.1f of its clips are to be most viewed, want %.1f", r, taste.Share(r).Of, got, want)
 		}
 	}
-	got := choose(withMostViewed(pool(200, Music, Tech, Comedy)), taste, nil, 400, rng())
-	most := func(r Region) float64 {
-		var ofIt []Clip
-		for _, c := range got {
-			if c.Region == r {
-				ofIt = append(ofIt, c)
+}
+
+// alone is n clips of one region and genre, each of its own channel, one in ten
+// of them most viewed. Those are liked the least, so none comes for its worth.
+func alone(region Region, n int) (out []Clip) {
+	for i := range n {
+		c := Clip{ID: fmt.Sprint(region, i), Handle: fmt.Sprint(region, i), Region: region, Genre: Music, Plays: 1000, Likes: int64(500 + i)}
+		if i%10 == 0 {
+			c.MostViewed, c.Likes = true, 0
+		}
+		out = append(out, c)
+	}
+	return out
+}
+
+func TestHalfOfAMediumRegionIsItsMostViewed(t *testing.T) {
+	random := rng()
+	for name, c := range map[string]struct {
+		shares map[Region]int
+		want   float64
+	}{
+		"the least": {map[Region]int{VN: 90, KR: 10}, 1},
+		"medium":    {map[Region]int{VN: 80, KR: 20}, 0.5},
+		"even":      {map[Region]int{VN: 50, KR: 50}, 0},
+	} {
+		n := 0
+		for range 1000 {
+			if choose(alone(KR, 50), leant(c.shares), nil, 1, random)[0].MostViewed {
+				n++
 			}
 		}
-		return share(ofIt, func(c Clip) bool { return c.MostViewed })
-	}
-	if most(JP) < 0.99 || most(KR) < 0.42 || most(KR) > 0.68 || most(VN) > 0.2 {
-		t.Fatalf("most viewed: Japan %.2f, Korea %.2f, Vietnam %.2f", most(JP), most(KR), most(VN))
+		if got := float64(n) / 1000; math.Abs(got-c.want) > 0.05 {
+			t.Errorf("%s: %.2f are of the most viewed, want %.2f", name, got, c.want)
+		}
 	}
 }
 
 func TestTheMostViewedRunOutWithoutAGap(t *testing.T) {
-	clips := withMostViewed(slices.DeleteFunc(pool(20, Music, Tech, Comedy), func(c Clip) bool { return c.Region != JP && c.Region != VN }))
-	got := choose(clips, leant(map[Region]int{VN: 90, JP: 10}), nil, len(clips), rng())
-	if len(got) != len(clips) {
-		t.Fatalf("%d clips of %d", len(got), len(clips))
-	}
-	others := false
-	for _, c := range got {
-		if c.Region == JP && !c.MostViewed {
-			others = true
-		} else if c.Region == JP && others {
-			t.Fatal("a most viewed clip came after the others had begun")
+	for seed := range uint64(50) {
+		got := choose(alone(JP, 60), leant(map[Region]int{VN: 90, JP: 10}), nil, 60, rand.New(rand.NewPCG(seed, 0)))
+		if len(got) != 60 {
+			t.Fatalf("%d clips of 60", len(got))
+		}
+		for i, c := range got {
+			if c.MostViewed != (i < 6) {
+				t.Fatalf("seed %d: clip %d of 60, 6 of them most viewed: %v", seed, i, c.MostViewed)
+			}
 		}
 	}
 }
@@ -290,35 +303,40 @@ func TestTheMostViewedOfOneChannelDoNotComeOnEnd(t *testing.T) {
 }
 
 func TestAFollowedChannelHasItsTurnAmongTheMostViewed(t *testing.T) {
-	clips := withMostViewed(pool(30, Music, Tech))
-	clips = append(clips, Clip{ID: "new", Handle: "friend", Region: JP, Genre: Music})
-	taste := NewTaste(nil, []Region{VN, JP}, []string{"friend"}, nil, nil, leaning(100, 0))
-	for _, c := range choose(clips, taste, []Clip{{ID: "x", Region: VN}, {ID: "y", Region: JP}}, 2, rng()) {
-		if c.ID == "new" {
-			return
+	clips := []Clip{{ID: "new", Handle: "friend", Region: JP, Genre: Music}}
+	for _, c := range withMostViewed(pool(30, Music, Tech)) {
+		if c.Region == JP {
+			clips = append(clips, c)
 		}
 	}
-	t.Fatal("the followed channel's clip did not come first")
+	taste := NewTaste(nil, []Region{VN, JP}, []string{"friend"}, nil, nil, leaning(100, 0))
+	if got := choose(clips, taste, nil, 1, rng()); got[0].ID != "new" {
+		t.Fatalf("%s came before the followed channel's", got[0].ID)
+	}
 }
 
 func TestTheMostViewedDoNotBringGenresNotChosen(t *testing.T) {
-	clips := pool(400, Music, Tech, Comedy, News, Sport)
-	for i := range clips {
-		// Those of the genres chosen are soon gone.
-		clips[i].MostViewed = i%10 == 3 && clips[i].Genre != Music && clips[i].Genre != Tech || i%100 == 3
-	}
-	taste := NewTaste([]Genre{Music, Tech}, []Region{VN, KR}, nil, nil, nil, leaning(100, 0))
-	outside, n := 0, 0
-	for _, c := range choose(clips, taste, nil, 2000, rng()) {
+	var clips []Clip
+	for i, c := range pool(400, Music, Tech, Comedy, News, Sport) {
 		if c.Region == KR {
-			n++
-			if c.Genre != Music && c.Genre != Tech {
-				outside++
-			}
+			// Those of the genres chosen are soon gone.
+			c.MostViewed = i%10 == 3 && c.Genre != Music && c.Genre != Tech || i%100 == 3
+			clips = append(clips, c)
 		}
 	}
-	if s := float64(outside) / float64(n); math.Abs(s-0.125) > 0.05 {
-		t.Fatalf("genres not chosen are %.3f of %d clips, want one in eight", s, n)
+	got := choose(clips, NewTaste([]Genre{Music, Tech}, []Region{VN, KR}, nil, nil, nil, leaning(100, 0)), nil, 850, rng())
+	if s := share(got, func(c Clip) bool { return c.Genre != Music && c.Genre != Tech }); math.Abs(s-0.125) > 0.03 {
+		t.Fatalf("genres not chosen are %.3f, want one in eight", s)
+	}
+}
+
+// With nothing watched the ways think alike, so the odds they give one clip
+// differ only if they chose from different ones.
+func TestThePullBackIsTossedOnceForBothWays(t *testing.T) {
+	for i, pick := range Choose(alone(KR, 200), leant(map[Region]int{VN: 80, KR: 20}), nil, 100, rng()) {
+		if a, b := pick.Odds[ByFeeling], pick.Odds[BySeconds]; a == 0 || math.Abs(a-b) > 1e-9 {
+			t.Fatalf("pick %d: odds %.3f by feeling, %.3f by seconds", i, a, b)
+		}
 	}
 }
 

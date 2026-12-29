@@ -10,9 +10,9 @@ import (
 // Lean is the way a profile leans before its clips say anything: how many of
 // the last videos it watched on Mytube are from each region and of each genre.
 type Lean struct {
-	Regions map[Region]int `json:"regions"`
-	Genres  map[Genre]int  `json:"genres"`
-	ReadAt  time.Time      `json:"-"`
+	Regions map[Region]int
+	Genres  map[Genre]int
+	ReadAt  time.Time
 }
 
 // Video is one a profile watched on Mytube: the language spoken in it, as

@@ -2,6 +2,7 @@
 import importlib.util
 import os
 import random
+import re
 import subprocess
 import sys
 from datetime import datetime
@@ -65,6 +66,25 @@ def test_even_weeks_seldom_bring_a_proposal():
                             rng.random() < .2) for _ in range(800)]
         wrong += bool(report.proposals([profile(week)]))
     assert wrong <= 10, wrong
+
+
+def test_the_most_viewed_are_not_blamed_for_their_country():
+    week = views(100, .5, region="kr", most_viewed=True) + views(100, .5, region="kr") + \
+        views(20, .2, region="us", most_viewed=True) + views(300, .2, region="us")
+    text = said(profile(week))
+    assert "bớt clip Hàn Quốc" in text and "nhiều view nhất" not in text
+    assert "nhiều view nhất của Mỹ" in said(profile(views(60, .6, region="us", most_viewed=True) + views(200, .2, region="us")))
+
+
+def test_every_genre_and_region_of_the_service_has_a_name():
+    domain = os.path.join(os.path.dirname(_path), "..", "services", "clips", "internal", "domain")
+
+    def keys(file, kind):
+        with open(os.path.join(domain, file), encoding="utf-8") as source:
+            return set(re.findall(rf'\b{kind}\s*=\s*"(\w+)"', source.read()))
+
+    assert keys("genre.go", "Genre") == set(report.GENRES)
+    assert keys("clip.go", "Region") == set(report.REGIONS)
 
 
 def test_a_loop_is_no_skip():

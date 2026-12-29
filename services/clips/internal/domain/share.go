@@ -8,8 +8,6 @@ type Share struct {
 	// How many of its clips are to be among its most viewed: a region held
 	// less than the others is pulled back by the best it has.
 	MostViewed float64
-	// How many of its clips come on end, before the next region has its turn.
-	InARow int
 }
 
 const (
@@ -23,9 +21,6 @@ const (
 	mostLeant = 100
 	// One long clip left playing says no more than a minute.
 	longestHold = 60
-	// The clips in which every region has its run: as many as leave the least
-	// share one long enough not to be a flicker.
-	cycle = 40
 	// Two shares this near are one: they come of divisions.
 	hair = 1e-9
 )
@@ -65,7 +60,6 @@ func shares(regions []Region, seen []Watched, lean Lean) map[Region]Share {
 		case s.Of < even-hair:
 			s.MostViewed = 0.5
 		}
-		s.InARow = int(math.Round(s.Of * cycle))
 		out[r] = s
 	}
 	return out

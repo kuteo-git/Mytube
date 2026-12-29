@@ -805,18 +805,18 @@ GET | PUT /api/clips/regions          {"keys": [...]}, of vn, us, kr, jp; empty 
   left out (`Lean`; YouTube seldom says where a video is from, and of 40
   channels' own pages the language gave the same shares within .01). None is
   under a tenth. English counts as American.
-- **The countries take turns, a run of each as long as its share of 40 clips**
-  (`chooser.turns`): then the one shown longest ago is next, and one with
-  nothing left is passed over. Turning about at every clip was even too, and
-  tiresome to watch; runs of eight for all missed the shares by up to .10.
+- **The countries' clips are shuffled together** (`chooser.region`): each clip's
+  country is drawn by the shares, whatever came before. Each in turn, and then
+  a run of each, were both tried and both felt like a pattern.
 - **A country held less is pulled back by its most viewed clips**, the top tenth
   by views of all found there: every pick of one at the least share, half of
   one under an even share. They are few (some 27 in Japan on the first day), so
   ordinary clips follow when they run out. One toss for both `Ways`, or their
   odds would not be of the same clips. A country not chosen is not shown even of
   a channel followed (`Taste.Hides`), nor read by the keeper while no profile
-  wants it. Adding one takes a line in each of `domain.Regions`, `sweeps`,
-  `places` and the two wire maps, and a migration for the two CHECKs on
+  wants it. Adding one takes a line in each of `domain.Regions`,
+  `ofLanguage`, `sweeps`, `places`, the two wire maps and the weekly report's
+  names, and a migration for the two CHECKs on
   `region`; a test fails for each one forgotten.
 - **A clip seen is never offered again.** Views are kept for good, a clip
   somebody saw is never forgotten, and the phone names what it holds and has

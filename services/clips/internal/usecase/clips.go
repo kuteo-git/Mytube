@@ -25,8 +25,8 @@ type Shelf interface {
 	Mark(ctx context.Context, userID string, clips []domain.Clip) ([]domain.MarkedClip, error)
 
 	Taste(ctx context.Context, userID string) (domain.Taste, error)
-	// KeepLean leaves what the profile chose as it is; one that never opened the
-	// clips starts from the genres the lean guesses.
+	// KeepLean leaves what the profile chose as it is; one that chose no genre
+	// yet starts from those its first lean guesses.
 	KeepLean(ctx context.Context, userID string, lean domain.Lean) error
 	ChooseGenres(ctx context.Context, userID string, genres []domain.Genre) error
 	ChooseRegions(ctx context.Context, userID string, regions []domain.Region) error
@@ -138,7 +138,8 @@ func (c *Clips) taste(ctx context.Context, userID string) (domain.Taste, error) 
 		return taste, nil
 	}
 	if err := c.shelf.KeepLean(ctx, userID, lean); err != nil {
-		return taste, err
+		c.logger.Warn("keep what a profile watches on Mytube", "profile", userID, "error", err)
+		return taste, nil
 	}
 	return c.shelf.Taste(ctx, userID)
 }
@@ -165,10 +166,6 @@ func (c *Clips) Regions(ctx context.Context, userID string) ([]domain.Region, er
 }
 
 func (c *Clips) ChooseRegions(ctx context.Context, userID string, regions []domain.Region) error {
-	// The genres are guessed first: a profile with a choice kept is not asked about again.
-	if _, err := c.taste(ctx, userID); err != nil {
-		return err
-	}
 	defer c.wake()
 	return c.shelf.ChooseRegions(ctx, userID, regions)
 }

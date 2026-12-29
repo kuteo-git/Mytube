@@ -123,7 +123,7 @@ func (s *shelf) Taste(_ context.Context, user string) (domain.Taste, error) {
 }
 
 func (s *shelf) KeepLean(_ context.Context, user string, lean domain.Lean) error {
-	if _, known := s.genres[user]; !known {
+	if len(s.genres[user]) == 0 && s.leans[user].ReadAt.IsZero() {
 		s.genres[user] = lean.Guess()
 	}
 	lean.ReadAt = time.Now()
@@ -135,7 +135,7 @@ func (s *shelf) ChooseGenres(_ context.Context, user string, g []domain.Genre) e
 	return nil
 }
 func (s *shelf) ChooseRegions(_ context.Context, user string, r []domain.Region) error {
-	s.regions[user] = r
+	s.regions[user], s.genres[user] = r, s.genres[user]
 	return nil
 }
 func (s *shelf) RecordView(_ context.Context, v domain.View) error {
@@ -339,20 +339,22 @@ func TestAClipSeenIsNeverGivenAgainNorOneThePhoneHolds(t *testing.T) {
 	}
 }
 
-func TestAClipSeenAndStillOnThePhoneCountsOnceInARun(t *testing.T) {
-	s := newShelf(append(listed(domain.VN, 60, true), listed(domain.US, 60, true)...)...)
-	clips := NewClips(s, topics{}, func() {}, quiet)
-	first, _ := clips.Next(ctx, "u", 5, nil)
-	var held []string
-	for _, c := range first {
-		held = append(held, c.ID)
-		_ = clips.RecordView(ctx, domain.View{UserID: "u", ClipID: c.ID})
+func TestAClipSeenAndStillOnThePhoneCountsOnce(t *testing.T) {
+	clip := func(id string, genre domain.Genre) domain.Clip {
+		return domain.Clip{ID: id, Handle: id, Genre: genre, Region: domain.VN, Ready: true}
 	}
-	then, _ := clips.Next(ctx, "u", 18, held)
-	for i, c := range then {
-		if same := c.Region == first[0].Region; same != (i < 15) {
-			t.Fatalf("after five of %s, clip %d is of %s: want a run of twenty", first[0].Region, i, c.Region)
+	s := newShelf(clip("held", domain.Music), clip("next", domain.Music), clip("other", domain.Tech))
+	clips := NewClips(s, topics{}, func() {}, quiet)
+	_ = clips.RecordView(ctx, domain.View{UserID: "u", ClipID: "held"})
+	music := 0
+	for range 40 {
+		if got, _ := clips.Next(ctx, "u", 1, []string{"held"}); got[0].Genre == domain.Music {
+			music++
 		}
+	}
+	// Counted twice, it would be two of a genre on end, and a third is barred.
+	if music == 0 {
+		t.Fatal("after one clip of music no other came in 40 tries")
 	}
 }
 
@@ -581,7 +583,12 @@ func TestAHistoryThatHangsOrFailsHoldsUpNoClip(t *testing.T) {
 		if s.leans["u"].Regions[domain.VN] != 3 {
 			t.Errorf("%s: what was known is gone", name)
 		}
-		now = now.Add(11 * time.Minute)
+		now = now.Add(9 * time.Minute)
+		_, _ = clips.Next(ctx, "u", 2, nil)
+		if history.asked != 1 {
+			t.Errorf("%s: read again nine minutes later", name)
+		}
+		now = now.Add(2 * time.Minute)
 		_, _ = clips.Next(ctx, "u", 2, nil)
 		if history.asked != 2 {
 			t.Errorf("%s: read %d times eleven minutes later", name, history.asked)
@@ -607,18 +614,18 @@ func TestTheStockIsAsMuchOfEachRegion(t *testing.T) {
 	}
 }
 
-func TestChoosingRegionsFirstGuessesTheGenres(t *testing.T) {
+func TestChoosingRegionsFirstLeavesTheGenresToBeGuessed(t *testing.T) {
 	s := newShelf(append(listed(domain.VN, 9, true), listed(domain.KR, 9, true)...)...)
 	c := NewClips(s, topics{"Gaming", "Gaming", "Gaming"}, func() {}, quiet)
 	if err := c.ChooseRegions(ctx, "u", []domain.Region{domain.KR}); err != nil {
 		t.Fatal(err)
 	}
-	if len(s.genres["u"]) == 0 {
-		t.Fatal("no genre was guessed, and none ever will be")
-	}
 	got, err := c.Next(ctx, "u", 20, nil)
 	if err != nil || len(got) != 9 || got[0].Region != domain.KR {
 		t.Fatalf("%d clips, %v", len(got), err)
+	}
+	if len(s.genres["u"]) == 0 {
+		t.Fatal("no genre was guessed, and none ever will be")
 	}
 }
 

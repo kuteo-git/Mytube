@@ -147,12 +147,20 @@ func reaction(liked *bool) domain.Reaction {
 // change, and what was skipped in spring says little in winter.
 const remembered = 500
 
+// leanColumn is a domain.Lean as tastes.lean holds it, and the weekly report
+// reads it.
+type leanColumn struct {
+	Regions map[domain.Region]int `json:"regions"`
+	Genres  map[domain.Genre]int  `json:"genres"`
+}
+
 func (r *Repo) Taste(ctx context.Context, userID string) (domain.Taste, error) {
 	var genres []domain.Genre
 	var regions []domain.Region
-	var lean domain.Lean
+	var lean leanColumn
+	var readAt time.Time
 	err := r.db.QueryRow(ctx, `SELECT genres, regions, coalesce(lean, '{}'), coalesce(lean_at, 'epoch') FROM tastes WHERE user_id = $1`, userID).
-		Scan(&genres, &regions, &lean, &lean.ReadAt)
+		Scan(&genres, &regions, &lean, &readAt)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return domain.Taste{}, fmt.Errorf("a profile's genres, regions and lean: %w", err)
 	}
@@ -179,14 +187,16 @@ func (r *Repo) Taste(ctx context.Context, userID string) (domain.Taste, error) {
 	if err != nil {
 		return domain.Taste{}, err
 	}
-	return domain.NewTaste(genres, regions, followed, disliked, seen, lean), nil
+	return domain.NewTaste(genres, regions, followed, disliked, seen, domain.Lean{Regions: lean.Regions, Genres: lean.Genres, ReadAt: readAt}), nil
 }
 
-// KeepLean guesses the genres of a profile with none kept, and never replaces
-// those that are: a guess made late must not undo a choice.
+// KeepLean guesses the genres with the first lean, and never replaces those
+// there are: a guess made late must not undo a choice.
 func (r *Repo) KeepLean(ctx context.Context, userID string, lean domain.Lean) error {
 	return r.exec(ctx, "keep a lean", `INSERT INTO tastes (user_id, genres, lean, lean_at) VALUES ($1, $2, $3, now())
-		ON CONFLICT (user_id) DO UPDATE SET lean = excluded.lean, lean_at = excluded.lean_at`, userID, keys(lean.Guess()), lean)
+		ON CONFLICT (user_id) DO UPDATE SET lean = excluded.lean, lean_at = excluded.lean_at,
+			genres = CASE WHEN tastes.lean_at IS NULL AND NOT tastes.chosen AND tastes.genres = '{}' THEN excluded.genres ELSE tastes.genres END`,
+		userID, keys(lean.Guess()), leanColumn{lean.Regions, lean.Genres})
 }
 
 func (r *Repo) ChooseGenres(ctx context.Context, userID string, genres []domain.Genre) error {

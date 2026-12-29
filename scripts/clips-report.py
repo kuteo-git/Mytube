@@ -19,7 +19,7 @@ import statistics
 import subprocess
 import sys
 from collections import Counter, namedtuple
-from datetime import datetime, timedelta
+from datetime import datetime
 
 DATABASE = os.environ.get("CLIPS_DATABASE_URL", "postgres://clips_svc:clips_dev@localhost:5432/localyoutube")
 MANY = 30
@@ -94,10 +94,13 @@ def questions(profile):
         yield Question(f"bỏ tick hoặc bớt clip {REGIONS[region]}", *split(week, lambda v: v.region == region), held=False)
     for genre in sorted({v.genre for v in week}):
         yield Question(f"bỏ tick hoặc bớt thể loại {GENRES[genre]}", *split(week, lambda v: v.genre == genre), held=False)
-    yield Question("tìm thêm nguồn clip, vì tuần này lướt qua nhiều hơn tuần trước", week, before, held=False)
+    yield Question("tìm xem vì sao tuần này lướt qua nhiều hơn tuần trước", week, before, held=False)
     yield Question("cho kênh đang theo dõi ra thưa hơn", *split(week, lambda v: v.followed), held=True)
     yield Question("bớt clip ngoài thể loại đã chọn", *split(week, lambda v: v.outside), held=True)
-    yield Question("bớt dùng clip nhiều view nhất để kéo lại một nước", *split(week, lambda v: v.most_viewed), held=True)
+    # Within one region: the regions liked least show the most of these.
+    for region in sorted({v.region for v in week}):
+        yield Question(f"bớt dùng clip nhiều view nhất của {REGIONS[region]}",
+                       *split([v for v in week if v.region == region], lambda v: v.most_viewed), held=True)
 
 
 def percent(views):
@@ -166,7 +169,7 @@ def main():
         print("Không đọc được số liệu TikTok tuần này.")
         print(getattr(failure, "stderr", None) or failure, file=sys.stderr)
         return 1
-    print(report(profiles, trial, datetime.now() - timedelta(hours=1)))
+    print(report(profiles, trial, datetime.now()))
     return 0
 
 

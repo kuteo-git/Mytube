@@ -501,7 +501,7 @@ func missing(unseen []domain.Clip, taste domain.Taste, target int) (picked []dom
 	longest := 0
 	for at, region := range regions {
 		share := taste.Share(region)
-		each := max(share.InARow, int(math.Round(share.Of*float64(target))))
+		each := int(math.Round(share.Of * float64(target)))
 		ready, readyWanted, readyMost := 0, 0, 0
 		var wanted, most, others []domain.Clip
 		for _, clip := range unseen {

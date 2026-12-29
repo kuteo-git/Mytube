@@ -17,9 +17,8 @@ const (
 	sameGenreInARow   = 2
 )
 
-// LooksBack is how many of the last clips shown the rules ask about: a run of
-// each region, and some to spare for shares that have moved since.
-const LooksBack = cycle + 8
+// LooksBack is how many of the last clips shown the rules ask about.
+const LooksBack = betweenFavourites
 
 // Pick is a clip chosen, and how likely each way of reading the taste was to
 // choose it there.
@@ -38,11 +37,10 @@ func Clips(picks []Pick) []Clip {
 }
 
 // Choose picks up to count of pool to be shown after recent (oldest first):
-// the taste's regions turn about, a run of each as long as its share, mostly
-// the genres it chose, drawn as often as it likes them, and of each genre the
-// best. The same channel never comes twice in a row, nor one genre three times,
-// while there is anything else. Each pick is by one of the Ways, by the toss of
-// a coin.
+// of each region as many as its share, shuffled, mostly the genres it chose,
+// drawn as often as it likes them, and of each genre the best. The same channel
+// never comes twice in a row, nor one genre three times, while there is
+// anything else. Each pick is by one of the Ways, by the toss of a coin.
 func Choose(pool []Clip, taste Taste, recent []Clip, count int, random *rand.Rand) []Pick {
 	c := chooser{taste: taste, random: random, after: append([]Clip(nil), recent...), left: map[Region][]candidate{}}
 	quality := qualities(pool)
@@ -78,41 +76,28 @@ type chooser struct {
 }
 
 func (c *chooser) next() (Pick, bool) {
-	for _, region := range c.turns() {
-		if len(c.left[region]) > 0 {
-			return c.pick(region), true
-		}
+	region, ok := c.region()
+	if !ok {
+		return Pick{}, false
 	}
-	return Pick{}, false
+	return c.pick(region), true
 }
 
-// turns is the taste's regions in the order they are to be tried: the one whose
-// run is not over, then the one last shown longest ago, those never shown in
-// any order. Every region has its run in each cycle, long or short: to count
-// what each has had would give a region just chosen several runs to catch up.
-func (c *chooser) turns() []Region {
-	lastAt := map[Region]int{}
-	for i, clip := range c.after {
-		lastAt[clip.Region] = i + 1
-	}
-	if region, n := c.run(); n > 0 && n < c.taste.Share(region).InARow {
-		lastAt[region] = -1
-	}
-	turns := slices.Clone(c.taste.Regions())
-	c.random.Shuffle(len(turns), func(i, j int) { turns[i], turns[j] = turns[j], turns[i] })
-	slices.SortStableFunc(turns, func(a, b Region) int { return lastAt[a] - lastAt[b] })
-	return turns
-}
-
-// run is the region of the last clip, and how many of it came on end.
-func (c *chooser) run() (region Region, n int) {
-	for _, clip := range slices.Backward(c.after) {
-		if n > 0 && clip.Region != region {
-			break
+// region is drawn by the shares of those with clips left. What came before has
+// no say in it, or somebody would see a pattern.
+func (c *chooser) region() (drawn Region, ok bool) {
+	total := 0.0
+	for _, r := range c.taste.Regions() {
+		if len(c.left[r]) == 0 {
+			continue
 		}
-		region, n = clip.Region, n+1
+		share := c.taste.Share(r).Of
+		total += share
+		if c.random.Float64()*total < share {
+			drawn, ok = r, true
+		}
 	}
-	return region, n
+	return drawn, ok
 }
 
 func (c *chooser) pick(region Region) Pick {
