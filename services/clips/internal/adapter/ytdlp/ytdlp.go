@@ -114,7 +114,7 @@ func parse(raw []byte, source usecase.ChannelSource) ([]domain.Found, error) {
 // anything else being answered with a test for robots at times. It says the
 // captions' language. A clip without them is still a clip.
 func (y YtDlp) Download(ctx context.Context, clip domain.Clip, dir string) (captions string, err error) {
-	if _, err := y.run(ctx, dir, "--no-playlist", "--write-pages", "-f", "b[vcodec=h264]/b[vcodec^=avc]", "--max-filesize", "60M",
+	if _, err := y.run(ctx, dir, "--no-playlist", "--write-pages", "-f", "b[vcodec=h264]/b[vcodec^=avc]",
 		"-o", VideoFile, clip.SourceURL()); err != nil {
 		return "", err
 	}

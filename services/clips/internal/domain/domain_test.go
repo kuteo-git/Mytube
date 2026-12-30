@@ -360,13 +360,14 @@ func TestWhatNobodyWantsIsLeftOut(t *testing.T) {
 		"a slide show":     with(func(f *Found) { f.Photos = true }),
 		"a sale":           with(func(f *Found) { f.Caption = "áo đẹp, link ở bio nha" }),
 		"a blink":          with(func(f *Found) { f.DurationS = 3 }),
-		"a programme":      with(func(f *Found) { f.DurationS = 900 }),
 	} {
 		if f.Wanted() {
 			t.Errorf("%s was kept", name)
 		}
 	}
-	if !(Found{Clip: good}).Wanted() {
-		t.Error("an ordinary clip was left out")
+	for _, seconds := range []float64{0, 5, 40, 900, 3600} {
+		if !with(func(f *Found) { f.DurationS = seconds }).Wanted() {
+			t.Errorf("one of %.0f seconds was left out", seconds)
+		}
 	}
 }

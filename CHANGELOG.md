@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### A clip may be of any length
+
+- **Nothing over five seconds is too long** (`LongEnough`). Three minutes was a
+  guess, and left out 18% of what the followed channels put up; some had
+  nothing under it. The 60 MB limit on a download went with it.
+- **The loudness of a long clip has the time it takes** (`evenWithin`): an hour
+  of sound was measured in 77 seconds and cut off at 60, so it would have
+  played as it came.
+- **A clip over three minutes waits its turn to be translated**: after the
+  short ones, and giving way to every video between two batches.
+
 ### Clips of a genre somebody likes, from channels they do not follow
 
 - **Six clips of each genre a profile wants are kept ready from channels it

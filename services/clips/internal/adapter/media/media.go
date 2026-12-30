@@ -147,14 +147,14 @@ func (f *Folder) Fetch(ctx context.Context, clip domain.Clip) (domain.Clip, int6
 	if clip, err = probed(ctx, clip, came); err != nil {
 		return clip, 0, err
 	}
-	if !domain.GoodLength(clip.DurationS) {
+	if !domain.LongEnough(clip.DurationS) {
 		return clip, 0, fmt.Errorf("%.0f seconds long", clip.DurationS)
 	}
 	if err := covered(ctx, came, first); err != nil {
 		return clip, 0, err
 	}
 	// A clip that cannot be evened is played as it came.
-	if even := filepath.Join(work, "even.mp4"); evened(ctx, came, even) == nil {
+	if even := filepath.Join(work, "even.mp4"); evened(ctx, came, even, evenWithin(clip.DurationS)) == nil {
 		came = even
 	}
 	info, err := os.Stat(came)
@@ -198,7 +198,11 @@ func (f *Folder) keepCaptions(clip domain.Clip, from string) error {
 func captionsName(language string) string { return "clip." + language + ".vtt" }
 
 func run(ctx context.Context, tool string, args ...string) (stdout, stderr []byte, err error) {
-	ctx, cancel := context.WithTimeout(ctx, time.Minute)
+	return runWithin(ctx, time.Minute, tool, args...)
+}
+
+func runWithin(ctx context.Context, most time.Duration, tool string, args ...string) (stdout, stderr []byte, err error) {
+	ctx, cancel := context.WithTimeout(ctx, most)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, tool, args...)
 	var out, problem bytes.Buffer
@@ -211,7 +215,11 @@ func run(ctx context.Context, tool string, args ...string) (stdout, stderr []byt
 }
 
 func ffmpeg(ctx context.Context, args ...string) (said []byte, err error) {
-	_, said, err = run(ctx, "ffmpeg", append([]string{"-nostdin", "-hide_banner", "-y"}, args...)...)
+	return ffmpegWithin(ctx, time.Minute, args...)
+}
+
+func ffmpegWithin(ctx context.Context, most time.Duration, args ...string) (said []byte, err error) {
+	_, said, err = runWithin(ctx, most, "ffmpeg", append([]string{"-nostdin", "-hide_banner", "-y"}, args...)...)
 	return said, err
 }
 
@@ -270,10 +278,16 @@ func probed(ctx context.Context, clip domain.Clip, path string) (domain.Clip, er
 // every other swipe.
 const loudness = "loudnorm=I=-16:TP=-1.5:LRA=11"
 
+// evenWithin is the longest either pass may take. All of the sound is read: an
+// hour of it took 77 seconds beside another clip, 2026-12-30.
+func evenWithin(seconds float64) time.Duration {
+	return time.Minute + time.Duration(seconds/10*float64(time.Second))
+}
+
 // evened measures the clip and then moves all of it by one amount. In one
 // pass the filter guesses as it goes, and is heard doing so.
-func evened(ctx context.Context, from, to string) error {
-	said, err := ffmpeg(ctx, "-i", from, "-vn", "-af", loudness+":print_format=json", "-f", "null", "-")
+func evened(ctx context.Context, from, to string, most time.Duration) error {
+	said, err := ffmpegWithin(ctx, most, "-i", from, "-vn", "-af", loudness+":print_format=json", "-f", "null", "-")
 	if err != nil {
 		return err
 	}
@@ -291,7 +305,7 @@ func evened(ctx context.Context, from, to string) error {
 	if err := json.NewDecoder(bytes.NewReader(said[at:])).Decode(&is); err != nil {
 		return err
 	}
-	_, err = ffmpeg(ctx, "-i", from, "-map", "0:v:0", "-map", "0:a:0",
+	_, err = ffmpegWithin(ctx, most, "-i", from, "-map", "0:v:0", "-map", "0:a:0",
 		"-af", fmt.Sprintf("%s:linear=true:measured_I=%s:measured_TP=%s:measured_LRA=%s:measured_thresh=%s:offset=%s",
 			loudness, is.I, is.TP, is.LRA, is.Thresh, is.Offset),
 		"-c:v", "copy", "-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-movflags", "+faststart", to)

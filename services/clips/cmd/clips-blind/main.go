@@ -128,7 +128,7 @@ func load(ctx context.Context, db *pgxpool.Pool, profile string, most int, file 
 	}
 	// One seen here before is not seen for the first time in the comparison.
 	from.TikTok = slices.DeleteFunc(from.TikTok, func(clip domain.Clip) bool {
-		return clip.ForChildren() || !domain.GoodLength(clip.DurationS) || slices.Contains(seen, clip.ID)
+		return clip.ForChildren() || !domain.LongEnough(clip.DurationS) || slices.Contains(seen, clip.ID)
 	})
 	unready := func(id string) bool { return !here[id] }
 	queues := map[string][]string{"today": slices.DeleteFunc(from.Today, unready), "new": slices.DeleteFunc(from.New, unready)}

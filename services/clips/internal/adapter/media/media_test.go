@@ -128,6 +128,19 @@ func TestAnyOtherClipIsShownByItsFirstFrame(t *testing.T) {
 	}
 }
 
+// An hour measured beside another took 77 seconds, 2026-12-30.
+func TestAnHourHasTheTimeToBeEvened(t *testing.T) {
+	if long, short := evenWithin(3600), evenWithin(30); long < 4*time.Minute || short > 2*time.Minute {
+		t.Fatalf("%v for an hour, %v for half a minute", long, short)
+	}
+}
+
+func TestAClipOfAnyLengthIsKept(t *testing.T) {
+	if _, clip, _, err := fetch(t, made(picture("400"))); err != nil || clip.DurationS < 399 {
+		t.Fatalf("%.0f seconds: %v", clip.DurationS, err)
+	}
+}
+
 func TestAClipBlackForLongIsStillKept(t *testing.T) {
 	f, _, _, err := fetch(t, inTurn("black", "5", "red"))
 	if err != nil || !exists(f.path("7", cover)) {
