@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.1.76 — 2026-12-30: short videos of any length, and covers for the television
+
 ### A clip may be of any length
 
 - **Nothing over five seconds is too long** (`LongEnough`). Three minutes was a
