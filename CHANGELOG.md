@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### Clips of a genre somebody likes, from channels they do not follow
+
+- **Six clips of each genre a profile wants are kept ready from channels it
+  neither follows nor has as favourites** (`ofAGenre`). The stock was counted
+  whole: TikTok's explore page is mostly music, and a profile that follows 79
+  channels of tech had 407 clips of music from others, five of tech and one of
+  games.
+- **A genre that runs out while somebody is swiping has more channels read**
+  (`readStrangers`): six at a time, each once a day, of those the explore page
+  has had a clip from. How clips are chosen is unchanged, and so is the trial
+  of the two ways.
+
 ### Which feed is watched longest, asked blind
 
 - **A profile can be dealt a blind comparison of feeds** (`blind`, migration

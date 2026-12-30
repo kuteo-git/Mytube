@@ -352,6 +352,11 @@ func TestWhatTheKeeperAsks(t *testing.T) {
 	if len(sources) != 1 || sources[0].Handle != "h1" || sources[0].Region != domain.VN || sources[0].Genre != domain.Tech {
 		t.Fatalf("%+v", sources)
 	}
+	all, err := r.AllChannels(ctx)
+	must(t, err)
+	if len(all) != 1 || all[0] != sources[0] {
+		t.Fatalf("%+v", all)
+	}
 	watchers, err := r.Watchers(ctx)
 	must(t, err)
 	if len(watchers) != 1 || watchers[0].SeenAt.IsZero() {

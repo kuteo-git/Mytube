@@ -42,6 +42,8 @@ type Stock interface {
 	// Channels are read as their clips have been: the region and the genre
 	// most of them are.
 	Channels(ctx context.Context, handles []string) ([]ChannelSource, error)
+	// AllChannels are those of every clip ever found, followed or not.
+	AllChannels(ctx context.Context) ([]ChannelSource, error)
 	Swept(ctx context.Context, region domain.Region, proxyBytes int64) error
 	LastSweep(ctx context.Context, region domain.Region) (time.Time, error)
 	ProxyBytesToday(ctx context.Context, region domain.Region) (int64, error)
@@ -97,6 +99,14 @@ const (
 	// How often such a channel is read for its new clips.
 	channelEvery = 6 * time.Hour
 
+	// Of each genre wanted, from channels neither followed nor favourites: the
+	// explore page is mostly music, and filled the stock with it while a profile
+	// that watches tech was left five clips of it.
+	ofAGenre = 6
+	// Such channels are read a few at a time, and each once a day.
+	strangersAtOnce = 6
+	strangerEvery   = 24 * time.Hour
+
 	tick = time.Minute
 	// Of the proxy, for each of the three regions read through it: a share of
 	// its own, so that one read all morning leaves the others their evening.
@@ -132,16 +142,18 @@ type Keeper struct {
 
 	mu     sync.Mutex
 	hungry map[domain.Region]bool
+	// The genres somebody swiping has run out of.
+	scarce map[domain.Genre]bool
 
-	// When each channel somebody follows or likes was last asked for, refused
-	// or not: one that TikTok refuses is not to be asked every minute.
+	// When each channel was last asked for, refused or not: one that TikTok
+	// refuses is not to be asked every minute.
 	asked map[string]time.Time
 }
 
 func NewKeeper(stock Stock, listings Listings, files Files, channels []ChannelSource, now func() time.Time, logger *slog.Logger) *Keeper {
 	return &Keeper{
 		stock: stock, listings: listings, files: files, channels: channels, now: now, logger: logger,
-		fetchNow: make(chan struct{}, 1), gatherNow: make(chan struct{}, 1), hungry: map[domain.Region]bool{}, asked: map[string]time.Time{},
+		fetchNow: make(chan struct{}, 1), gatherNow: make(chan struct{}, 1), hungry: map[domain.Region]bool{}, scarce: map[domain.Genre]bool{}, asked: map[string]time.Time{},
 	}
 }
 
@@ -211,7 +223,8 @@ func (k *Keeper) reconcile(ctx context.Context) error {
 	return k.files.Tidy()
 }
 
-// Gather reads the channels somebody likes, and then TikTok's listings for
+// Gather reads the channels somebody likes, a few others of the genres that
+// somebody has run out of, and then TikTok's listings for
 // each region that somebody chose and is due: the channels first, being a few
 // seconds each and what somebody has just asked for. One region that cannot be
 // read holds up no other.
@@ -221,6 +234,9 @@ func (k *Keeper) Gather(ctx context.Context) error {
 		return err
 	}
 	if err := k.readLiked(ctx, tastes); err != nil {
+		return err
+	}
+	if err := k.readStrangers(ctx, tastes); err != nil {
 		return err
 	}
 	var failed []error
@@ -277,12 +293,52 @@ func (k *Keeper) readLiked(ctx context.Context, tastes []domain.Taste) error {
 	if err != nil {
 		return err
 	}
+	return k.add(ctx, "read channels somebody likes", sources)
+}
+
+// readStrangers reads channels nobody follows, of the genres that ran out: a
+// channel is known by the one clip the explore page had, and has more.
+func (k *Keeper) readStrangers(ctx context.Context, tastes []domain.Taste) error {
+	k.mu.Lock()
+	scarce := k.scarce
+	k.scarce = map[domain.Genre]bool{}
+	k.mu.Unlock()
+	if len(scarce) == 0 {
+		return nil
+	}
+	known, err := k.stock.AllChannels(ctx)
+	if err != nil {
+		return err
+	}
+	rand.Shuffle(len(known), func(i, j int) { known[i], known[j] = known[j], known[i] })
+	var due []ChannelSource
+	for _, source := range known {
+		if len(due) == strangersAtOnce {
+			break
+		}
+		welcome := func(t domain.Taste) bool {
+			return t.Wants(source.Genre) && !t.Hides(domain.Clip{Handle: source.Handle, Region: source.Region})
+		}
+		// One followed was asked for as such, and more lately than this.
+		if scarce[source.Genre] && k.now().Sub(k.asked[source.Handle]) >= strangerEvery && slices.ContainsFunc(tastes, welcome) {
+			k.asked[source.Handle] = k.now()
+			due = append(due, source)
+		}
+	}
+	if len(due) == 0 {
+		return nil
+	}
+	return k.add(ctx, "read channels of genres that ran out", due)
+}
+
+// add puts the channels' newest clips on the shelf.
+func (k *Keeper) add(ctx context.Context, what string, sources []ChannelSource) error {
 	found := k.read(ctx, sources)
 	added, err := k.stock.Add(ctx, wanted(found))
 	if err != nil {
 		return err
 	}
-	k.logger.Info("read channels somebody likes", "channels", len(sources), "listed", len(found), "new", added)
+	k.logger.Info(what, "channels", len(sources), "listed", len(found), "new", added)
 	k.Wake()
 	return nil
 }
@@ -439,11 +495,11 @@ func (k *Keeper) wanted(ctx context.Context) ([]domain.Clip, error) {
 		if err != nil {
 			return nil, err
 		}
-		picked, short := missing(unseen, taste, target)
+		picked, short, scarce := missing(unseen, taste, target)
 		// Only for somebody swiping: an unopened tab would have TikTok read
 		// every twenty minutes for a genre it seldom has.
 		if i < len(active) {
-			k.starve(short)
+			k.starve(short, scarce)
 		}
 		for _, clip := range picked {
 			if !taken[clip.ID] {
@@ -459,12 +515,14 @@ func (k *Keeper) wanted(ctx context.Context) ([]domain.Clip, error) {
 }
 
 // missing is what to fetch for a stock of target, of each region as much as its
-// share, the regions turn about; and the regions that have not enough to choose from.
+// share, the regions turn about; and the regions and the genres that have not
+// enough to choose from.
 // The stock is of the genres the profile wants: others only make up the
 // number, or a taste for something rare would fetch the rest without end. A
 // few of each channel sought come before it and are not counted in it: the
-// stock being full is no reason for a like to bring nothing.
-func missing(unseen []domain.Clip, taste domain.Taste, target int) (picked []domain.Clip, short []domain.Region) {
+// stock being full is no reason for a like to bring nothing. A few of each
+// genre wanted come after it for the same reason.
+func missing(unseen []domain.Clip, taste domain.Taste, target int) (picked []domain.Clip, short []domain.Region, scarce []domain.Genre) {
 	random := rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64()))
 	sought := map[string][]domain.Clip{}
 	has := map[string]int{}
@@ -529,7 +587,38 @@ func missing(unseen []domain.Clip, taste domain.Taste, target int) (picked []dom
 			}
 		}
 	}
-	return picked, short
+
+	// A newcomer has chosen none, and is shown whatever there is.
+	if len(taste.Chosen) == 0 {
+		return picked, short, nil
+	}
+	taken := map[string]bool{}
+	for _, clip := range picked {
+		taken[clip.ID] = true
+	}
+	coming := map[domain.Genre]int{}
+	more := map[domain.Genre][]domain.Clip{}
+	for _, clip := range unseen {
+		switch {
+		case taste.Seeks(clip.Handle), taste.Hides(clip):
+		case clip.Ready, taken[clip.ID]:
+			coming[clip.Genre]++
+		default:
+			more[clip.Genre] = append(more[clip.Genre], clip)
+		}
+	}
+	for _, genre := range domain.Genres {
+		need := ofAGenre - coming[genre]
+		if need <= 0 || !taste.Wants(genre) {
+			continue
+		}
+		picks := domain.Clips(domain.Choose(more[genre], taste, nil, need, random))
+		picked = append(picked, picks...)
+		if len(picks) < need {
+			scarce = append(scarce, genre)
+		}
+	}
+	return picked, short, scarce
 }
 
 // left is the clips not picked.
@@ -539,8 +628,9 @@ func left(clips, picked []domain.Clip) []domain.Clip {
 	})
 }
 
-// starve has regions read again sooner than out of habit.
-func (k *Keeper) starve(regions []domain.Region) {
+// starve has regions read again sooner than out of habit, and more channels of
+// the genres.
+func (k *Keeper) starve(regions []domain.Region, genres []domain.Genre) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	for _, region := range regions {
@@ -548,6 +638,9 @@ func (k *Keeper) starve(regions []domain.Region) {
 			k.hungry[region] = true
 			nudge(k.gatherNow)
 		}
+	}
+	for _, genre := range genres {
+		k.scarce[genre] = true
 	}
 }
 

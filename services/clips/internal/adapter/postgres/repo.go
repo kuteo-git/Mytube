@@ -401,6 +401,12 @@ func (r *Repo) Channels(ctx context.Context, handles []string) ([]usecase.Channe
 		FROM clips WHERE handle = ANY ($1) GROUP BY handle ORDER BY handle`, handles)
 }
 
+func (r *Repo) AllChannels(ctx context.Context) ([]usecase.ChannelSource, error) {
+	return list(ctx, r.db, "channels known", pgx.RowToStructByPos[usecase.ChannelSource],
+		`SELECT handle, mode() WITHIN GROUP (ORDER BY region), mode() WITHIN GROUP (ORDER BY genre)
+		FROM clips GROUP BY handle ORDER BY handle`)
+}
+
 func (r *Repo) Swept(ctx context.Context, region domain.Region, proxyBytes int64) error {
 	return r.exec(ctx, "note a sweep", `INSERT INTO sweeps (region, proxy_bytes) VALUES ($1, $2)`, string(region), proxyBytes)
 }
