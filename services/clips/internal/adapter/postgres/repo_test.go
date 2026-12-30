@@ -41,7 +41,7 @@ func inTx(t *testing.T) (*Repo, context.Context) {
 		_ = conn.Close(ctx)
 	})
 	// What the service has gathered is not this test's.
-	if _, err := tx.Exec(ctx, `TRUNCATE clips, views, offers, reactions, saved, follows, tastes, sweeps`); err != nil {
+	if _, err := tx.Exec(ctx, `TRUNCATE blind, clips, views, offers, reactions, saved, follows, tastes, sweeps`); err != nil {
 		t.Fatal(err)
 	}
 	return New(tx), ctx
@@ -272,6 +272,54 @@ func TestAClipRefusedThreeTimesIsLeftAlone(t *testing.T) {
 	}
 	if got, _ := r.Unseen(ctx, "a"); len(got) != 0 {
 		t.Fatal("still tried")
+	}
+}
+
+func TestBlindClipsAreOneProfilesInTheirOrderAndKeptUntilItHasSeenThem(t *testing.T) {
+	r, ctx := stocked(t, "ordinary", "theirs", "ours", "not here", "watched")
+	must(t, r.Gone(ctx, "not here"))
+	_, err := r.db.Exec(ctx, `INSERT INTO blind (user_id, clip_id, at, source) VALUES
+		('a', 'theirs', 3, 'tiktok'), ('a', 'ours', 2, 'today'), ('a', 'not here', 1, 'tiktok'), ('a', 'watched', 0, 'new')`)
+	must(t, err)
+	must(t, r.Offered(ctx, "a", []domain.Pick{{Clip: clip("watched")}}))
+	must(t, r.RecordView(ctx, domain.View{UserID: "a", ClipID: "watched", WatchedS: 4}))
+	var counted int
+	must(t, r.db.QueryRow(ctx, `SELECT count(*) FROM views WHERE odds_feeling IS NOT NULL`).Scan(&counted))
+	if counted != 0 {
+		t.Fatal("a blind view was counted in the trial of the two ways")
+	}
+
+	blind, err := r.Blind(ctx, "a")
+	must(t, err)
+	if len(blind) != 2 || blind[0].ID != "ours" || blind[1].ID != "theirs" {
+		t.Fatalf("blind: %v", blind)
+	}
+	if other, err := r.Blind(ctx, "b"); err != nil || len(other) != 0 {
+		t.Fatalf("another profile's: %v, %v", other, err)
+	}
+	for user, want := range map[string][]string{"a": {"ordinary"}, "b": {"ordinary", "ours", "watched"}} {
+		if ready, err := r.ReadyFor(ctx, user); err != nil || !slices.Equal(ids(ready), want) {
+			t.Fatalf("%s is dealt %v from, %v", user, ids(ready), err)
+		}
+	}
+
+	_, err = r.db.Exec(ctx, `UPDATE clips SET ready_at = now() - interval '9 days' WHERE id <> 'not here'`)
+	must(t, err)
+	_, err = r.db.Exec(ctx, `UPDATE views SET last_at = now() - interval '2 hours'`)
+	must(t, err)
+	_, err = r.db.Exec(ctx, `UPDATE offers SET at = now() - interval '3 hours'`)
+	must(t, err)
+	spare, err := r.Spare(ctx)
+	must(t, err)
+	slices.SortFunc(spare, func(a, b domain.Spare) int { return strings.Compare(a.ID, b.ID) })
+	if len(spare) != 2 || spare[0].ID != "ordinary" || spare[1].ID != "watched" {
+		t.Fatalf("may be deleted: %+v", spare)
+	}
+	must(t, r.DeleteUserData(ctx, "a"))
+	var left int
+	must(t, r.db.QueryRow(ctx, `SELECT count(*) FROM blind`).Scan(&left))
+	if left != 0 {
+		t.Fatalf("%d left of a profile forgotten", left)
 	}
 }
 

@@ -7,6 +7,7 @@ import (
 	"io"
 	"log/slog"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -31,6 +32,7 @@ type shelf struct {
 	leans    map[string]domain.Lean
 	regions  map[string][]domain.Region
 	offered  []string
+	withOdds int
 	swept    map[domain.Region]time.Time
 	proxy    map[domain.Region]int64
 	// The region whose sweep cannot be noted.
@@ -39,6 +41,7 @@ type shelf struct {
 	disliked []string
 	followed []string
 	watched  []domain.Watched
+	blind    []domain.Clip
 }
 
 func newShelf(clips ...domain.Clip) *shelf {
@@ -81,6 +84,15 @@ func (s *shelf) ReadyFor(ctx context.Context, user string) ([]domain.Clip, error
 	var out []domain.Clip
 	for _, c := range all {
 		if c.Ready {
+			out = append(out, c)
+		}
+	}
+	return out, nil
+}
+
+func (s *shelf) Blind(_ context.Context, user string) (out []domain.Clip, _ error) {
+	for _, c := range s.blind {
+		if user == "u" && !slices.Contains(s.views[user], c.ID) {
 			out = append(out, c)
 		}
 	}
@@ -144,6 +156,9 @@ func (s *shelf) RecordView(_ context.Context, v domain.View) error {
 func (s *shelf) Offered(_ context.Context, _ string, picks []domain.Pick) error {
 	for _, p := range picks {
 		s.offered = append(s.offered, p.ID)
+		if len(p.Odds) > 0 {
+			s.withOdds++
+		}
 	}
 	return nil
 }
@@ -328,6 +343,39 @@ func TestAClipSeenIsNeverGivenAgainNorOneThePhoneHolds(t *testing.T) {
 	}
 	if len(s.offered) != 120 {
 		t.Fatalf("%d marked as offered", len(s.offered))
+	}
+}
+
+func TestABlindClipIsEveryOtherInItsOrderAndOffersNoOdds(t *testing.T) {
+	s := newShelf(listed(domain.VN, 60, true)...)
+	for i := range 6 {
+		s.blind = append(s.blind, domain.Clip{ID: fmt.Sprint("blind", i), Handle: fmt.Sprint("b", i), Region: domain.JP, Ready: true})
+	}
+	clips := NewClips(s, topics{"Tech"}, func() {}, quiet)
+	var held, blind []string
+	for range 3 {
+		got, err := clips.Next(ctx, "u", 5, held)
+		if err != nil || len(got) != 5 {
+			t.Fatalf("%d clips, %v", len(got), err)
+		}
+		for _, c := range got {
+			held = append(held, c.ID)
+			if strings.HasPrefix(c.ID, "blind") {
+				blind = append(blind, c.ID)
+			}
+		}
+		if len(held) == 5 && (len(blind) != 3 || got[0].ID != "blind0" || got[1].Region != domain.VN || got[2].ID != "blind1") {
+			t.Fatalf("dealt %v", held)
+		}
+	}
+	if want := []string{"blind0", "blind1", "blind2", "blind3", "blind4", "blind5"}; !slices.Equal(blind, want) {
+		t.Fatalf("blind clips %v", blind)
+	}
+	if len(s.offered) != 15 || s.withOdds != 9 {
+		t.Fatalf("%d offered, %d with odds", len(s.offered), s.withOdds)
+	}
+	if got, _ := clips.Next(ctx, "other", 5, nil); slices.ContainsFunc(got, func(c domain.MarkedClip) bool { return c.Region == domain.JP }) {
+		t.Fatal("a blind clip was dealt to another profile")
 	}
 }
 

@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+### Which feed is watched longest, asked blind
+
+- **A profile can be dealt a blind comparison of feeds** (`blind`, migration
+  0007): every other clip is the next of TikTok's own For You, of today's
+  choosing or of a new one, one of each a turn in an order drawn by lot. The
+  phone is told nothing of which is whose.
+- **It leaves the trial of the two ways alone**: such a clip is offered without
+  odds, and its view is not counted there.
+- **A clip TikTok chose for one profile is no other's**, on the covers either,
+  and none is deleted before its profile has seen it.
+- **`clips-blind deal|load`** prints what today's choosing gives, and sets a
+  comparison up. Emptying `blind` ends it.
+
 ### Short videos to pick from, for the television's Home
 
 - **`GET /api/clips/covers?count=&keep=`**: clips a profile has not seen, chosen
