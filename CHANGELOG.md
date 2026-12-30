@@ -1,5 +1,87 @@
 # Changelog
 
+## Unreleased
+
+### A clip may be of any length
+
+- **Nothing over five seconds is too long** (`LongEnough`). Three minutes was a
+  guess, and left out 18% of what the followed channels put up; some had
+  nothing under it. The 60 MB limit on a download went with it.
+- **The loudness of a long clip has the time it takes** (`evenWithin`): an hour
+  of sound was measured in 77 seconds and cut off at 60, so it would have
+  played as it came.
+- **A clip over three minutes waits its turn to be translated**: after the
+  short ones, and giving way to every video between two batches.
+
+### Clips of a genre somebody likes, from channels they do not follow
+
+- **Six clips of each genre a profile wants are kept ready from channels it
+  neither follows nor has as favourites** (`ofAGenre`). The stock was counted
+  whole: TikTok's explore page is mostly music, and a profile that follows 79
+  channels of tech had 407 clips of music from others, five of tech and one of
+  games.
+- **A genre that runs out while somebody is swiping has more channels read**
+  (`readStrangers`): six at a time, each once a day, of those the explore page
+  has had a clip from. How clips are chosen is unchanged, and so is the trial
+  of the two ways.
+
+### Which feed is watched longest, asked blind
+
+- **A profile can be dealt a blind comparison of feeds** (`blind`, migration
+  0007): every other clip is the next of TikTok's own For You, of today's
+  choosing or of a new one, one of each a turn in an order drawn by lot. The
+  phone is told nothing of which is whose.
+- **It leaves the trial of the two ways alone**: such a clip is offered without
+  odds, and its view is not counted there.
+- **A clip TikTok chose for one profile is no other's**, on the covers either,
+  and none is deleted before its profile has seen it.
+- **`clips-blind deal|load`** prints what today's choosing gives, and sets a
+  comparison up. Emptying `blind` ends it.
+
+### Short videos to pick from, for the television's Home
+
+- **`GET /api/clips/covers?count=&keep=`**: clips a profile has not seen, chosen
+  as `/api/clips/next` chooses them. Those of `keep` still on disk, unseen and
+  not hidden come first, in their order, so a shelf asked again changes only
+  where it must.
+- **Looking at covers leaves no mark**: nothing is offered, so no file is held
+  for one, and a profile that has only seen covers is not one the stock is kept
+  for.
+- **A view says when its clip was picked by its cover** (`picked`), and is kept
+  without odds: the trial of the two ways of choosing is of clips dealt, not of
+  clips somebody picked. A clip one device was offered and another picked by its
+  cover leaves the trial too.
+
+### Room for more clips
+
+- **`dev.sh` gives clips 20 GB in place of 4.** One profile watched every clip it
+  could be shown while the store was full of what others had yet to see, and of
+  what it had seen less than six hours before: nothing went, so nothing came.
+
+### A clip that opens on black has a cover
+
+- **The cover of a clip whose first frame is black is the frame most like its
+  first four seconds** (`covered`). 49 of the 970 clips on disk were black cards
+  on the television's Home. The first bright frame was tried and is a dim one:
+  such a clip fades in. Three of the 49 stay dark, as the clips are. Any other
+  clip keeps its first frame.
+
+### The library and the short videos share one limit
+
+- **One size on the Storage page is for both**, and the page says how much each
+  takes. When it is reached, short videos somebody has watched go first, then
+  whatever was used longest ago, of either kind; saved ones stay and are
+  counted. They had a limit of their own, in `dev.sh`, seen nowhere.
+- **Short videos are kept in `short/`, in the library's folder.** `CLIPS_ROOT`
+  and `CLIPS_MAX_BYTES` are gone. Whoever ran an earlier build moves the files
+  of `<library>-clips` there with the server stopped: started on an empty
+  folder, the clips service forgets what it had.
+
+### TikTok's page is called Short videos
+
+- In the menu, its title and its switch in Settings, Video ngắn in Vietnamese,
+  as in the app. The address stays `/tiktok`, and a shared link is TikTok's.
+
 ## 0.1.75 — 2026-12-29: TikTok's short videos in the browser
 
 ### The phone app's TikTok tab, on the web

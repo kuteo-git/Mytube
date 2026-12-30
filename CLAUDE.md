@@ -555,9 +555,10 @@ there.
 
 ### Eviction
 
-**One budget for the whole cache** (`evict.go`, 2026-12-25): everything under `MEDIA_ROOT` counts, whatever its kind. Default 20 GiB, set on the Storage page, kept in `data/cache.json` (`internal/cachesettings`), and read at every sweep, so a change needs no restart. It replaced three environment variables that counted only what the catalog recorded (thumbnails, clips and captions were never seen) and a separate 30-day rule for narration clips.
+**One budget for the whole cache** (`evict.go`, 2026-12-25): everything under `MEDIA_ROOT` counts, whatever its kind, the short videos too (2026-12-29). Default 20 GiB, set on the Storage page, kept in `data/cache.json` (`internal/cachesettings`), and read at every sweep, so a change needs no restart. It replaced three environment variables that counted only what the catalog recorded (thumbnails, clips and captions were never seen) and a separate 30-day rule for narration clips.
 
 - **The folder is measured, not the database.** The catalog walks it every 15 minutes, or within a minute of the budget changing. Past the budget it removes what was used longest ago until a tenth below it, so the next file does not start another sweep.
+- **A short video somebody has watched goes before anything else**, being shown to nobody twice; one nobody has seen goes in its turn. Which may go at all is the clips service's to say (`ListSpare`, `Evict`), and it alone deletes them. With clips on the disk and that service not answering there is no sweep: YouTube's videos would go in their place.
 - **Used** is the later of the file's own date and, for a video's folder, the last time anybody watched it. A picture's date is when it was fetched. Starting a narration dates its clips (`markNarrationClipsUsed`).
 - **Never removed, though counted**: anything used in the last three hours, a saved video's media file, a film's pictures and subtitles (every sync copies them again, for the whole library), and anything not recognised as the cache's. The folder is a path typed by hand and may hold somebody's own files, so a folder is a video's only when the catalog has that id.
 - **An unreadable `cache.json`, an unplugged drive or no database means no sweep**, never the default budget.
@@ -786,9 +787,10 @@ clips service (:8189, schema `clips`) owns it from the finding to the bytes.
 
 ```
 GET  /api/clips/next?count=&have=     unseen, on disk, the countries chosen by their shares
+GET  /api/clips/covers?count=&keep= to pick from (the TV's Home): keep's own first, while unseen; offers nothing
 GET  /api/clips/{id}/file | /cover | /avatar    bytes in ranges, passed through
 POST /api/clips/{id}/speech?voice=&style=   speak its first lines before it is swiped to
-POST /api/clips/{id}/view             {watchedSeconds, loops}; safe to repeat
+POST /api/clips/{id}/view             {watchedSeconds, loops, picked}; safe to repeat
 PUT  /api/clips/{id}/reaction         {"reaction": "like" | "dislike" | "none"}
 PUT | DELETE /api/clips/{id}/saved    GET /api/clips/saved?offset=
 PUT | DELETE /api/clip-channels/{handle}    GET /api/clip-channels
@@ -864,8 +866,8 @@ GET | PUT /api/clips/regions          {"keys": [...]}, of vn, us, kr, jp; empty 
   `mediaroot.ClipFolder`), so translating, narrating and the four voices are the
   video's own code. They and the channel's picture come from the page yt-dlp
   reads for the clip: yt-dlp itself says a TikTok clip has no subtitles. Only
-  the language spoken is kept, never TikTok's own translation. The library's
-  eviction passes these folders over; they go with their clip.
+  the language spoken is kept, never TikTok's own translation. These folders
+  go with their clip.
 - **The sweep takes one clip after every video**, or clips would wait behind a
   queue the caption prefetch never lets end. `speech` makes the first 15 s of
   the next clips' lines, translated ones only, behind whatever is waited for.
@@ -878,17 +880,20 @@ GET | PUT /api/clips/regions          {"keys": [...]}, of vn, us, kr, jp; empty 
   proxy off there are only the channels named in `cmd/clips`.
 - **TikTok names none of its 21 tabs.** `domain.Categories` was read off the
   hashtags under them, and a hashtag that says more wins (`GenreOf`).
-- **Files live in `CLIPS_ROOT`, beside the library and outside its limit**, 4 GB
-  at most (`CLIPS_MAX_BYTES`), saved clips beside that and kept for good. What
-  goes first is what somebody has seen, never one seen within the hour, fetched
-  within six, or waiting in another profile's queue (`offers`, a row a profile:
-  one mark a clip let one person's watching delete it under another's thumb);
-  one nobody has seen goes after two days. The service never makes
-  the folder, so a drive that is away is not replaced by the startup disk.
+- **Files live in the library, in `short/`, under its one limit** (see
+  Eviction), saved clips kept for good. The service makes room for nothing
+  itself; it says what may go: what somebody has seen, never one saved, seen
+  within the hour, fetched within six, or waiting in another profile's queue
+  (`offers`, a row a profile: one mark a clip let one person's watching delete
+  it under another's thumb); one nobody has seen, after two days. It makes
+  `short/` and never the library, so a drive that is away is not replaced by the
+  startup disk. A `short/` that is empty is a shelf that is empty: move the
+  files with the service stopped.
 - **Every clip is brought to -16 LUFS** in two passes, its picture copied. They
   come from -8 to -25, which is a hand on the volume at every other swipe.
 - **The cover is the file's own first frame**, so nothing moves when the picture
-  takes its place.
+  takes its place, unless that frame is black: then the frame most like the first
+  four seconds (`covered`).
 
 ## 4b. Code conventions
 

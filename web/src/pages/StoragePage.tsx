@@ -59,6 +59,17 @@ export function StoragePage() {
         />
         <StatCard
           icon={<HardDrive size={20} />}
+          label={t('pages.storage.youtube')}
+          value={formatBytes(data.usedBytes - data.clipsBytes)}
+          detail={t('pages.storage.youtubeHolds')}
+        />
+        <StatCard
+          icon={<HardDrive size={20} />}
+          label={t('nav.tiktok')}
+          value={formatBytes(data.clipsBytes)}
+        />
+        <StatCard
+          icon={<HardDrive size={20} />}
           label={t('ui.budget')}
           value={formatBytes(data.budgetBytes)}
           detail={t('pages.storage.softCeiling')}

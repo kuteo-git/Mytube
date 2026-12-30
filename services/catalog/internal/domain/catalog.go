@@ -212,8 +212,18 @@ type VideoFeatures struct {
 	IsLive bool
 }
 
+// CacheUsage is what the cache takes, and what it may.
+type CacheUsage struct {
+	Used int64
+	// The short videos' part of Used.
+	Clips  int64
+	Budget int64
+}
+
 type StorageUsage struct {
-	UsedBytes          int64
+	UsedBytes int64
+	// The short videos' part of UsedBytes.
+	ClipsBytes         int64
 	BudgetBytes        int64
 	DiskFreeBytes      int64
 	VideoCount         int32
@@ -265,6 +275,22 @@ type CachedVideo struct {
 	Pinned       bool
 	Film         bool
 	LastAccessed time.Time
+}
+
+// SpareClip is a short video that may be deleted.
+type SpareClip struct {
+	ID     string
+	Bytes  int64
+	UsedAt time.Time
+	// Somebody has seen it, and it is not shown to them again.
+	Seen bool
+}
+
+// Clips is the clips service. Its files share the cache's budget, and it alone
+// knows which of them may go.
+type Clips interface {
+	Spare(ctx context.Context) ([]SpareClip, error)
+	Evict(ctx context.Context, id string) error
 }
 
 // EvictionRepository is the slice of the repository the sweep needs. Kept

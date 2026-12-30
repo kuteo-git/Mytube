@@ -11,7 +11,6 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
-	"strconv"
 	"syscall"
 	"time"
 
@@ -109,14 +108,7 @@ func main() {
 			"postgres://clips_svc:clips_dev@localhost:5432/localyoutube?search_path=clips")
 		catalogURL = env("CATALOG_URL", "http://localhost:8181")
 		configDir  = env("CONFIG_DIR", "./data")
-		root       = env("CLIPS_ROOT", "./clips")
-		// Apart from the library's own limit, which counts YouTube's videos.
-		maxBytes, err = strconv.ParseInt(env("CLIPS_MAX_BYTES", "4294967296"), 10, 64)
 	)
-	if err != nil || maxBytes <= 0 {
-		logger.Error("CLIPS_MAX_BYTES is no size", "value", os.Getenv("CLIPS_MAX_BYTES"))
-		os.Exit(1)
-	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
@@ -147,18 +139,18 @@ func main() {
 	repo := postgres.New(pool)
 	download := ytdlp.New(env("YTDLP_PATH", "yt-dlp"), logger)
 	library, _ := mediaroot.Resolve(configDir, env("MEDIA_ROOT", "./media"))
-	files := media.New(root, library, download)
+	files := media.New(library, download)
 	if !files.There() {
-		logger.Warn("the clips' folder is not there: none are fetched until it is", "root", root)
+		logger.Warn("the library is not there: no clip is fetched until it is", "library", library)
 	}
 	keeper := usecase.NewKeeper(repo,
 		tikTok{tiktok.New(func() string { return proxy.URLFor(proxycfg.Clips) }), download},
-		files, channelSources(), maxBytes, time.Now, logger)
+		files, channelSources(), time.Now, logger)
 	clips := usecase.NewClips(repo, catalog.New(catalogv1connect.NewCatalogServiceClient(catalogHTTP, catalogURL)), keeper.Wake, logger)
 	go keeper.Run(ctx)
 
 	mux := http.NewServeMux()
-	mux.Handle(clipsv1connect.NewClipsServiceHandler(rpc.NewServer(clips), connect.WithInterceptors(rpc.RequireProfile())))
+	mux.Handle(clipsv1connect.NewClipsServiceHandler(rpc.NewServer(clips, keeper), connect.WithInterceptors(rpc.RequireProfile())))
 	mux.Handle("GET /media/", http.StripPrefix("/media", files))
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) {
 		if err := pool.Ping(r.Context()); err != nil {
@@ -176,7 +168,7 @@ func main() {
 	}
 
 	go func() {
-		logger.Info("clips service listening", "addr", addr, "root", root, "max_bytes", maxBytes)
+		logger.Info("clips service listening", "addr", addr, "library", library)
 		if err := httpServer.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			logger.Error("serve", "error", err)
 			os.Exit(1)

@@ -511,7 +511,7 @@ func (g *Gateway) coldTranslateSweepOnce(ctx context.Context) bool {
 			g.coldTranslate.sweepRunning(true)
 			running = true
 		}
-		// A TikTok clip after every video, being a minute's work at most: behind
+		// A TikTok clip after every video, being a minute's work or giving way: behind
 		// them all, it would wait for a queue the prefetch keeps from ending.
 		for _, next := range []string{video, clip} {
 			if next == "" || ctx.Err() != nil {
@@ -545,6 +545,15 @@ func (g *Gateway) coldRescan(ctx context.Context, tried map[string]bool) string 
 	return coldNext(cands, tried)
 }
 
+// coldGivesWay is whether something else should be in hand by now. A clip heads
+// no queue: a short one is seen through, a long one waits for every video.
+func (g *Gateway) coldGivesWay(ctx context.Context, videoID string, cues []vttCue, tried map[string]bool) bool {
+	if !isClipFolder(videoID) {
+		return g.coldRescan(ctx, tried) != videoID
+	}
+	return cues[len(cues)-1].End >= coldLongClipSeconds && g.coldRescan(ctx, tried) != ""
+}
+
 // coldNext is the first video in the queue this pass has not finished with.
 func coldNext(queue []coldCandidate, tried map[string]bool) string {
 	for _, c := range queue {
@@ -562,6 +571,10 @@ func coldNext(queue []coldCandidate, tried map[string]bool) string {
 // likely to open next — sit untranslated behind it. Long videos are not skipped,
 // only moved to the back.
 const coldLongVideoSeconds = 40 * 60
+
+// coldLongClipSeconds is the same for a TikTok clip, which is a minute's work
+// at most below it. One above it also lets every video by, between two batches.
+const coldLongClipSeconds = 3 * 60
 
 // coldCandidate is a video the sweep could translate: when its caption arrived,
 // and whether it is a long video — the two facts that order the sweep.
@@ -637,11 +650,13 @@ func coldVideoSeconds(path string) float64 {
 // ones last. The clips are not among them: the settings page's queue and the
 // caption prefetch, which stops at five waiting, are the library's.
 func (g *Gateway) coldCandidates() []coldCandidate {
-	return g.coldFolders(func(name string) bool { return !isClipFolder(name) })
+	return g.coldFolders(func(name string) bool { return !isClipFolder(name) }, coldLongVideoSeconds)
 }
 
 // coldClips is the same of the TikTok clips.
-func (g *Gateway) coldClips() []coldCandidate { return g.coldFolders(isClipFolder) }
+func (g *Gateway) coldClips() []coldCandidate {
+	return g.coldFolders(isClipFolder, coldLongClipSeconds)
+}
 
 func isClipFolder(name string) bool {
 	_, is := mediaroot.ClipID(name)
@@ -653,7 +668,7 @@ func isClipFolder(name string) bool {
 // MEDIA_ROOT can be an external disk that is not mounted (CLAUDE.md §8.1), so a
 // read that fails is an empty library, not an error worth logging on every
 // sweep.
-func (g *Gateway) coldFolders(ofKind func(name string) bool) []coldCandidate {
+func (g *Gateway) coldFolders(ofKind func(name string) bool, longFrom float64) []coldCandidate {
 	entries, err := os.ReadDir(g.mediaRoot)
 	if err != nil {
 		return nil
@@ -704,7 +719,7 @@ func (g *Gateway) coldFolders(ofKind func(name string) bool) []coldCandidate {
 		if info, err := os.Stat(track); err == nil {
 			arrived = info.ModTime()
 		}
-		long := coldVideoSeconds(track) >= coldLongVideoSeconds
+		long := coldVideoSeconds(track) >= longFrom
 		cands = append(cands, coldCandidate{id: videoID, arrived: arrived, long: long})
 	}
 	sort.Slice(cands, func(i, j int) bool { return coldMoreUrgent(cands[i], cands[j]) })
@@ -1074,8 +1089,7 @@ func (g *Gateway) runColdTranslate(ctx context.Context, videoID string, tried ma
 		}
 		// Asked between batches, so turning cold off, or a more urgent video,
 		// takes effect within a batch rather than at the end of a long video.
-		// A clip is seen through: it is short, and heads no queue.
-		if i > 0 && (!loadColdConfig(g.coldConfigPath()).Enabled || !isClipFolder(videoID) && g.coldRescan(ctx, tried) != videoID) {
+		if i > 0 && (!loadColdConfig(g.coldConfigPath()).Enabled || g.coldGivesWay(ctx, videoID, cues, tried)) {
 			g.logger.Info("cold translate yielded", "video", videoID,
 				"done", coldTranslatedCount(cues, translations), "cues", len(cues))
 			g.coldTranslate.yield()

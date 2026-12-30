@@ -56,7 +56,7 @@ beforeEach(async () => {
   )
   await waitFor(() => expect(video()).not.toBeNull())
   await act(async () => { await video().play() })
-  await goTo('TikTok')
+  await goTo('Short videos')
 })
 
 it('stops the video and puts it out of sight while TikTok has the screen', () => {

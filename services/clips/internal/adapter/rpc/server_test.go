@@ -20,7 +20,7 @@ func TestEveryRegionIsNamedOnTheWire(t *testing.T) {
 }
 
 func TestNoRegionAtAllIsRefused(t *testing.T) {
-	s := NewServer(usecase.NewClips(nil, nil, nil, nil))
+	s := NewServer(usecase.NewClips(nil, nil, nil, nil), nil)
 	for _, chosen := range [][]clipsv1.Region{nil, {clipsv1.Region_REGION_UNSPECIFIED}} {
 		_, err := s.ChooseRegions(context.Background(), connect.NewRequest(&clipsv1.ChooseRegionsRequest{UserId: "u", Regions: chosen}))
 		if connect.CodeOf(err) != connect.CodeInvalidArgument {

@@ -98,7 +98,7 @@ describe('the mobile bottom bar', () => {
   it('has no TikTok where Settings took it away', () => {
     window.localStorage.setItem('yt-tiktok-tab-v1', 'off')
     renderNav()
-    expect(screen.queryByRole('link', { name: 'TikTok' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Short videos' })).not.toBeInTheDocument()
   })
 
   it('is out of reach while the clip has the screen to itself', () => {

@@ -41,12 +41,12 @@ const (
 type Catalog struct {
 	repo domain.Repository
 	// What the cache holds and may hold; the Evictor knows.
-	cache func() (used, budget int64)
+	cache func() domain.CacheUsage
 	now   func() time.Time
 	newID func() string
 }
 
-func NewCatalog(repo domain.Repository, cache func() (used, budget int64)) *Catalog {
+func NewCatalog(repo domain.Repository, cache func() domain.CacheUsage) *Catalog {
 	return &Catalog{
 		repo:  repo,
 		cache: cache,
@@ -416,7 +416,8 @@ func (c *Catalog) ListHistory(ctx context.Context, userID string, size, offset i
 
 func (c *Catalog) GetStorageUsage(ctx context.Context) (domain.StorageUsage, error) {
 	usage, err := c.repo.GetStorageUsage(ctx)
-	usage.UsedBytes, usage.BudgetBytes = c.cache()
+	cache := c.cache()
+	usage.UsedBytes, usage.ClipsBytes, usage.BudgetBytes = cache.Used, cache.Clips, cache.Budget
 	return usage, err
 }
 

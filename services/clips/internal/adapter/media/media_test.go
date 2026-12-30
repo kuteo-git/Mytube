@@ -40,12 +40,22 @@ func picture(seconds string) []string {
 	return []string{"-f", "lavfi", "-i", "testsrc=size=90x160:rate=10:duration=" + seconds}
 }
 
+// folder is one in a library that is there.
+func folder(t *testing.T, from Downloader) *Folder {
+	t.Helper()
+	f := New(t.TempDir(), from)
+	if !f.There() {
+		t.Fatal("no folder was made in a library that is there")
+	}
+	return f
+}
+
 func fetch(t *testing.T, from made) (*Folder, domain.Clip, int64, error) {
 	t.Helper()
 	if _, err := exec.LookPath("ffmpeg"); err != nil {
 		t.Skip("no ffmpeg")
 	}
-	f := New(t.TempDir(), t.TempDir(), from)
+	f := folder(t, from)
 	clip, size, err := f.Fetch(context.Background(), domain.Clip{ID: "7", Handle: "a"})
 	return f, clip, size, err
 }
@@ -76,6 +86,65 @@ func TestAClipComesWithItsPictureAndAtOneLoudness(t *testing.T) {
 	}
 	if left, _ := filepath.Glob(filepath.Join(f.root, ".*")); len(left) != 0 {
 		t.Fatalf("left behind: %v", left)
+	}
+}
+
+// The colour in the middle of a cover, red, green and blue.
+func middle(t *testing.T, path string) (at [3]byte) {
+	t.Helper()
+	out, err := exec.Command("ffmpeg", "-nostdin", "-i", path, "-vf", "crop=2:2,scale=1:1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-").Output()
+	if err != nil || len(out) != 3 {
+		t.Fatalf("%v, %d bytes", err, len(out))
+	}
+	copy(at[:], out)
+	return at
+}
+
+// inTurn is a clip of whole colours, [seconds] of the first and then the second.
+func inTurn(first, seconds, second string) []string {
+	colour := func(name, long string) []string {
+		return []string{"-f", "lavfi", "-i", "color=" + name + ":size=90x160:rate=10:duration=" + long}
+	}
+	return append(append(colour(first, seconds), colour(second, "6")...), "-filter_complex", "concat=n=2")
+}
+
+func TestAClipThatOpensOnBlackIsShownByWhatFollows(t *testing.T) {
+	f, _, _, err := fetch(t, inTurn("black", "1", "red"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if at := middle(t, f.path("7", cover)); at[0] < 200 {
+		t.Fatalf("the cover is %v, want red", at)
+	}
+}
+
+func TestAnyOtherClipIsShownByItsFirstFrame(t *testing.T) {
+	f, _, _, err := fetch(t, inTurn("blue", "0.5", "red"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if at := middle(t, f.path("7", cover)); at[2] < 200 {
+		t.Fatalf("the cover is %v, want blue", at)
+	}
+}
+
+// An hour measured beside another took 77 seconds, 2026-12-30.
+func TestAnHourHasTheTimeToBeEvened(t *testing.T) {
+	if long, short := evenWithin(3600), evenWithin(30); long < 4*time.Minute || short > 2*time.Minute {
+		t.Fatalf("%v for an hour, %v for half a minute", long, short)
+	}
+}
+
+func TestAClipOfAnyLengthIsKept(t *testing.T) {
+	if _, clip, _, err := fetch(t, made(picture("400"))); err != nil || clip.DurationS < 399 {
+		t.Fatalf("%.0f seconds: %v", clip.DurationS, err)
+	}
+}
+
+func TestAClipBlackForLongIsStillKept(t *testing.T) {
+	f, _, _, err := fetch(t, inTurn("black", "5", "red"))
+	if err != nil || !exists(f.path("7", cover)) {
+		t.Fatal(err)
 	}
 }
 
@@ -113,7 +182,7 @@ func TestAClipsWordsLiveInTheLibraryForAsLongAsTheClip(t *testing.T) {
 		t.Fatal(err)
 	}
 	left, _ := filepath.Glob(filepath.Join(f.library, "*"))
-	if len(left) != 3 || !exists(words) {
+	if exists(filepath.Join(f.library, "clip-9")) || !exists(filepath.Join(f.library, "dQw4w9WgXcQ")) || !exists(words) {
 		t.Fatalf("tidied down to %v", left)
 	}
 
@@ -126,7 +195,7 @@ func TestAClipsWordsLiveInTheLibraryForAsLongAsTheClip(t *testing.T) {
 }
 
 func TestAFetchCutShortIsClearedAndOneUnderWayIsNot(t *testing.T) {
-	f := New(t.TempDir(), t.TempDir(), nil)
+	f := folder(t, nil)
 	short, under := filepath.Join(f.root, ".fetch-1"), filepath.Join(f.root, ".fetch-2")
 	for _, folder := range []string{short, under} {
 		if err := os.Mkdir(folder, 0o700); err != nil {
@@ -142,15 +211,6 @@ func TestAFetchCutShortIsClearedAndOneUnderWayIsNot(t *testing.T) {
 	}
 }
 
-func TestTheLibraryIsLeftAloneWhileTheClipsDriveIsAway(t *testing.T) {
-	f := New(filepath.Join(t.TempDir(), "away"), t.TempDir(), nil)
-	words := filepath.Join(f.library, "clip-7")
-	_ = os.Mkdir(words, 0o700)
-	if err := f.Tidy(); err != nil || !exists(words) {
-		t.Fatalf("captions removed for want of a drive, %v", err)
-	}
-}
-
 func TestAClipRefusedOrTooShortLeavesNothing(t *testing.T) {
 	for name, from := range map[string]made{"refused": nil, "a blink": picture("2")} {
 		f, _, _, err := fetch(t, from)
@@ -163,8 +223,8 @@ func TestAClipRefusedOrTooShortLeavesNothing(t *testing.T) {
 	}
 }
 
-func TestTheFolderIsNeverMade(t *testing.T) {
-	f := New(filepath.Join(t.TempDir(), "drive", "clips"), t.TempDir(), nil)
+func TestTheLibraryIsNeverMade(t *testing.T) {
+	f := New(filepath.Join(t.TempDir(), "drive"), nil)
 	if f.There() {
 		t.Fatal("a folder that is not there is")
 	}
@@ -174,7 +234,7 @@ func TestTheFolderIsNeverMade(t *testing.T) {
 }
 
 func TestFilesAreServedInRangesAndNothingElseIs(t *testing.T) {
-	f := New(t.TempDir(), t.TempDir(), nil)
+	f := folder(t, nil)
 	_ = os.WriteFile(f.path("7", video), []byte("0123456789"), 0o600)
 	_ = os.WriteFile(filepath.Join(f.root, "secret.txt"), []byte("no"), 0o600)
 	get := func(path string) *httptest.ResponseRecorder {

@@ -200,7 +200,8 @@ func countVideoDirs(path string) int {
 	}
 	n := 0
 	for _, e := range entries {
-		if e.IsDir() && !strings.HasPrefix(e.Name(), ".") {
+		_, words := mediaroot.ClipID(e.Name())
+		if e.IsDir() && !strings.HasPrefix(e.Name(), ".") && !words && e.Name() != mediaroot.ClipsFolder {
 			n++
 		}
 	}

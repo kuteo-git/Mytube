@@ -20,9 +20,12 @@ const (
 	savedPage  = 60
 )
 
-type Server struct{ clips *usecase.Clips }
+type Server struct {
+	clips  *usecase.Clips
+	keeper *usecase.Keeper
+}
 
-func NewServer(clips *usecase.Clips) *Server { return &Server{clips: clips} }
+func NewServer(clips *usecase.Clips, keeper *usecase.Keeper) *Server { return &Server{clips, keeper} }
 
 func toConnect(err error) error {
 	if errors.Is(err, domain.ErrNotFound) {
@@ -39,12 +42,12 @@ func done[T any](err error) (*connect.Response[T], error) {
 	return connect.NewResponse(new(T)), nil
 }
 
-// RequireProfile refuses a call that names no profile: to the store, no
-// profile is all of them.
+// RequireProfile refuses a call for a profile that names none: to the store,
+// no profile is all of them.
 func RequireProfile() connect.UnaryInterceptorFunc {
 	return func(next connect.UnaryFunc) connect.UnaryFunc {
 		return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
-			if of, ok := req.Any().(interface{ GetUserId() string }); !ok || of.GetUserId() == "" {
+			if of, ok := req.Any().(interface{ GetUserId() string }); ok && of.GetUserId() == "" {
 				return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("which profile?"))
 			}
 			return next(ctx, req)
@@ -61,9 +64,20 @@ func (s *Server) Next(ctx context.Context, req *connect.Request[clipsv1.NextRequ
 	return connect.NewResponse(&clipsv1.NextResponse{Clips: toClips(clips)}), nil
 }
 
+func (s *Server) Covers(ctx context.Context, req *connect.Request[clipsv1.CoversRequest]) (*connect.Response[clipsv1.CoversResponse], error) {
+	count := min(max(int(req.Msg.GetCount()), 1), mostAtOnce)
+	keep := req.Msg.GetKeep()
+	clips, err := s.clips.Covers(ctx, req.Msg.GetUserId(), count, keep[:min(len(keep), mostAtOnce)])
+	if err != nil {
+		return nil, toConnect(err)
+	}
+	return connect.NewResponse(&clipsv1.CoversResponse{Clips: toClips(clips)}), nil
+}
+
 func (s *Server) RecordView(ctx context.Context, req *connect.Request[clipsv1.RecordViewRequest]) (*connect.Response[clipsv1.RecordViewResponse], error) {
 	return done[clipsv1.RecordViewResponse](s.clips.RecordView(ctx, domain.View{
 		UserID: req.Msg.GetUserId(), ClipID: req.Msg.GetClipId(), WatchedS: req.Msg.GetWatchedS(), Loops: int(req.Msg.GetLoops()),
+		Picked: req.Msg.GetPicked(),
 	}))
 }
 
@@ -186,4 +200,20 @@ func toClips(clips []domain.MarkedClip) []*clipsv1.Clip {
 		}
 	}
 	return out
+}
+
+func (s *Server) ListSpare(ctx context.Context, _ *connect.Request[clipsv1.ListSpareRequest]) (*connect.Response[clipsv1.ListSpareResponse], error) {
+	spare, err := s.keeper.Spare(ctx)
+	if err != nil {
+		return nil, toConnect(err)
+	}
+	res := &clipsv1.ListSpareResponse{}
+	for _, c := range spare {
+		res.Clips = append(res.Clips, &clipsv1.SpareClip{Id: c.ID, Bytes: c.Bytes, UsedAt: timestamppb.New(c.UsedAt), Seen: c.Seen})
+	}
+	return connect.NewResponse(res), nil
+}
+
+func (s *Server) Evict(ctx context.Context, req *connect.Request[clipsv1.EvictRequest]) (*connect.Response[clipsv1.EvictResponse], error) {
+	return done[clipsv1.EvictResponse](s.keeper.Evict(ctx, req.Msg.GetClipId()))
 }

@@ -392,19 +392,126 @@ func (x *NextResponse) GetClips() []*Clip {
 	return nil
 }
 
-type RecordViewRequest struct {
+type CoversRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	UserId        string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
-	ClipId        string                 `protobuf:"bytes,2,opt,name=clip_id,json=clipId,proto3" json:"clip_id,omitempty"`
-	WatchedS      float64                `protobuf:"fixed64,3,opt,name=watched_s,json=watchedS,proto3" json:"watched_s,omitempty"`
-	Loops         int32                  `protobuf:"varint,4,opt,name=loops,proto3" json:"loops,omitempty"`
+	Count         int32                  `protobuf:"varint,2,opt,name=count,proto3" json:"count,omitempty"`
+	Keep          []string               `protobuf:"bytes,3,rep,name=keep,proto3" json:"keep,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CoversRequest) Reset() {
+	*x = CoversRequest{}
+	mi := &file_clips_v1_clips_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CoversRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CoversRequest) ProtoMessage() {}
+
+func (x *CoversRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_clips_v1_clips_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CoversRequest.ProtoReflect.Descriptor instead.
+func (*CoversRequest) Descriptor() ([]byte, []int) {
+	return file_clips_v1_clips_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *CoversRequest) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+func (x *CoversRequest) GetCount() int32 {
+	if x != nil {
+		return x.Count
+	}
+	return 0
+}
+
+func (x *CoversRequest) GetKeep() []string {
+	if x != nil {
+		return x.Keep
+	}
+	return nil
+}
+
+type CoversResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Clips         []*Clip                `protobuf:"bytes,1,rep,name=clips,proto3" json:"clips,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CoversResponse) Reset() {
+	*x = CoversResponse{}
+	mi := &file_clips_v1_clips_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CoversResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CoversResponse) ProtoMessage() {}
+
+func (x *CoversResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_clips_v1_clips_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CoversResponse.ProtoReflect.Descriptor instead.
+func (*CoversResponse) Descriptor() ([]byte, []int) {
+	return file_clips_v1_clips_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *CoversResponse) GetClips() []*Clip {
+	if x != nil {
+		return x.Clips
+	}
+	return nil
+}
+
+type RecordViewRequest struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	UserId   string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	ClipId   string                 `protobuf:"bytes,2,opt,name=clip_id,json=clipId,proto3" json:"clip_id,omitempty"`
+	WatchedS float64                `protobuf:"fixed64,3,opt,name=watched_s,json=watchedS,proto3" json:"watched_s,omitempty"`
+	Loops    int32                  `protobuf:"varint,4,opt,name=loops,proto3" json:"loops,omitempty"`
+	// Picked by its cover: it says nothing of how clips are chosen, and is kept
+	// without the odds it may have been offered with elsewhere.
+	Picked        bool `protobuf:"varint,5,opt,name=picked,proto3" json:"picked,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *RecordViewRequest) Reset() {
 	*x = RecordViewRequest{}
-	mi := &file_clips_v1_clips_proto_msgTypes[3]
+	mi := &file_clips_v1_clips_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -416,7 +523,7 @@ func (x *RecordViewRequest) String() string {
 func (*RecordViewRequest) ProtoMessage() {}
 
 func (x *RecordViewRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clips_v1_clips_proto_msgTypes[3]
+	mi := &file_clips_v1_clips_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -429,7 +536,7 @@ func (x *RecordViewRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecordViewRequest.ProtoReflect.Descriptor instead.
 func (*RecordViewRequest) Descriptor() ([]byte, []int) {
-	return file_clips_v1_clips_proto_rawDescGZIP(), []int{3}
+	return file_clips_v1_clips_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *RecordViewRequest) GetUserId() string {
@@ -460,6 +567,13 @@ func (x *RecordViewRequest) GetLoops() int32 {
 	return 0
 }
 
+func (x *RecordViewRequest) GetPicked() bool {
+	if x != nil {
+		return x.Picked
+	}
+	return false
+}
+
 type RecordViewResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -468,7 +582,7 @@ type RecordViewResponse struct {
 
 func (x *RecordViewResponse) Reset() {
 	*x = RecordViewResponse{}
-	mi := &file_clips_v1_clips_proto_msgTypes[4]
+	mi := &file_clips_v1_clips_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -480,7 +594,7 @@ func (x *RecordViewResponse) String() string {
 func (*RecordViewResponse) ProtoMessage() {}
 
 func (x *RecordViewResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clips_v1_clips_proto_msgTypes[4]
+	mi := &file_clips_v1_clips_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -493,7 +607,7 @@ func (x *RecordViewResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecordViewResponse.ProtoReflect.Descriptor instead.
 func (*RecordViewResponse) Descriptor() ([]byte, []int) {
-	return file_clips_v1_clips_proto_rawDescGZIP(), []int{4}
+	return file_clips_v1_clips_proto_rawDescGZIP(), []int{6}
 }
 
 type SetReactionRequest struct {
@@ -507,7 +621,7 @@ type SetReactionRequest struct {
 
 func (x *SetReactionRequest) Reset() {
 	*x = SetReactionRequest{}
-	mi := &file_clips_v1_clips_proto_msgTypes[5]
+	mi := &file_clips_v1_clips_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -519,7 +633,7 @@ func (x *SetReactionRequest) String() string {
 func (*SetReactionRequest) ProtoMessage() {}
 
 func (x *SetReactionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clips_v1_clips_proto_msgTypes[5]
+	mi := &file_clips_v1_clips_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -532,7 +646,7 @@ func (x *SetReactionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetReactionRequest.ProtoReflect.Descriptor instead.
 func (*SetReactionRequest) Descriptor() ([]byte, []int) {
-	return file_clips_v1_clips_proto_rawDescGZIP(), []int{5}
+	return file_clips_v1_clips_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *SetReactionRequest) GetUserId() string {
@@ -564,7 +678,7 @@ type SetReactionResponse struct {
 
 func (x *SetReactionResponse) Reset() {
 	*x = SetReactionResponse{}
-	mi := &file_clips_v1_clips_proto_msgTypes[6]
+	mi := &file_clips_v1_clips_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -576,7 +690,7 @@ func (x *SetReactionResponse) String() string {
 func (*SetReactionResponse) ProtoMessage() {}
 
 func (x *SetReactionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clips_v1_clips_proto_msgTypes[6]
+	mi := &file_clips_v1_clips_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -589,7 +703,7 @@ func (x *SetReactionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetReactionResponse.ProtoReflect.Descriptor instead.
 func (*SetReactionResponse) Descriptor() ([]byte, []int) {
-	return file_clips_v1_clips_proto_rawDescGZIP(), []int{6}
+	return file_clips_v1_clips_proto_rawDescGZIP(), []int{8}
 }
 
 type SetSavedRequest struct {
@@ -603,7 +717,7 @@ type SetSavedRequest struct {
 
 func (x *SetSavedRequest) Reset() {
 	*x = SetSavedRequest{}
-	mi := &file_clips_v1_clips_proto_msgTypes[7]
+	mi := &file_clips_v1_clips_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -615,7 +729,7 @@ func (x *SetSavedRequest) String() string {
 func (*SetSavedRequest) ProtoMessage() {}
 
 func (x *SetSavedRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clips_v1_clips_proto_msgTypes[7]
+	mi := &file_clips_v1_clips_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -628,7 +742,7 @@ func (x *SetSavedRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetSavedRequest.ProtoReflect.Descriptor instead.
 func (*SetSavedRequest) Descriptor() ([]byte, []int) {
-	return file_clips_v1_clips_proto_rawDescGZIP(), []int{7}
+	return file_clips_v1_clips_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *SetSavedRequest) GetUserId() string {
@@ -660,7 +774,7 @@ type SetSavedResponse struct {
 
 func (x *SetSavedResponse) Reset() {
 	*x = SetSavedResponse{}
-	mi := &file_clips_v1_clips_proto_msgTypes[8]
+	mi := &file_clips_v1_clips_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -672,7 +786,7 @@ func (x *SetSavedResponse) String() string {
 func (*SetSavedResponse) ProtoMessage() {}
 
 func (x *SetSavedResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clips_v1_clips_proto_msgTypes[8]
+	mi := &file_clips_v1_clips_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -685,7 +799,7 @@ func (x *SetSavedResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetSavedResponse.ProtoReflect.Descriptor instead.
 func (*SetSavedResponse) Descriptor() ([]byte, []int) {
-	return file_clips_v1_clips_proto_rawDescGZIP(), []int{8}
+	return file_clips_v1_clips_proto_rawDescGZIP(), []int{10}
 }
 
 type ListSavedRequest struct {
@@ -699,7 +813,7 @@ type ListSavedRequest struct {
 
 func (x *ListSavedRequest) Reset() {
 	*x = ListSavedRequest{}
-	mi := &file_clips_v1_clips_proto_msgTypes[9]
+	mi := &file_clips_v1_clips_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -711,7 +825,7 @@ func (x *ListSavedRequest) String() string {
 func (*ListSavedRequest) ProtoMessage() {}
 
 func (x *ListSavedRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clips_v1_clips_proto_msgTypes[9]
+	mi := &file_clips_v1_clips_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -724,7 +838,7 @@ func (x *ListSavedRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSavedRequest.ProtoReflect.Descriptor instead.
 func (*ListSavedRequest) Descriptor() ([]byte, []int) {
-	return file_clips_v1_clips_proto_rawDescGZIP(), []int{9}
+	return file_clips_v1_clips_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ListSavedRequest) GetUserId() string {
@@ -757,7 +871,7 @@ type ListSavedResponse struct {
 
 func (x *ListSavedResponse) Reset() {
 	*x = ListSavedResponse{}
-	mi := &file_clips_v1_clips_proto_msgTypes[10]
+	mi := &file_clips_v1_clips_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -769,7 +883,7 @@ func (x *ListSavedResponse) String() string {
 func (*ListSavedResponse) ProtoMessage() {}
 
 func (x *ListSavedResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clips_v1_clips_proto_msgTypes[10]
+	mi := &file_clips_v1_clips_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -782,7 +896,7 @@ func (x *ListSavedResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSavedResponse.ProtoReflect.Descriptor instead.
 func (*ListSavedResponse) Descriptor() ([]byte, []int) {
-	return file_clips_v1_clips_proto_rawDescGZIP(), []int{10}
+	return file_clips_v1_clips_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ListSavedResponse) GetClips() []*Clip {
@@ -803,7 +917,7 @@ type SetFollowedRequest struct {
 
 func (x *SetFollowedRequest) Reset() {
 	*x = SetFollowedRequest{}
-	mi := &file_clips_v1_clips_proto_msgTypes[11]
+	mi := &file_clips_v1_clips_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -815,7 +929,7 @@ func (x *SetFollowedRequest) String() string {
 func (*SetFollowedRequest) ProtoMessage() {}
 
 func (x *SetFollowedRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clips_v1_clips_proto_msgTypes[11]
+	mi := &file_clips_v1_clips_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -828,7 +942,7 @@ func (x *SetFollowedRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetFollowedRequest.ProtoReflect.Descriptor instead.
 func (*SetFollowedRequest) Descriptor() ([]byte, []int) {
-	return file_clips_v1_clips_proto_rawDescGZIP(), []int{11}
+	return file_clips_v1_clips_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *SetFollowedRequest) GetUserId() string {
@@ -860,7 +974,7 @@ type SetFollowedResponse struct {
 
 func (x *SetFollowedResponse) Reset() {
 	*x = SetFollowedResponse{}
-	mi := &file_clips_v1_clips_proto_msgTypes[12]
+	mi := &file_clips_v1_clips_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -872,7 +986,7 @@ func (x *SetFollowedResponse) String() string {
 func (*SetFollowedResponse) ProtoMessage() {}
 
 func (x *SetFollowedResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clips_v1_clips_proto_msgTypes[12]
+	mi := &file_clips_v1_clips_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -885,7 +999,7 @@ func (x *SetFollowedResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetFollowedResponse.ProtoReflect.Descriptor instead.
 func (*SetFollowedResponse) Descriptor() ([]byte, []int) {
-	return file_clips_v1_clips_proto_rawDescGZIP(), []int{12}
+	return file_clips_v1_clips_proto_rawDescGZIP(), []int{14}
 }
 
 type FollowedChannel struct {
@@ -898,7 +1012,7 @@ type FollowedChannel struct {
 
 func (x *FollowedChannel) Reset() {
 	*x = FollowedChannel{}
-	mi := &file_clips_v1_clips_proto_msgTypes[13]
+	mi := &file_clips_v1_clips_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -910,7 +1024,7 @@ func (x *FollowedChannel) String() string {
 func (*FollowedChannel) ProtoMessage() {}
 
 func (x *FollowedChannel) ProtoReflect() protoreflect.Message {
-	mi := &file_clips_v1_clips_proto_msgTypes[13]
+	mi := &file_clips_v1_clips_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -923,7 +1037,7 @@ func (x *FollowedChannel) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FollowedChannel.ProtoReflect.Descriptor instead.
 func (*FollowedChannel) Descriptor() ([]byte, []int) {
-	return file_clips_v1_clips_proto_rawDescGZIP(), []int{13}
+	return file_clips_v1_clips_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *FollowedChannel) GetHandle() string {
@@ -949,7 +1063,7 @@ type ListFollowedRequest struct {
 
 func (x *ListFollowedRequest) Reset() {
 	*x = ListFollowedRequest{}
-	mi := &file_clips_v1_clips_proto_msgTypes[14]
+	mi := &file_clips_v1_clips_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -961,7 +1075,7 @@ func (x *ListFollowedRequest) String() string {
 func (*ListFollowedRequest) ProtoMessage() {}
 
 func (x *ListFollowedRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clips_v1_clips_proto_msgTypes[14]
+	mi := &file_clips_v1_clips_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -974,7 +1088,7 @@ func (x *ListFollowedRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListFollowedRequest.ProtoReflect.Descriptor instead.
 func (*ListFollowedRequest) Descriptor() ([]byte, []int) {
-	return file_clips_v1_clips_proto_rawDescGZIP(), []int{14}
+	return file_clips_v1_clips_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *ListFollowedRequest) GetUserId() string {
@@ -993,7 +1107,7 @@ type ListFollowedResponse struct {
 
 func (x *ListFollowedResponse) Reset() {
 	*x = ListFollowedResponse{}
-	mi := &file_clips_v1_clips_proto_msgTypes[15]
+	mi := &file_clips_v1_clips_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1005,7 +1119,7 @@ func (x *ListFollowedResponse) String() string {
 func (*ListFollowedResponse) ProtoMessage() {}
 
 func (x *ListFollowedResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clips_v1_clips_proto_msgTypes[15]
+	mi := &file_clips_v1_clips_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1018,7 +1132,7 @@ func (x *ListFollowedResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListFollowedResponse.ProtoReflect.Descriptor instead.
 func (*ListFollowedResponse) Descriptor() ([]byte, []int) {
-	return file_clips_v1_clips_proto_rawDescGZIP(), []int{15}
+	return file_clips_v1_clips_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *ListFollowedResponse) GetChannels() []*FollowedChannel {
@@ -1038,7 +1152,7 @@ type Genre struct {
 
 func (x *Genre) Reset() {
 	*x = Genre{}
-	mi := &file_clips_v1_clips_proto_msgTypes[16]
+	mi := &file_clips_v1_clips_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1050,7 +1164,7 @@ func (x *Genre) String() string {
 func (*Genre) ProtoMessage() {}
 
 func (x *Genre) ProtoReflect() protoreflect.Message {
-	mi := &file_clips_v1_clips_proto_msgTypes[16]
+	mi := &file_clips_v1_clips_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1063,7 +1177,7 @@ func (x *Genre) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Genre.ProtoReflect.Descriptor instead.
 func (*Genre) Descriptor() ([]byte, []int) {
-	return file_clips_v1_clips_proto_rawDescGZIP(), []int{16}
+	return file_clips_v1_clips_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *Genre) GetKey() string {
@@ -1089,7 +1203,7 @@ type ListGenresRequest struct {
 
 func (x *ListGenresRequest) Reset() {
 	*x = ListGenresRequest{}
-	mi := &file_clips_v1_clips_proto_msgTypes[17]
+	mi := &file_clips_v1_clips_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1101,7 +1215,7 @@ func (x *ListGenresRequest) String() string {
 func (*ListGenresRequest) ProtoMessage() {}
 
 func (x *ListGenresRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clips_v1_clips_proto_msgTypes[17]
+	mi := &file_clips_v1_clips_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1114,7 +1228,7 @@ func (x *ListGenresRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListGenresRequest.ProtoReflect.Descriptor instead.
 func (*ListGenresRequest) Descriptor() ([]byte, []int) {
-	return file_clips_v1_clips_proto_rawDescGZIP(), []int{17}
+	return file_clips_v1_clips_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *ListGenresRequest) GetUserId() string {
@@ -1133,7 +1247,7 @@ type ListGenresResponse struct {
 
 func (x *ListGenresResponse) Reset() {
 	*x = ListGenresResponse{}
-	mi := &file_clips_v1_clips_proto_msgTypes[18]
+	mi := &file_clips_v1_clips_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1145,7 +1259,7 @@ func (x *ListGenresResponse) String() string {
 func (*ListGenresResponse) ProtoMessage() {}
 
 func (x *ListGenresResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clips_v1_clips_proto_msgTypes[18]
+	mi := &file_clips_v1_clips_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1158,7 +1272,7 @@ func (x *ListGenresResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListGenresResponse.ProtoReflect.Descriptor instead.
 func (*ListGenresResponse) Descriptor() ([]byte, []int) {
-	return file_clips_v1_clips_proto_rawDescGZIP(), []int{18}
+	return file_clips_v1_clips_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ListGenresResponse) GetGenres() []*Genre {
@@ -1178,7 +1292,7 @@ type ChooseGenresRequest struct {
 
 func (x *ChooseGenresRequest) Reset() {
 	*x = ChooseGenresRequest{}
-	mi := &file_clips_v1_clips_proto_msgTypes[19]
+	mi := &file_clips_v1_clips_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1190,7 +1304,7 @@ func (x *ChooseGenresRequest) String() string {
 func (*ChooseGenresRequest) ProtoMessage() {}
 
 func (x *ChooseGenresRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clips_v1_clips_proto_msgTypes[19]
+	mi := &file_clips_v1_clips_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1203,7 +1317,7 @@ func (x *ChooseGenresRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChooseGenresRequest.ProtoReflect.Descriptor instead.
 func (*ChooseGenresRequest) Descriptor() ([]byte, []int) {
-	return file_clips_v1_clips_proto_rawDescGZIP(), []int{19}
+	return file_clips_v1_clips_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *ChooseGenresRequest) GetUserId() string {
@@ -1228,7 +1342,7 @@ type ChooseGenresResponse struct {
 
 func (x *ChooseGenresResponse) Reset() {
 	*x = ChooseGenresResponse{}
-	mi := &file_clips_v1_clips_proto_msgTypes[20]
+	mi := &file_clips_v1_clips_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1240,7 +1354,7 @@ func (x *ChooseGenresResponse) String() string {
 func (*ChooseGenresResponse) ProtoMessage() {}
 
 func (x *ChooseGenresResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clips_v1_clips_proto_msgTypes[20]
+	mi := &file_clips_v1_clips_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1253,7 +1367,7 @@ func (x *ChooseGenresResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChooseGenresResponse.ProtoReflect.Descriptor instead.
 func (*ChooseGenresResponse) Descriptor() ([]byte, []int) {
-	return file_clips_v1_clips_proto_rawDescGZIP(), []int{20}
+	return file_clips_v1_clips_proto_rawDescGZIP(), []int{22}
 }
 
 type RegionChoice struct {
@@ -1266,7 +1380,7 @@ type RegionChoice struct {
 
 func (x *RegionChoice) Reset() {
 	*x = RegionChoice{}
-	mi := &file_clips_v1_clips_proto_msgTypes[21]
+	mi := &file_clips_v1_clips_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1278,7 +1392,7 @@ func (x *RegionChoice) String() string {
 func (*RegionChoice) ProtoMessage() {}
 
 func (x *RegionChoice) ProtoReflect() protoreflect.Message {
-	mi := &file_clips_v1_clips_proto_msgTypes[21]
+	mi := &file_clips_v1_clips_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1291,7 +1405,7 @@ func (x *RegionChoice) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RegionChoice.ProtoReflect.Descriptor instead.
 func (*RegionChoice) Descriptor() ([]byte, []int) {
-	return file_clips_v1_clips_proto_rawDescGZIP(), []int{21}
+	return file_clips_v1_clips_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *RegionChoice) GetRegion() Region {
@@ -1317,7 +1431,7 @@ type ListRegionsRequest struct {
 
 func (x *ListRegionsRequest) Reset() {
 	*x = ListRegionsRequest{}
-	mi := &file_clips_v1_clips_proto_msgTypes[22]
+	mi := &file_clips_v1_clips_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1329,7 +1443,7 @@ func (x *ListRegionsRequest) String() string {
 func (*ListRegionsRequest) ProtoMessage() {}
 
 func (x *ListRegionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clips_v1_clips_proto_msgTypes[22]
+	mi := &file_clips_v1_clips_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1342,7 +1456,7 @@ func (x *ListRegionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRegionsRequest.ProtoReflect.Descriptor instead.
 func (*ListRegionsRequest) Descriptor() ([]byte, []int) {
-	return file_clips_v1_clips_proto_rawDescGZIP(), []int{22}
+	return file_clips_v1_clips_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *ListRegionsRequest) GetUserId() string {
@@ -1361,7 +1475,7 @@ type ListRegionsResponse struct {
 
 func (x *ListRegionsResponse) Reset() {
 	*x = ListRegionsResponse{}
-	mi := &file_clips_v1_clips_proto_msgTypes[23]
+	mi := &file_clips_v1_clips_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1373,7 +1487,7 @@ func (x *ListRegionsResponse) String() string {
 func (*ListRegionsResponse) ProtoMessage() {}
 
 func (x *ListRegionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clips_v1_clips_proto_msgTypes[23]
+	mi := &file_clips_v1_clips_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1386,7 +1500,7 @@ func (x *ListRegionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRegionsResponse.ProtoReflect.Descriptor instead.
 func (*ListRegionsResponse) Descriptor() ([]byte, []int) {
-	return file_clips_v1_clips_proto_rawDescGZIP(), []int{23}
+	return file_clips_v1_clips_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *ListRegionsResponse) GetRegions() []*RegionChoice {
@@ -1406,7 +1520,7 @@ type ChooseRegionsRequest struct {
 
 func (x *ChooseRegionsRequest) Reset() {
 	*x = ChooseRegionsRequest{}
-	mi := &file_clips_v1_clips_proto_msgTypes[24]
+	mi := &file_clips_v1_clips_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1418,7 +1532,7 @@ func (x *ChooseRegionsRequest) String() string {
 func (*ChooseRegionsRequest) ProtoMessage() {}
 
 func (x *ChooseRegionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clips_v1_clips_proto_msgTypes[24]
+	mi := &file_clips_v1_clips_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1431,7 +1545,7 @@ func (x *ChooseRegionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChooseRegionsRequest.ProtoReflect.Descriptor instead.
 func (*ChooseRegionsRequest) Descriptor() ([]byte, []int) {
-	return file_clips_v1_clips_proto_rawDescGZIP(), []int{24}
+	return file_clips_v1_clips_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *ChooseRegionsRequest) GetUserId() string {
@@ -1456,7 +1570,7 @@ type ChooseRegionsResponse struct {
 
 func (x *ChooseRegionsResponse) Reset() {
 	*x = ChooseRegionsResponse{}
-	mi := &file_clips_v1_clips_proto_msgTypes[25]
+	mi := &file_clips_v1_clips_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1468,7 +1582,7 @@ func (x *ChooseRegionsResponse) String() string {
 func (*ChooseRegionsResponse) ProtoMessage() {}
 
 func (x *ChooseRegionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clips_v1_clips_proto_msgTypes[25]
+	mi := &file_clips_v1_clips_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1481,7 +1595,7 @@ func (x *ChooseRegionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChooseRegionsResponse.ProtoReflect.Descriptor instead.
 func (*ChooseRegionsResponse) Descriptor() ([]byte, []int) {
-	return file_clips_v1_clips_proto_rawDescGZIP(), []int{25}
+	return file_clips_v1_clips_proto_rawDescGZIP(), []int{27}
 }
 
 type DeleteUserDataRequest struct {
@@ -1493,7 +1607,7 @@ type DeleteUserDataRequest struct {
 
 func (x *DeleteUserDataRequest) Reset() {
 	*x = DeleteUserDataRequest{}
-	mi := &file_clips_v1_clips_proto_msgTypes[26]
+	mi := &file_clips_v1_clips_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1505,7 +1619,7 @@ func (x *DeleteUserDataRequest) String() string {
 func (*DeleteUserDataRequest) ProtoMessage() {}
 
 func (x *DeleteUserDataRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clips_v1_clips_proto_msgTypes[26]
+	mi := &file_clips_v1_clips_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1518,7 +1632,7 @@ func (x *DeleteUserDataRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteUserDataRequest.ProtoReflect.Descriptor instead.
 func (*DeleteUserDataRequest) Descriptor() ([]byte, []int) {
-	return file_clips_v1_clips_proto_rawDescGZIP(), []int{26}
+	return file_clips_v1_clips_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *DeleteUserDataRequest) GetUserId() string {
@@ -1536,7 +1650,7 @@ type DeleteUserDataResponse struct {
 
 func (x *DeleteUserDataResponse) Reset() {
 	*x = DeleteUserDataResponse{}
-	mi := &file_clips_v1_clips_proto_msgTypes[27]
+	mi := &file_clips_v1_clips_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1548,7 +1662,7 @@ func (x *DeleteUserDataResponse) String() string {
 func (*DeleteUserDataResponse) ProtoMessage() {}
 
 func (x *DeleteUserDataResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clips_v1_clips_proto_msgTypes[27]
+	mi := &file_clips_v1_clips_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1561,7 +1675,237 @@ func (x *DeleteUserDataResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteUserDataResponse.ProtoReflect.Descriptor instead.
 func (*DeleteUserDataResponse) Descriptor() ([]byte, []int) {
-	return file_clips_v1_clips_proto_rawDescGZIP(), []int{27}
+	return file_clips_v1_clips_proto_rawDescGZIP(), []int{29}
+}
+
+type SpareClip struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Bytes int64                  `protobuf:"varint,2,opt,name=bytes,proto3" json:"bytes,omitempty"`
+	// When it was last watched, or else fetched.
+	UsedAt *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=used_at,json=usedAt,proto3" json:"used_at,omitempty"`
+	// Somebody has seen it, so it will not be shown to them again.
+	Seen          bool `protobuf:"varint,4,opt,name=seen,proto3" json:"seen,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SpareClip) Reset() {
+	*x = SpareClip{}
+	mi := &file_clips_v1_clips_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SpareClip) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SpareClip) ProtoMessage() {}
+
+func (x *SpareClip) ProtoReflect() protoreflect.Message {
+	mi := &file_clips_v1_clips_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SpareClip.ProtoReflect.Descriptor instead.
+func (*SpareClip) Descriptor() ([]byte, []int) {
+	return file_clips_v1_clips_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *SpareClip) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *SpareClip) GetBytes() int64 {
+	if x != nil {
+		return x.Bytes
+	}
+	return 0
+}
+
+func (x *SpareClip) GetUsedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.UsedAt
+	}
+	return nil
+}
+
+func (x *SpareClip) GetSeen() bool {
+	if x != nil {
+		return x.Seen
+	}
+	return false
+}
+
+type ListSpareRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListSpareRequest) Reset() {
+	*x = ListSpareRequest{}
+	mi := &file_clips_v1_clips_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListSpareRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListSpareRequest) ProtoMessage() {}
+
+func (x *ListSpareRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_clips_v1_clips_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListSpareRequest.ProtoReflect.Descriptor instead.
+func (*ListSpareRequest) Descriptor() ([]byte, []int) {
+	return file_clips_v1_clips_proto_rawDescGZIP(), []int{31}
+}
+
+type ListSpareResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Clips         []*SpareClip           `protobuf:"bytes,1,rep,name=clips,proto3" json:"clips,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListSpareResponse) Reset() {
+	*x = ListSpareResponse{}
+	mi := &file_clips_v1_clips_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListSpareResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListSpareResponse) ProtoMessage() {}
+
+func (x *ListSpareResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_clips_v1_clips_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListSpareResponse.ProtoReflect.Descriptor instead.
+func (*ListSpareResponse) Descriptor() ([]byte, []int) {
+	return file_clips_v1_clips_proto_rawDescGZIP(), []int{32}
+}
+
+func (x *ListSpareResponse) GetClips() []*SpareClip {
+	if x != nil {
+		return x.Clips
+	}
+	return nil
+}
+
+type EvictRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ClipId        string                 `protobuf:"bytes,1,opt,name=clip_id,json=clipId,proto3" json:"clip_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EvictRequest) Reset() {
+	*x = EvictRequest{}
+	mi := &file_clips_v1_clips_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EvictRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EvictRequest) ProtoMessage() {}
+
+func (x *EvictRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_clips_v1_clips_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EvictRequest.ProtoReflect.Descriptor instead.
+func (*EvictRequest) Descriptor() ([]byte, []int) {
+	return file_clips_v1_clips_proto_rawDescGZIP(), []int{33}
+}
+
+func (x *EvictRequest) GetClipId() string {
+	if x != nil {
+		return x.ClipId
+	}
+	return ""
+}
+
+type EvictResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EvictResponse) Reset() {
+	*x = EvictResponse{}
+	mi := &file_clips_v1_clips_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EvictResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EvictResponse) ProtoMessage() {}
+
+func (x *EvictResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_clips_v1_clips_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EvictResponse.ProtoReflect.Descriptor instead.
+func (*EvictResponse) Descriptor() ([]byte, []int) {
+	return file_clips_v1_clips_proto_rawDescGZIP(), []int{34}
 }
 
 var File_clips_v1_clips_proto protoreflect.FileDescriptor
@@ -1592,12 +1936,19 @@ const file_clips_v1_clips_proto_rawDesc = "" +
 	"\x05count\x18\x02 \x01(\x05R\x05count\x12\x12\n" +
 	"\x04have\x18\x03 \x03(\tR\x04have\"4\n" +
 	"\fNextResponse\x12$\n" +
-	"\x05clips\x18\x01 \x03(\v2\x0e.clips.v1.ClipR\x05clips\"x\n" +
+	"\x05clips\x18\x01 \x03(\v2\x0e.clips.v1.ClipR\x05clips\"R\n" +
+	"\rCoversRequest\x12\x17\n" +
+	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x14\n" +
+	"\x05count\x18\x02 \x01(\x05R\x05count\x12\x12\n" +
+	"\x04keep\x18\x03 \x03(\tR\x04keep\"6\n" +
+	"\x0eCoversResponse\x12$\n" +
+	"\x05clips\x18\x01 \x03(\v2\x0e.clips.v1.ClipR\x05clips\"\x90\x01\n" +
 	"\x11RecordViewRequest\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x17\n" +
 	"\aclip_id\x18\x02 \x01(\tR\x06clipId\x12\x1b\n" +
 	"\twatched_s\x18\x03 \x01(\x01R\bwatchedS\x12\x14\n" +
-	"\x05loops\x18\x04 \x01(\x05R\x05loops\"\x14\n" +
+	"\x05loops\x18\x04 \x01(\x05R\x05loops\x12\x16\n" +
+	"\x06picked\x18\x05 \x01(\bR\x06picked\"\x14\n" +
 	"\x12RecordViewResponse\"v\n" +
 	"\x12SetReactionRequest\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x17\n" +
@@ -1651,7 +2002,18 @@ const file_clips_v1_clips_proto_rawDesc = "" +
 	"\x15ChooseRegionsResponse\"0\n" +
 	"\x15DeleteUserDataRequest\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\"\x18\n" +
-	"\x16DeleteUserDataResponse*\\\n" +
+	"\x16DeleteUserDataResponse\"z\n" +
+	"\tSpareClip\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
+	"\x05bytes\x18\x02 \x01(\x03R\x05bytes\x123\n" +
+	"\aused_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x06usedAt\x12\x12\n" +
+	"\x04seen\x18\x04 \x01(\bR\x04seen\"\x12\n" +
+	"\x10ListSpareRequest\">\n" +
+	"\x11ListSpareResponse\x12)\n" +
+	"\x05clips\x18\x01 \x03(\v2\x13.clips.v1.SpareClipR\x05clips\"'\n" +
+	"\fEvictRequest\x12\x17\n" +
+	"\aclip_id\x18\x01 \x01(\tR\x06clipId\"\x0f\n" +
+	"\rEvictResponse*\\\n" +
 	"\x06Region\x12\x16\n" +
 	"\x12REGION_UNSPECIFIED\x10\x00\x12\r\n" +
 	"\tREGION_VN\x10\x01\x12\r\n" +
@@ -1661,9 +2023,10 @@ const file_clips_v1_clips_proto_rawDesc = "" +
 	"\bReaction\x12\x18\n" +
 	"\x14REACTION_UNSPECIFIED\x10\x00\x12\x11\n" +
 	"\rREACTION_LIKE\x10\x01\x12\x14\n" +
-	"\x10REACTION_DISLIKE\x10\x022\x89\a\n" +
+	"\x10REACTION_DISLIKE\x10\x022\xc6\b\n" +
 	"\fClipsService\x125\n" +
-	"\x04Next\x12\x15.clips.v1.NextRequest\x1a\x16.clips.v1.NextResponse\x12G\n" +
+	"\x04Next\x12\x15.clips.v1.NextRequest\x1a\x16.clips.v1.NextResponse\x12;\n" +
+	"\x06Covers\x12\x17.clips.v1.CoversRequest\x1a\x18.clips.v1.CoversResponse\x12G\n" +
 	"\n" +
 	"RecordView\x12\x1b.clips.v1.RecordViewRequest\x1a\x1c.clips.v1.RecordViewResponse\x12J\n" +
 	"\vSetReaction\x12\x1c.clips.v1.SetReactionRequest\x1a\x1d.clips.v1.SetReactionResponse\x12A\n" +
@@ -1676,7 +2039,9 @@ const file_clips_v1_clips_proto_rawDesc = "" +
 	"\fChooseGenres\x12\x1d.clips.v1.ChooseGenresRequest\x1a\x1e.clips.v1.ChooseGenresResponse\x12J\n" +
 	"\vListRegions\x12\x1c.clips.v1.ListRegionsRequest\x1a\x1d.clips.v1.ListRegionsResponse\x12P\n" +
 	"\rChooseRegions\x12\x1e.clips.v1.ChooseRegionsRequest\x1a\x1f.clips.v1.ChooseRegionsResponse\x12S\n" +
-	"\x0eDeleteUserData\x12\x1f.clips.v1.DeleteUserDataRequest\x1a .clips.v1.DeleteUserDataResponseB\x97\x01\n" +
+	"\x0eDeleteUserData\x12\x1f.clips.v1.DeleteUserDataRequest\x1a .clips.v1.DeleteUserDataResponse\x12D\n" +
+	"\tListSpare\x12\x1a.clips.v1.ListSpareRequest\x1a\x1b.clips.v1.ListSpareResponse\x128\n" +
+	"\x05Evict\x12\x16.clips.v1.EvictRequest\x1a\x17.clips.v1.EvictResponseB\x97\x01\n" +
 	"\fcom.clips.v1B\n" +
 	"ClipsProtoP\x01Z:github.com/lucnguyen/local-youtube/gen/go/clips/v1;clipsv1\xa2\x02\x03CXX\xaa\x02\bClips.V1\xca\x02\bClips\\V1\xe2\x02\x14Clips\\V1\\GPBMetadata\xea\x02\tClips::V1b\x06proto3"
 
@@ -1693,81 +2058,97 @@ func file_clips_v1_clips_proto_rawDescGZIP() []byte {
 }
 
 var file_clips_v1_clips_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_clips_v1_clips_proto_msgTypes = make([]protoimpl.MessageInfo, 28)
+var file_clips_v1_clips_proto_msgTypes = make([]protoimpl.MessageInfo, 35)
 var file_clips_v1_clips_proto_goTypes = []any{
 	(Region)(0),                    // 0: clips.v1.Region
 	(Reaction)(0),                  // 1: clips.v1.Reaction
 	(*Clip)(nil),                   // 2: clips.v1.Clip
 	(*NextRequest)(nil),            // 3: clips.v1.NextRequest
 	(*NextResponse)(nil),           // 4: clips.v1.NextResponse
-	(*RecordViewRequest)(nil),      // 5: clips.v1.RecordViewRequest
-	(*RecordViewResponse)(nil),     // 6: clips.v1.RecordViewResponse
-	(*SetReactionRequest)(nil),     // 7: clips.v1.SetReactionRequest
-	(*SetReactionResponse)(nil),    // 8: clips.v1.SetReactionResponse
-	(*SetSavedRequest)(nil),        // 9: clips.v1.SetSavedRequest
-	(*SetSavedResponse)(nil),       // 10: clips.v1.SetSavedResponse
-	(*ListSavedRequest)(nil),       // 11: clips.v1.ListSavedRequest
-	(*ListSavedResponse)(nil),      // 12: clips.v1.ListSavedResponse
-	(*SetFollowedRequest)(nil),     // 13: clips.v1.SetFollowedRequest
-	(*SetFollowedResponse)(nil),    // 14: clips.v1.SetFollowedResponse
-	(*FollowedChannel)(nil),        // 15: clips.v1.FollowedChannel
-	(*ListFollowedRequest)(nil),    // 16: clips.v1.ListFollowedRequest
-	(*ListFollowedResponse)(nil),   // 17: clips.v1.ListFollowedResponse
-	(*Genre)(nil),                  // 18: clips.v1.Genre
-	(*ListGenresRequest)(nil),      // 19: clips.v1.ListGenresRequest
-	(*ListGenresResponse)(nil),     // 20: clips.v1.ListGenresResponse
-	(*ChooseGenresRequest)(nil),    // 21: clips.v1.ChooseGenresRequest
-	(*ChooseGenresResponse)(nil),   // 22: clips.v1.ChooseGenresResponse
-	(*RegionChoice)(nil),           // 23: clips.v1.RegionChoice
-	(*ListRegionsRequest)(nil),     // 24: clips.v1.ListRegionsRequest
-	(*ListRegionsResponse)(nil),    // 25: clips.v1.ListRegionsResponse
-	(*ChooseRegionsRequest)(nil),   // 26: clips.v1.ChooseRegionsRequest
-	(*ChooseRegionsResponse)(nil),  // 27: clips.v1.ChooseRegionsResponse
-	(*DeleteUserDataRequest)(nil),  // 28: clips.v1.DeleteUserDataRequest
-	(*DeleteUserDataResponse)(nil), // 29: clips.v1.DeleteUserDataResponse
-	(*timestamppb.Timestamp)(nil),  // 30: google.protobuf.Timestamp
+	(*CoversRequest)(nil),          // 5: clips.v1.CoversRequest
+	(*CoversResponse)(nil),         // 6: clips.v1.CoversResponse
+	(*RecordViewRequest)(nil),      // 7: clips.v1.RecordViewRequest
+	(*RecordViewResponse)(nil),     // 8: clips.v1.RecordViewResponse
+	(*SetReactionRequest)(nil),     // 9: clips.v1.SetReactionRequest
+	(*SetReactionResponse)(nil),    // 10: clips.v1.SetReactionResponse
+	(*SetSavedRequest)(nil),        // 11: clips.v1.SetSavedRequest
+	(*SetSavedResponse)(nil),       // 12: clips.v1.SetSavedResponse
+	(*ListSavedRequest)(nil),       // 13: clips.v1.ListSavedRequest
+	(*ListSavedResponse)(nil),      // 14: clips.v1.ListSavedResponse
+	(*SetFollowedRequest)(nil),     // 15: clips.v1.SetFollowedRequest
+	(*SetFollowedResponse)(nil),    // 16: clips.v1.SetFollowedResponse
+	(*FollowedChannel)(nil),        // 17: clips.v1.FollowedChannel
+	(*ListFollowedRequest)(nil),    // 18: clips.v1.ListFollowedRequest
+	(*ListFollowedResponse)(nil),   // 19: clips.v1.ListFollowedResponse
+	(*Genre)(nil),                  // 20: clips.v1.Genre
+	(*ListGenresRequest)(nil),      // 21: clips.v1.ListGenresRequest
+	(*ListGenresResponse)(nil),     // 22: clips.v1.ListGenresResponse
+	(*ChooseGenresRequest)(nil),    // 23: clips.v1.ChooseGenresRequest
+	(*ChooseGenresResponse)(nil),   // 24: clips.v1.ChooseGenresResponse
+	(*RegionChoice)(nil),           // 25: clips.v1.RegionChoice
+	(*ListRegionsRequest)(nil),     // 26: clips.v1.ListRegionsRequest
+	(*ListRegionsResponse)(nil),    // 27: clips.v1.ListRegionsResponse
+	(*ChooseRegionsRequest)(nil),   // 28: clips.v1.ChooseRegionsRequest
+	(*ChooseRegionsResponse)(nil),  // 29: clips.v1.ChooseRegionsResponse
+	(*DeleteUserDataRequest)(nil),  // 30: clips.v1.DeleteUserDataRequest
+	(*DeleteUserDataResponse)(nil), // 31: clips.v1.DeleteUserDataResponse
+	(*SpareClip)(nil),              // 32: clips.v1.SpareClip
+	(*ListSpareRequest)(nil),       // 33: clips.v1.ListSpareRequest
+	(*ListSpareResponse)(nil),      // 34: clips.v1.ListSpareResponse
+	(*EvictRequest)(nil),           // 35: clips.v1.EvictRequest
+	(*EvictResponse)(nil),          // 36: clips.v1.EvictResponse
+	(*timestamppb.Timestamp)(nil),  // 37: google.protobuf.Timestamp
 }
 var file_clips_v1_clips_proto_depIdxs = []int32{
 	0,  // 0: clips.v1.Clip.region:type_name -> clips.v1.Region
-	30, // 1: clips.v1.Clip.published_at:type_name -> google.protobuf.Timestamp
+	37, // 1: clips.v1.Clip.published_at:type_name -> google.protobuf.Timestamp
 	1,  // 2: clips.v1.Clip.reaction:type_name -> clips.v1.Reaction
 	2,  // 3: clips.v1.NextResponse.clips:type_name -> clips.v1.Clip
-	1,  // 4: clips.v1.SetReactionRequest.reaction:type_name -> clips.v1.Reaction
-	2,  // 5: clips.v1.ListSavedResponse.clips:type_name -> clips.v1.Clip
-	15, // 6: clips.v1.ListFollowedResponse.channels:type_name -> clips.v1.FollowedChannel
-	18, // 7: clips.v1.ListGenresResponse.genres:type_name -> clips.v1.Genre
-	0,  // 8: clips.v1.RegionChoice.region:type_name -> clips.v1.Region
-	23, // 9: clips.v1.ListRegionsResponse.regions:type_name -> clips.v1.RegionChoice
-	0,  // 10: clips.v1.ChooseRegionsRequest.regions:type_name -> clips.v1.Region
-	3,  // 11: clips.v1.ClipsService.Next:input_type -> clips.v1.NextRequest
-	5,  // 12: clips.v1.ClipsService.RecordView:input_type -> clips.v1.RecordViewRequest
-	7,  // 13: clips.v1.ClipsService.SetReaction:input_type -> clips.v1.SetReactionRequest
-	9,  // 14: clips.v1.ClipsService.SetSaved:input_type -> clips.v1.SetSavedRequest
-	11, // 15: clips.v1.ClipsService.ListSaved:input_type -> clips.v1.ListSavedRequest
-	13, // 16: clips.v1.ClipsService.SetFollowed:input_type -> clips.v1.SetFollowedRequest
-	16, // 17: clips.v1.ClipsService.ListFollowed:input_type -> clips.v1.ListFollowedRequest
-	19, // 18: clips.v1.ClipsService.ListGenres:input_type -> clips.v1.ListGenresRequest
-	21, // 19: clips.v1.ClipsService.ChooseGenres:input_type -> clips.v1.ChooseGenresRequest
-	24, // 20: clips.v1.ClipsService.ListRegions:input_type -> clips.v1.ListRegionsRequest
-	26, // 21: clips.v1.ClipsService.ChooseRegions:input_type -> clips.v1.ChooseRegionsRequest
-	28, // 22: clips.v1.ClipsService.DeleteUserData:input_type -> clips.v1.DeleteUserDataRequest
-	4,  // 23: clips.v1.ClipsService.Next:output_type -> clips.v1.NextResponse
-	6,  // 24: clips.v1.ClipsService.RecordView:output_type -> clips.v1.RecordViewResponse
-	8,  // 25: clips.v1.ClipsService.SetReaction:output_type -> clips.v1.SetReactionResponse
-	10, // 26: clips.v1.ClipsService.SetSaved:output_type -> clips.v1.SetSavedResponse
-	12, // 27: clips.v1.ClipsService.ListSaved:output_type -> clips.v1.ListSavedResponse
-	14, // 28: clips.v1.ClipsService.SetFollowed:output_type -> clips.v1.SetFollowedResponse
-	17, // 29: clips.v1.ClipsService.ListFollowed:output_type -> clips.v1.ListFollowedResponse
-	20, // 30: clips.v1.ClipsService.ListGenres:output_type -> clips.v1.ListGenresResponse
-	22, // 31: clips.v1.ClipsService.ChooseGenres:output_type -> clips.v1.ChooseGenresResponse
-	25, // 32: clips.v1.ClipsService.ListRegions:output_type -> clips.v1.ListRegionsResponse
-	27, // 33: clips.v1.ClipsService.ChooseRegions:output_type -> clips.v1.ChooseRegionsResponse
-	29, // 34: clips.v1.ClipsService.DeleteUserData:output_type -> clips.v1.DeleteUserDataResponse
-	23, // [23:35] is the sub-list for method output_type
-	11, // [11:23] is the sub-list for method input_type
-	11, // [11:11] is the sub-list for extension type_name
-	11, // [11:11] is the sub-list for extension extendee
-	0,  // [0:11] is the sub-list for field type_name
+	2,  // 4: clips.v1.CoversResponse.clips:type_name -> clips.v1.Clip
+	1,  // 5: clips.v1.SetReactionRequest.reaction:type_name -> clips.v1.Reaction
+	2,  // 6: clips.v1.ListSavedResponse.clips:type_name -> clips.v1.Clip
+	17, // 7: clips.v1.ListFollowedResponse.channels:type_name -> clips.v1.FollowedChannel
+	20, // 8: clips.v1.ListGenresResponse.genres:type_name -> clips.v1.Genre
+	0,  // 9: clips.v1.RegionChoice.region:type_name -> clips.v1.Region
+	25, // 10: clips.v1.ListRegionsResponse.regions:type_name -> clips.v1.RegionChoice
+	0,  // 11: clips.v1.ChooseRegionsRequest.regions:type_name -> clips.v1.Region
+	37, // 12: clips.v1.SpareClip.used_at:type_name -> google.protobuf.Timestamp
+	32, // 13: clips.v1.ListSpareResponse.clips:type_name -> clips.v1.SpareClip
+	3,  // 14: clips.v1.ClipsService.Next:input_type -> clips.v1.NextRequest
+	5,  // 15: clips.v1.ClipsService.Covers:input_type -> clips.v1.CoversRequest
+	7,  // 16: clips.v1.ClipsService.RecordView:input_type -> clips.v1.RecordViewRequest
+	9,  // 17: clips.v1.ClipsService.SetReaction:input_type -> clips.v1.SetReactionRequest
+	11, // 18: clips.v1.ClipsService.SetSaved:input_type -> clips.v1.SetSavedRequest
+	13, // 19: clips.v1.ClipsService.ListSaved:input_type -> clips.v1.ListSavedRequest
+	15, // 20: clips.v1.ClipsService.SetFollowed:input_type -> clips.v1.SetFollowedRequest
+	18, // 21: clips.v1.ClipsService.ListFollowed:input_type -> clips.v1.ListFollowedRequest
+	21, // 22: clips.v1.ClipsService.ListGenres:input_type -> clips.v1.ListGenresRequest
+	23, // 23: clips.v1.ClipsService.ChooseGenres:input_type -> clips.v1.ChooseGenresRequest
+	26, // 24: clips.v1.ClipsService.ListRegions:input_type -> clips.v1.ListRegionsRequest
+	28, // 25: clips.v1.ClipsService.ChooseRegions:input_type -> clips.v1.ChooseRegionsRequest
+	30, // 26: clips.v1.ClipsService.DeleteUserData:input_type -> clips.v1.DeleteUserDataRequest
+	33, // 27: clips.v1.ClipsService.ListSpare:input_type -> clips.v1.ListSpareRequest
+	35, // 28: clips.v1.ClipsService.Evict:input_type -> clips.v1.EvictRequest
+	4,  // 29: clips.v1.ClipsService.Next:output_type -> clips.v1.NextResponse
+	6,  // 30: clips.v1.ClipsService.Covers:output_type -> clips.v1.CoversResponse
+	8,  // 31: clips.v1.ClipsService.RecordView:output_type -> clips.v1.RecordViewResponse
+	10, // 32: clips.v1.ClipsService.SetReaction:output_type -> clips.v1.SetReactionResponse
+	12, // 33: clips.v1.ClipsService.SetSaved:output_type -> clips.v1.SetSavedResponse
+	14, // 34: clips.v1.ClipsService.ListSaved:output_type -> clips.v1.ListSavedResponse
+	16, // 35: clips.v1.ClipsService.SetFollowed:output_type -> clips.v1.SetFollowedResponse
+	19, // 36: clips.v1.ClipsService.ListFollowed:output_type -> clips.v1.ListFollowedResponse
+	22, // 37: clips.v1.ClipsService.ListGenres:output_type -> clips.v1.ListGenresResponse
+	24, // 38: clips.v1.ClipsService.ChooseGenres:output_type -> clips.v1.ChooseGenresResponse
+	27, // 39: clips.v1.ClipsService.ListRegions:output_type -> clips.v1.ListRegionsResponse
+	29, // 40: clips.v1.ClipsService.ChooseRegions:output_type -> clips.v1.ChooseRegionsResponse
+	31, // 41: clips.v1.ClipsService.DeleteUserData:output_type -> clips.v1.DeleteUserDataResponse
+	34, // 42: clips.v1.ClipsService.ListSpare:output_type -> clips.v1.ListSpareResponse
+	36, // 43: clips.v1.ClipsService.Evict:output_type -> clips.v1.EvictResponse
+	29, // [29:44] is the sub-list for method output_type
+	14, // [14:29] is the sub-list for method input_type
+	14, // [14:14] is the sub-list for extension type_name
+	14, // [14:14] is the sub-list for extension extendee
+	0,  // [0:14] is the sub-list for field type_name
 }
 
 func init() { file_clips_v1_clips_proto_init() }
@@ -1781,7 +2162,7 @@ func file_clips_v1_clips_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_clips_v1_clips_proto_rawDesc), len(file_clips_v1_clips_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   28,
+			NumMessages:   35,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

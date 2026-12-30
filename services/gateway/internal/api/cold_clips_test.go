@@ -29,6 +29,29 @@ func TestAClipIsTranslatedAfterEachVideoAndNeverAskedAboutTwice(t *testing.T) {
 	}
 }
 
+// There is no length a clip stops at, and one of an hour is not to hold up the
+// videos behind it.
+func TestALongClipLetsVideosAndShortClipsByAndIsFinishedAfter(t *testing.T) {
+	sidecar := &fakeSidecar{}
+	g := sweepGateway(t, sidecar)
+	long := clipFolder(9)
+	addSweepVideo(t, g.mediaRoot, long, 60, 900, time.Now())
+	addSweepVideo(t, g.mediaRoot, clipFolder(1), 5, 60, time.Now().Add(-time.Hour))
+	for i := range 3 {
+		addSweepVideo(t, g.mediaRoot, fmt.Sprint("video", i), 5, 120, time.Now().Add(-time.Hour*time.Duration(i+1)))
+	}
+	if !g.coldTranslateSweepOnce(context.Background()) {
+		t.Fatal("the sidecar was reached")
+	}
+	want := []string{"video0", clipFolder(1), "video1", long, "video2", long}
+	if got := slices.Compact(sidecar.videosAsked()); !slices.Equal(got, want) {
+		t.Fatalf("translated in the order %v", got)
+	}
+	if again := sidecar.duplicates(); len(again) > 0 || !coldDone(g.mediaRoot, long) {
+		t.Fatalf("asked twice for %v, the long one done: %v", again, coldDone(g.mediaRoot, long))
+	}
+}
+
 // Five waiting stop the prefetch of the captions of YouTube's new videos.
 func TestClipsWaitingAreNotTheLibrarysQueue(t *testing.T) {
 	g := sweepGateway(t, &fakeSidecar{})

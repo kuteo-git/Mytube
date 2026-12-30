@@ -4768,7 +4768,9 @@ type GetStorageUsageResponse struct {
 	// delete. Household-wide on purpose: Storage is where somebody asks why the
 	// disk is full, and "because people are keeping things" is the answer they
 	// are looking for. The Save button itself stays personal.
-	KeptCount     int32 `protobuf:"varint,7,opt,name=kept_count,json=keptCount,proto3" json:"kept_count,omitempty"`
+	KeptCount int32 `protobuf:"varint,7,opt,name=kept_count,json=keptCount,proto3" json:"kept_count,omitempty"`
+	// The short videos' part of used_bytes.
+	ClipsBytes    int64 `protobuf:"varint,8,opt,name=clips_bytes,json=clipsBytes,proto3" json:"clips_bytes,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4848,6 +4850,13 @@ func (x *GetStorageUsageResponse) GetEvictionCandidates() []*Video {
 func (x *GetStorageUsageResponse) GetKeptCount() int32 {
 	if x != nil {
 		return x.KeptCount
+	}
+	return 0
+}
+
+func (x *GetStorageUsageResponse) GetClipsBytes() int64 {
+	if x != nil {
+		return x.ClipsBytes
 	}
 	return 0
 }
@@ -7028,7 +7037,7 @@ const file_catalog_v1_catalog_proto_rawDesc = "" +
 	"\ahas_new\x18\x03 \x01(\bR\x06hasNew\"Y\n" +
 	"\x1fListMostWatchedChannelsResponse\x126\n" +
 	"\bchannels\x18\x01 \x03(\v2\x1a.catalog.v1.WatchedChannelR\bchannels\"\x18\n" +
-	"\x16GetStorageUsageRequest\"\xac\x02\n" +
+	"\x16GetStorageUsageRequest\"\xcd\x02\n" +
 	"\x17GetStorageUsageResponse\x12\x1d\n" +
 	"\n" +
 	"used_bytes\x18\x01 \x01(\x03R\tusedBytes\x12!\n" +
@@ -7039,7 +7048,9 @@ const file_catalog_v1_catalog_proto_rawDesc = "" +
 	"\revicted_count\x18\x05 \x01(\x05R\fevictedCount\x12B\n" +
 	"\x13eviction_candidates\x18\x06 \x03(\v2\x11.catalog.v1.VideoR\x12evictionCandidates\x12\x1d\n" +
 	"\n" +
-	"kept_count\x18\a \x01(\x05R\tkeptCount\"^\n" +
+	"kept_count\x18\a \x01(\x05R\tkeptCount\x12\x1f\n" +
+	"\vclips_bytes\x18\b \x01(\x03R\n" +
+	"clipsBytes\"^\n" +
 	"\x10SetPinnedRequest\x12\x19\n" +
 	"\bvideo_id\x18\x01 \x01(\tR\avideoId\x12\x16\n" +
 	"\x06pinned\x18\x02 \x01(\bR\x06pinned\x12\x17\n" +

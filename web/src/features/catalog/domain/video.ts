@@ -157,6 +157,8 @@ export interface Playlist {
 
 export interface StorageUsage {
   usedBytes: number
+  /** The short videos' part of `usedBytes`. */
+  clipsBytes: number
   budgetBytes: number
   diskFreeBytes: number
   videoCount: number

@@ -807,6 +807,8 @@ message GetStorageUsageResponse {
   // disk is full, and "because people are keeping things" is the answer they
   // are looking for. The Save button itself stays personal.
   int32 kept_count = 7;
+  // The short videos' part of used_bytes.
+  int64 clips_bytes = 8;
 }
 
 message SetPinnedRequest {

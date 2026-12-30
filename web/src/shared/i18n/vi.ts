@@ -64,7 +64,7 @@ export const vi: Dictionary = {
     profile: 'Hồ sơ',
     charts: 'Bảng xếp hạng',
     films: 'Phim',
-    tiktok: 'TikTok',
+    tiktok: 'Video ngắn',
   },
 
   agentSettings: {
@@ -425,7 +425,9 @@ export const vi: Dictionary = {
       neverScanned: 'Chưa quét lần nào.',
     },
     storage: {
-      softCeiling: 'Đầy thì xoá cái cũ nhất trước',
+      youtube: 'YouTube',
+      youtubeHolds: 'Cả ảnh, phụ đề và thuyết minh',
+      softCeiling: 'Đầy thì xoá video ngắn đã xem trước, rồi tới cái cũ nhất',
       freeOnDisk: 'Còn trống',
       videosOnDisk: 'Video trên đĩa',
       nextRemoved: 'Sẽ xoá tiếp',
@@ -536,7 +538,7 @@ export const vi: Dictionary = {
         'Đã lưu. Khởi động lại app thì mới có tác dụng — ba service đọc cái này lúc khởi động.',
       budgetTitle: 'Giới hạn cache',
       budgetDescription:
-        'Dung lượng tối đa cho toàn bộ file cache cộng lại: video, ảnh thu nhỏ, thuyết minh, phụ đề và bản dịch. Khi đầy, thứ nào lâu chưa dùng nhất bị xoá trước, và được tải lại khi cần.',
+        'Dung lượng tối đa cho toàn bộ file cache cộng lại: video, video ngắn, ảnh thu nhỏ, thuyết minh, phụ đề và bản dịch. Khi đầy, video ngắn đã xem bị xoá trước, rồi tới thứ lâu chưa dùng nhất, và được tải lại khi cần. Cái đã lưu thì giữ.',
       budgetSize: 'Dung lượng (GB)',
       budgetInvalid: 'Nhập một số từ 1 trở lên.',
       budgetSaved: 'Đã lưu. Có hiệu lực trong vòng một phút.',
@@ -801,7 +803,7 @@ export const vi: Dictionary = {
     unreachable: 'Không kết nối được tới máy chủ',
     savedTitle: 'Clip đã lưu',
     noSaved: 'Chưa lưu clip nào',
-    noSavedDetail: 'Bấm Lưu ở một clip TikTok, clip sẽ nằm ở đây và được giữ ở nhà.',
+    noSavedDetail: 'Bấm Lưu ở một video ngắn, video sẽ nằm ở đây và được giữ ở nhà.',
     followedTitle: 'Kênh đang theo dõi',
     noFollowed: 'Chưa theo dõi kênh nào',
     noFollowedDetail: 'Bấm Theo dõi ở một clip, clip mới của kênh đó sẽ được ưu tiên.',
@@ -810,9 +812,9 @@ export const vi: Dictionary = {
     regionsTitle: 'Quốc gia',
     regionsDetail:
       'Clip được lấy từ các nước được chọn ở đây, nước nào xem lâu hơn thì ra nhiều hơn. Luôn phải chọn ít nhất một nước.',
-    settingsTitle: 'TikTok',
+    settingsTitle: 'Video ngắn',
     settingsMenu: 'Clip ngắn chọn riêng cho hồ sơ này',
-    settingsTab: 'Hiện TikTok trên menu',
+    settingsTab: 'Hiện Video ngắn trên menu',
     settingsTabHint: 'Chỉ áp dụng cho trình duyệt này.',
     regions: { vn: 'Việt Nam', us: 'Mỹ', kr: 'Hàn Quốc', jp: 'Nhật Bản' },
     genres: {
@@ -957,7 +959,7 @@ export const vi: Dictionary = {
 
   storagePage: {
     fillsPast:
-      'Khi cache đầy, thứ nào lâu chưa dùng nhất bị xoá trước. Đây là những video đã tải sẽ đến lượt; thông tin và lịch sử xem thì vẫn còn.',
+      'Khi cache đầy, video ngắn đã xem bị xoá trước, rồi tới thứ lâu chưa dùng nhất. Đây là những video đã tải sẽ đến lượt; thông tin và lịch sử xem thì vẫn còn.',
     bannerFull:
       'Cache đang chiếm {{used}}, vượt giới hạn {{budget}}, và phần còn lại đang được giữ hoặc đang dùng. Hãy tăng giới hạn hoặc bỏ lưu bớt video.',
     manage: 'Quản lý ổ đĩa',

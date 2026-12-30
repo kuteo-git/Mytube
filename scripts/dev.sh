@@ -138,13 +138,6 @@ export YTDLP_PLAYER_CLIENT="${YTDLP_PLAYER_CLIENT:-visionos}"
 # exists to record.
 mkdir -p "$MEDIA_ROOT"
 
-# Where TikTok's clips are kept, apart from the library: eviction there counts
-# every file under MEDIA_ROOT as a YouTube video's. Without -p on purpose. With
-# the drive not mounted this fails, and the clips service keeps nothing until
-# the folder is there, rather than filling the startup disk.
-export CLIPS_ROOT="${CLIPS_ROOT:-${MEDIA_ROOT%/}-clips}"
-[ -d "$CLIPS_ROOT" ] || mkdir "$CLIPS_ROOT" || echo "no folder for clips at $CLIPS_ROOT" >&2
-
 pids=()
 cleanup() {
   # Nothing started yet is the ordinary case for every failure above: the

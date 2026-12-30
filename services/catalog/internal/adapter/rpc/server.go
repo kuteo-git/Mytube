@@ -689,6 +689,7 @@ func (s *Server) GetStorageUsage(ctx context.Context, _ *connect.Request[catalog
 	}
 	return connect.NewResponse(&catalogv1.GetStorageUsageResponse{
 		UsedBytes:          u.UsedBytes,
+		ClipsBytes:         u.ClipsBytes,
 		BudgetBytes:        u.BudgetBytes,
 		DiskFreeBytes:      u.DiskFreeBytes,
 		VideoCount:         u.VideoCount,

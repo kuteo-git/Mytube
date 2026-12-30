@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -40,7 +41,7 @@ func inTx(t *testing.T) (*Repo, context.Context) {
 		_ = conn.Close(ctx)
 	})
 	// What the service has gathered is not this test's.
-	if _, err := tx.Exec(ctx, `TRUNCATE clips, views, offers, reactions, saved, follows, tastes, sweeps`); err != nil {
+	if _, err := tx.Exec(ctx, `TRUNCATE blind, clips, views, offers, reactions, saved, follows, tastes, sweeps`); err != nil {
 		t.Fatal(err)
 	}
 	return New(tx), ctx
@@ -187,6 +188,19 @@ func TestAViewKeepsTheOddsItsClipWasChosenWithAfterTheOfferIsForgotten(t *testin
 	}
 }
 
+func TestAClipPickedByItsCoverIsKeptWithoutOdds(t *testing.T) {
+	r, ctx := stocked(t, "picked", "offered")
+	must(t, r.Offered(ctx, "a", picks("picked", "offered")))
+	must(t, r.RecordView(ctx, domain.View{UserID: "a", ClipID: "picked", Picked: true}))
+	must(t, r.RecordView(ctx, domain.View{UserID: "a", ClipID: "picked", WatchedS: 8, Picked: true}))
+	must(t, r.RecordView(ctx, domain.View{UserID: "a", ClipID: "offered", WatchedS: 8}))
+	var with []string
+	must(t, r.db.QueryRow(ctx, `SELECT array_agg(clip_id) FROM views WHERE odds_feeling IS NOT NULL OR odds_seconds IS NOT NULL`).Scan(&with))
+	if !slices.Equal(with, []string{"offered"}) {
+		t.Fatalf("kept with odds: %v", with)
+	}
+}
+
 func TestAMarkOnAClipThatIsNotHere(t *testing.T) {
 	for name, mark := range map[string]func(*Repo, context.Context) error{
 		"view": func(r *Repo, ctx context.Context) error {
@@ -221,17 +235,21 @@ func TestWhatMayBeDeleted(t *testing.T) {
 	must(t, err)
 	spare, err := r.Spare(ctx)
 	must(t, err)
-	if !slices.Equal(spare, []string{"seen", "stale"}) {
-		t.Fatalf("may be deleted: %v", spare)
+	slices.SortFunc(spare, func(a, b domain.Spare) int { return strings.Compare(a.ID, b.ID) })
+	if len(spare) != 2 || spare[0].ID != "seen" || !spare[0].Seen || spare[1].ID != "stale" || spare[1].Seen {
+		t.Fatalf("may be deleted: %+v", spare)
+	}
+	// Watched two hours ago, and fetched three days ago.
+	for i, want := range []time.Duration{2 * time.Hour, 72 * time.Hour} {
+		if ago := time.Since(spare[i].UsedAt); spare[i].Bytes != 100 || ago < want-time.Minute || ago > want+time.Minute {
+			t.Fatalf("%+v", spare[i])
+		}
 	}
 
-	freed, err := r.Gone(ctx, "seen")
-	must(t, err)
-	left, _ := r.Bytes(ctx)
+	must(t, r.Gone(ctx, "seen"))
 	disk, _ := r.OnDisk(ctx)
-	// Eight, less the one gone and the saved one, which takes no room.
-	if freed != 100 || left != 600 || disk["seen"] || !disk["fresh"] {
-		t.Fatalf("freed %d, %d left, on disk %v", freed, left, disk)
+	if disk["seen"] || !disk["fresh"] {
+		t.Fatalf("on disk %v", disk)
 	}
 	// Gone from the disk, and still never shown to who saw it.
 	_, err = r.db.Exec(ctx, `UPDATE clips SET found_at = now() - interval '40 days'`)
@@ -254,6 +272,54 @@ func TestAClipRefusedThreeTimesIsLeftAlone(t *testing.T) {
 	}
 	if got, _ := r.Unseen(ctx, "a"); len(got) != 0 {
 		t.Fatal("still tried")
+	}
+}
+
+func TestBlindClipsAreOneProfilesInTheirOrderAndKeptUntilItHasSeenThem(t *testing.T) {
+	r, ctx := stocked(t, "ordinary", "theirs", "ours", "not here", "watched")
+	must(t, r.Gone(ctx, "not here"))
+	_, err := r.db.Exec(ctx, `INSERT INTO blind (user_id, clip_id, at, source) VALUES
+		('a', 'theirs', 3, 'tiktok'), ('a', 'ours', 2, 'today'), ('a', 'not here', 1, 'tiktok'), ('a', 'watched', 0, 'new')`)
+	must(t, err)
+	must(t, r.Offered(ctx, "a", []domain.Pick{{Clip: clip("watched")}}))
+	must(t, r.RecordView(ctx, domain.View{UserID: "a", ClipID: "watched", WatchedS: 4}))
+	var counted int
+	must(t, r.db.QueryRow(ctx, `SELECT count(*) FROM views WHERE odds_feeling IS NOT NULL`).Scan(&counted))
+	if counted != 0 {
+		t.Fatal("a blind view was counted in the trial of the two ways")
+	}
+
+	blind, err := r.Blind(ctx, "a")
+	must(t, err)
+	if len(blind) != 2 || blind[0].ID != "ours" || blind[1].ID != "theirs" {
+		t.Fatalf("blind: %v", blind)
+	}
+	if other, err := r.Blind(ctx, "b"); err != nil || len(other) != 0 {
+		t.Fatalf("another profile's: %v, %v", other, err)
+	}
+	for user, want := range map[string][]string{"a": {"ordinary"}, "b": {"ordinary", "ours", "watched"}} {
+		if ready, err := r.ReadyFor(ctx, user); err != nil || !slices.Equal(ids(ready), want) {
+			t.Fatalf("%s is dealt %v from, %v", user, ids(ready), err)
+		}
+	}
+
+	_, err = r.db.Exec(ctx, `UPDATE clips SET ready_at = now() - interval '9 days' WHERE id <> 'not here'`)
+	must(t, err)
+	_, err = r.db.Exec(ctx, `UPDATE views SET last_at = now() - interval '2 hours'`)
+	must(t, err)
+	_, err = r.db.Exec(ctx, `UPDATE offers SET at = now() - interval '3 hours'`)
+	must(t, err)
+	spare, err := r.Spare(ctx)
+	must(t, err)
+	slices.SortFunc(spare, func(a, b domain.Spare) int { return strings.Compare(a.ID, b.ID) })
+	if len(spare) != 2 || spare[0].ID != "ordinary" || spare[1].ID != "watched" {
+		t.Fatalf("may be deleted: %+v", spare)
+	}
+	must(t, r.DeleteUserData(ctx, "a"))
+	var left int
+	must(t, r.db.QueryRow(ctx, `SELECT count(*) FROM blind`).Scan(&left))
+	if left != 0 {
+		t.Fatalf("%d left of a profile forgotten", left)
 	}
 }
 
@@ -285,6 +351,11 @@ func TestWhatTheKeeperAsks(t *testing.T) {
 	must(t, err)
 	if len(sources) != 1 || sources[0].Handle != "h1" || sources[0].Region != domain.VN || sources[0].Genre != domain.Tech {
 		t.Fatalf("%+v", sources)
+	}
+	all, err := r.AllChannels(ctx)
+	must(t, err)
+	if len(all) != 1 || all[0] != sources[0] {
+		t.Fatalf("%+v", all)
 	}
 	watchers, err := r.Watchers(ctx)
 	must(t, err)

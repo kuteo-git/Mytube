@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file clips/v1/clips.proto.
  */
 export const file_clips_v1_clips: GenFile = /*@__PURE__*/
-  fileDesc("ChRjbGlwcy92MS9jbGlwcy5wcm90bxIIY2xpcHMudjEizAIKBENsaXASCgoCaWQYASABKAkSDgoGaGFuZGxlGAIgASgJEhQKDGNoYW5uZWxfbmFtZRgDIAEoCRIMCgR0ZXh0GAQgASgJEg0KBWdlbnJlGAUgASgJEiAKBnJlZ2lvbhgGIAEoDjIQLmNsaXBzLnYxLlJlZ2lvbhINCgV3aWR0aBgHIAEoBRIOCgZoZWlnaHQYCCABKAUSEgoKZHVyYXRpb25fcxgJIAEoARINCgVsaWtlcxgKIAEoAxIwCgxwdWJsaXNoZWRfYXQYCyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiQKCHJlYWN0aW9uGAwgASgOMhIuY2xpcHMudjEuUmVhY3Rpb24SDQoFc2F2ZWQYDSABKAgSEAoIZm9sbG93ZWQYDiABKAgSGAoQY2FwdGlvbl9sYW5ndWFnZRgPIAEoCSI7CgtOZXh0UmVxdWVzdBIPCgd1c2VyX2lkGAEgASgJEg0KBWNvdW50GAIgASgFEgwKBGhhdmUYAyADKAkiLQoMTmV4dFJlc3BvbnNlEh0KBWNsaXBzGAEgAygLMg4uY2xpcHMudjEuQ2xpcCJXChFSZWNvcmRWaWV3UmVxdWVzdBIPCgd1c2VyX2lkGAEgASgJEg8KB2NsaXBfaWQYAiABKAkSEQoJd2F0Y2hlZF9zGAMgASgBEg0KBWxvb3BzGAQgASgFIhQKElJlY29yZFZpZXdSZXNwb25zZSJcChJTZXRSZWFjdGlvblJlcXVlc3QSDwoHdXNlcl9pZBgBIAEoCRIPCgdjbGlwX2lkGAIgASgJEiQKCHJlYWN0aW9uGAMgASgOMhIuY2xpcHMudjEuUmVhY3Rpb24iFQoTU2V0UmVhY3Rpb25SZXNwb25zZSJCCg9TZXRTYXZlZFJlcXVlc3QSDwoHdXNlcl9pZBgBIAEoCRIPCgdjbGlwX2lkGAIgASgJEg0KBXNhdmVkGAMgASgIIhIKEFNldFNhdmVkUmVzcG9uc2UiQgoQTGlzdFNhdmVkUmVxdWVzdBIPCgd1c2VyX2lkGAEgASgJEg0KBWxpbWl0GAIgASgFEg4KBm9mZnNldBgDIAEoBSIyChFMaXN0U2F2ZWRSZXNwb25zZRIdCgVjbGlwcxgBIAMoCzIOLmNsaXBzLnYxLkNsaXAiRwoSU2V0Rm9sbG93ZWRSZXF1ZXN0Eg8KB3VzZXJfaWQYASABKAkSDgoGaGFuZGxlGAIgASgJEhAKCGZvbGxvd2VkGAMgASgIIhUKE1NldEZvbGxvd2VkUmVzcG9uc2UiLwoPRm9sbG93ZWRDaGFubmVsEg4KBmhhbmRsZRgBIAEoCRIMCgRuYW1lGAIgASgJIiYKE0xpc3RGb2xsb3dlZFJlcXVlc3QSDwoHdXNlcl9pZBgBIAEoCSJDChRMaXN0Rm9sbG93ZWRSZXNwb25zZRIrCghjaGFubmVscxgBIAMoCzIZLmNsaXBzLnYxLkZvbGxvd2VkQ2hhbm5lbCIkCgVHZW5yZRILCgNrZXkYASABKAkSDgoGY2hvc2VuGAIgASgIIiQKEUxpc3RHZW5yZXNSZXF1ZXN0Eg8KB3VzZXJfaWQYASABKAkiNQoSTGlzdEdlbnJlc1Jlc3BvbnNlEh8KBmdlbnJlcxgBIAMoCzIPLmNsaXBzLnYxLkdlbnJlIjQKE0Nob29zZUdlbnJlc1JlcXVlc3QSDwoHdXNlcl9pZBgBIAEoCRIMCgRrZXlzGAIgAygJIhYKFENob29zZUdlbnJlc1Jlc3BvbnNlIkAKDFJlZ2lvbkNob2ljZRIgCgZyZWdpb24YASABKA4yEC5jbGlwcy52MS5SZWdpb24SDgoGY2hvc2VuGAIgASgIIiUKEkxpc3RSZWdpb25zUmVxdWVzdBIPCgd1c2VyX2lkGAEgASgJIj4KE0xpc3RSZWdpb25zUmVzcG9uc2USJwoHcmVnaW9ucxgBIAMoCzIWLmNsaXBzLnYxLlJlZ2lvbkNob2ljZSJKChRDaG9vc2VSZWdpb25zUmVxdWVzdBIPCgd1c2VyX2lkGAEgASgJEiEKB3JlZ2lvbnMYAiADKA4yEC5jbGlwcy52MS5SZWdpb24iFwoVQ2hvb3NlUmVnaW9uc1Jlc3BvbnNlIigKFURlbGV0ZVVzZXJEYXRhUmVxdWVzdBIPCgd1c2VyX2lkGAEgASgJIhgKFkRlbGV0ZVVzZXJEYXRhUmVzcG9uc2UqXAoGUmVnaW9uEhYKElJFR0lPTl9VTlNQRUNJRklFRBAAEg0KCVJFR0lPTl9WThABEg0KCVJFR0lPTl9VUxACEg0KCVJFR0lPTl9LUhADEg0KCVJFR0lPTl9KUBAEKk0KCFJlYWN0aW9uEhgKFFJFQUNUSU9OX1VOU1BFQ0lGSUVEEAASEQoNUkVBQ1RJT05fTElLRRABEhQKEFJFQUNUSU9OX0RJU0xJS0UQAjKJBwoMQ2xpcHNTZXJ2aWNlEjUKBE5leHQSFS5jbGlwcy52MS5OZXh0UmVxdWVzdBoWLmNsaXBzLnYxLk5leHRSZXNwb25zZRJHCgpSZWNvcmRWaWV3EhsuY2xpcHMudjEuUmVjb3JkVmlld1JlcXVlc3QaHC5jbGlwcy52MS5SZWNvcmRWaWV3UmVzcG9uc2USSgoLU2V0UmVhY3Rpb24SHC5jbGlwcy52MS5TZXRSZWFjdGlvblJlcXVlc3QaHS5jbGlwcy52MS5TZXRSZWFjdGlvblJlc3BvbnNlEkEKCFNldFNhdmVkEhkuY2xpcHMudjEuU2V0U2F2ZWRSZXF1ZXN0GhouY2xpcHMudjEuU2V0U2F2ZWRSZXNwb25zZRJECglMaXN0U2F2ZWQSGi5jbGlwcy52MS5MaXN0U2F2ZWRSZXF1ZXN0GhsuY2xpcHMudjEuTGlzdFNhdmVkUmVzcG9uc2USSgoLU2V0Rm9sbG93ZWQSHC5jbGlwcy52MS5TZXRGb2xsb3dlZFJlcXVlc3QaHS5jbGlwcy52MS5TZXRGb2xsb3dlZFJlc3BvbnNlEk0KDExpc3RGb2xsb3dlZBIdLmNsaXBzLnYxLkxpc3RGb2xsb3dlZFJlcXVlc3QaHi5jbGlwcy52MS5MaXN0Rm9sbG93ZWRSZXNwb25zZRJHCgpMaXN0R2VucmVzEhsuY2xpcHMudjEuTGlzdEdlbnJlc1JlcXVlc3QaHC5jbGlwcy52MS5MaXN0R2VucmVzUmVzcG9uc2USTQoMQ2hvb3NlR2VucmVzEh0uY2xpcHMudjEuQ2hvb3NlR2VucmVzUmVxdWVzdBoeLmNsaXBzLnYxLkNob29zZUdlbnJlc1Jlc3BvbnNlEkoKC0xpc3RSZWdpb25zEhwuY2xpcHMudjEuTGlzdFJlZ2lvbnNSZXF1ZXN0Gh0uY2xpcHMudjEuTGlzdFJlZ2lvbnNSZXNwb25zZRJQCg1DaG9vc2VSZWdpb25zEh4uY2xpcHMudjEuQ2hvb3NlUmVnaW9uc1JlcXVlc3QaHy5jbGlwcy52MS5DaG9vc2VSZWdpb25zUmVzcG9uc2USUwoORGVsZXRlVXNlckRhdGESHy5jbGlwcy52MS5EZWxldGVVc2VyRGF0YVJlcXVlc3QaIC5jbGlwcy52MS5EZWxldGVVc2VyRGF0YVJlc3BvbnNlQpcBCgxjb20uY2xpcHMudjFCCkNsaXBzUHJvdG9QAVo6Z2l0aHViLmNvbS9sdWNuZ3V5ZW4vbG9jYWwteW91dHViZS9nZW4vZ28vY2xpcHMvdjE7Y2xpcHN2MaICA0NYWKoCCENsaXBzLlYxygIIQ2xpcHNcVjHiAhRDbGlwc1xWMVxHUEJNZXRhZGF0YeoCCUNsaXBzOjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp]);
+  fileDesc("ChRjbGlwcy92MS9jbGlwcy5wcm90bxIIY2xpcHMudjEizAIKBENsaXASCgoCaWQYASABKAkSDgoGaGFuZGxlGAIgASgJEhQKDGNoYW5uZWxfbmFtZRgDIAEoCRIMCgR0ZXh0GAQgASgJEg0KBWdlbnJlGAUgASgJEiAKBnJlZ2lvbhgGIAEoDjIQLmNsaXBzLnYxLlJlZ2lvbhINCgV3aWR0aBgHIAEoBRIOCgZoZWlnaHQYCCABKAUSEgoKZHVyYXRpb25fcxgJIAEoARINCgVsaWtlcxgKIAEoAxIwCgxwdWJsaXNoZWRfYXQYCyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiQKCHJlYWN0aW9uGAwgASgOMhIuY2xpcHMudjEuUmVhY3Rpb24SDQoFc2F2ZWQYDSABKAgSEAoIZm9sbG93ZWQYDiABKAgSGAoQY2FwdGlvbl9sYW5ndWFnZRgPIAEoCSI7CgtOZXh0UmVxdWVzdBIPCgd1c2VyX2lkGAEgASgJEg0KBWNvdW50GAIgASgFEgwKBGhhdmUYAyADKAkiLQoMTmV4dFJlc3BvbnNlEh0KBWNsaXBzGAEgAygLMg4uY2xpcHMudjEuQ2xpcCI9Cg1Db3ZlcnNSZXF1ZXN0Eg8KB3VzZXJfaWQYASABKAkSDQoFY291bnQYAiABKAUSDAoEa2VlcBgDIAMoCSIvCg5Db3ZlcnNSZXNwb25zZRIdCgVjbGlwcxgBIAMoCzIOLmNsaXBzLnYxLkNsaXAiZwoRUmVjb3JkVmlld1JlcXVlc3QSDwoHdXNlcl9pZBgBIAEoCRIPCgdjbGlwX2lkGAIgASgJEhEKCXdhdGNoZWRfcxgDIAEoARINCgVsb29wcxgEIAEoBRIOCgZwaWNrZWQYBSABKAgiFAoSUmVjb3JkVmlld1Jlc3BvbnNlIlwKElNldFJlYWN0aW9uUmVxdWVzdBIPCgd1c2VyX2lkGAEgASgJEg8KB2NsaXBfaWQYAiABKAkSJAoIcmVhY3Rpb24YAyABKA4yEi5jbGlwcy52MS5SZWFjdGlvbiIVChNTZXRSZWFjdGlvblJlc3BvbnNlIkIKD1NldFNhdmVkUmVxdWVzdBIPCgd1c2VyX2lkGAEgASgJEg8KB2NsaXBfaWQYAiABKAkSDQoFc2F2ZWQYAyABKAgiEgoQU2V0U2F2ZWRSZXNwb25zZSJCChBMaXN0U2F2ZWRSZXF1ZXN0Eg8KB3VzZXJfaWQYASABKAkSDQoFbGltaXQYAiABKAUSDgoGb2Zmc2V0GAMgASgFIjIKEUxpc3RTYXZlZFJlc3BvbnNlEh0KBWNsaXBzGAEgAygLMg4uY2xpcHMudjEuQ2xpcCJHChJTZXRGb2xsb3dlZFJlcXVlc3QSDwoHdXNlcl9pZBgBIAEoCRIOCgZoYW5kbGUYAiABKAkSEAoIZm9sbG93ZWQYAyABKAgiFQoTU2V0Rm9sbG93ZWRSZXNwb25zZSIvCg9Gb2xsb3dlZENoYW5uZWwSDgoGaGFuZGxlGAEgASgJEgwKBG5hbWUYAiABKAkiJgoTTGlzdEZvbGxvd2VkUmVxdWVzdBIPCgd1c2VyX2lkGAEgASgJIkMKFExpc3RGb2xsb3dlZFJlc3BvbnNlEisKCGNoYW5uZWxzGAEgAygLMhkuY2xpcHMudjEuRm9sbG93ZWRDaGFubmVsIiQKBUdlbnJlEgsKA2tleRgBIAEoCRIOCgZjaG9zZW4YAiABKAgiJAoRTGlzdEdlbnJlc1JlcXVlc3QSDwoHdXNlcl9pZBgBIAEoCSI1ChJMaXN0R2VucmVzUmVzcG9uc2USHwoGZ2VucmVzGAEgAygLMg8uY2xpcHMudjEuR2VucmUiNAoTQ2hvb3NlR2VucmVzUmVxdWVzdBIPCgd1c2VyX2lkGAEgASgJEgwKBGtleXMYAiADKAkiFgoUQ2hvb3NlR2VucmVzUmVzcG9uc2UiQAoMUmVnaW9uQ2hvaWNlEiAKBnJlZ2lvbhgBIAEoDjIQLmNsaXBzLnYxLlJlZ2lvbhIOCgZjaG9zZW4YAiABKAgiJQoSTGlzdFJlZ2lvbnNSZXF1ZXN0Eg8KB3VzZXJfaWQYASABKAkiPgoTTGlzdFJlZ2lvbnNSZXNwb25zZRInCgdyZWdpb25zGAEgAygLMhYuY2xpcHMudjEuUmVnaW9uQ2hvaWNlIkoKFENob29zZVJlZ2lvbnNSZXF1ZXN0Eg8KB3VzZXJfaWQYASABKAkSIQoHcmVnaW9ucxgCIAMoDjIQLmNsaXBzLnYxLlJlZ2lvbiIXChVDaG9vc2VSZWdpb25zUmVzcG9uc2UiKAoVRGVsZXRlVXNlckRhdGFSZXF1ZXN0Eg8KB3VzZXJfaWQYASABKAkiGAoWRGVsZXRlVXNlckRhdGFSZXNwb25zZSJhCglTcGFyZUNsaXASCgoCaWQYASABKAkSDQoFYnl0ZXMYAiABKAMSKwoHdXNlZF9hdBgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDAoEc2VlbhgEIAEoCCISChBMaXN0U3BhcmVSZXF1ZXN0IjcKEUxpc3RTcGFyZVJlc3BvbnNlEiIKBWNsaXBzGAEgAygLMhMuY2xpcHMudjEuU3BhcmVDbGlwIh8KDEV2aWN0UmVxdWVzdBIPCgdjbGlwX2lkGAEgASgJIg8KDUV2aWN0UmVzcG9uc2UqXAoGUmVnaW9uEhYKElJFR0lPTl9VTlNQRUNJRklFRBAAEg0KCVJFR0lPTl9WThABEg0KCVJFR0lPTl9VUxACEg0KCVJFR0lPTl9LUhADEg0KCVJFR0lPTl9KUBAEKk0KCFJlYWN0aW9uEhgKFFJFQUNUSU9OX1VOU1BFQ0lGSUVEEAASEQoNUkVBQ1RJT05fTElLRRABEhQKEFJFQUNUSU9OX0RJU0xJS0UQAjLGCAoMQ2xpcHNTZXJ2aWNlEjUKBE5leHQSFS5jbGlwcy52MS5OZXh0UmVxdWVzdBoWLmNsaXBzLnYxLk5leHRSZXNwb25zZRI7CgZDb3ZlcnMSFy5jbGlwcy52MS5Db3ZlcnNSZXF1ZXN0GhguY2xpcHMudjEuQ292ZXJzUmVzcG9uc2USRwoKUmVjb3JkVmlldxIbLmNsaXBzLnYxLlJlY29yZFZpZXdSZXF1ZXN0GhwuY2xpcHMudjEuUmVjb3JkVmlld1Jlc3BvbnNlEkoKC1NldFJlYWN0aW9uEhwuY2xpcHMudjEuU2V0UmVhY3Rpb25SZXF1ZXN0Gh0uY2xpcHMudjEuU2V0UmVhY3Rpb25SZXNwb25zZRJBCghTZXRTYXZlZBIZLmNsaXBzLnYxLlNldFNhdmVkUmVxdWVzdBoaLmNsaXBzLnYxLlNldFNhdmVkUmVzcG9uc2USRAoJTGlzdFNhdmVkEhouY2xpcHMudjEuTGlzdFNhdmVkUmVxdWVzdBobLmNsaXBzLnYxLkxpc3RTYXZlZFJlc3BvbnNlEkoKC1NldEZvbGxvd2VkEhwuY2xpcHMudjEuU2V0Rm9sbG93ZWRSZXF1ZXN0Gh0uY2xpcHMudjEuU2V0Rm9sbG93ZWRSZXNwb25zZRJNCgxMaXN0Rm9sbG93ZWQSHS5jbGlwcy52MS5MaXN0Rm9sbG93ZWRSZXF1ZXN0Gh4uY2xpcHMudjEuTGlzdEZvbGxvd2VkUmVzcG9uc2USRwoKTGlzdEdlbnJlcxIbLmNsaXBzLnYxLkxpc3RHZW5yZXNSZXF1ZXN0GhwuY2xpcHMudjEuTGlzdEdlbnJlc1Jlc3BvbnNlEk0KDENob29zZUdlbnJlcxIdLmNsaXBzLnYxLkNob29zZUdlbnJlc1JlcXVlc3QaHi5jbGlwcy52MS5DaG9vc2VHZW5yZXNSZXNwb25zZRJKCgtMaXN0UmVnaW9ucxIcLmNsaXBzLnYxLkxpc3RSZWdpb25zUmVxdWVzdBodLmNsaXBzLnYxLkxpc3RSZWdpb25zUmVzcG9uc2USUAoNQ2hvb3NlUmVnaW9ucxIeLmNsaXBzLnYxLkNob29zZVJlZ2lvbnNSZXF1ZXN0Gh8uY2xpcHMudjEuQ2hvb3NlUmVnaW9uc1Jlc3BvbnNlElMKDkRlbGV0ZVVzZXJEYXRhEh8uY2xpcHMudjEuRGVsZXRlVXNlckRhdGFSZXF1ZXN0GiAuY2xpcHMudjEuRGVsZXRlVXNlckRhdGFSZXNwb25zZRJECglMaXN0U3BhcmUSGi5jbGlwcy52MS5MaXN0U3BhcmVSZXF1ZXN0GhsuY2xpcHMudjEuTGlzdFNwYXJlUmVzcG9uc2USOAoFRXZpY3QSFi5jbGlwcy52MS5FdmljdFJlcXVlc3QaFy5jbGlwcy52MS5FdmljdFJlc3BvbnNlQpcBCgxjb20uY2xpcHMudjFCCkNsaXBzUHJvdG9QAVo6Z2l0aHViLmNvbS9sdWNuZ3V5ZW4vbG9jYWwteW91dHViZS9nZW4vZ28vY2xpcHMvdjE7Y2xpcHN2MaICA0NYWKoCCENsaXBzLlYxygIIQ2xpcHNcVjHiAhRDbGlwc1xWMVxHUEJNZXRhZGF0YeoCCUNsaXBzOjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp]);
 
 /**
  * @generated from message clips.v1.Clip
@@ -155,6 +155,50 @@ export const NextResponseSchema: GenMessage<NextResponse> = /*@__PURE__*/
   messageDesc(file_clips_v1_clips, 2);
 
 /**
+ * @generated from message clips.v1.CoversRequest
+ */
+export type CoversRequest = Message<"clips.v1.CoversRequest"> & {
+  /**
+   * @generated from field: string user_id = 1;
+   */
+  userId: string;
+
+  /**
+   * @generated from field: int32 count = 2;
+   */
+  count: number;
+
+  /**
+   * @generated from field: repeated string keep = 3;
+   */
+  keep: string[];
+};
+
+/**
+ * Describes the message clips.v1.CoversRequest.
+ * Use `create(CoversRequestSchema)` to create a new message.
+ */
+export const CoversRequestSchema: GenMessage<CoversRequest> = /*@__PURE__*/
+  messageDesc(file_clips_v1_clips, 3);
+
+/**
+ * @generated from message clips.v1.CoversResponse
+ */
+export type CoversResponse = Message<"clips.v1.CoversResponse"> & {
+  /**
+   * @generated from field: repeated clips.v1.Clip clips = 1;
+   */
+  clips: Clip[];
+};
+
+/**
+ * Describes the message clips.v1.CoversResponse.
+ * Use `create(CoversResponseSchema)` to create a new message.
+ */
+export const CoversResponseSchema: GenMessage<CoversResponse> = /*@__PURE__*/
+  messageDesc(file_clips_v1_clips, 4);
+
+/**
  * @generated from message clips.v1.RecordViewRequest
  */
 export type RecordViewRequest = Message<"clips.v1.RecordViewRequest"> & {
@@ -177,6 +221,14 @@ export type RecordViewRequest = Message<"clips.v1.RecordViewRequest"> & {
    * @generated from field: int32 loops = 4;
    */
   loops: number;
+
+  /**
+   * Picked by its cover: it says nothing of how clips are chosen, and is kept
+   * without the odds it may have been offered with elsewhere.
+   *
+   * @generated from field: bool picked = 5;
+   */
+  picked: boolean;
 };
 
 /**
@@ -184,7 +236,7 @@ export type RecordViewRequest = Message<"clips.v1.RecordViewRequest"> & {
  * Use `create(RecordViewRequestSchema)` to create a new message.
  */
 export const RecordViewRequestSchema: GenMessage<RecordViewRequest> = /*@__PURE__*/
-  messageDesc(file_clips_v1_clips, 3);
+  messageDesc(file_clips_v1_clips, 5);
 
 /**
  * @generated from message clips.v1.RecordViewResponse
@@ -197,7 +249,7 @@ export type RecordViewResponse = Message<"clips.v1.RecordViewResponse"> & {
  * Use `create(RecordViewResponseSchema)` to create a new message.
  */
 export const RecordViewResponseSchema: GenMessage<RecordViewResponse> = /*@__PURE__*/
-  messageDesc(file_clips_v1_clips, 4);
+  messageDesc(file_clips_v1_clips, 6);
 
 /**
  * @generated from message clips.v1.SetReactionRequest
@@ -224,7 +276,7 @@ export type SetReactionRequest = Message<"clips.v1.SetReactionRequest"> & {
  * Use `create(SetReactionRequestSchema)` to create a new message.
  */
 export const SetReactionRequestSchema: GenMessage<SetReactionRequest> = /*@__PURE__*/
-  messageDesc(file_clips_v1_clips, 5);
+  messageDesc(file_clips_v1_clips, 7);
 
 /**
  * @generated from message clips.v1.SetReactionResponse
@@ -237,7 +289,7 @@ export type SetReactionResponse = Message<"clips.v1.SetReactionResponse"> & {
  * Use `create(SetReactionResponseSchema)` to create a new message.
  */
 export const SetReactionResponseSchema: GenMessage<SetReactionResponse> = /*@__PURE__*/
-  messageDesc(file_clips_v1_clips, 6);
+  messageDesc(file_clips_v1_clips, 8);
 
 /**
  * @generated from message clips.v1.SetSavedRequest
@@ -264,7 +316,7 @@ export type SetSavedRequest = Message<"clips.v1.SetSavedRequest"> & {
  * Use `create(SetSavedRequestSchema)` to create a new message.
  */
 export const SetSavedRequestSchema: GenMessage<SetSavedRequest> = /*@__PURE__*/
-  messageDesc(file_clips_v1_clips, 7);
+  messageDesc(file_clips_v1_clips, 9);
 
 /**
  * @generated from message clips.v1.SetSavedResponse
@@ -277,7 +329,7 @@ export type SetSavedResponse = Message<"clips.v1.SetSavedResponse"> & {
  * Use `create(SetSavedResponseSchema)` to create a new message.
  */
 export const SetSavedResponseSchema: GenMessage<SetSavedResponse> = /*@__PURE__*/
-  messageDesc(file_clips_v1_clips, 8);
+  messageDesc(file_clips_v1_clips, 10);
 
 /**
  * @generated from message clips.v1.ListSavedRequest
@@ -304,7 +356,7 @@ export type ListSavedRequest = Message<"clips.v1.ListSavedRequest"> & {
  * Use `create(ListSavedRequestSchema)` to create a new message.
  */
 export const ListSavedRequestSchema: GenMessage<ListSavedRequest> = /*@__PURE__*/
-  messageDesc(file_clips_v1_clips, 9);
+  messageDesc(file_clips_v1_clips, 11);
 
 /**
  * @generated from message clips.v1.ListSavedResponse
@@ -321,7 +373,7 @@ export type ListSavedResponse = Message<"clips.v1.ListSavedResponse"> & {
  * Use `create(ListSavedResponseSchema)` to create a new message.
  */
 export const ListSavedResponseSchema: GenMessage<ListSavedResponse> = /*@__PURE__*/
-  messageDesc(file_clips_v1_clips, 10);
+  messageDesc(file_clips_v1_clips, 12);
 
 /**
  * @generated from message clips.v1.SetFollowedRequest
@@ -348,7 +400,7 @@ export type SetFollowedRequest = Message<"clips.v1.SetFollowedRequest"> & {
  * Use `create(SetFollowedRequestSchema)` to create a new message.
  */
 export const SetFollowedRequestSchema: GenMessage<SetFollowedRequest> = /*@__PURE__*/
-  messageDesc(file_clips_v1_clips, 11);
+  messageDesc(file_clips_v1_clips, 13);
 
 /**
  * @generated from message clips.v1.SetFollowedResponse
@@ -361,7 +413,7 @@ export type SetFollowedResponse = Message<"clips.v1.SetFollowedResponse"> & {
  * Use `create(SetFollowedResponseSchema)` to create a new message.
  */
 export const SetFollowedResponseSchema: GenMessage<SetFollowedResponse> = /*@__PURE__*/
-  messageDesc(file_clips_v1_clips, 12);
+  messageDesc(file_clips_v1_clips, 14);
 
 /**
  * @generated from message clips.v1.FollowedChannel
@@ -383,7 +435,7 @@ export type FollowedChannel = Message<"clips.v1.FollowedChannel"> & {
  * Use `create(FollowedChannelSchema)` to create a new message.
  */
 export const FollowedChannelSchema: GenMessage<FollowedChannel> = /*@__PURE__*/
-  messageDesc(file_clips_v1_clips, 13);
+  messageDesc(file_clips_v1_clips, 15);
 
 /**
  * @generated from message clips.v1.ListFollowedRequest
@@ -400,7 +452,7 @@ export type ListFollowedRequest = Message<"clips.v1.ListFollowedRequest"> & {
  * Use `create(ListFollowedRequestSchema)` to create a new message.
  */
 export const ListFollowedRequestSchema: GenMessage<ListFollowedRequest> = /*@__PURE__*/
-  messageDesc(file_clips_v1_clips, 14);
+  messageDesc(file_clips_v1_clips, 16);
 
 /**
  * @generated from message clips.v1.ListFollowedResponse
@@ -417,7 +469,7 @@ export type ListFollowedResponse = Message<"clips.v1.ListFollowedResponse"> & {
  * Use `create(ListFollowedResponseSchema)` to create a new message.
  */
 export const ListFollowedResponseSchema: GenMessage<ListFollowedResponse> = /*@__PURE__*/
-  messageDesc(file_clips_v1_clips, 15);
+  messageDesc(file_clips_v1_clips, 17);
 
 /**
  * @generated from message clips.v1.Genre
@@ -439,7 +491,7 @@ export type Genre = Message<"clips.v1.Genre"> & {
  * Use `create(GenreSchema)` to create a new message.
  */
 export const GenreSchema: GenMessage<Genre> = /*@__PURE__*/
-  messageDesc(file_clips_v1_clips, 16);
+  messageDesc(file_clips_v1_clips, 18);
 
 /**
  * @generated from message clips.v1.ListGenresRequest
@@ -456,7 +508,7 @@ export type ListGenresRequest = Message<"clips.v1.ListGenresRequest"> & {
  * Use `create(ListGenresRequestSchema)` to create a new message.
  */
 export const ListGenresRequestSchema: GenMessage<ListGenresRequest> = /*@__PURE__*/
-  messageDesc(file_clips_v1_clips, 17);
+  messageDesc(file_clips_v1_clips, 19);
 
 /**
  * @generated from message clips.v1.ListGenresResponse
@@ -473,7 +525,7 @@ export type ListGenresResponse = Message<"clips.v1.ListGenresResponse"> & {
  * Use `create(ListGenresResponseSchema)` to create a new message.
  */
 export const ListGenresResponseSchema: GenMessage<ListGenresResponse> = /*@__PURE__*/
-  messageDesc(file_clips_v1_clips, 18);
+  messageDesc(file_clips_v1_clips, 20);
 
 /**
  * @generated from message clips.v1.ChooseGenresRequest
@@ -495,7 +547,7 @@ export type ChooseGenresRequest = Message<"clips.v1.ChooseGenresRequest"> & {
  * Use `create(ChooseGenresRequestSchema)` to create a new message.
  */
 export const ChooseGenresRequestSchema: GenMessage<ChooseGenresRequest> = /*@__PURE__*/
-  messageDesc(file_clips_v1_clips, 19);
+  messageDesc(file_clips_v1_clips, 21);
 
 /**
  * @generated from message clips.v1.ChooseGenresResponse
@@ -508,7 +560,7 @@ export type ChooseGenresResponse = Message<"clips.v1.ChooseGenresResponse"> & {
  * Use `create(ChooseGenresResponseSchema)` to create a new message.
  */
 export const ChooseGenresResponseSchema: GenMessage<ChooseGenresResponse> = /*@__PURE__*/
-  messageDesc(file_clips_v1_clips, 20);
+  messageDesc(file_clips_v1_clips, 22);
 
 /**
  * @generated from message clips.v1.RegionChoice
@@ -530,7 +582,7 @@ export type RegionChoice = Message<"clips.v1.RegionChoice"> & {
  * Use `create(RegionChoiceSchema)` to create a new message.
  */
 export const RegionChoiceSchema: GenMessage<RegionChoice> = /*@__PURE__*/
-  messageDesc(file_clips_v1_clips, 21);
+  messageDesc(file_clips_v1_clips, 23);
 
 /**
  * @generated from message clips.v1.ListRegionsRequest
@@ -547,7 +599,7 @@ export type ListRegionsRequest = Message<"clips.v1.ListRegionsRequest"> & {
  * Use `create(ListRegionsRequestSchema)` to create a new message.
  */
 export const ListRegionsRequestSchema: GenMessage<ListRegionsRequest> = /*@__PURE__*/
-  messageDesc(file_clips_v1_clips, 22);
+  messageDesc(file_clips_v1_clips, 24);
 
 /**
  * @generated from message clips.v1.ListRegionsResponse
@@ -564,7 +616,7 @@ export type ListRegionsResponse = Message<"clips.v1.ListRegionsResponse"> & {
  * Use `create(ListRegionsResponseSchema)` to create a new message.
  */
 export const ListRegionsResponseSchema: GenMessage<ListRegionsResponse> = /*@__PURE__*/
-  messageDesc(file_clips_v1_clips, 23);
+  messageDesc(file_clips_v1_clips, 25);
 
 /**
  * @generated from message clips.v1.ChooseRegionsRequest
@@ -586,7 +638,7 @@ export type ChooseRegionsRequest = Message<"clips.v1.ChooseRegionsRequest"> & {
  * Use `create(ChooseRegionsRequestSchema)` to create a new message.
  */
 export const ChooseRegionsRequestSchema: GenMessage<ChooseRegionsRequest> = /*@__PURE__*/
-  messageDesc(file_clips_v1_clips, 24);
+  messageDesc(file_clips_v1_clips, 26);
 
 /**
  * @generated from message clips.v1.ChooseRegionsResponse
@@ -599,7 +651,7 @@ export type ChooseRegionsResponse = Message<"clips.v1.ChooseRegionsResponse"> & 
  * Use `create(ChooseRegionsResponseSchema)` to create a new message.
  */
 export const ChooseRegionsResponseSchema: GenMessage<ChooseRegionsResponse> = /*@__PURE__*/
-  messageDesc(file_clips_v1_clips, 25);
+  messageDesc(file_clips_v1_clips, 27);
 
 /**
  * @generated from message clips.v1.DeleteUserDataRequest
@@ -616,7 +668,7 @@ export type DeleteUserDataRequest = Message<"clips.v1.DeleteUserDataRequest"> & 
  * Use `create(DeleteUserDataRequestSchema)` to create a new message.
  */
 export const DeleteUserDataRequestSchema: GenMessage<DeleteUserDataRequest> = /*@__PURE__*/
-  messageDesc(file_clips_v1_clips, 26);
+  messageDesc(file_clips_v1_clips, 28);
 
 /**
  * @generated from message clips.v1.DeleteUserDataResponse
@@ -629,7 +681,103 @@ export type DeleteUserDataResponse = Message<"clips.v1.DeleteUserDataResponse"> 
  * Use `create(DeleteUserDataResponseSchema)` to create a new message.
  */
 export const DeleteUserDataResponseSchema: GenMessage<DeleteUserDataResponse> = /*@__PURE__*/
-  messageDesc(file_clips_v1_clips, 27);
+  messageDesc(file_clips_v1_clips, 29);
+
+/**
+ * @generated from message clips.v1.SpareClip
+ */
+export type SpareClip = Message<"clips.v1.SpareClip"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: int64 bytes = 2;
+   */
+  bytes: bigint;
+
+  /**
+   * When it was last watched, or else fetched.
+   *
+   * @generated from field: google.protobuf.Timestamp used_at = 3;
+   */
+  usedAt?: Timestamp;
+
+  /**
+   * Somebody has seen it, so it will not be shown to them again.
+   *
+   * @generated from field: bool seen = 4;
+   */
+  seen: boolean;
+};
+
+/**
+ * Describes the message clips.v1.SpareClip.
+ * Use `create(SpareClipSchema)` to create a new message.
+ */
+export const SpareClipSchema: GenMessage<SpareClip> = /*@__PURE__*/
+  messageDesc(file_clips_v1_clips, 30);
+
+/**
+ * @generated from message clips.v1.ListSpareRequest
+ */
+export type ListSpareRequest = Message<"clips.v1.ListSpareRequest"> & {
+};
+
+/**
+ * Describes the message clips.v1.ListSpareRequest.
+ * Use `create(ListSpareRequestSchema)` to create a new message.
+ */
+export const ListSpareRequestSchema: GenMessage<ListSpareRequest> = /*@__PURE__*/
+  messageDesc(file_clips_v1_clips, 31);
+
+/**
+ * @generated from message clips.v1.ListSpareResponse
+ */
+export type ListSpareResponse = Message<"clips.v1.ListSpareResponse"> & {
+  /**
+   * @generated from field: repeated clips.v1.SpareClip clips = 1;
+   */
+  clips: SpareClip[];
+};
+
+/**
+ * Describes the message clips.v1.ListSpareResponse.
+ * Use `create(ListSpareResponseSchema)` to create a new message.
+ */
+export const ListSpareResponseSchema: GenMessage<ListSpareResponse> = /*@__PURE__*/
+  messageDesc(file_clips_v1_clips, 32);
+
+/**
+ * @generated from message clips.v1.EvictRequest
+ */
+export type EvictRequest = Message<"clips.v1.EvictRequest"> & {
+  /**
+   * @generated from field: string clip_id = 1;
+   */
+  clipId: string;
+};
+
+/**
+ * Describes the message clips.v1.EvictRequest.
+ * Use `create(EvictRequestSchema)` to create a new message.
+ */
+export const EvictRequestSchema: GenMessage<EvictRequest> = /*@__PURE__*/
+  messageDesc(file_clips_v1_clips, 33);
+
+/**
+ * @generated from message clips.v1.EvictResponse
+ */
+export type EvictResponse = Message<"clips.v1.EvictResponse"> & {
+};
+
+/**
+ * Describes the message clips.v1.EvictResponse.
+ * Use `create(EvictResponseSchema)` to create a new message.
+ */
+export const EvictResponseSchema: GenMessage<EvictResponse> = /*@__PURE__*/
+  messageDesc(file_clips_v1_clips, 34);
 
 /**
  * @generated from enum clips.v1.Region
@@ -718,6 +866,19 @@ export const ClipsService: GenService<{
     methodKind: "unary";
     input: typeof NextRequestSchema;
     output: typeof NextResponseSchema;
+  },
+  /**
+   * Clips a profile may pick from by their covers: those of `keep` still on
+   * disk, unseen and not hidden, in the order given, then others chosen as
+   * `Next` chooses, up to count. Nothing is offered by it: no file is held for
+   * a cover, and none is counted as shown.
+   *
+   * @generated from rpc clips.v1.ClipsService.Covers
+   */
+  covers: {
+    methodKind: "unary";
+    input: typeof CoversRequestSchema;
+    output: typeof CoversResponseSchema;
   },
   /**
    * A clip was shown. Safe to repeat: the longest watch and most loops stand.
@@ -823,6 +984,28 @@ export const ClipsService: GenService<{
     methodKind: "unary";
     input: typeof DeleteUserDataRequestSchema;
     output: typeof DeleteUserDataResponseSchema;
+  },
+  /**
+   * For the catalogue's sweep, which keeps the clips and the library under one
+   * limit; the clips service deletes nothing to make room by itself.
+   * What may be deleted: never a saved clip, or one a phone may still hold.
+   *
+   * @generated from rpc clips.v1.ClipsService.ListSpare
+   */
+  listSpare: {
+    methodKind: "unary";
+    input: typeof ListSpareRequestSchema;
+    output: typeof ListSpareResponseSchema;
+  },
+  /**
+   * Deletes one of those. Not found when it may not be deleted any more.
+   *
+   * @generated from rpc clips.v1.ClipsService.Evict
+   */
+  evict: {
+    methodKind: "unary";
+    input: typeof EvictRequestSchema;
+    output: typeof EvictResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_clips_v1_clips, 0);

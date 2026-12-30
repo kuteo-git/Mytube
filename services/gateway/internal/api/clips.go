@@ -19,6 +19,7 @@ import (
 // service finds, keeps and chooses them; here they are only spoken to in JSON.
 func (g *Gateway) clipRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/clips/next", g.handleNextClips)
+	mux.HandleFunc("GET /api/clips/covers", g.handleClipCovers)
 	mux.HandleFunc("GET /api/clips/saved", g.handleSavedClips)
 	mux.HandleFunc("GET /api/clip-channels", g.handleClipChannels)
 	mux.HandleFunc("PUT /api/clip-channels/{handle}", g.followClipChannel(true))
@@ -109,11 +110,27 @@ func toClips(clips []*clipsv1.Clip) map[string][]clipDTO {
 	return map[string][]clipDTO{"clips": out}
 }
 
+// clipIDs is a list of them in the address, as "1,2".
+func clipIDs(r *http.Request, name string) []string {
+	return strings.FieldsFunc(r.URL.Query().Get(name), func(c rune) bool { return c == ',' })
+}
+
 func (g *Gateway) handleNextClips(w http.ResponseWriter, r *http.Request) {
 	count, _ := strconv.ParseInt(r.URL.Query().Get("count"), 10, 32)
-	have := strings.FieldsFunc(r.URL.Query().Get("have"), func(c rune) bool { return c == ',' })
 	resp, err := g.clips.Next(r.Context(), connect.NewRequest(&clipsv1.NextRequest{
-		UserId: g.userID(r), Count: int32(count), Have: have,
+		UserId: g.userID(r), Count: int32(count), Have: clipIDs(r, "have"),
+	}))
+	if err != nil {
+		g.writeErr(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, toClips(resp.Msg.GetClips()))
+}
+
+func (g *Gateway) handleClipCovers(w http.ResponseWriter, r *http.Request) {
+	count, _ := strconv.ParseInt(r.URL.Query().Get("count"), 10, 32)
+	resp, err := g.clips.Covers(r.Context(), connect.NewRequest(&clipsv1.CoversRequest{
+		UserId: g.userID(r), Count: int32(count), Keep: clipIDs(r, "keep"),
 	}))
 	if err != nil {
 		g.writeErr(w, r, err)
@@ -138,12 +155,13 @@ func (g *Gateway) handleClipView(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		WatchedSeconds float64 `json:"watchedSeconds"`
 		Loops          int32   `json:"loops"`
+		Picked         bool    `json:"picked"`
 	}
 	if !readBody(w, r, &body) {
 		return
 	}
 	_, err := g.clips.RecordView(r.Context(), connect.NewRequest(&clipsv1.RecordViewRequest{
-		UserId: g.userID(r), ClipId: r.PathValue("id"), WatchedS: body.WatchedSeconds, Loops: body.Loops,
+		UserId: g.userID(r), ClipId: r.PathValue("id"), WatchedS: body.WatchedSeconds, Loops: body.Loops, Picked: body.Picked,
 	}))
 	g.writeDone(w, r, err)
 }

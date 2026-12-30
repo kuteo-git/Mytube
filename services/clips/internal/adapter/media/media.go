@@ -32,20 +32,23 @@ type Downloader interface {
 }
 
 type Folder struct {
-	root string
-	// The library's.
+	root     string
 	library  string
 	download Downloader
 }
 
-func New(root, library string, download Downloader) *Folder {
-	return &Folder{root, library, download}
+// New keeps the clips in a folder of the library's.
+func New(library string, download Downloader) *Folder {
+	return &Folder{filepath.Join(library, mediaroot.ClipsFolder), library, download}
 }
 
-// There is whether the folder is: it is made by whoever sets the server up,
-// never here, or a drive taken out would have its clips written to the
+// There is whether the folder is, made if only it is missing. Never the
+// library itself: a drive taken out would have its clips written to the
 // startup disk in its place.
 func (f *Folder) There() bool {
+	if err := os.Mkdir(f.root, 0o755); err != nil && !errors.Is(err, os.ErrExist) {
+		return false
+	}
 	info, err := os.Stat(f.root)
 	return err == nil && info.IsDir()
 }
@@ -125,7 +128,7 @@ func (f *Folder) Tidy() error {
 	return errors.Join(failed...)
 }
 
-// Fetch brings a clip in, evens its loudness and cuts its first frame. The
+// Fetch brings a clip in, evens its loudness and cuts its cover. The
 // files appear whole or not at all, and are on nobody's shelf until all have.
 func (f *Folder) Fetch(ctx context.Context, clip domain.Clip) (domain.Clip, int64, error) {
 	if !name.MatchString(clip.ID + video) {
@@ -144,14 +147,14 @@ func (f *Folder) Fetch(ctx context.Context, clip domain.Clip) (domain.Clip, int6
 	if clip, err = probed(ctx, clip, came); err != nil {
 		return clip, 0, err
 	}
-	if !domain.GoodLength(clip.DurationS) {
+	if !domain.LongEnough(clip.DurationS) {
 		return clip, 0, fmt.Errorf("%.0f seconds long", clip.DurationS)
 	}
-	if _, err := ffmpeg(ctx, "-i", came, "-frames:v", "1", "-vf", "scale='min(720,iw)':-2", "-q:v", "4", first); err != nil {
+	if err := covered(ctx, came, first); err != nil {
 		return clip, 0, err
 	}
 	// A clip that cannot be evened is played as it came.
-	if even := filepath.Join(work, "even.mp4"); evened(ctx, came, even) == nil {
+	if even := filepath.Join(work, "even.mp4"); evened(ctx, came, even, evenWithin(clip.DurationS)) == nil {
 		came = even
 	}
 	info, err := os.Stat(came)
@@ -195,7 +198,11 @@ func (f *Folder) keepCaptions(clip domain.Clip, from string) error {
 func captionsName(language string) string { return "clip." + language + ".vtt" }
 
 func run(ctx context.Context, tool string, args ...string) (stdout, stderr []byte, err error) {
-	ctx, cancel := context.WithTimeout(ctx, time.Minute)
+	return runWithin(ctx, time.Minute, tool, args...)
+}
+
+func runWithin(ctx context.Context, most time.Duration, tool string, args ...string) (stdout, stderr []byte, err error) {
+	ctx, cancel := context.WithTimeout(ctx, most)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, tool, args...)
 	var out, problem bytes.Buffer
@@ -208,8 +215,41 @@ func run(ctx context.Context, tool string, args ...string) (stdout, stderr []byt
 }
 
 func ffmpeg(ctx context.Context, args ...string) (said []byte, err error) {
-	_, said, err = run(ctx, "ffmpeg", append([]string{"-nostdin", "-hide_banner", "-y"}, args...)...)
+	return ffmpegWithin(ctx, time.Minute, args...)
+}
+
+func ffmpegWithin(ctx context.Context, most time.Duration, args ...string) (said []byte, err error) {
+	_, said, err = runWithin(ctx, most, "ffmpeg", append([]string{"-nostdin", "-hide_banner", "-y"}, args...)...)
 	return said, err
+}
+
+// covered cuts the clip's first frame, or, when that is black, the frame most
+// like its first seconds. Not the first bright one: a clip that opens on black
+// fades in, and that frame is a dim one half way.
+func covered(ctx context.Context, clip, to string) error {
+	const fit = "scale='min(720,iw)':-2"
+	if _, err := ffmpeg(ctx, "-i", clip, "-frames:v", "1", "-vf", fit, "-q:v", "4", to); err != nil {
+		return err
+	}
+	if !black(ctx, to) {
+		return nil
+	}
+	_, err := ffmpeg(ctx, "-t", "4", "-i", clip, "-frames:v", "1", "-vf", "thumbnail=n=120,"+fit, "-q:v", "4", to)
+	return err
+}
+
+var brightness = regexp.MustCompile(`signalstats\.YAVG=([0-9.]+)`)
+
+// black is a picture of a mean brightness under 8 of 255: 49 of 970 first
+// frames were, 2026-12-29.
+func black(ctx context.Context, picture string) bool {
+	said, err := ffmpeg(ctx, "-i", picture, "-vf", "signalstats,metadata=print", "-f", "null", "-")
+	found := brightness.FindSubmatch(said)
+	if err != nil || found == nil {
+		return false
+	}
+	mean, err := strconv.ParseFloat(string(found[1]), 64)
+	return err == nil && mean < 8
 }
 
 func probed(ctx context.Context, clip domain.Clip, path string) (domain.Clip, error) {
@@ -238,10 +278,16 @@ func probed(ctx context.Context, clip domain.Clip, path string) (domain.Clip, er
 // every other swipe.
 const loudness = "loudnorm=I=-16:TP=-1.5:LRA=11"
 
+// evenWithin is the longest either pass may take. All of the sound is read: an
+// hour of it took 77 seconds beside another clip, 2026-12-30.
+func evenWithin(seconds float64) time.Duration {
+	return time.Minute + time.Duration(seconds/10*float64(time.Second))
+}
+
 // evened measures the clip and then moves all of it by one amount. In one
 // pass the filter guesses as it goes, and is heard doing so.
-func evened(ctx context.Context, from, to string) error {
-	said, err := ffmpeg(ctx, "-i", from, "-vn", "-af", loudness+":print_format=json", "-f", "null", "-")
+func evened(ctx context.Context, from, to string, most time.Duration) error {
+	said, err := ffmpegWithin(ctx, most, "-i", from, "-vn", "-af", loudness+":print_format=json", "-f", "null", "-")
 	if err != nil {
 		return err
 	}
@@ -259,7 +305,7 @@ func evened(ctx context.Context, from, to string) error {
 	if err := json.NewDecoder(bytes.NewReader(said[at:])).Decode(&is); err != nil {
 		return err
 	}
-	_, err = ffmpeg(ctx, "-i", from, "-map", "0:v:0", "-map", "0:a:0",
+	_, err = ffmpegWithin(ctx, most, "-i", from, "-map", "0:v:0", "-map", "0:a:0",
 		"-af", fmt.Sprintf("%s:linear=true:measured_I=%s:measured_TP=%s:measured_LRA=%s:measured_thresh=%s:offset=%s",
 			loudness, is.I, is.TP, is.LRA, is.Thresh, is.Offset),
 		"-c:v", "copy", "-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-movflags", "+faststart", to)

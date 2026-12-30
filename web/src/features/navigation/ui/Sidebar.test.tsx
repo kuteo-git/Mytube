@@ -205,10 +205,10 @@ describe('Sidebar TikTok', () => {
 
   it('comes right after Home, and goes when Settings takes it away', () => {
     const { unmount } = renderSidebar()
-    expect(screen.getByRole('link', { name: 'TikTok' })).toHaveAttribute('href', '/tiktok')
+    expect(screen.getByRole('link', { name: 'Short videos' })).toHaveAttribute('href', '/tiktok')
     unmount()
     window.localStorage.setItem('yt-tiktok-tab-v1', 'off')
     renderSidebar()
-    expect(screen.queryByRole('link', { name: 'TikTok' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Short videos' })).not.toBeInTheDocument()
   })
 })

@@ -7,6 +7,7 @@ import (
 	"io"
 	"log/slog"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -24,7 +25,6 @@ var (
 type shelf struct {
 	mu       sync.Mutex
 	clips    []domain.Clip
-	bytes    map[string]int64
 	refusals map[string]int
 	views    map[string][]string
 	seenAt   map[string]time.Time
@@ -32,6 +32,7 @@ type shelf struct {
 	leans    map[string]domain.Lean
 	regions  map[string][]domain.Region
 	offered  []string
+	withOdds int
 	swept    map[domain.Region]time.Time
 	proxy    map[domain.Region]int64
 	// The region whose sweep cannot be noted.
@@ -40,10 +41,11 @@ type shelf struct {
 	disliked []string
 	followed []string
 	watched  []domain.Watched
+	blind    []domain.Clip
 }
 
 func newShelf(clips ...domain.Clip) *shelf {
-	return &shelf{clips: clips, bytes: map[string]int64{}, refusals: map[string]int{}, views: map[string][]string{},
+	return &shelf{clips: clips, refusals: map[string]int{}, views: map[string][]string{},
 		seenAt: map[string]time.Time{}, genres: map[string][]domain.Genre{}, leans: map[string]domain.Lean{}, swept: map[domain.Region]time.Time{},
 		regions: map[string][]domain.Region{}, proxy: map[domain.Region]int64{}}
 }
@@ -82,6 +84,15 @@ func (s *shelf) ReadyFor(ctx context.Context, user string) ([]domain.Clip, error
 	var out []domain.Clip
 	for _, c := range all {
 		if c.Ready {
+			out = append(out, c)
+		}
+	}
+	return out, nil
+}
+
+func (s *shelf) Blind(_ context.Context, user string) (out []domain.Clip, _ error) {
+	for _, c := range s.blind {
+		if user == "u" && !slices.Contains(s.views[user], c.ID) {
 			out = append(out, c)
 		}
 	}
@@ -145,6 +156,9 @@ func (s *shelf) RecordView(_ context.Context, v domain.View) error {
 func (s *shelf) Offered(_ context.Context, _ string, picks []domain.Pick) error {
 	for _, p := range picks {
 		s.offered = append(s.offered, p.ID)
+		if len(p.Odds) > 0 {
+			s.withOdds++
+		}
 	}
 	return nil
 }
@@ -165,11 +179,10 @@ func (s *shelf) Add(_ context.Context, clips []domain.Clip) (int, error) {
 	s.clips = append(s.clips, clips...)
 	return len(clips), nil
 }
-func (s *shelf) Fetched(_ context.Context, c domain.Clip, bytes int64) error {
+func (s *shelf) Fetched(_ context.Context, c domain.Clip, _ int64) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.find(c.ID).Ready = true
-	s.bytes[c.ID] = bytes
 	return nil
 }
 func (s *shelf) Refused(_ context.Context, id string) error { s.refusals[id]++; return nil }
@@ -182,23 +195,27 @@ func (s *shelf) OnDisk(context.Context) (map[string]bool, error) {
 	}
 	return out, nil
 }
-func (s *shelf) Bytes(context.Context) (total int64, _ error) {
-	for _, b := range s.bytes {
-		total += b
+func (s *shelf) Spare(context.Context) (out []domain.Spare, _ error) {
+	for _, id := range s.spare {
+		out = append(out, domain.Spare{ID: id})
 	}
-	return total, nil
+	return out, nil
 }
-func (s *shelf) Spare(context.Context) ([]string, error) { return s.spare, nil }
-func (s *shelf) Gone(_ context.Context, id string) (int64, error) {
-	s.find(id).Ready = false
-	b := s.bytes[id]
-	delete(s.bytes, id)
-	return b, nil
-}
-func (s *shelf) Forget(context.Context) error { return nil }
+func (s *shelf) Gone(_ context.Context, id string) error { s.find(id).Ready = false; return nil }
+func (s *shelf) Forget(context.Context) error            { return nil }
 func (s *shelf) Channels(_ context.Context, handles []string) (out []ChannelSource, _ error) {
 	for _, h := range handles {
 		out = append(out, ChannelSource{Handle: h, Region: domain.VN, Genre: domain.Beauty})
+	}
+	return out, nil
+}
+func (s *shelf) AllChannels(context.Context) (out []ChannelSource, _ error) {
+	met := map[string]bool{}
+	for _, c := range s.clips {
+		if !met[c.Handle] {
+			met[c.Handle] = true
+			out = append(out, ChannelSource{Handle: c.Handle, Region: c.Region, Genre: c.Genre})
+		}
 	}
 	return out, nil
 }
@@ -302,7 +319,7 @@ func listed(r domain.Region, n int, ready bool) (out []domain.Clip) {
 }
 
 func keeper(s *shelf, d *drive, t *tiktok) *Keeper {
-	return NewKeeper(s, t, d, nil, 10_000, func() time.Time { return start }, quiet)
+	return NewKeeper(s, t, d, nil, func() time.Time { return start }, quiet)
 }
 
 func TestAClipSeenIsNeverGivenAgainNorOneThePhoneHolds(t *testing.T) {
@@ -336,6 +353,91 @@ func TestAClipSeenIsNeverGivenAgainNorOneThePhoneHolds(t *testing.T) {
 	}
 	if len(s.offered) != 120 {
 		t.Fatalf("%d marked as offered", len(s.offered))
+	}
+}
+
+func TestABlindClipIsEveryOtherInItsOrderAndOffersNoOdds(t *testing.T) {
+	s := newShelf(listed(domain.VN, 60, true)...)
+	for i := range 6 {
+		s.blind = append(s.blind, domain.Clip{ID: fmt.Sprint("blind", i), Handle: fmt.Sprint("b", i), Region: domain.JP, Ready: true})
+	}
+	clips := NewClips(s, topics{"Tech"}, func() {}, quiet)
+	var held, blind []string
+	for range 3 {
+		got, err := clips.Next(ctx, "u", 5, held)
+		if err != nil || len(got) != 5 {
+			t.Fatalf("%d clips, %v", len(got), err)
+		}
+		for _, c := range got {
+			held = append(held, c.ID)
+			if strings.HasPrefix(c.ID, "blind") {
+				blind = append(blind, c.ID)
+			}
+		}
+		if len(held) == 5 && (len(blind) != 3 || got[0].ID != "blind0" || got[1].Region != domain.VN || got[2].ID != "blind1") {
+			t.Fatalf("dealt %v", held)
+		}
+	}
+	if want := []string{"blind0", "blind1", "blind2", "blind3", "blind4", "blind5"}; !slices.Equal(blind, want) {
+		t.Fatalf("blind clips %v", blind)
+	}
+	if len(s.offered) != 15 || s.withOdds != 9 {
+		t.Fatalf("%d offered, %d with odds", len(s.offered), s.withOdds)
+	}
+	if got, _ := clips.Next(ctx, "other", 5, nil); slices.ContainsFunc(got, func(c domain.MarkedClip) bool { return c.Region == domain.JP }) {
+		t.Fatal("a blind clip was dealt to another profile")
+	}
+}
+
+func TestCoversAreUnseenAndOfferNothing(t *testing.T) {
+	s := newShelf(append(listed(domain.VN, 20, true), listed(domain.VN, 25, false)[20:]...)...)
+	clips := NewClips(s, topics{"Tech"}, func() {}, quiet)
+	for _, id := range []string{"vn0", "vn1", "vn2"} {
+		_ = clips.RecordView(ctx, domain.View{UserID: "u", ClipID: id})
+	}
+	got, err := clips.Covers(ctx, "u", 30, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids := map[string]bool{}
+	for _, c := range got {
+		ids[c.ID] = true
+	}
+	if len(got) != 17 || len(ids) != 17 || ids["vn0"] || ids["vn20"] {
+		t.Fatalf("%d covers, %d of them different, of 17 unseen on disk", len(got), len(ids))
+	}
+	if len(s.offered) != 0 {
+		t.Fatalf("%d offered by looking at covers", len(s.offered))
+	}
+	if _, known := s.genres["u"]; known || !s.leans["u"].ReadAt.IsZero() {
+		t.Fatal("looking at covers made the profile one that watches clips")
+	}
+}
+
+func TestCoversKeepTheirPlaceUntilSeenHiddenOrGone(t *testing.T) {
+	s := newShelf(listed(domain.VN, 40, true)...)
+	s.genres["u"] = nil
+	s.disliked = []string{"vn4"}
+	s.find("vn5").Ready = false
+	clips := NewClips(s, topics{}, func() {}, quiet)
+	_ = clips.RecordView(ctx, domain.View{UserID: "u", ClipID: "vn7"})
+	got, err := clips.Covers(ctx, "u", 6, []string{"vn9", "vn7", "vn2", "vn4", "nowhere", "vn5", "vn1", "vn9"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ids []string
+	for _, c := range got {
+		ids = append(ids, c.ID)
+	}
+	if len(ids) != 6 || !slices.Equal(ids[:3], []string{"vn9", "vn2", "vn1"}) {
+		t.Fatalf("covers %v", ids)
+	}
+	slices.Sort(ids)
+	if len(slices.Compact(ids)) != 6 {
+		t.Fatalf("one came twice: %v", ids)
+	}
+	if got, _ := clips.Covers(ctx, "u", 2, []string{"vn9", "vn2", "vn1"}); len(got) != 2 {
+		t.Fatalf("%d of the 2 asked", len(got))
 	}
 }
 
@@ -511,7 +613,7 @@ func TestTheStockIsOfEachRegionByItsShare(t *testing.T) {
 		clips = append(clips, listed(region, 200, false)...)
 	}
 	lean := domain.Lean{Regions: map[domain.Region]int{domain.VN: 56, domain.US: 24, domain.KR: 10, domain.JP: 10}}
-	picked, short := missing(clips, domain.NewTaste(nil, domain.Regions, nil, nil, nil, lean), activeStock)
+	picked, short, _ := missing(clips, domain.NewTaste(nil, domain.Regions, nil, nil, nil, lean), activeStock)
 	n := map[domain.Region]int{}
 	for _, c := range picked {
 		n[c.Region]++
@@ -532,7 +634,7 @@ func TestARegionPulledBackIsNotFullOfOrdinaryClips(t *testing.T) {
 			clips = append(clips, clip)
 		}
 		lean := domain.Lean{Regions: map[domain.Region]int{domain.VN: 100 - c.korean, domain.KR: c.korean}}
-		picked, _ := missing(clips, domain.NewTaste(nil, []domain.Region{domain.VN, domain.KR}, nil, nil, nil, lean), activeStock)
+		picked, _, _ := missing(clips, domain.NewTaste(nil, []domain.Region{domain.VN, domain.KR}, nil, nil, nil, lean), activeStock)
 		most := 0
 		for _, clip := range picked {
 			if clip.MostViewed {
@@ -619,7 +721,7 @@ func TestTheStockIsAsMuchOfEachRegion(t *testing.T) {
 	for _, region := range domain.Regions {
 		clips = append(clips, listed(region, 100, false)...)
 	}
-	picked, _ := missing(clips, domain.NewTaste(nil, domain.Regions, nil, nil, nil, domain.Lean{}), idleStock)
+	picked, _, _ := missing(clips, domain.NewTaste(nil, domain.Regions, nil, nil, nil, domain.Lean{}), idleStock)
 	n := map[domain.Region]int{}
 	for i, c := range picked {
 		n[c.Region]++
@@ -678,6 +780,70 @@ func TestALikeHasTheChannelReadAndAFewOfItsClipsFetchedThoughTheStockIsFull(t *t
 	}
 }
 
+func TestAGenreWantedHasClipsOfChannelsNotFollowedThoughTheStockIsFullOfAnother(t *testing.T) {
+	full := append(listed(domain.VN, 200, true), listed(domain.US, 200, true)...)
+	for i := range full {
+		full[i].Genre = domain.Music
+	}
+	// Known by one clip each, which the profile has seen.
+	tech := listed(domain.VN, 12, true)
+	for i := range tech {
+		tech[i].ID, tech[i].Handle, tech[i].Genre = fmt.Sprint("t", i), fmt.Sprint("stranger", i), domain.Tech
+	}
+	tech[0].Handle, tech[1].Handle, tech[2].Region = "friend", "disliked", domain.JP
+	for name, c := range map[string]struct {
+		seen time.Time
+		want int
+	}{"swiping": {start.Add(-time.Minute), ofAGenre}, "away": {start.Add(-time.Hour), 0}} {
+		s := newShelf(append(slices.Clone(full), tech...)...)
+		s.genres["u"], s.seenAt["u"] = []domain.Genre{domain.Music, domain.Tech}, c.seen
+		s.followed, s.disliked = []string{"friend"}, []string{"disliked"}
+		s.swept[domain.VN], s.swept[domain.US] = start, start
+		for _, clip := range tech {
+			s.views["u"] = append(s.views["u"], clip.ID)
+		}
+		tk := &tiktok{}
+		k := keeper(s, &drive{}, tk)
+		for range 4 {
+			if err := errors.Join(k.Gather(ctx), k.Fill(ctx)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		ready, strangers := 0, 0
+		for _, clip := range s.clips {
+			if clip.Genre == domain.Tech && clip.Ready && !slices.Contains(s.views["u"], clip.ID) && clip.Handle != "friend" {
+				ready++
+			}
+		}
+		for _, handle := range tk.read {
+			if handle != "friend" {
+				strangers++
+			}
+			if handle == "disliked" || handle == "stranger2" {
+				t.Errorf("%s: read %s", name, handle)
+			}
+		}
+		if ready != c.want || strangers > strangersAtOnce || (strangers == 0) != (c.want == 0) {
+			t.Errorf("%s: %d clips of channels not followed, want %d, having read %v", name, ready, c.want, tk.read)
+		}
+	}
+}
+
+func TestAStrangerIsReadOnceADay(t *testing.T) {
+	s := newShelf(domain.Clip{ID: "1", Handle: "stranger", Genre: domain.Tech, Region: domain.VN, DurationS: 30, Ready: true})
+	s.genres["u"], s.seenAt["u"], s.views["u"] = []domain.Genre{domain.Tech}, start, []string{"1"}
+	s.swept[domain.VN], s.swept[domain.US] = start, start
+	tk := &tiktok{fails: true}
+	k := keeper(s, &drive{}, tk)
+	for range 5 {
+		_ = k.Fill(ctx)
+		_ = k.Gather(ctx)
+	}
+	if len(tk.read) != 1 {
+		t.Fatalf("asked %d times", len(tk.read))
+	}
+}
+
 func TestAChannelRefusedIsNotAskedForEveryMinute(t *testing.T) {
 	s := newShelf()
 	s.genres["u"], s.followed = nil, []string{"friend"}
@@ -698,7 +864,7 @@ func TestAChannelRefusedIsNotAskedForEveryMinute(t *testing.T) {
 func TestTheChannelsDoNotHideAnExplorePageThatGaveNothing(t *testing.T) {
 	s := newShelf()
 	s.genres["u"] = nil
-	k := NewKeeper(s, emptyPage{&tiktok{}}, &drive{}, []ChannelSource{{Handle: "nasa", Region: domain.US}}, 10_000,
+	k := NewKeeper(s, emptyPage{&tiktok{}}, &drive{}, []ChannelSource{{Handle: "nasa", Region: domain.US}},
 		func() time.Time { return start }, quiet)
 	_ = k.Gather(ctx)
 	k.now = func() time.Time { return start.Add(4*time.Hour + time.Minute) }
@@ -751,7 +917,7 @@ func TestADislikedChannelIsNeitherFetchedNorCounted(t *testing.T) {
 		}
 	}
 	s.genres["u"], s.disliked = nil, []string{"bad"}
-	picked, _ := missing(s.clips, domain.NewTaste(nil, []domain.Region{domain.VN, domain.US}, nil, s.disliked, nil, domain.Lean{}), idleStock)
+	picked, _, _ := missing(s.clips, domain.NewTaste(nil, []domain.Region{domain.VN, domain.US}, nil, s.disliked, nil, domain.Lean{}), idleStock)
 	if len(picked) != idleStock/2 {
 		t.Fatalf("%d to fetch of %d", len(picked), idleStock/2)
 	}
@@ -778,24 +944,16 @@ func TestAnOutageIsNotCountedAgainstTheClips(t *testing.T) {
 	}
 }
 
-func TestRoomIsMadeOfWhatMaySpare(t *testing.T) {
-	s := newShelf(append(listed(domain.VN, 3, true), listed(domain.US, 60, false)...)...)
-	s.bytes = map[string]int64{"vn0": 4_000, "vn1": 4_000, "vn2": 4_000}
-	s.spare = []string{"vn1", "vn2"}
+func TestOnlyAClipThatMayGoIsEvicted(t *testing.T) {
+	s := newShelf(listed(domain.VN, 3, true)...)
+	s.spare = []string{"vn1"}
 	d := &drive{}
 	k := keeper(s, d, &tiktok{})
-	if room, err := k.makeRoom(ctx); err != nil || !room {
-		t.Fatal("no room was made", err)
+	if err := k.Evict(ctx, "vn1"); err != nil || s.find("vn1").Ready || !slices.Equal(d.removed, []string{"vn1"}) {
+		t.Fatalf("%v, removed %v", err, d.removed)
 	}
-	if len(d.removed) != 1 || d.removed[0] != "vn1" {
-		t.Fatalf("removed %v, want only what was needed", d.removed)
-	}
-	s.spare = nil
-	s.bytes["vn0"] = 20_000
-	d.fetched = nil
-	_ = k.Fill(ctx)
-	if len(d.fetched) != 0 {
-		t.Fatal("clips were fetched with no room for them")
+	if err := k.Evict(ctx, "vn0"); !errors.Is(err, domain.ErrNotFound) || !s.find("vn0").Ready || len(d.removed) != 1 {
+		t.Fatalf("a clip somebody saved since it was listed: %v, removed %v", err, d.removed)
 	}
 }
 

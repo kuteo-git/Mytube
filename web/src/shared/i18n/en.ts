@@ -53,7 +53,7 @@ export const en = {
     profile: 'Profile',
     charts: 'Charts',
     films: 'Films',
-    tiktok: 'TikTok',
+    tiktok: 'Short videos',
   },
 
   agentSettings: {
@@ -411,7 +411,9 @@ export const en = {
       neverScanned: 'No scan has run yet.',
     },
     storage: {
-      softCeiling: 'Oldest removed first when full',
+      youtube: 'YouTube',
+      youtubeHolds: 'With its pictures, captions and narration',
+      softCeiling: 'When full, watched short videos go first, then the oldest',
       freeOnDisk: 'Free on disk',
       videosOnDisk: 'Videos on disk',
       nextRemoved: 'Next to be removed',
@@ -516,7 +518,7 @@ export const en = {
         'Saved. Restart the app for it to take effect — three services read this when they start.',
       budgetTitle: 'Cache budget',
       budgetDescription:
-        'The most all cached files may take together: videos, thumbnails, narration, captions and translations. When it is full, whatever was used longest ago is removed first, and fetched again when needed.',
+        'The most all cached files may take together: videos, short videos, thumbnails, narration, captions and translations. When it is full, short videos already watched are removed first, then whatever was used longest ago, and fetched again when needed. What is saved is kept.',
       budgetSize: 'Size (GB)',
       budgetInvalid: 'Enter a number of at least 1.',
       budgetSaved: 'Saved. It takes effect within a minute.',
@@ -772,7 +774,7 @@ export const en = {
     unreachable: 'Could not reach the server',
     savedTitle: 'Saved clips',
     noSaved: 'No saved clips',
-    noSavedDetail: 'Press Save on a TikTok clip and it stays here, kept at home.',
+    noSavedDetail: 'Press Save on a short video and it stays here, kept at home.',
     followedTitle: 'Followed channels',
     noFollowed: 'No channels followed',
     noFollowedDetail: 'Follow a channel on a clip and its new clips come first.',
@@ -781,9 +783,9 @@ export const en = {
     regionsTitle: 'Countries',
     regionsDetail:
       'Clips come from the countries ticked here, more of them from those watched longer. At least one stays ticked.',
-    settingsTitle: 'TikTok',
+    settingsTitle: 'Short videos',
     settingsMenu: 'Short clips chosen for this profile',
-    settingsTab: 'Show TikTok in the menu',
+    settingsTab: 'Show Short videos in the menu',
     settingsTabHint: 'On this browser only.',
     regions: { vn: 'Vietnam', us: 'United States', kr: 'South Korea', jp: 'Japan' },
     genres: {
@@ -924,7 +926,7 @@ export const en = {
 
   storagePage: {
     fillsPast:
-      'When the cache fills, whatever was used longest ago is removed first. These are the downloaded videos next in line; metadata and history are kept.',
+      'When the cache fills, short videos already watched are removed first, then whatever was used longest ago. These are the downloaded videos next in line; metadata and history are kept.',
     bannerFull:
       'The cache holds {{used}}, over its {{budget}} budget, and what is left is saved or in use. Raise the budget or remove some saved videos.',
     manage: 'Manage storage',
