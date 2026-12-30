@@ -25,6 +25,7 @@ cho dịch và đọc.
 | 8182 | recsys | xếp hạng trang chủ |
 | 8183 | ingest | yt-dlp: tìm kiếm, tải về |
 | 8184 | logview | log của mọi service trên một trang |
+| 8189 | clips | video ngắn TikTok |
 | 8005 | translate | dịch phụ đề — tuỳ chọn |
 | 8002 | speech | đọc phụ đề thành tiếng — tuỳ chọn |
 
@@ -96,6 +97,12 @@ for f in services/recsys/migrations/0*.sql; do
 done
 for f in services/ingest/migrations/0*.sql; do
   PGPASSWORD=ingest_dev  psql -h localhost -U ingest_svc  -d localyoutube -v ON_ERROR_STOP=1 -q -f "$f"
+done
+for f in services/cast/migrations/0*.sql; do
+  PGPASSWORD=cast_dev    psql -h localhost -U cast_svc    -d localyoutube -v ON_ERROR_STOP=1 -q -f "$f"
+done
+for f in services/clips/migrations/0*.sql; do
+  PGPASSWORD=clips_dev   psql -h localhost -U clips_svc   -d localyoutube -v ON_ERROR_STOP=1 -q -f "$f"
 done
 ```
 

@@ -91,6 +91,7 @@ phát, rồi tới các chủ đề thật sự có video.
 | Màn hình | Để làm gì |
 |---|---|
 | **Trang chủ** | trang được xếp hạng |
+| **Video ngắn** | clip TikTok, xem từng cái; Cài đặt → Video ngắn để ẩn trang này |
 | **Kênh đăng ký** | kênh bạn theo dõi; bấm vào để mở trang kênh |
 | **Đã xem** | những gì đã xem, và xem tới đâu |
 | **Đã lưu** | video bạn giữ lại — được ghim, không bị quét xoá |

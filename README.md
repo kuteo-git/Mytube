@@ -23,6 +23,10 @@ kept on a disk you own until a budget you set decides otherwise.
   that will show you every video's score component by component.
 - **Per person, one library.** Subscriptions, history and recommendations are
   yours; the videos are the household's.
+- **Short videos**, TikTok's clips one swipe, wheel turn or arrow key apart, with
+  subtitles and a Vietnamese voice. Each profile ticks its countries (Vietnam,
+  the US, Korea, Japan) and genres and follows channels; what it watches out
+  and what it skips decide what comes next, and no clip is offered twice.
 - **English and Tiếng Việt**, switchable from the avatar.
 - **Plays on the household's speakers**: Google Cast speakers and a Phicomm R1
   running [robot-esp32](https://github.com/kuteo-git/robot-esp32). The queue
@@ -43,6 +47,13 @@ one set of use cases, not two front ends.
 <p align="center">
   <img src="docs/screenshots/phone-home.png" alt="Home on a phone" width="270">
   <img src="docs/screenshots/phone-watch.png" alt="Watching on a phone" width="270">
+</p>
+
+Short videos, TikTok's clips one at a time:
+
+<p align="center">
+  <img src="docs/screenshots/desktop-clips.jpg" alt="Short videos on a desktop: the clip upright in the middle, its buttons beside it" width="620">
+  <img src="docs/screenshots/phone-clips.jpg" alt="Short videos in a phone's browser: the clip filling the screen" width="227">
 </p>
 
 ### There is also a native app
@@ -89,13 +100,14 @@ services/
   catalog/      Videos, channels, comments, per-user state, storage.
   recsys/       Ranking only. Returns ordered ids, never metadata.
   ingest/       yt-dlp: discovery, stream resolution, the download queue.
+  clips/        Short TikTok videos: finding, keeping and choosing them.
   gateway/      The only origin the browser talks to. REST out, ConnectRPC in.
 web/            Vite + React client.
 db/             Bootstrap and development seeds.
 ```
 
 Ports: gateway `8180`, catalog `8181`, recsys `8182`, ingest `8183`,
-logview `8184`, Vite `5173`.
+logview `8184`, clips `8189`, Vite `5173`.
 
 ### Requirements
 
@@ -115,10 +127,10 @@ with ConnectRPC, clean architecture in Go, a heuristic recommender you can
 explain line by line, and a React client built without a component library. The
 code and the reasoning behind it — see [CLAUDE.md](CLAUDE.md) — are the point.
 
-- **Not affiliated with YouTube or Google**, and not endorsed by either. Product
-  names and trademarks belong to their owners; nothing here is theirs.
+- **Not affiliated with YouTube, Google or TikTok**, and not endorsed by any of
+  them. Product names and trademarks belong to their owners; nothing here is theirs.
 - **It downloads material somebody else made.** Doing that may be against
-  YouTube's Terms of Service and, depending on the material and where you live,
+  YouTube's or TikTok's Terms of Service and, depending on the material and where you live,
   against the law. Whoever runs this decides what to ingest and carries that
   decision — the author does not, and nothing in this repository is advice that
   any particular use is permitted.
@@ -156,6 +168,10 @@ trên ổ đĩa của bạn cho tới khi hạn mức bạn đặt quyết đị
   cho bạn xem điểm từng video theo từng thành phần.
 - **Của riêng từng người, thư viện dùng chung.** Kênh đăng ký, lịch sử và gợi ý
   là của bạn; video là của cả nhà.
+- **Video ngắn**, clip TikTok xem từng cái bằng vuốt, lăn chuột hay phím mũi tên,
+  có phụ đề và thuyết minh tiếng Việt. Mỗi hồ sơ chọn quốc gia (Việt Nam, Mỹ, Hàn
+  Quốc, Nhật Bản), thể loại và theo dõi kênh; clip nào xem hết, clip nào bỏ qua sẽ
+  quyết định clip kế tiếp, và không clip nào hiện lại lần hai.
 - **English và Tiếng Việt**, đổi từ menu avatar.
 - **Phát ra loa trong nhà**: loa Google Cast và loa Phicomm R1 chạy
   [robot-esp32](https://github.com/kuteo-git/robot-esp32). Hàng đợi nằm ở đây,
@@ -176,6 +192,13 @@ một bộ use case, không phải hai front end.
 <p align="center">
   <img src="docs/screenshots/phone-home.png" alt="Trang chủ trên điện thoại" width="270">
   <img src="docs/screenshots/phone-watch.png" alt="Xem video trên điện thoại" width="270">
+</p>
+
+Video ngắn, clip TikTok xem từng cái một:
+
+<p align="center">
+  <img src="docs/screenshots/desktop-clips.jpg" alt="Video ngắn trên desktop: clip dựng đứng ở giữa, các nút nằm bên cạnh" width="620">
+  <img src="docs/screenshots/phone-clips.jpg" alt="Video ngắn trên trình duyệt điện thoại: clip phủ hết màn hình" width="227">
 </p>
 
 ### Còn có một app gốc nữa
@@ -221,13 +244,14 @@ services/
   catalog/      Video, kênh, bình luận, trạng thái theo người dùng, ổ đĩa.
   recsys/       Chỉ xếp hạng. Trả về id đã sắp thứ tự, không bao giờ trả metadata.
   ingest/       yt-dlp: tìm kiếm, phân giải luồng, hàng chờ tải.
+  clips/        Video ngắn TikTok: tìm, giữ sẵn và chọn clip.
   gateway/      Nơi duy nhất trình duyệt nói chuyện. REST ra ngoài, ConnectRPC vào trong.
 web/            Client Vite + React.
 db/             Bootstrap và dữ liệu mẫu.
 ```
 
 Cổng: gateway `8180`, catalog `8181`, recsys `8182`, ingest `8183`,
-logview `8184`, Vite `5173`.
+logview `8184`, clips `8189`, Vite `5173`.
 
 ### Yêu cầu
 
@@ -248,10 +272,10 @@ ConnectRPC, clean architecture bằng Go, một bộ gợi ý thuần quy tắc 
 được từng dòng điểm số, và một client React dựng tay không dùng thư viện
 component. Phần đáng giá là code và lý do đằng sau nó — xem [CLAUDE.md](CLAUDE.md).
 
-- **Không liên kết với YouTube hay Google**, cũng không được hai bên đó bảo trợ.
+- **Không liên kết với YouTube, Google hay TikTok**, cũng không được bên nào bảo trợ.
   Tên sản phẩm và nhãn hiệu thuộc về chủ của chúng; ở đây không có gì là của họ.
 - **Nó tải nội dung do người khác làm ra.** Việc đó có thể vi phạm Điều khoản dịch
-  vụ của YouTube, và tuỳ nội dung với nơi bạn sống, có thể vi phạm pháp luật. Ai
+  vụ của YouTube hay TikTok, và tuỳ nội dung với nơi bạn sống, có thể vi phạm pháp luật. Ai
   chạy phần mềm này thì tự quyết định nạp gì vào và tự chịu quyết định đó — tác
   giả không chịu thay, và không có dòng nào trong repo này là lời khuyên rằng một
   cách dùng cụ thể nào đó được phép.

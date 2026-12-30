@@ -93,6 +93,7 @@ then the topics that actually have videos in them.
 | Screen | For |
 |---|---|
 | **Home** | the ranked feed |
+| **Short videos** | TikTok's clips, one at a time; Settings → Short videos takes the page away |
 | **Subscriptions** | channels you follow; tap one for its page |
 | **History** | what you have watched, and how far |
 | **Saved** | videos you keep — pinned against the eviction sweep |

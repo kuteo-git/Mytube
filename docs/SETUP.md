@@ -26,6 +26,7 @@ optional Python sidecars for translation and speech.
 | 8182 | recsys | the home feed ranking |
 | 8183 | ingest | yt-dlp: searching, downloading |
 | 8184 | logview | every service's log on one page |
+| 8189 | clips | short TikTok videos |
 | 8005 | translate | subtitle translation — optional |
 | 8002 | speech | reading subtitles aloud — optional |
 
