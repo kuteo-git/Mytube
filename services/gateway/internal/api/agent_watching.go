@@ -1,6 +1,8 @@
 package api
 
 import (
+	"context"
+	"encoding/json"
 	"fmt"
 	"regexp"
 	"slices"
@@ -609,6 +611,58 @@ func carriedOn(cards []agentCard) (agentCard, bool) {
 		}
 	}
 	return agentCard{}, false
+}
+
+// carriedOnName is the series a request to carry on named ("tiếp tục duyên
+// vận"), as the model heard it; empty for any other request.
+func carriedOnName(question string, calls []toolCall) string {
+	words := strings.Fields(plainWords(question))
+	// "trực tiếp" is live, not "tiếp".
+	if !slices.Contains(words, "tiep") && !slices.Contains(words, "continue") || strings.Contains(strings.Join(words, " "), "truc tiep") {
+		return ""
+	}
+	for _, c := range calls {
+		var a struct {
+			Title string `json:"title"`
+			Open  bool   `json:"open"`
+		}
+		if c.Name == episodesTool && json.Unmarshal([]byte(c.Args), &a) == nil && a.Open {
+			return strings.TrimSpace(a.Title)
+		}
+	}
+	return ""
+}
+
+// offerInstead answers a request to carry on with something not found: it says
+// so, and offers what they are in the middle of, which a yes opens. Left to the
+// model, it said it was opening the one it had not found.
+func offerInstead(ctx context.Context, rec agentRecord, q agentQuestion, src agentTools, name string, emit func(agentEvent)) agentRecord {
+	lookCtx, cancel := context.WithTimeout(ctx, agentToolBudget)
+	defer cancel()
+	cards, _, err := src.continuing(lookCtx, "", 0)
+	card, ok := carriedOn(cards)
+	ok = ok && err == nil
+	rec.Answer = notFoundWords(name, card, ok, q.English)
+	if ok {
+		rec.Shown = []agentCard{card}
+		emit(agentEvent{Type: "cards", Cards: rec.Shown, Intent: kindIntent[rec.Kind]})
+	}
+	emit(agentEvent{Type: "answer", Delta: rec.Answer})
+	emit(agentEvent{Type: "done", Intent: kindIntent[rec.Kind], MoreQuery: name})
+	return rec
+}
+
+// notFoundWords says name was not found, and offers card when there is one.
+func notFoundWords(name string, card agentCard, offered, english bool) string {
+	switch {
+	case english && offered:
+		return fmt.Sprintf("I can't find %s. You are part way through %s ⟦1⟧, carry on with it?", name, spokenName(card, true))
+	case english:
+		return fmt.Sprintf("I can't find %s.", name)
+	case offered:
+		return fmt.Sprintf("Mình không thấy %s. Bạn đang dở %s ⟦1⟧, xem tiếp không?", name, spokenName(card, false))
+	}
+	return fmt.Sprintf("Mình không thấy %s.", name)
 }
 
 var citedCard = regexp.MustCompile(`⟦(\d+)⟧`)

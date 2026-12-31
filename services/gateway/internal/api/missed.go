@@ -24,6 +24,14 @@ const defaultMissedWindowHours = 24
 // boundary is: the gateway does not link catalog's use cases.
 const maxMissedPageSize = 200
 
+// missedWindowHours is the household's window, or the default.
+func (g *Gateway) missedWindowHours() int32 {
+	if configured := g.loadRanking().MissedWindowHours; configured != nil && *configured > 0 {
+		return int32(*configured)
+	}
+	return defaultMissedWindowHours
+}
+
 // handleMissed answers "what did the channels I follow post that I have not
 // watched".
 //
@@ -47,10 +55,7 @@ func (g *Gateway) handleMissed(w http.ResponseWriter, r *http.Request) {
 	// Read per request rather than held in memory, like the feed mix — this is a
 	// small local file, and it means changing the day takes effect on the next
 	// request instead of the next restart.
-	hours := int32(defaultMissedWindowHours)
-	if configured := g.loadRanking().MissedWindowHours; configured != nil && *configured > 0 {
-		hours = int32(*configured)
-	}
+	hours := g.missedWindowHours()
 	if asked := intParam(r, "hours", 0); asked > 0 {
 		hours = asked
 	}

@@ -227,6 +227,23 @@ func withDigits(words string) string {
 	return strings.Join(parts, " ")
 }
 
+// barredWords is a title's plain words with each "|" kept as one, so that a
+// name is never read across it: "Mỹ Duyên|Vân Trang" is not Duyên Vận.
+func barredWords(text string) string {
+	var parts []string
+	for _, p := range strings.FieldsFunc(text, func(r rune) bool { return r == '|' || r == '｜' }) {
+		if words := plainWords(p); words != "" {
+			parts = append(parts, withDigits(words))
+		}
+	}
+	return strings.Join(parts, " | ")
+}
+
+// names reports a title that says this name, given as barredWords.
+func names(title, want string) bool {
+	return want != "" && strings.Contains(" "+barredWords(title)+" ", " "+want+" ")
+}
+
 // seriesName is a title's series as it is written, before its episode; empty
 // when the title opens with the episode or names none.
 func seriesName(title string) string {
@@ -241,8 +258,8 @@ func seriesName(title string) string {
 // (plainWords); false for another series, another season than the one asked
 // (0 for any), and an upload about an episode.
 func uploadOf(title, want string, season int) (s, n int, ok bool) {
-	names, s, n, ok := readEpisode(title)
-	if !ok || season > 0 && s != season || !holdsWords(names, want) {
+	series, s, n, ok := readEpisode(title)
+	if !ok || season > 0 && s != season || !names(series, want) {
 		return 0, 0, false
 	}
 	about := plainWords(title)
@@ -254,7 +271,7 @@ func uploadOf(title, want string, season int) (s, n int, ok bool) {
 // others in pieces. The channel with the most episodes, but the one they
 // watch it on when it has at least half as many. season 0 is every season.
 func episodesAmong(cards []agentCard, name string, season int, watchedOn string) []seriesEpisode {
-	want := plainWords(name)
+	want := barredWords(name)
 	channels := map[string]map[[2]int]seriesEpisode{}
 	seen := map[string]bool{}
 	for _, c := range cards {
@@ -437,7 +454,7 @@ func listName(list []seriesEpisode, asked string) string {
 // watchedOf is what a history holds of a series: the id of the channel they
 // watch it on, the one with most of the episodes, and where each was left.
 func watchedOf(history []*catalogv1.Video, title string, season int) (channel string, states map[episodeKey]filmState) {
-	want := plainWords(title)
+	want := barredWords(title)
 	states = map[episodeKey]filmState{}
 	on := map[string]int{}
 	for _, v := range history {
@@ -668,7 +685,9 @@ func askWhichSeason(rec agentRecord, q agentQuestion, picked []agentCard, emit f
 }
 
 // isEpisodeList reports a turn answered with a series' episodes in order: the
-// whole list, or the ones from the episode it opened.
+// whole list, or the ones from the episode it opened. all_episodes alone does
+// not say so: it may have found none.
 func isEpisodeList(r agentRecord) bool {
-	return len(r.Shown) > 0 && slices.ContainsFunc(r.Calls, func(c agentCallNote) bool { return c.Name == episodesTool })
+	return slices.ContainsFunc(r.Shown, func(c agentCard) bool { return c.Number > 0 }) &&
+		slices.ContainsFunc(r.Calls, func(c agentCallNote) bool { return c.Name == episodesTool })
 }

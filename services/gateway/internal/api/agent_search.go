@@ -245,6 +245,9 @@ type agentTools interface {
 	// mostWatched is what this profile watched longest between since and
 	// until (a zero time leaves that side open), most first.
 	mostWatched(ctx context.Context, since, until time.Time) ([]agentCard, error)
+	// missed is everything on the Missed page, in its order, and how many
+	// hours back it looks.
+	missed(ctx context.Context) ([]agentCard, int32, error)
 	chart(ctx context.Context, region chartRegion) ([]agentCard, error)
 }
 
@@ -256,7 +259,9 @@ const (
 	agentSourceBudget = 12 * time.Second
 	agentCardLimit    = 10
 	agentPlaylistSize = 20
-	agentYouTubeAsk   = 12
+	// Songs are few among what is watched longest: 6 of the first 20.
+	agentMostWatched = 40
+	agentYouTubeAsk  = 12
 	// How far outside the length asked a video may be, in seconds, when
 	// none is inside it.
 	lengthSlack = 120
