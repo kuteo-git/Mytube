@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.1.77 — 2026-12-31: a cast plays whatever this Mac's address does
+
 ### A cast plays whatever this Mac's address does, and stop pressed twice is no error
 
 - **A speaker is sent to the address this Mac has as each song is loaded**
