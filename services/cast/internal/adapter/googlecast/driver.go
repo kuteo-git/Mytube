@@ -26,14 +26,16 @@ const defaultReceiver = "CC1AD845"
 var idleApps = map[string]bool{"E8C28D3C": true}
 
 type Driver struct {
-	bridge    string
-	mediaBase string
+	bridge string
+	// mediaBase is the gateway as a speaker reaches it, asked at every song:
+	// this Mac's address can change while the service runs.
+	mediaBase func() (string, error)
 	client    *http.Client
 }
 
-func New(bridge, mediaBase string, timeout time.Duration) *Driver {
+func New(bridge string, mediaBase func() (string, error), timeout time.Duration) *Driver {
 	return &Driver{
-		bridge: strings.TrimRight(bridge, "/"), mediaBase: strings.TrimRight(mediaBase, "/"),
+		bridge: strings.TrimRight(bridge, "/"), mediaBase: mediaBase,
 		client: &http.Client{Timeout: timeout},
 	}
 }
@@ -68,8 +70,8 @@ func (d *Driver) Devices(ctx context.Context) ([]domain.Device, error) {
 
 // audioURL is the song's sound, or its narrated sound read in voice ("" the
 // household's default). It is also the media key the speaker reports back.
-func (d *Driver) audioURL(videoID string, narrated bool, voice string) string {
-	u := d.mediaBase + "/api/videos/" + url.PathEscape(videoID) + "/audio"
+func audioURL(base, videoID string, narrated bool, voice string) string {
+	u := base + "/api/videos/" + url.PathEscape(videoID) + "/audio"
 	if narrated {
 		u += "/narrated.wav"
 		if voice != "" {
@@ -80,14 +82,18 @@ func (d *Driver) audioURL(videoID string, narrated bool, voice string) string {
 }
 
 func (d *Driver) Load(ctx context.Context, deviceID, _ string, it domain.Item, startS int, _, narrated bool, voice string) (string, error) {
-	media := d.audioURL(it.VideoID, narrated, voice)
+	base, err := d.mediaBase()
+	if err != nil {
+		return "", err
+	}
+	media := audioURL(base, it.VideoID, narrated, voice)
 	contentType := "audio/mp4"
 	if narrated {
 		contentType = "audio/wav"
 	}
 	thumb := it.ThumbnailURL
 	if thumb != "" && !strings.HasPrefix(thumb, "http") {
-		thumb = d.mediaBase + thumb
+		thumb = base + thumb
 	}
 	body := map[string]any{
 		"url": media, "content_type": contentType, "title": it.Title, "thumbnail": thumb, "start_s": startS,

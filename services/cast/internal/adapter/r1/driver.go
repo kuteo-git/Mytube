@@ -29,15 +29,16 @@ type configured struct {
 type Driver struct {
 	devicesFile string
 	// mediaBase is the gateway as the speaker reaches it: an address on the
-	// LAN, never localhost, which on the speaker would be the speaker.
-	mediaBase string
+	// LAN, never localhost, which on the speaker would be the speaker. Asked at
+	// every song: it can change while the service runs.
+	mediaBase func() (string, error)
 	client    *http.Client
 }
 
 // New reads devicesFile on every call, so an R1 added to it is picked up
 // without a restart. timeout bounds every request; it is what "online" means.
-func New(devicesFile, mediaBase string, timeout time.Duration) *Driver {
-	return &Driver{devicesFile: devicesFile, mediaBase: strings.TrimRight(mediaBase, "/"), client: &http.Client{Timeout: timeout}}
+func New(devicesFile string, mediaBase func() (string, error), timeout time.Duration) *Driver {
+	return &Driver{devicesFile: devicesFile, mediaBase: mediaBase, client: &http.Client{Timeout: timeout}}
 }
 
 func (d *Driver) Kind() domain.Kind { return domain.KindR1 }
@@ -115,14 +116,18 @@ func (d *Driver) Load(ctx context.Context, deviceID, sessionID string, it domain
 	if err != nil {
 		return "", err
 	}
-	key, audio := it.VideoID, d.mediaBase+"/api/videos/"+url.PathEscape(it.VideoID)+"/audio"
+	gateway, err := d.mediaBase()
+	if err != nil {
+		return "", err
+	}
+	key, audio := it.VideoID, gateway+"/api/videos/"+url.PathEscape(it.VideoID)+"/audio"
 	if narrated {
 		key, audio = it.VideoID+narratedSuffix, audio+"/narrated.wav"+voiceQuery(voice)
 	}
 	body, err := json.Marshal(map[string]any{
 		"items": []song{{
 			VideoID: key, Title: it.Title, Artist: it.Channel,
-			Thumbnail: d.absolute(it.ThumbnailURL), Duration: clock(it.DurationS),
+			Thumbnail: absolute(gateway, it.ThumbnailURL), Duration: clock(it.DurationS),
 			AudioURL: audio,
 			Source:   "mytube", Seek: startS,
 			// Only the session's opening song says "Đang tải bài …".
@@ -131,7 +136,7 @@ func (d *Driver) Load(ctx context.Context, deviceID, sessionID string, it domain
 		"start_index": 0,
 		// Which cast this is, so a phone that asks the R1 what it plays finds the
 		// queue here and edits it here: the gateway owns it, not the speaker.
-		"cast": map[string]string{"gateway": d.mediaBase, "session_id": sessionID},
+		"cast": map[string]string{"gateway": gateway, "session_id": sessionID},
 	})
 	if err != nil {
 		return "", err
@@ -248,11 +253,11 @@ func (d *Driver) do(req *http.Request, out any) error {
 	return json.NewDecoder(resp.Body).Decode(out)
 }
 
-func (d *Driver) absolute(path string) string {
+func absolute(gateway, path string) string {
 	if path == "" || strings.HasPrefix(path, "http://") || strings.HasPrefix(path, "https://") {
 		return path
 	}
-	return d.mediaBase + path
+	return gateway + path
 }
 
 // clock writes seconds the way the R1's panel shows durations, "4:05".

@@ -3,6 +3,7 @@ package r1
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -12,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/lucnguyen/local-youtube/services/cast/internal/adapter/lan"
 	"github.com/lucnguyen/local-youtube/services/cast/internal/domain"
 )
 
@@ -50,7 +52,7 @@ func setup(t *testing.T, fake *fakeR1) (*Driver, *httptest.Server) {
 	t.Cleanup(srv.Close)
 	file := filepath.Join(t.TempDir(), "cast-devices.json")
 	_ = os.WriteFile(file, []byte(`[{"id":"r1-living","name":"Loa R1","url":"`+srv.URL+`"}]`), 0o644)
-	return New(file, "http://10.0.0.2:8180", time.Second), srv
+	return New(file, lan.MediaBase("http://10.0.0.2:8180"), time.Second), srv
 }
 
 func TestLoadSendsTheSongTheServerExpects(t *testing.T) {
@@ -157,7 +159,7 @@ func TestAnAnsweringR1IsOnline(t *testing.T) {
 }
 
 func TestNoDevicesFileIsNoR1(t *testing.T) {
-	d := New(filepath.Join(t.TempDir(), "missing.json"), "http://x", time.Second)
+	d := New(filepath.Join(t.TempDir(), "missing.json"), lan.MediaBase("http://x"), time.Second)
 	devices, err := d.Devices(context.Background())
 	if err != nil || len(devices) != 0 {
 		t.Fatalf("devices = %+v %v", devices, err)
@@ -171,7 +173,7 @@ func TestARefusedPlayIsAnError(t *testing.T) {
 	defer srv.Close()
 	file := filepath.Join(t.TempDir(), "d.json")
 	_ = os.WriteFile(file, []byte(`[{"id":"r","name":"R","url":"`+srv.URL+`"}]`), 0o644)
-	d := New(file, "http://x", time.Second)
+	d := New(file, lan.MediaBase("http://x"), time.Second)
 	if _, err := d.Load(context.Background(), "r", "s1", domain.Item{VideoID: "a"}, 0, true, false, ""); err == nil {
 		t.Fatal("a refused play was taken as loaded")
 	}
@@ -217,5 +219,37 @@ func TestTheNarratedSoundIsReadInTheCastersVoiceOnTheR1(t *testing.T) {
 	got := fake.playBody["items"].([]any)[0].(map[string]any)
 	if got["audio_url"] != "http://10.0.0.2:8180/api/videos/abc/audio/narrated.wav?voice=Mai+Anh" {
 		t.Fatalf("song = %v", got)
+	}
+}
+
+// The Mac's address is DHCP's, and one read at the start sent every song to an
+// address it no longer had.
+func TestEachSongIsFetchedFromTheAddressOfTheMoment(t *testing.T) {
+	fake := &fakeR1{}
+	d, _ := setup(t, fake)
+	address := "http://169.254.21.144:8180"
+	d.mediaBase = func() (string, error) { return address, nil }
+	item := domain.Item{VideoID: "abc", ThumbnailURL: "/media/abc/thumb.jpg"}
+	for _, address = range []string{"http://169.254.21.144:8180", "http://10.25.113.151:8180", "http://10.25.113.77:8180"} {
+		if _, err := d.Load(context.Background(), "r1-living", "s1", item, 0, true, false, ""); err != nil {
+			t.Fatal(err)
+		}
+		sent := fake.playBody["items"].([]any)[0].(map[string]any)
+		gateway := fake.playBody["cast"].(map[string]any)["gateway"]
+		if sent["audio_url"] != address+"/api/videos/abc/audio" || gateway != address {
+			t.Errorf("at %s the speaker was sent %v from %v", address, sent, gateway)
+		}
+	}
+}
+
+func TestWithNoAddressNothingIsSent(t *testing.T) {
+	fake := &fakeR1{}
+	d, _ := setup(t, fake)
+	d.mediaBase = func() (string, error) { return "", lan.ErrNoAddress }
+	if _, err := d.Load(context.Background(), "r1-living", "s1", domain.Item{VideoID: "abc"}, 0, true, false, ""); !errors.Is(err, lan.ErrNoAddress) {
+		t.Fatalf("err = %v, want ErrNoAddress", err)
+	}
+	if fake.playBody != nil {
+		t.Fatal("the speaker was sent a song it has nowhere to fetch from")
 	}
 }

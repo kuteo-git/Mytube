@@ -587,8 +587,13 @@ func (e *Engine) Next(ctx context.Context, id string) (domain.Session, error) {
 	})
 }
 
+// Stop ends the session. One already over is what was asked for, not a
+// conflict: a speaker slow to answer has stop pressed again, and the second
+// press waits for the first. It runs to its end though the caller goes: the
+// speaker is stopped by then, and the session must say so.
 func (e *Engine) Stop(ctx context.Context, id string) (domain.Session, error) {
-	return e.command(ctx, id, func(s domain.Session, drv Driver, now time.Time) (domain.Session, []domain.Action, error) {
+	ctx = context.WithoutCancel(ctx)
+	s, err := e.command(ctx, id, func(s domain.Session, drv Driver, now time.Time) (domain.Session, []domain.Action, error) {
 		// Ended whether or not the speaker heard: the person pressing stop
 		// wants this session over, and a speaker that is gone has stopped.
 		if err := drv.Stop(ctx, s.DeviceID); err != nil {
@@ -596,6 +601,10 @@ func (e *Engine) Stop(ctx context.Context, id string) (domain.Session, error) {
 		}
 		return domain.End(s, domain.Stopped, now), nil, nil
 	})
+	if errors.Is(err, domain.ErrEnded) {
+		return s, nil
+	}
+	return s, err
 }
 
 func (e *Engine) Seek(ctx context.Context, id string, positionS int) (domain.Session, error) {
@@ -692,6 +701,8 @@ func (e *Engine) SetVoice(ctx context.Context, id, voice string) (domain.Session
 // Handoff stops the speaker and says where the listener was, so the phone can
 // carry on from there.
 func (e *Engine) Handoff(ctx context.Context, id string) (string, int, error) {
+	// As Stop: the speaker is stopped whether or not the caller waits.
+	ctx = context.WithoutCancel(ctx)
 	var videoID string
 	var position int
 	_, err := e.command(ctx, id, func(s domain.Session, drv Driver, now time.Time) (domain.Session, []domain.Action, error) {

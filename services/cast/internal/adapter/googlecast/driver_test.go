@@ -3,12 +3,14 @@ package googlecast
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 	"time"
 
+	"github.com/lucnguyen/local-youtube/services/cast/internal/adapter/lan"
 	"github.com/lucnguyen/local-youtube/services/cast/internal/domain"
 )
 
@@ -32,7 +34,7 @@ func bridge(t *testing.T, answers map[string]string) (*Driver, *[]seen) {
 		_, _ = w.Write([]byte(`{"ok":true}`))
 	}))
 	t.Cleanup(srv.Close)
-	return New(srv.URL, "http://10.0.0.2:8180", time.Second), &calls
+	return New(srv.URL, lan.MediaBase("http://10.0.0.2:8180"), time.Second), &calls
 }
 
 func TestATelevisionIsNotASpeaker(t *testing.T) {
@@ -104,7 +106,7 @@ func TestStatusOf(t *testing.T) {
 }
 
 func TestABridgeThatIsDownIsAnError(t *testing.T) {
-	d := New("http://127.0.0.1:1", "http://x", 200*time.Millisecond)
+	d := New("http://127.0.0.1:1", lan.MediaBase("http://x"), 200*time.Millisecond)
 	if _, err := d.Devices(context.Background()); err == nil {
 		t.Fatal("no error from a bridge that is not there")
 	}
@@ -131,5 +133,34 @@ func TestTheNarratedSoundIsReadInTheCastersVoice(t *testing.T) {
 	const want = "http://10.0.0.2:8180/api/videos/abc/audio/narrated.wav?voice=Mai+Anh"
 	if key != want || (*calls)[0].body["url"] != want {
 		t.Fatalf("key = %q, body = %v", key, (*calls)[0].body)
+	}
+}
+
+// The Mac's address is DHCP's, and one read at the start sent every song to an
+// address it no longer had.
+func TestEachSongIsFetchedFromTheAddressOfTheMoment(t *testing.T) {
+	d, calls := bridge(t, nil)
+	address := "http://169.254.21.144:8180"
+	d.mediaBase = func() (string, error) { return address, nil }
+	item := domain.Item{VideoID: "abc", ThumbnailURL: "/media/abc/thumb.jpg"}
+	for _, address = range []string{"http://169.254.21.144:8180", "http://10.25.113.151:8180", "http://10.25.113.77:8180"} {
+		if _, err := d.Load(context.Background(), "u1", "s1", item, 0, true, false, ""); err != nil {
+			t.Fatal(err)
+		}
+		sent := (*calls)[len(*calls)-1].body
+		if sent["url"] != address+"/api/videos/abc/audio" || sent["thumbnail"] != address+"/media/abc/thumb.jpg" {
+			t.Errorf("at %s the speaker was sent %v", address, sent)
+		}
+	}
+}
+
+func TestWithNoAddressNothingIsSent(t *testing.T) {
+	d, calls := bridge(t, nil)
+	d.mediaBase = func() (string, error) { return "", lan.ErrNoAddress }
+	if _, err := d.Load(context.Background(), "u1", "s1", domain.Item{VideoID: "abc"}, 0, true, false, ""); !errors.Is(err, lan.ErrNoAddress) {
+		t.Fatalf("err = %v, want ErrNoAddress", err)
+	}
+	if len(*calls) != 0 {
+		t.Fatal("the speaker was sent a song it has nowhere to fetch from")
 	}
 }

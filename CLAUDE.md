@@ -2391,8 +2391,11 @@ closing all of them changes nothing on the speaker. Plan and decisions:
 - **`audio.m4a` is ~3 MB per cast video and is not counted in `size_bytes`.**
   Eviction removes it with the media file (`usecase.CastAudioName`); captions
   beside them stay.
-- **`CAST_MEDIA_BASE_URL` is required**, and `dev.sh` sets it from `en0`. On a
-  speaker, localhost is the speaker.
+- **A speaker is sent to the address `en0` has as each song is loaded**
+  (`adapter/lan`), never one read at the start: it is DHCP's. 169.254.x.x,
+  which macOS gives itself before DHCP answers, is no address, and with none
+  the load fails at once. `CAST_MEDIA_BASE_URL` overrides. On a speaker,
+  localhost is the speaker.
 - **The R1s are written down** in `data/cast-devices.json` (`[{id, name, url}]`,
   gitignored): the R1 announces nothing. Online is `/api/media/state` answering
   within 1s. The Nests are found by `castbridge` (pychromecast 14.1.0, mDNS),

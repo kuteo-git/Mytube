@@ -59,7 +59,11 @@ func (r *fakeRepo) Create(_ context.Context, s domain.Session, now time.Time) er
 	return nil
 }
 
-func (r *fakeRepo) Save(_ context.Context, s domain.Session) error {
+func (r *fakeRepo) Save(ctx context.Context, s domain.Session) error {
+	// As Postgres does with a request whose caller has gone.
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.sessions[s.ID].State == domain.Ended {
@@ -578,5 +582,38 @@ func TestCommandsAndTicksDoNotRace(t *testing.T) {
 	}
 	if n := len(r.driver.ops("load")); n != 1 {
 		t.Fatalf("loads = %d, want 1", n)
+	}
+}
+
+// Stop pressed again while the first press waited on a speaker that would not
+// answer: the second found the session over and was told 409 (2026-12-31).
+func TestStoppingAStoppedSessionIsNotAConflict(t *testing.T) {
+	r := newRig()
+	s := r.start(t, "v1")
+	if _, err := r.engine.Stop(context.Background(), s.ID); err != nil {
+		t.Fatal(err)
+	}
+	got, err := r.engine.Stop(context.Background(), s.ID)
+	if err != nil {
+		t.Fatalf("second stop: %v", err)
+	}
+	if got.State != domain.Ended || got.EndedReason != domain.Stopped {
+		t.Errorf("second stop answered %q (%q), want the ended session", got.State, got.EndedReason)
+	}
+	if n := len(r.driver.ops("stop")); n != 1 {
+		t.Errorf("the speaker was told to stop %d times, want 1", n)
+	}
+}
+
+// The page left while the speaker was being stopped: the session stayed
+// active, because the write went with the request.
+func TestAStopOutlivesTheRequestThatAskedForIt(t *testing.T) {
+	r := newRig()
+	s := r.start(t, "v1")
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	_, _ = r.engine.Stop(ctx, s.ID)
+	if n := r.repo.activeCount(s.DeviceID); n != 0 {
+		t.Errorf("%d sessions still active after stop, want 0", n)
 	}
 }
