@@ -65,14 +65,9 @@ export LIVE_SCAN_INTERVAL="${LIVE_SCAN_INTERVAL:-1h}"
 # The household's Plex is set in the app's Settings and kept by the gateway in
 # its config dir (plex.json); nothing about it is read from the environment.
 
-# Where a speaker fetches the sound of what is cast to it: this Mac as the LAN
-# sees it. Never localhost -- on the speaker that is the speaker, and a song it
-# cannot fetch is skipped with nothing to say why. en0 is the address the
-# phones are set up with; set CAST_MEDIA_BASE_URL to override. Without an
-# address it stays unset, and the cast service refuses to start and says why.
-if [ -z "${CAST_MEDIA_BASE_URL:-}" ] && lan_ip=$(ipconfig getifaddr en0 2>/dev/null) && [ -n "$lan_ip" ]; then
-  export CAST_MEDIA_BASE_URL="http://$lan_ip:8180"
-fi
+# Where a speaker fetches the sound of what is cast to it is found by the cast
+# service at every song: this Mac's address on en0 at that moment. Set
+# CAST_MEDIA_BASE_URL to override.
 
 # Debugging the streaming tiers: withhold the file on disk, so the player has to
 # use them. Off unless asked for, and passed through rather than defaulted here
@@ -357,7 +352,12 @@ if lsof -ti:8187 -sTCP:LISTEN >/dev/null 2>&1; then
   fi
 elif [ -x "$CASTBRIDGE_VENV/bin/python" ]; then
   echo "starting castbridge (port 8187)..."
-  "$CASTBRIDGE_VENV/bin/python" -I services/castbridge/castbridge.py >>"$LOG_DIR/castbridge.log" 2>&1 & pids+=($!)
+  # It listens for speakers on the interfaces there are as it starts, so it
+  # starts once en0 is on the LAN, however long that takes.
+  (
+    until ./scripts/lan-ip.sh >/dev/null; do sleep 2; done
+    exec "$CASTBRIDGE_VENV/bin/python" -I services/castbridge/castbridge.py
+  ) >>"$LOG_DIR/castbridge.log" 2>&1 & pids+=($!)
 else
   echo "no castbridge: the Nest speakers will not be offered. Create it with" >&2
   echo "  python3 -m venv $CASTBRIDGE_VENV && $CASTBRIDGE_VENV/bin/pip install -r services/castbridge/requirements.txt" >&2

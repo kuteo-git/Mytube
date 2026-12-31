@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+### A cast plays whatever this Mac's address does, and stop pressed twice is no error
+
+- **A speaker is sent to the address this Mac has as each song is loaded**
+  (`services/cast/internal/adapter/lan`), not one read when the stack started.
+  The Mac restarted on 2026-12-31 and `en0` held 169.254.21.144, macOS's own,
+  before DHCP answered. The cast service kept it, so every speaker was sent to
+  an address it cannot reach and each song stayed loading. An address DHCP
+  changes later would have done the same.
+- **With no address on the LAN a cast is refused at once**, in place of a song
+  that never starts. The cast service no longer exits for want of one.
+- **`castbridge` starts once `en0` is on the LAN** (`scripts/lan-ip.sh`): it
+  listens for the Nest speakers on the interfaces there are as it starts.
+- **Stopping a session already over answers with that session**, not 409. A
+  speaker stuck loading takes 3 seconds to give up on, stop was pressed again,
+  and each further press was refused.
+- **A stop goes through though the page that asked is left**: the write was
+  cancelled with the request, and the session stayed on.
+
 ## 0.1.76 — 2026-12-30: short videos of any length, and covers for the television
 
 ### A clip may be of any length

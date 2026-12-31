@@ -22,6 +22,7 @@ import (
 	"github.com/lucnguyen/local-youtube/gen/go/catalog/v1/catalogv1connect"
 	"github.com/lucnguyen/local-youtube/services/cast/internal/adapter/catalog"
 	"github.com/lucnguyen/local-youtube/services/cast/internal/adapter/googlecast"
+	"github.com/lucnguyen/local-youtube/services/cast/internal/adapter/lan"
 	"github.com/lucnguyen/local-youtube/services/cast/internal/adapter/narration"
 	"github.com/lucnguyen/local-youtube/services/cast/internal/adapter/postgres"
 	"github.com/lucnguyen/local-youtube/services/cast/internal/adapter/r1"
@@ -46,15 +47,11 @@ func main() {
 		catalogURL    = env("CATALOG_URL", "http://localhost:8181")
 		devicesFile   = env("CAST_DEVICES_FILE", "data/cast-devices.json")
 		castbridgeURL = env("CASTBRIDGE_URL", "http://127.0.0.1:8187")
-		// The gateway as a speaker reaches it. No default: on the speaker,
-		// localhost is the speaker, and a song it cannot fetch is skipped
-		// without anything saying why.
-		mediaBase = os.Getenv("CAST_MEDIA_BASE_URL")
+		gatewayURL    = env("GATEWAY_URL", "http://localhost:8180")
+		// The gateway as a speaker reaches it: never localhost, which on the
+		// speaker is the speaker. This Mac's own address unless set here.
+		mediaBase = lan.MediaBase(os.Getenv("CAST_MEDIA_BASE_URL"))
 	)
-	if mediaBase == "" {
-		logger.Error("CAST_MEDIA_BASE_URL is not set: speakers would have no address to fetch audio from")
-		os.Exit(1)
-	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
@@ -90,9 +87,8 @@ func main() {
 			googlecast.New(castbridgeURL, mediaBase, 3*time.Second),
 		},
 		catalog.New(catalogv1connect.NewCatalogServiceClient(catalogHTTP, catalogURL)),
-		// The gateway mixes a song's narration into its sound; it is the
-		// server the speakers fetch from, so the same address reaches it.
-		narration.New(mediaBase, &http.Client{Timeout: 3 * time.Second}),
+		// The gateway mixes a song's narration into its sound.
+		narration.New(gatewayURL, &http.Client{Timeout: 3 * time.Second}),
 		time.Now,
 		logger,
 	)
@@ -118,8 +114,12 @@ func main() {
 	}
 
 	go func() {
+		base, err := mediaBase()
+		if err != nil {
+			logger.Warn("speakers cannot be sent anything yet", "error", err)
+		}
 		logger.Info("cast service listening", "addr", addr, "catalog", catalogURL,
-			"devices", devicesFile, "castbridge", castbridgeURL, "media_base", mediaBase)
+			"devices", devicesFile, "castbridge", castbridgeURL, "media_base", base)
 		if err := httpServer.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			logger.Error("serve", "error", err)
 			os.Exit(1)

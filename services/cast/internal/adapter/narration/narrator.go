@@ -20,8 +20,7 @@ type Narrator struct {
 	client  *http.Client
 }
 
-// New takes the gateway's address; the one the speakers use will do, it is
-// the same server.
+// New takes the gateway's address as this service reaches it.
 func New(gateway string, client *http.Client) *Narrator {
 	return &Narrator{gateway: strings.TrimRight(gateway, "/"), client: client}
 }
