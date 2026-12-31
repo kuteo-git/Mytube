@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -454,8 +455,36 @@ func withTimeWatched(cards []agentCard, reports map[string]float64) []agentCard 
 }
 
 func (t *gatewayAgentTools) mostWatched(ctx context.Context, since, until time.Time) ([]agentCard, error) {
-	cards, _, err := t.watchedBetween(ctx, since, until, agentPlaylistSize)
-	return cards, err
+	cards, reports, err := t.watchedBetween(ctx, since, until, agentMostWatched)
+	return withTimeWatched(cards, reports), err
+}
+
+// missed reads what the Missed page does. Like that page it records no
+// impression, so asking teaches the ranker nothing.
+func (t *gatewayAgentTools) missed(ctx context.Context) ([]agentCard, int32, error) {
+	hours := t.g.missedWindowHours()
+	ranked, err := t.g.recsys.GetMissed(ctx, connect.NewRequest(&recsysv1.GetMissedRequest{
+		UserId: t.userID, WithinHours: hours, PageSize: maxMissedPageSize,
+	}))
+	if err != nil || len(ranked.Msg.GetVideos()) == 0 {
+		return nil, hours, err
+	}
+	ids := make([]string, 0, len(ranked.Msg.GetVideos()))
+	for _, v := range ranked.Msg.GetVideos() {
+		ids = append(ids, v.GetVideoId())
+	}
+	resp, err := t.g.catalog.BatchGetVideos(ctx, connect.NewRequest(&catalogv1.BatchGetVideosRequest{VideoIds: ids, UserId: t.userID}))
+	if err != nil {
+		return nil, hours, err
+	}
+	// The page's order is the ranking's, whatever order the catalog answers in.
+	at := make(map[string]int, len(ids))
+	for i, id := range ids {
+		at[id] = i
+	}
+	videos := resp.Msg.GetVideos()
+	slices.SortFunc(videos, func(a, b *catalogv1.Video) int { return at[a.GetId()] - at[b.GetId()] })
+	return libraryCards(sourceLibrary, videos), hours, nil
 }
 
 // watchedBetween is what was watched between since and until (a zero time

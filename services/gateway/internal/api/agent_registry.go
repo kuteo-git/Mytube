@@ -496,14 +496,47 @@ var agentRegistry = []agentTool{
 			if err != nil {
 				return toolResult{Text: "most_watched failed"}
 			}
-			period := "all time"
+			period := "of all time, not just today"
 			if !since.IsZero() || !until.IsZero() {
 				period = fmt.Sprintf("from %s to %s", dayText(since, "the start"), dayText(until, "now"))
 			}
 			if len(cards) == 0 {
 				return toolResult{Text: "most_watched found nothing watched " + period}
 			}
-			return toolResult{Cards: cards, Text: "most_watched is ranked most watched first, " + period}
+			return toolResult{Cards: cards, Text: "most_watched is ranked by how long this person watched each, never by its views, " + period + ". Pick the first ten, in this order, and name the first three; asked for songs, only the songs and music videos among all of them. It is a list to look at: open nothing unless they asked to play it."}
+		},
+	},
+	{
+		name: "missed_videos",
+		description: "The app's Missed page (\"Bỏ lỡ\"): videos the channels this person follows posted lately that they have not watched. " +
+			"order: popular for most viewed, recent for newest, else the page's own order.",
+		properties: map[string]any{"order": enum("how to sort", "missed", "popular", "recent")},
+		run: func(ctx context.Context, env agentEnv, raw json.RawMessage) toolResult {
+			var a struct {
+				Order string `json:"order"`
+			}
+			_ = json.Unmarshal(raw, &a)
+			cards, hours, err := env.src.missed(ctx)
+			if err != nil {
+				return toolResult{Text: "missed_videos failed"}
+			}
+			if len(cards) == 0 {
+				return toolResult{Text: fmt.Sprintf("missed_videos: nothing missed in the last %d hours", hours)}
+			}
+			found := fmt.Sprint(len(cards))
+			if len(cards) >= maxMissedPageSize {
+				found = "at least " + found
+			}
+			cards = sortedBy(cards, a.Order)
+			order := "in the page's own order"
+			switch a.Order {
+			case "popular":
+				order = "most viewed first"
+			case "recent":
+				order = "newest first"
+			}
+			cards = cards[:min(len(cards), agentCardLimit)]
+			return toolResult{Cards: cards, Text: fmt.Sprintf("missed_videos: %s missed in the last %d hours, these are the first %d, %s: keep that order", found, hours, len(cards), order)}
 		},
 	},
 	{

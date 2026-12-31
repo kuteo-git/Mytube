@@ -180,6 +180,10 @@ func runAgentV2(ctx context.Context, q agentQuestion, src agentTools, brain agen
 		}
 	}
 	candidates := candidatesOf(q.Question, results)
+	if name := carriedOnName(q.Question, reply.Calls); name != "" &&
+		!slices.ContainsFunc(candidates, func(c agentCard) bool { return names(c.title(), barredWords(name)) }) {
+		return offerInstead(ctx, rec, q, src, name, emit)
+	}
 	if len(reply.Calls) == 0 {
 		// Nothing looked up: what was shown last is what a reply can be
 		// about. Without it, a request taken for small talk answered "first

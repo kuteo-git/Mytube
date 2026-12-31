@@ -31,7 +31,8 @@ type fakeTools struct {
 	serviceList []agentService
 	serviceSays string
 	// waiting is the actions the store holds for a yes, taken once.
-	waiting []agentPending
+	waiting   []agentPending
+	missedOut []agentCard
 	// mostWatchedOut, and the range it was last asked for.
 	mostWatchedOut             []agentCard
 	watchedSince, watchedUntil time.Time
@@ -111,6 +112,10 @@ func (f *fakeTools) transcripts(_ context.Context, q string) ([]agentCard, error
 func (f *fakeTools) mostWatched(_ context.Context, since, until time.Time) ([]agentCard, error) {
 	f.watchedSince, f.watchedUntil = since, until
 	return f.mostWatchedOut, nil
+}
+
+func (f *fakeTools) missed(context.Context) ([]agentCard, int32, error) {
+	return f.missedOut, 24, nil
 }
 
 func (f *fakeTools) topicChannels(_ context.Context, topic string) ([]agentCard, error) {

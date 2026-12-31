@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+### The agent opens what it names, and reads the Missed page
+
+- **A series is not named across a "|"** (`barredWords`). "tiếp tục duyên vận"
+  said it was opening Duyên Vận and played Ánh Sáng Thiên Đường, whose title
+  lists "Mỹ Duyên|Vân Trang". A name that has a bar of its own is found in full
+  or by either part. The cost: a name read out across its bar, with none
+  written, is no longer found; its first part is.
+- **Asked to carry on with a series it cannot find, the agent says so and offers
+  what is in progress** (`offerInstead`), which a yes opens. The model had
+  claimed to open the one it had not found. Such a request now always looks for
+  the series: in 4 tries of 6 the model had read only what was in progress, and
+  once opened it unasked.
+- **An answer that found no episodes is not a list of them** (`isEpisodeList`):
+  a yes after one said "Mở  tập 0" and queued an unrelated video.
+- **`missed_videos`** reads the Missed page whole and sorts it before keeping
+  ten: of 195 missed, the ten most viewed were all past the first twenty. It
+  uses the page's own window and records no impression.
+- **What was watched most is ranked by the time spent on it.** The model saw
+  only YouTube's views beside each, and led with a video of 12 million that had
+  a third of the time of the first. It is given the minutes, and forty to choose
+  from: six of the first twenty were songs.
+
 ## 0.1.77 — 2026-12-31: a cast plays whatever this Mac's address does
 
 ### A cast plays whatever this Mac's address does, and stop pressed twice is no error
