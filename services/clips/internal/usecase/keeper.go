@@ -44,6 +44,11 @@ type Stock interface {
 	Channels(ctx context.Context, handles []string) ([]ChannelSource, error)
 	// AllChannels are those of every clip ever found, followed or not.
 	AllChannels(ctx context.Context) ([]ChannelSource, error)
+	// Asked is when each channel was last asked for, refused or not: one that
+	// TikTok refuses is not to be asked every minute, nor all of them again for
+	// a restart.
+	Asked(ctx context.Context) (map[string]time.Time, error)
+	NoteAsked(ctx context.Context, handle string, at time.Time) error
 	Swept(ctx context.Context, region domain.Region, proxyBytes int64) error
 	LastSweep(ctx context.Context, region domain.Region) (time.Time, error)
 	ProxyBytesToday(ctx context.Context, region domain.Region) (int64, error)
@@ -144,16 +149,12 @@ type Keeper struct {
 	hungry map[domain.Region]bool
 	// The genres somebody swiping has run out of.
 	scarce map[domain.Genre]bool
-
-	// When each channel was last asked for, refused or not: one that TikTok
-	// refuses is not to be asked every minute.
-	asked map[string]time.Time
 }
 
 func NewKeeper(stock Stock, listings Listings, files Files, channels []ChannelSource, now func() time.Time, logger *slog.Logger) *Keeper {
 	return &Keeper{
 		stock: stock, listings: listings, files: files, channels: channels, now: now, logger: logger,
-		fetchNow: make(chan struct{}, 1), gatherNow: make(chan struct{}, 1), hungry: map[domain.Region]bool{}, scarce: map[domain.Genre]bool{}, asked: map[string]time.Time{},
+		fetchNow: make(chan struct{}, 1), gatherNow: make(chan struct{}, 1), hungry: map[domain.Region]bool{}, scarce: map[domain.Genre]bool{},
 	}
 }
 
@@ -233,10 +234,14 @@ func (k *Keeper) Gather(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if err := k.readLiked(ctx, tastes); err != nil {
+	asked, err := k.stock.Asked(ctx)
+	if err != nil {
 		return err
 	}
-	if err := k.readStrangers(ctx, tastes); err != nil {
+	if err := k.readLiked(ctx, tastes, asked); err != nil {
+		return err
+	}
+	if err := k.readStrangers(ctx, tastes, asked); err != nil {
 		return err
 	}
 	var failed []error
@@ -276,12 +281,12 @@ func (k *Keeper) tastes(ctx context.Context) ([]domain.Taste, error) {
 }
 
 // readLiked reads the channels followed and the favourites, each at its hour.
-func (k *Keeper) readLiked(ctx context.Context, tastes []domain.Taste) error {
+func (k *Keeper) readLiked(ctx context.Context, tastes []domain.Taste, asked map[string]time.Time) error {
 	var due []string
 	for _, taste := range tastes {
 		for _, handle := range append(slices.Collect(maps.Keys(taste.Followed)), taste.Favourites(favourites)...) {
-			if k.now().Sub(k.asked[handle]) >= channelEvery {
-				k.asked[handle] = k.now()
+			if k.now().Sub(asked[handle]) >= channelEvery {
+				asked[handle] = k.now()
 				due = append(due, handle)
 			}
 		}
@@ -298,7 +303,7 @@ func (k *Keeper) readLiked(ctx context.Context, tastes []domain.Taste) error {
 
 // readStrangers reads channels nobody follows, of the genres that ran out: a
 // channel is known by the one clip the explore page had, and has more.
-func (k *Keeper) readStrangers(ctx context.Context, tastes []domain.Taste) error {
+func (k *Keeper) readStrangers(ctx context.Context, tastes []domain.Taste, asked map[string]time.Time) error {
 	k.mu.Lock()
 	scarce := k.scarce
 	k.scarce = map[domain.Genre]bool{}
@@ -320,8 +325,8 @@ func (k *Keeper) readStrangers(ctx context.Context, tastes []domain.Taste) error
 			return t.Wants(source.Genre) && !t.Hides(domain.Clip{Handle: source.Handle, Region: source.Region})
 		}
 		// One followed was asked for as such, and more lately than this.
-		if scarce[source.Genre] && k.now().Sub(k.asked[source.Handle]) >= strangerEvery && slices.ContainsFunc(tastes, welcome) {
-			k.asked[source.Handle] = k.now()
+		if scarce[source.Genre] && k.now().Sub(asked[source.Handle]) >= strangerEvery && slices.ContainsFunc(tastes, welcome) {
+			asked[source.Handle] = k.now()
 			due = append(due, source)
 		}
 	}
@@ -349,6 +354,9 @@ func (k *Keeper) read(ctx context.Context, sources []ChannelSource) (found []dom
 		clips, err := k.listings.Channel(ctx, source)
 		if ctx.Err() != nil {
 			return found
+		}
+		if err := k.stock.NoteAsked(ctx, source.Handle, k.now()); err != nil {
+			k.logger.Error("note a channel asked", "channel", source.Handle, "error", err)
 		}
 		if err != nil {
 			k.logger.Warn("read a channel", "channel", source.Handle, "error", err)

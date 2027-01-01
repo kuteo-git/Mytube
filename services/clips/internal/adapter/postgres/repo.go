@@ -407,6 +407,26 @@ func (r *Repo) AllChannels(ctx context.Context) ([]usecase.ChannelSource, error)
 		FROM clips GROUP BY handle ORDER BY handle`)
 }
 
+func (r *Repo) Asked(ctx context.Context) (map[string]time.Time, error) {
+	type read struct {
+		handle string
+		at     time.Time
+	}
+	reads, err := list(ctx, r.db, "channels asked", func(row pgx.CollectableRow) (x read, err error) {
+		return x, row.Scan(&x.handle, &x.at)
+	}, `SELECT handle, at FROM channel_reads`)
+	out := make(map[string]time.Time, len(reads))
+	for _, x := range reads {
+		out[x.handle] = x.at
+	}
+	return out, err
+}
+
+func (r *Repo) NoteAsked(ctx context.Context, handle string, at time.Time) error {
+	return r.exec(ctx, "note a channel asked", `INSERT INTO channel_reads (handle, at) VALUES ($1, $2)
+		ON CONFLICT (handle) DO UPDATE SET at = excluded.at`, handle, at)
+}
+
 func (r *Repo) Swept(ctx context.Context, region domain.Region, proxyBytes int64) error {
 	return r.exec(ctx, "note a sweep", `INSERT INTO sweeps (region, proxy_bytes) VALUES ($1, $2)`, string(region), proxyBytes)
 }

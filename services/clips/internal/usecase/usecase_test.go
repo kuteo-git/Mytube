@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -34,6 +35,7 @@ type shelf struct {
 	offered  []string
 	withOdds int
 	swept    map[domain.Region]time.Time
+	asked    map[string]time.Time
 	proxy    map[domain.Region]int64
 	// The region whose sweep cannot be noted.
 	broken   domain.Region
@@ -47,7 +49,7 @@ type shelf struct {
 func newShelf(clips ...domain.Clip) *shelf {
 	return &shelf{clips: clips, refusals: map[string]int{}, views: map[string][]string{},
 		seenAt: map[string]time.Time{}, genres: map[string][]domain.Genre{}, leans: map[string]domain.Lean{}, swept: map[domain.Region]time.Time{},
-		regions: map[string][]domain.Region{}, proxy: map[domain.Region]int64{}}
+		regions: map[string][]domain.Region{}, proxy: map[domain.Region]int64{}, asked: map[string]time.Time{}}
 }
 
 func (s *shelf) find(id string) *domain.Clip {
@@ -219,6 +221,11 @@ func (s *shelf) AllChannels(context.Context) (out []ChannelSource, _ error) {
 	}
 	return out, nil
 }
+func (s *shelf) Asked(context.Context) (map[string]time.Time, error) { return maps.Clone(s.asked), nil }
+func (s *shelf) NoteAsked(_ context.Context, handle string, at time.Time) error {
+	s.asked[handle] = at
+	return nil
+}
 func (s *shelf) LastSweep(_ context.Context, r domain.Region) (time.Time, error) {
 	return s.swept[r], nil
 }
@@ -280,6 +287,8 @@ type tiktok struct {
 	// Called in the middle of a listing.
 	during func()
 	read   []string
+	// The channel it will not list.
+	refuses string
 }
 
 func (t *tiktok) Explore(_ context.Context, r domain.Region, most int64) ([]domain.Found, int64, error) {
@@ -294,7 +303,10 @@ func (t *tiktok) Explore(_ context.Context, r domain.Region, most int64) ([]doma
 }
 func (t *tiktok) Channel(_ context.Context, from ChannelSource) (out []domain.Found, _ error) {
 	t.read = append(t.read, from.Handle)
-	if t.fails {
+	if t.during != nil {
+		t.during()
+	}
+	if t.fails || from.Handle == t.refuses {
 		return nil, errors.New("refused")
 	}
 	for i := range 15 {
@@ -858,6 +870,38 @@ func TestAChannelRefusedIsNotAskedForEveryMinute(t *testing.T) {
 	s.swept[domain.VN], s.swept[domain.US] = start.Add(channelEvery), start.Add(channelEvery)
 	if _ = k.Gather(ctx); len(tk.read) != 2 {
 		t.Fatal("never asked again")
+	}
+}
+
+func TestAChannelReadBeforeARestartIsNotReadAgainUntilItsHour(t *testing.T) {
+	s := newShelf()
+	s.genres["u"], s.followed = nil, []string{"friend", "refused"}
+	s.swept[domain.VN], s.swept[domain.US] = start, start
+	tk := &tiktok{refuses: "refused"}
+	_ = keeper(s, &drive{}, tk).Gather(ctx)
+	_ = keeper(s, &drive{}, tk).Gather(ctx)
+	if len(tk.read) != 2 {
+		t.Fatalf("read %v", tk.read)
+	}
+	late := keeper(s, &drive{}, tk)
+	late.now = func() time.Time { return start.Add(channelEvery) }
+	if _ = late.Gather(ctx); len(tk.read) != 4 {
+		t.Fatalf("read %v once its hour had come", tk.read)
+	}
+}
+
+func TestAChannelNotReachedBeforeARestartIsReadAfterIt(t *testing.T) {
+	s := newShelf()
+	s.genres["u"], s.followed = nil, []string{"first", "second"}
+	s.swept[domain.VN], s.swept[domain.US] = start, start
+	stopped, stop := context.WithCancel(ctx)
+	tk := &tiktok{during: stop}
+	_ = keeper(s, &drive{}, tk).Gather(stopped)
+	tk.during = nil
+	_ = keeper(s, &drive{}, tk).Gather(ctx)
+	slices.Sort(tk.read)
+	if got := slices.Compact(tk.read); len(got) != 2 {
+		t.Fatalf("read %v", tk.read)
 	}
 }
 

@@ -41,7 +41,7 @@ func inTx(t *testing.T) (*Repo, context.Context) {
 		_ = conn.Close(ctx)
 	})
 	// What the service has gathered is not this test's.
-	if _, err := tx.Exec(ctx, `TRUNCATE blind, clips, views, offers, reactions, saved, follows, tastes, sweeps`); err != nil {
+	if _, err := tx.Exec(ctx, `TRUNCATE blind, clips, views, offers, reactions, saved, follows, tastes, sweeps, channel_reads`); err != nil {
 		t.Fatal(err)
 	}
 	return New(tx), ctx
@@ -364,6 +364,12 @@ func TestWhatTheKeeperAsks(t *testing.T) {
 	}
 	if at, err := r.LastSweep(ctx, domain.US); err != nil || at.Unix() != 0 {
 		t.Fatalf("never swept, and yet %v, %v", at, err)
+	}
+	early := time.Now().Add(-time.Hour)
+	must(t, r.NoteAsked(ctx, "h1", early))
+	must(t, r.NoteAsked(ctx, "h1", early.Add(time.Minute)))
+	if asked, err := r.Asked(ctx); err != nil || len(asked) != 1 || asked["h1"].Sub(early).Round(time.Second) != time.Minute {
+		t.Fatalf("%v, %v", asked, err)
 	}
 	must(t, r.Swept(ctx, domain.US, 700))
 	must(t, r.Swept(ctx, domain.US, 300))
