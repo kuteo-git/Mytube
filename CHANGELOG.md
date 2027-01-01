@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.78 — 2027-01-01: short videos to the taste of who watches
 
 ### Short videos to the taste of who watches
 
