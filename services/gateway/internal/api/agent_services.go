@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -356,11 +357,19 @@ func (s agentService) tool() agentTool {
 		run: func(ctx context.Context, env agentEnv, args json.RawMessage) toolResult {
 			text, err := env.src.runService(ctx, s.ID, args)
 			if err != nil {
-				return toolResult{Text: s.toolName() + " failed: " + clip(err.Error(), 200)}
+				return toolResult{Text: s.toolName() + " failed: " + clip(err.Error(), 200), refused: len(props) > 0 && refusedArgs(err)}
 			}
 			return toolResult{Text: s.told(text)}
 		},
 	}
+}
+
+// refusedArgs is a service that is there and says no to what was filled in,
+// not one that is down, out of quota, or refuses its key.
+func refusedArgs(err error) bool {
+	f := failureOf(err)
+	return f.Code == failNeeds || f.Code == failStatus && slices.Contains([]int{
+		http.StatusBadRequest, http.StatusNotFound, http.StatusUnprocessableEntity}, f.Status)
 }
 
 // saysOf is the lines of how to read it that name a blank: what may be filled

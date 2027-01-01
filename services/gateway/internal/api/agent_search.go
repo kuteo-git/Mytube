@@ -1117,7 +1117,8 @@ func (g *Gateway) handleAgentSearch(w http.ResponseWriter, r *http.Request) {
 	if tools.pipeline.Pipeline == agentPipelineV1 && video == nil {
 		rec = g.runAgentV1(r, question, records, tools, stream.emit)
 	} else {
-		q := agentQuestion{Question: question, Records: records, English: wantsEnglish(r), Now: start, Taste: tools.taste(r.Context()), Video: video}
+		q := agentQuestion{Question: question, Records: records, English: wantsEnglish(r), Now: start, Video: video}
+		q.Taste, q.Following = tools.habits(r.Context())
 		if known {
 			q.Earlier = earlierAsks(g.conversations().recent(profile, agentRecordsRead+agentEarlierAsks*2), agentRecordsRead)
 		}

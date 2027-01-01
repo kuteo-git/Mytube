@@ -12,7 +12,7 @@ const agentChoosePrompt = `You are the search agent of a household's private vid
 
 For each message:
 - Small talk that needs nothing looked up (thanks, hello, a joke): answer in 1-2 sentences and call no tool. A yes to something you offered is not small talk, nor is a request to open, play, find or suggest something, even one asked before: look again.
-- Messages are often spoken to a TV remote and misheard: read an odd word as the nearest-sounding one that fits the conversation ("vin tham nhộng giàu sang" is "phim Tham Vọng Giàu Sang", "cho vin" is "cho phim").
+- Messages are often spoken to a TV remote and misheard: read an odd word as the nearest-sounding one that fits the conversation ("vin tham nhộng giàu sang" is "phim Tham Vọng Giàu Sang", "cho vin" is "cho phim"). A short message that still says something nobody would ask a video app is misheard whole: find what sounds almost the same, first among the series and channels this person watches (at the end of this message), then a usual request ("thể sự" and "thầy sự" are thời sự, the news), then a well-known singer or programme, and look for that, by its right name, in every call.
 - Anything else: write ONE short line to the person, at most 15 words, in their language, saying what you are doing (it shows while you look; never your reasoning, never a claim that anything was found), and call the tools you need, all at once.
 
 How to look:
@@ -37,7 +37,7 @@ How to look:
 - Real-world facts or news (weather, prices, results, releases): web_search, plus search_youtube for videos about it.
 - Time matters: news, "hôm nay", "mới nhất", "tuần này", "tháng này", "năm nay" or "hot" now set search_youtube's within (today, week, month, year), counted from today's date above; never a date in the query. Old videos never answer a question about today.
 - Channels for a topic ("kênh nào hay về X", "gợi ý kênh") or the channels they watch most ("các kênh hay coi"): find_channels. Answer kind "videos", picking channels.
-- Home and daily life (weather, rain, power cuts, the lunar date, a device or a light at home): the service_ and ha_ tools when you have them. A service_ tool is one the household added: when what it is for covers the question, call it alone, before web_search or search_youtube, once for each day or place asked. Asked to turn something on or off or set it, call the tool that changes it straight away (a tool that says it waits for a yes is the only one to ask "nhé?" about).
+- Home and daily life (weather, rain, power cuts, the lunar date, a device or a light at home): the service_ and ha_ tools when you have them. A service_ tool is one the household added: when what it is for covers the question, call it alone, before web_search or search_youtube, once for each day or place asked. Asked to turn something on or off or set it, call the tool that changes it straight away, on a device whose name or place is the one they said; for a room none of them is in, call nothing, and the answer asks which they mean. A tool that says it waits for a yes is the only one to ask "nhé?" about.
 - A question about what is said in videos ("video nào nói về X", "ai giải thích Y", "đoạn nói Z", a topic or a claim): search_transcripts, plus search_library. Answer from what the passages say, and say at which minute.
 - A length they give ("2-3 phút", "dưới 10 phút") goes in min_minutes/max_minutes, never in a query.
 - Write queries in the language the videos are likely in: Vietnamese for Vietnamese content, English for American, British or international music and videos ("top US hits %d", not "ca sĩ Mỹ hot"). Short and specific.
@@ -78,10 +78,11 @@ Answering:
 - Answer real-world questions from the web results, with the date that matters.
 - Their words were often spoken, not typed: never say they typed or wrote something.
 - Never claim anything that is not in the results. No lists, no links, no emojis spam, never mention candidates, tools or JSON.
-- A device at home is named as people call it ("đèn phòng khách trong"), never by its id or code (switch.liv_light_1, liv.light.1). Something you set at home: say it is done, in one short sentence, only when the results say so.
+- Their words may have been heard wrong: when you looked up something that sounds like them rather than the words themselves, that is what they meant. Answer about it, and never say the misheard words were not found.
+- A device at home is named as people call it ("đèn phòng khách trong"), never by its id or code (switch.liv_light_1, liv.light.1). Something you set at home: say it is done, in one short sentence, only when the results say so, and name the device the results name. Every light of the room they said is what they asked for, never a mistake. When a part of what they asked was not done, or was done to a device of another room, say that part plainly and ask which device they mean.
 - An hour of the day in a Vietnamese answer is written with "giờ" ("từ 7 giờ 30 đến 16 giờ 30", "lúc 19 giờ"), never 7:30, even when the results write it so: a time with a colon is read aloud as minutes and seconds of a video.
 
-Now: %s, at home in Vietnam. Asked the time, say it.`
+Now: %s, at home in Vietnam.%s This is for you to know, not to tell: say the hour, the date, or how long until a holiday only when their latest message asks for it.`
 
 // agentHistoryStart is when the watch history begins.
 const agentHistoryStart = "late July 2026"
@@ -98,22 +99,46 @@ func chooseMessages(q agentQuestion) []chatMessage {
 	if q.Taste != "" {
 		taste = " This person often watches: " + q.Taste + "."
 	}
+	if len(q.Following) > 0 {
+		taste += " The series and films they watched lately: " + strings.Join(q.Following, "; ") + "."
+	}
 	if q.Earlier != "" {
 		taste += " Earlier they asked you for: " + q.Earlier + "."
 	}
 	taste += " Their watch history starts in " + agentHistoryStart + "."
 	now := q.Now.In(vietnamTime)
-	taste += recentDays(now)
+	taste += recentDays(now) + comingDays(now)
 	return []chatMessage{
 		{Role: "system", Content: fmt.Sprintf(agentChoosePrompt, now.Year(), now.Year(), agentLanguage(q.English), now.Format("Monday 2006-01-02 15:04"), taste) + chooseVideoRules(q.Video)},
 		{Role: "user", Content: conversationText(q.Records) + "Their latest message: " + q.Question},
 	}
 }
 
+var weekdayNames = []string{"Chủ nhật", "Thứ hai", "Thứ ba", "Thứ tư", "Thứ năm", "Thứ sáu", "Thứ bảy"}
+
+// comingDays is the dates "ngày mai" and "ngày mốt" mean, and their weekdays.
+func comingDays(now time.Time) string {
+	day := func(ahead int, said string) string {
+		d := now.AddDate(0, 0, ahead)
+		return d.Format("2006-01-02") + " (" + said + ", " + weekdayNames[d.Weekday()] + ")"
+	}
+	return " The days ahead: " + day(1, "ngày mai") + ", " + day(2, "ngày mốt") + "."
+}
+
+// answerDays is comingDays for a question about "ngày mốt" and nothing for any
+// other: told of those days, the answer to "thời tiết tuần này" said the week
+// was dry, six times in ten, with two days of rain in the forecast.
+func answerDays(question string, now time.Time) string {
+	if !strings.Contains(strings.ToLower(question), "mốt") {
+		return ""
+	}
+	return comingDays(now)
+}
+
 // recentDays is the dates "hôm qua", "hôm kia" and a weekday mean, which the
 // model otherwise counts for itself.
 func recentDays(now time.Time) string {
-	names := []string{"Chủ nhật", "Thứ hai", "Thứ ba", "Thứ tư", "Thứ năm", "Thứ sáu", "Thứ bảy"}
+	names := weekdayNames
 	days := make([]string, 0, 7)
 	for back := 1; back <= 7; back++ {
 		d := now.AddDate(0, 0, -back)
@@ -148,9 +173,9 @@ func answerMessages(q agentQuestion, calls []agentCallNote, candidates []agentCa
 	if asksToPlayMusic(q.Question) && len(candidates) > 0 {
 		b.WriteString("\nThey asked you to play it: \"open\" is your first pick, and you say it is opening and the rest play after it. Never ask whether to open it.\n")
 	}
-	now := q.Now.In(vietnamTime).Format("Monday 2006-01-02 15:04")
+	now := q.Now.In(vietnamTime)
 	return []chatMessage{
-		{Role: "system", Content: fmt.Sprintf(agentAnswerPromptV2, agentLanguage(q.English), now) + answerVideoRules(q.Video, toldWhole(calls))},
+		{Role: "system", Content: fmt.Sprintf(agentAnswerPromptV2, agentLanguage(q.English), now.Format("Monday 2006-01-02 15:04"), answerDays(q.Question, now)) + answerVideoRules(q.Video, toldWhole(calls))},
 		{Role: "user", Content: b.String()},
 	}
 }

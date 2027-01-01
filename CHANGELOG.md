@@ -24,6 +24,39 @@
   a third of the time of the first. It is given the minutes, and forty to choose
   from: six of the first twenty were songs.
 
+### The agent has a catalogue of real questions
+
+- **`scripts/agent-catalog.py`** puts questions the household asked, as the
+  speech recogniser wrote them, to the real model again: three runs each, checked
+  by a program, then read and graded by whoever changed the agent. `compare`
+  names what got worse. No device is switched and no conversation is written.
+  The questions stay in `data/agent/catalog/`.
+
+### Four faults the catalogue showed
+
+- **A misheard question is read whole.** A broken "thời sự" is the news. The
+  model is told the series this person watched two parts of or more lately
+  (`followingOf`), the names a title heard wrong most often is. Two parts,
+  because a lone "part" is often no series, and such a name can send a question
+  about a singer off its subject. How often is not known: the version before
+  this one swung from 4 right in 20 to 25 in 30 on that question by itself.
+- **An episode heard wrong opens nothing** (`heardEpisode`): "tập chính" opens
+  tập 9, and a number nobody said gives the list. Numbers said as words are read
+  ("hai mươi lăm").
+- **A light is changed only where it was asked for.** "Đèn phòng ngủ" turned on
+  a night light on another floor and was reported as done. `ha_find` says when no device is all
+  of what was asked, `ha_control` names the device it changed, and the answer
+  says what was not done.
+- **The day after tomorrow** is given by date and weekday (`comingDays`), and a
+  service that refuses its arguments is asked once more. The answer is told of
+  those days only for a question that says "mốt" (`answerDays`): told for every
+  question, it said "this week" was dry, 6 times in 10, with rain in the
+  forecast. The checks passed all of those; reading the answers found it.
+- **The time is said only when it is asked for.**
+- **Known worse:** a singer's name heard wrong as letters is
+  found less often, 16 of 30 where the version before found 27. A badly broken
+  "thời sự" is still missed most of the time, as before.
+
 ## 0.1.77 — 2026-12-31: a cast plays whatever this Mac's address does
 
 ### A cast plays whatever this Mac's address does, and stop pressed twice is no error

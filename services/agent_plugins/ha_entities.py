@@ -145,6 +145,15 @@ def load_headers(path: str) -> dict[str, str]:
     return {name.strip(): value.strip() for name, _, value in (row.partition(":") for row in rows)}
 
 
+def words_of(e: dict, areas: dict[str, str], named: dict[str, str]) -> str:
+    eid = e["entity_id"]
+    return f" {plain(eid)} {plain(name_of(e))} {plain(named.get(eid, ''))} {plain(areas.get(eid, ''))} "
+
+
+def matched(groups: list[list[str]], haystack: str) -> int:
+    return sum(1 for g in groups if any(f" {w} " in haystack or (len(w) > 3 and w in haystack) for w in g))
+
+
 def ranked(entities: list[dict], areas: dict[str, str], query: str, domain: str,
            named: dict[str, str] | None = None) -> list[dict]:
     """Entities matching the query, the most things said matched first, a
@@ -161,8 +170,8 @@ def ranked(entities: list[dict], areas: dict[str, str], query: str, domain: str,
             continue
         if not domain and kind in NOISE:
             continue
-        haystack = f" {plain(eid)} {plain(name_of(e))} {plain(named.get(eid, ''))} {plain(areas.get(eid, ''))} "
-        hits = sum(1 for g in groups if any(f" {w} " in haystack or (len(w) > 3 and w in haystack) for w in g))
+        haystack = words_of(e, areas, named)
+        hits = matched(groups, haystack)
         if groups and hits == 0:
             continue
         # The words as said beat the house's other names for them: "nhà tắm"
@@ -284,7 +293,10 @@ def control_help(named: dict[str, str]) -> str:
     )
     return (help + " Use a device's entity_id below at once, no find first. These are "
             "the only devices there are: when what was asked for is not among them, "
-            "change nothing and say it is not in the list.\n\nThe household's devices "
+            "change nothing and say it is not in the list. The place has to match, not only a "
+            "word: a \"đèn ngủ\" is a night light wherever it stands, and is not the light of a "
+            "\"phòng ngủ\". A room no device below is in: do the rest of what they asked, change "
+            "nothing for that room, and ask which device they mean.\n\nThe household's devices "
             "(entity_id | name (location)):\n" + named_list(named))
 
 
@@ -373,6 +385,9 @@ def serve(ha: HomeAssistant, named: dict[str, str]) -> FastMCP:
         shown = [line(e, areas, names) for e in found[:FOUND_AT_MOST]]
         if len(found) > FOUND_AT_MOST:
             shown.append(f"... and {len(found) - FOUND_AT_MOST} more: narrow the query or the domain.")
+        groups = search_words(query)
+        if matched(groups, words_of(found[0], areas, names)) < len(groups):
+            shown.insert(0, f"No device is all of \"{query}\". These only share a word with it: change none of them for it. Whatever else they asked for is still to be done.")
         return "\n".join(shown)
 
     @mcp.tool(annotations=READ_ONLY)
@@ -391,6 +406,7 @@ def serve(ha: HomeAssistant, named: dict[str, str]) -> FastMCP:
     @mcp.tool(annotations=CHANGES, description=control_help(named))
     def control(entity_id: str, service: str, data: dict | None = None) -> str:
         domain, _, name = service.strip().rpartition(".")
+        said = entity_id.strip()
         try:
             entity_id = device(entity_id)
             domain = domain or entity_id.split(".", 1)[0]
@@ -404,7 +420,8 @@ def serve(ha: HomeAssistant, named: dict[str, str]) -> FastMCP:
             return str(e)
         except Exception as e:  # noqa: BLE001
             return f"Home Assistant refused {domain}.{name} on {entity_id}: {e}"
-        return f"Done: {domain}.{name} on {entity_id}. It is now {after.get('state')}."
+        called = named.get(said) or named.get(entity_id) or named.get(name_of(after)) or name_of(after)
+        return f"Done: {domain}.{name} on {called} [{entity_id}]. It is now {after.get('state')}."
 
     return mcp
 

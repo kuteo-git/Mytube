@@ -147,6 +147,8 @@ class FakeHouse(HomeAssistant):
             return list(self.by_id.values())
         if path.startswith("/api/states/"):
             return self.by_id[path.removeprefix("/api/states/")]
+        if path == "/api/template":
+            return ""  # no device is in an area
         eid = body["entity_id"]
         self.calls.append((path, eid))
         self.sent.append(body)
@@ -176,6 +178,17 @@ class DisplayNames(unittest.TestCase):
         said = self.tool("control", entity_id="bal.light.right", service="turn_off")
         self.assertEqual([("/api/services/switch/turn_off", "switch.bal_light_right")], self.ha.calls)
         self.assertIn("It is now off", said)
+
+    def test_what_was_done_names_the_device(self):
+        # "bật đèn phòng ngủ" turned on the ancestral floor's night light and
+        # was told as done: the answer had only an id to go by.
+        for said in ("bal.light.right", "switch.bal_light_right"):
+            self.assertIn("Đèn ban công (bên trái)", self.tool("control", entity_id=said, service="turn_on"))
+
+    def test_a_room_with_no_such_device_is_said_before_the_near_ones(self):
+        # "đèn phòng ngủ" found the night light upstairs, turned on and told as done.
+        self.assertTrue(self.tool("find", query="đèn nhà tắm").count("No device is all of"))
+        self.assertFalse(self.tool("find", query="đèn bếp").count("No device is all of"))
 
     def test_state_reads_it_too(self):
         self.assertIn("switch.bal_light_right", self.tool("state", entity_id="bal.light.right"))

@@ -706,6 +706,10 @@ the gateway; the plan, its review and what was built are in
   its second (`/watch/<id>?t=`, `openingSecond`); its sound cues are never
   shown (`answerParts`, the app's rule).
 
+- **A change to its prompt, tools or model is run against the catalogue**
+  (`scripts/agent-catalog.py run`, then `compare` with the last graded run),
+  and the answers are read and graded, not only checked: the unit tests script
+  the model, and a check passed the wrong lamp.
 - **Two model calls.** Call 1 chooses tools from a registry with native
   tool calling (`agent_registry.go`, plus plugin tools and `confirm_action`);
   the tools run side by side (6 s); call 2 streams a choice line, then an

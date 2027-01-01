@@ -30,6 +30,8 @@ type fakeTools struct {
 	// serviceList is the household's services, serviceSays what each answers.
 	serviceList []agentService
 	serviceSays string
+	// serviceRefuses is the arguments a service answers with an error.
+	serviceRefuses map[string]error
 	// waiting is the actions the store holds for a yes, taken once.
 	waiting   []agentPending
 	missedOut []agentCard
@@ -143,7 +145,7 @@ func (f *fakeTools) services() []agentService { return f.serviceList }
 
 func (f *fakeTools) runService(_ context.Context, id string, args json.RawMessage) (string, error) {
 	f.pluginRuns = append(f.pluginRuns, "service_"+id+" "+string(args))
-	return f.serviceSays, nil
+	return f.serviceSays, f.serviceRefuses[string(args)]
 }
 
 func (f *fakeTools) filmsOfGenre(context.Context, string) ([]agentCard, error) { return nil, nil }
