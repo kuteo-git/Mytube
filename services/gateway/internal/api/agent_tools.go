@@ -574,9 +574,16 @@ func chartCards(videos []externalVideoDTO) []agentCard {
 // good tonight" leans their way. Asked under a short budget: the plan waits
 // on it, and an unknown taste is only a plainer answer.
 func (t *gatewayAgentTools) taste(ctx context.Context) string {
+	channels, _ := t.habits(ctx)
+	return channels
+}
+
+// habits is taste, and the series they watched lately (followingOf).
+func (t *gatewayAgentTools) habits(ctx context.Context) (channels string, series []string) {
 	ctx, cancel := context.WithTimeout(ctx, 700*time.Millisecond)
 	defer cancel()
-	return tasteOf(t.historyVideos(ctx, 40))
+	watched := t.historyVideos(ctx, 40)
+	return tasteOf(watched), followingOf(watched)
 }
 
 // tasteOf is the five channels most watched in a history, most first. A
@@ -599,6 +606,34 @@ func tasteOf(vids []*catalogv1.Video) string {
 		order = order[:5]
 	}
 	return strings.Join(order, ", ")
+}
+
+// agentFollowing is how many series the model is told they follow.
+const agentFollowing = 8
+
+// followingOf is the series in a history they watched two parts of or more, the
+// latest first: what a title heard wrong most often is. A lone "part" is often
+// no series, and every name listed here pulls the other questions towards it.
+func followingOf(vids []*catalogv1.Video) []string {
+	var out []string
+	parts := map[string]int{}
+	for _, v := range vids {
+		name := seriesName(v.GetTitle())
+		if strings.HasPrefix(v.GetId(), filmIDPrefix) {
+			name = v.GetChannel().GetName()
+			if strings.HasPrefix(v.GetChannel().GetId(), filmLibraryChannelID("")) {
+				continue // a movie: its "channel" is the library it is in
+			}
+		}
+		key := plainWords(name)
+		if key == "" || isMusicVideo(v) {
+			continue
+		}
+		if parts[key]++; parts[key] == 2 {
+			out = append(out, strings.TrimSpace(name))
+		}
+	}
+	return out[:min(len(out), agentFollowing)]
 }
 
 // Tokens for each call's answer, past any thinking.

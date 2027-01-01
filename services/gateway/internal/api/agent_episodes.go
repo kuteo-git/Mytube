@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"connectrpc.com/connect"
 
@@ -604,6 +605,63 @@ func askedEpisode(question string) (season, number int, ok bool) {
 		}
 	}
 	return season, number, number > 0 && (named || len(words) == 1)
+}
+
+// afterEpisode is what may follow "tập" when it names no number, folded: "tập
+// mới nhất", "tập tiếp theo", "tập đang coi".
+var afterEpisode = map[string]bool{"moi": true, "cuoi": true, "tiep": true, "ke": true, "sau": true, "dang": true, "dau": true,
+	"truoc": true, "gan": true, "hom": true, "nay": true, "do": true, "nao": true, "phim": true, "cua": true, "con": true,
+	"di": true, "luon": true, "chua": true, "da": true, "minh": true, "tao": true, "toi": true, "ma": true, "o": true}
+
+// heardEpisode is the episode a question names when the model told none:
+// "tập chính" is "tập chín" as a microphone hears it. unheard is a word after
+// "tập" that is neither a number nor any of afterEpisode ("tập ngoài phố"):
+// they named an episode, and nobody knows which.
+func heardEpisode(question string) (number int, unheard bool) {
+	words := strings.FieldsFunc(strings.ToLower(question), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
+	for i, w := range words {
+		if w != "tập" || i+1 == len(words) {
+			continue
+		}
+		rest := words[i+1:]
+		if n := spokenNumber(rest); n > 0 {
+			return n, false
+		}
+		if rest[0] == "chính" && !(len(rest) > 1 && rest[1] == "thức") {
+			return 9, false
+		}
+		unheard = !afterEpisode[foldVietnamese(rest[0])]
+	}
+	return 0, unheard
+}
+
+// digitWords keep their marks: "tập sáu" is the sixth and "tập sau" the next.
+var digitWords = map[string]int{"một": 1, "mốt": 1, "hai": 2, "ba": 3, "bốn": 4, "tư": 4, "năm": 5, "lăm": 5, "nhăm": 5,
+	"sáu": 6, "bảy": 7, "bẩy": 7, "tám": 8, "chín": 9}
+
+// spokenNumber is the number words begin with, written or said: "hai mươi lăm",
+// and "ba hai" for 32. 0 when they begin with none.
+func spokenNumber(words []string) int {
+	if n, err := strconv.Atoi(words[0]); err == nil {
+		return n
+	}
+	total, digit := 0, 0
+	for _, w := range words {
+		switch d := digitWords[w]; {
+		case d > 0 && digit > 0:
+			total, digit = total+digit*10, d
+		case d > 0:
+			digit = d
+		case w == "mười" || w == "mươi":
+			total, digit = total+max(digit, 1)*10, 0
+		case w == "trăm":
+			total, digit = total+max(digit, 1)*100, 0
+		case total > 0 && (w == "lẻ" || w == "linh"):
+		default:
+			return total + digit
+		}
+	}
+	return total + digit
 }
 
 // episodePicked is the episodes with the number said after a list, in the last

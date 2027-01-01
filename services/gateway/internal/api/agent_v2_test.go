@@ -26,13 +26,18 @@ type fakeBrain struct {
 	pieces    []string
 	// slow holds back every piece after the first this long.
 	slow time.Duration
+	// offered is the tools the last choose was given.
+	offered []string
 	// What call 1 and call 2 were given.
 	chose    []chatMessage
 	answered []chatMessage
 }
 
-func (b *fakeBrain) choose(_ context.Context, m []chatMessage, _ []toolSchema) (toolReply, error) {
-	b.chose = m
+func (b *fakeBrain) choose(_ context.Context, m []chatMessage, tools []toolSchema) (toolReply, error) {
+	b.chose, b.offered = m, nil
+	for _, t := range tools {
+		b.offered = append(b.offered, t.Function.Name)
+	}
 	b.chooses++
 	if b.chooses == 1 {
 		return b.reply, b.chooseErr

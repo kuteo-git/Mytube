@@ -1,6 +1,7 @@
 package api
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -38,6 +39,8 @@ type agentTool struct {
 type toolResult struct {
 	Cards []agentCard
 	Text  string
+	// refused is a service that would not take what it was asked (refusedArgs).
+	refused bool
 	// Pending: a plugin action kept for the person's yes, not run.
 	Pending *agentPending
 	// Episodes: a whole series, told as it is with no second model call.
@@ -327,6 +330,10 @@ var agentRegistry = []agentTool{
 			if strings.TrimSpace(a.Title) == "" && env.q.Video != nil {
 				a.Title = seriesName(env.q.Video.Title)
 			}
+			heard, unheard := heardEpisode(env.q.Question)
+			if a.Open || strings.HasSuffix(plainWords(env.q.Question), "tap chinh") {
+				a.Open, a.Episode = true, cmp.Or(a.Episode, heard)
+			}
 			if a.Open {
 				if films := moviesCalled(ctx, env.src, a.Title); len(films) > 0 {
 					return toolResult{Cards: films, Text: fmt.Sprintf("%s: %q is one film, in the household's Plex: open it", episodesTool, a.Title)}
@@ -341,7 +348,7 @@ var agentRegistry = []agentTool{
 			case len(list.episodes) == 0:
 				return toolResult{Text: fmt.Sprintf("%s: found no series called %q; say so, and ask for its name again", episodesTool, a.Title)}
 			}
-			if !a.Open {
+			if !a.Open || unheard {
 				return toolResult{Episodes: &list}
 			}
 			opening := list.opening()
