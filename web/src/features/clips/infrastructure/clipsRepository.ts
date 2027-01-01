@@ -19,6 +19,8 @@ type RawClip = {
   height?: number
   durationSeconds?: number
   likes?: number
+  viewCount?: number
+  publishedAt?: string
   reaction?: string
   saved?: boolean
   followed?: boolean
@@ -53,6 +55,8 @@ export function toClip(raw: RawClip): Clip {
     aspect: raw.width && raw.height ? raw.width / raw.height : 0,
     durationSeconds: raw.durationSeconds ?? 0,
     likes: raw.likes ?? 0,
+    viewCount: raw.viewCount ?? 0,
+    publishedAt: raw.publishedAt ?? '',
     reaction: reactionOf(raw.reaction),
     saved: raw.saved ?? false,
     followed: raw.followed ?? false,

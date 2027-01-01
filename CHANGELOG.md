@@ -23,6 +23,8 @@
 
 - The watch page says "157K views • 3 days ago" under the title, as YouTube
   does; the description box keeps the exact date.
+- A short video says the same under its title. The gateway sends its `viewCount`
+  (TikTok's, as last read there) and `publishedAt`.
 
 ### The agent opens what it names, and reads the Missed page
 

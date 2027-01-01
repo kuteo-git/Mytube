@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -49,9 +50,12 @@ type clipDTO struct {
 	Height          int32   `json:"height"`
 	DurationSeconds float64 `json:"durationSeconds"`
 	Likes           int64   `json:"likes"`
-	Reaction        string  `json:"reaction"`
-	Saved           bool    `json:"saved"`
-	Followed        bool    `json:"followed"`
+	ViewCount       int64   `json:"viewCount"`
+	// Empty when TikTok did not say.
+	PublishedAt string `json:"publishedAt"`
+	Reaction    string `json:"reaction"`
+	Saved       bool   `json:"saved"`
+	Followed    bool   `json:"followed"`
 	// Nil for a clip nobody speaks in, or whose captions TikTok did not give.
 	Captions *clipCaptionsDTO `json:"captions,omitempty"`
 }
@@ -98,8 +102,11 @@ func toClips(clips []*clipsv1.Clip) map[string][]clipDTO {
 		out[i] = clipDTO{
 			ID: c.GetId(), Handle: c.GetHandle(), ChannelName: c.GetChannelName(), Text: c.GetText(), Genre: c.GetGenre(),
 			Region: clipRegions[c.GetRegion()], Width: c.GetWidth(), Height: c.GetHeight(), DurationSeconds: c.GetDurationS(),
-			Likes: c.GetLikes(), Saved: c.GetSaved(), Followed: c.GetFollowed(),
+			Likes: c.GetLikes(), ViewCount: c.GetPlays(), Saved: c.GetSaved(), Followed: c.GetFollowed(),
 			Captions: clipCaptions(c),
+		}
+		if at := c.GetPublishedAt(); at != nil {
+			out[i].PublishedAt = at.AsTime().Format(time.RFC3339)
 		}
 		for word, reaction := range clipReactions {
 			if reaction == c.GetReaction() {

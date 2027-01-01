@@ -187,7 +187,7 @@ func toClips(clips []domain.MarkedClip) []*clipsv1.Clip {
 		out[i] = &clipsv1.Clip{
 			Id: c.ID, Handle: c.Handle, ChannelName: c.ChannelName, Text: c.Caption, Genre: string(c.Genre),
 			Region: regions[c.Region], Width: int32(c.Width), Height: int32(c.Height), DurationS: c.DurationS,
-			Likes: c.Likes, Saved: c.Saved, Followed: c.Followed, CaptionLanguage: c.CaptionLanguage,
+			Likes: c.Likes, Plays: c.Plays, Saved: c.Saved, Followed: c.Followed, CaptionLanguage: c.CaptionLanguage,
 		}
 		for wire, r := range reactions {
 			if r == c.Reaction {

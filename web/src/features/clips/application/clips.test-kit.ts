@@ -11,6 +11,8 @@ export function clip(id: string, over: Partial<Clip> = {}): Clip {
     aspect: 0.5625,
     durationSeconds: 10,
     likes: 1200,
+    viewCount: 157000,
+    publishedAt: '',
     reaction: 'none',
     saved: false,
     followed: false,
