@@ -3,7 +3,9 @@ import { ArrowDown, ArrowUp, Loader2, Menu, Pause, Play, VolumeX, X } from 'luci
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAgentOverlay } from '@/features/agent/application/agent-overlay'
+import { describeVideo } from '@/features/catalog/ui/describe-video'
 import { usePlayer } from '@/features/watch/application/player-context'
+import { useFormat } from '@/shared/lib/useFormat'
 import { clipBars } from '../application/clip-bars'
 import type { ClipFeed } from '../application/clip-feed'
 import { ClipPager } from '../application/clip-pager'
@@ -58,6 +60,7 @@ function onVisibility(listener: () => void) {
  */
 export function ClipStage({ feed, onClose }: { feed: ClipFeed; /** Of a shelf opened from its page; the corner has the menu without it. */ onClose?: () => void }) {
   const { t } = useTranslation()
+  const fmt = useFormat()
   const { isWatch } = usePlayer()
   const { clips, page, end } = useStore(feed.store)
   const clip = clips[page] as Clip | undefined
@@ -187,6 +190,7 @@ export function ClipStage({ feed, onClose }: { feed: ClipFeed; /** Of a shelf op
                       )}
                     >
                       <p className="line-clamp-2">{clip.text}</p>
+                      <p className="mt-1 text-[13px] text-text/85 empty:hidden">{describeVideo(clip, fmt)}</p>
                       <p className="mt-1 text-[13px] text-text/85">{clip.channelName}</p>
                     </div>
                     <button

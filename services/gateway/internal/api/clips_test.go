@@ -8,8 +8,10 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	clipsv1 "github.com/lucnguyen/local-youtube/gen/go/clips/v1"
 	"github.com/lucnguyen/local-youtube/gen/go/clips/v1/clipsv1connect"
@@ -31,7 +33,7 @@ func (c *clipsService) Next(_ context.Context, r *connect.Request[clipsv1.NextRe
 	return connect.NewResponse(&clipsv1.NextResponse{Clips: []*clipsv1.Clip{{
 		Id: "7", Handle: "kenh", ChannelName: "Kênh", Text: "chữ", Genre: "music", Region: clipsv1.Region_REGION_VN,
 		Width: 576, Height: 1024, DurationS: 12.5, Likes: 9, Reaction: clipsv1.Reaction_REACTION_LIKE, Saved: true,
-		CaptionLanguage: "en",
+		CaptionLanguage: "en", Plays: 157000, PublishedAt: timestamppb.New(time.Date(2026, 12, 29, 1, 2, 3, 0, time.UTC)),
 	}}}), nil
 }
 
@@ -98,7 +100,7 @@ func TestTheNextClipsAsThePhoneReadsThem(t *testing.T) {
 	service := &clipsService{}
 	w := askClips(&Gateway{logger: discardLogger(), clips: service}, "GET", "/api/clips/next?count=8&have=1,2", "")
 	want := `{"clips":[{"id":"7","handle":"kenh","channelName":"Kênh","text":"chữ","genre":"music","region":"vn",` +
-		`"width":576,"height":1024,"durationSeconds":12.5,"likes":9,"reaction":"like","saved":true,"followed":false,` +
+		`"width":576,"height":1024,"durationSeconds":12.5,"likes":9,"viewCount":157000,"publishedAt":"2026-12-29T01:02:03Z","reaction":"like","saved":true,"followed":false,` +
 		`"captions":{"language":"en","videoId":"clip-7","url":"/media/clip-7/clip.en.vtt","vietnameseUrl":"/media/clip-7/clip.vi-mt.vtt"}}]}`
 	if got := strings.TrimSpace(w.Body.String()); w.Code != 200 || got != want {
 		t.Fatalf("%d\n got %s\nwant %s", w.Code, got, want)

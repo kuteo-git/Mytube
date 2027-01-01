@@ -148,8 +148,10 @@ type Clip struct {
 	// What the clip speaks, as "en", when its captions are kept: then the
 	// library holds them, under the id clip-{id}. Empty with none.
 	CaptionLanguage string `protobuf:"bytes,15,opt,name=caption_language,json=captionLanguage,proto3" json:"caption_language,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// Its views on TikTok when it was last read there.
+	Plays         int64 `protobuf:"varint,16,opt,name=plays,proto3" json:"plays,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Clip) Reset() {
@@ -285,6 +287,13 @@ func (x *Clip) GetCaptionLanguage() string {
 		return x.CaptionLanguage
 	}
 	return ""
+}
+
+func (x *Clip) GetPlays() int64 {
+	if x != nil {
+		return x.Plays
+	}
+	return 0
 }
 
 type NextRequest struct {
@@ -1912,7 +1921,7 @@ var File_clips_v1_clips_proto protoreflect.FileDescriptor
 
 const file_clips_v1_clips_proto_rawDesc = "" +
 	"\n" +
-	"\x14clips/v1/clips.proto\x12\bclips.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xd4\x03\n" +
+	"\x14clips/v1/clips.proto\x12\bclips.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xea\x03\n" +
 	"\x04Clip\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
 	"\x06handle\x18\x02 \x01(\tR\x06handle\x12!\n" +
@@ -1930,7 +1939,8 @@ const file_clips_v1_clips_proto_rawDesc = "" +
 	"\breaction\x18\f \x01(\x0e2\x12.clips.v1.ReactionR\breaction\x12\x14\n" +
 	"\x05saved\x18\r \x01(\bR\x05saved\x12\x1a\n" +
 	"\bfollowed\x18\x0e \x01(\bR\bfollowed\x12)\n" +
-	"\x10caption_language\x18\x0f \x01(\tR\x0fcaptionLanguage\"P\n" +
+	"\x10caption_language\x18\x0f \x01(\tR\x0fcaptionLanguage\x12\x14\n" +
+	"\x05plays\x18\x10 \x01(\x03R\x05plays\"P\n" +
 	"\vNextRequest\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x14\n" +
 	"\x05count\x18\x02 \x01(\x05R\x05count\x12\x12\n" +

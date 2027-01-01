@@ -87,6 +87,8 @@ message Clip {
   // What the clip speaks, as "en", when its captions are kept: then the
   // library holds them, under the id clip-{id}. Empty with none.
   string caption_language = 15;
+  // Its views on TikTok when it was last read there.
+  int64 plays = 16;
 }
 
 message NextRequest {

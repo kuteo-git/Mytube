@@ -18,6 +18,10 @@ export type Clip = {
   aspect: number
   durationSeconds: number
   likes: number
+  /** 0 when TikTok did not say. */
+  viewCount: number
+  /** Empty when TikTok did not say. */
+  publishedAt: string
   reaction: Reaction
   saved: boolean
   followed: boolean
