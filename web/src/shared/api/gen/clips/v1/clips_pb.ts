@@ -223,8 +223,8 @@ export type RecordViewRequest = Message<"clips.v1.RecordViewRequest"> & {
   loops: number;
 
   /**
-   * Picked by its cover: it says nothing of how clips are chosen, and is kept
-   * without the odds it may have been offered with elsewhere.
+   * Picked by its cover, and not dealt. Nothing reads it since the trials of how
+   * clips are chosen are over.
    *
    * @generated from field: bool picked = 5;
    */
