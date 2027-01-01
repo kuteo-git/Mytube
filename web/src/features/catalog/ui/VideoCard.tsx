@@ -5,6 +5,7 @@ import { Bookmark, BookmarkMinus, CheckCircle, EyeOff, ListX, MoreVertical } fro
 import { useEffect, useRef, useState } from 'react'
 import {} from 'react-router-dom'
 import type { Video } from '../domain/video'
+import { describeVideo } from '@/features/catalog/ui/describe-video'
 import { watchProgress } from '../domain/video'
 import {
   useMarkWatched,
@@ -225,18 +226,6 @@ export function VideoCard({
       )}
     </article>
   )
-}
-
-/**
- * Scanned videos have no view count or upload date: flat listings omit both.
- * Printing "0 views • 1 minute ago" for all of them would be a plausible lie,
- * so each part appears only when it is actually known.
- */
-function describeVideo(video: Video, fmt: ReturnType<typeof useFormat>): string {
-  const parts: string[] = []
-  if (video.viewCount > 0) parts.push(fmt.views(video.viewCount))
-  if (video.publishedAt) parts.push(fmt.relative(video.publishedAt))
-  return parts.join(' • ')
 }
 
 export function VideoCardSkeleton() {

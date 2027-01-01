@@ -32,9 +32,12 @@ import { FilmEpisodePanel, FilmWatchInfo } from '@/features/films/ui/FilmWatchIn
 import { hueFromId } from '@/shared/lib/hue'
 import { mediaURL } from '@/shared/lib/media'
 import { useTranslation } from 'react-i18next'
+import { useFormat } from '@/shared/lib/useFormat'
+import { describeVideo } from '@/features/catalog/ui/describe-video'
 
 export function WatchPage() {
   const { t } = useTranslation()
+  const fmt = useFormat()
   const { videoId } = useParams()
   const { data: video, isPending, isError } = useVideo(videoId)
   const { data: upNext } = useUpNext(videoId)
@@ -325,6 +328,7 @@ export function WatchPage() {
         ) : (
           <>
             <h1 className="mt-3 text-xl leading-7 font-bold">{video.title}</h1>
+            <p className="mt-1 text-sm text-text-2 empty:hidden">{describeVideo(video, fmt)}</p>
 
             {/* Under the title, before the actions: where a viewer looks for what is in the video. */}
             {searchesByAgent && (

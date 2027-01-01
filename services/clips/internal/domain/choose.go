@@ -4,61 +4,55 @@ import (
 	"math/rand/v2"
 	"slices"
 	"sort"
+	"time"
 )
 
 const (
-	// One in this many is from outside the genres chosen, so that a taste can
-	// widen.
-	oneOutside = 8
-	// A followed channel's new clips come first, but not one after another;
-	// and a favourite's after them, one clip in five.
-	betweenFollowed   = 2
-	betweenFavourites = 4
-	sameGenreInARow   = 2
+	// Of the clips shown, those of channels followed, while there are any; and
+	// of those, the news of the last days, or a hundred other channels would
+	// leave it no turn.
+	followedShare = 0.8
+	newsShare     = 1.0 / 8
+	// Of the others, those of channels liked without being followed: a like is
+	// to bring that channel back.
+	favouriteShare  = 0.5
+	sameGenreInARow = 2
+	// How long news is new.
+	newsLasts = 48 * time.Hour
 )
 
+// The clips between two of one channel: as many as the channels left allow.
+var between = []int{20, 10, 5, 1, 0}
+
 // LooksBack is how many of the last clips shown the rules ask about.
-const LooksBack = betweenFavourites
+var LooksBack = between[0]
 
-// Pick is a clip chosen, and how likely each way of reading the taste was to
-// choose it there.
-type Pick struct {
-	Clip
-	Odds map[Way]float64
-}
-
-// Clips is what was picked.
-func Clips(picks []Pick) []Clip {
-	out := make([]Clip, len(picks))
-	for i, p := range picks {
-		out[i] = p.Clip
-	}
-	return out
-}
-
-// Choose picks up to count of pool to be shown after recent (oldest first):
-// of each region as many as its share, shuffled, mostly the genres it chose,
-// drawn as often as it likes them, and of each genre the best. The same channel
-// never comes twice in a row, nor one genre three times, while there is
-// anything else. Each pick is by one of the Ways, by the toss of a coin.
-func Choose(pool []Clip, taste Taste, recent []Clip, count int, random *rand.Rand) []Pick {
-	c := chooser{taste: taste, random: random, after: append([]Clip(nil), recent...), left: map[Region][]candidate{}}
+// Choose picks up to count of pool to be shown after recent (oldest first): of
+// each region by its share, shuffled, four in five of channels followed and the
+// others of the genres chosen. Those of other genres come when nothing else is
+// left.
+func Choose(pool []Clip, taste Taste, recent []Clip, count int, now time.Time, random *rand.Rand) []Clip {
 	quality := qualities(pool)
+	var wanted, others []candidate
 	for _, clip := range pool {
 		if taste.Hides(clip) {
 			continue
 		}
-		score := (0.5 + quality[clip.ID]) * taste.channel(clip.Handle) * (0.85 + 0.3*random.Float64())
-		c.left[clip.Region] = append(c.left[clip.Region], candidate{clip, score})
-	}
-	var out []Pick
-	for len(out) < count {
-		next, ok := c.next()
-		if !ok {
-			break
+		x := candidate{clip, (0.5 + quality[clip.ID]) * taste.channel(clip.Handle) * (0.85 + 0.3*random.Float64())}
+		if taste.Followed[clip.Handle] || taste.Wants(clip.Genre) {
+			wanted = append(wanted, x)
+		} else {
+			others = append(others, x)
 		}
-		out = append(out, next)
-		c.after = append(c.after, next.Clip)
+	}
+	c := chooser{taste: taste, now: now, random: random, after: slices.Clone(recent)}
+	var out []Clip
+	for _, left := range [][]candidate{wanted, others} {
+		for len(left) > 0 && len(out) < count {
+			next := c.next(left)
+			out, c.after = append(out, next), append(c.after, next)
+			left = slices.DeleteFunc(left, func(x candidate) bool { return x.ID == next.ID })
+		}
 	}
 	return out
 }
@@ -70,133 +64,143 @@ type candidate struct {
 
 type chooser struct {
 	taste  Taste
+	now    time.Time
 	random *rand.Rand
 	after  []Clip
-	left   map[Region][]candidate
 }
 
-func (c *chooser) next() (Pick, bool) {
-	region, ok := c.region()
-	if !ok {
-		return Pick{}, false
+// next is one of left, which is never empty.
+func (c *chooser) next(left []candidate) Clip {
+	clips := c.rested(c.inRegion(left))
+	followed, others := split(clips, func(x candidate) bool { return c.taste.Followed[x.Handle] })
+	if c.turn(followedShare, followed, others) {
+		if news, rest := split(followed, c.fresh); c.turn(newsShare, news, rest) {
+			return c.ofAChannel(news)
+		}
+		return c.ofAChannel(followed)
 	}
-	return c.pick(region), true
+	favourites, strangers := split(others, func(x candidate) bool { return c.taste.favourite(x.Handle) })
+	if c.turn(favouriteShare, favourites, strangers) {
+		return c.ofAChannel(favourites)
+	}
+	return c.ofAGenre(strangers)
 }
 
-// region is drawn by the shares of those with clips left. What came before has
-// no say in it, or somebody would see a pattern.
-func (c *chooser) region() (drawn Region, ok bool) {
+// rested is what is left of channels not shown of late.
+func (c *chooser) rested(left []candidate) []candidate {
+	for _, n := range between {
+		recent := map[string]bool{}
+		for _, x := range last(c.after, n) {
+			recent[x.Handle] = true
+		}
+		if rested, _ := split(left, func(x candidate) bool { return !recent[x.Handle] }); len(rested) > 0 {
+			return rested
+		}
+	}
+	return left
+}
+
+// turn is whether the first of two has it: by its share, or for being alone.
+func (c *chooser) turn(share float64, first, second []candidate) bool {
+	toss := c.random.Float64()
+	return len(second) == 0 || len(first) > 0 && toss < share
+}
+
+// inRegion draws a region by its share. What came before has no say in it, or
+// somebody would see a pattern.
+func (c *chooser) inRegion(clips []candidate) []candidate {
+	region := draw(c.random, clips, func(x candidate) Region { return x.Region }, func(r Region) float64 { return c.taste.Share(r).Of })
+	return keep(clips, func(x candidate) bool { return x.Region == region })
+}
+
+// ofAChannel draws a channel as often as it is liked, and not the best of them
+// all, or a few would have every turn.
+func (c *chooser) ofAChannel(clips []candidate) Clip {
+	clips = c.varied(clips)
+	handle := draw(c.random, clips, func(x candidate) string { return x.Handle }, c.taste.channel)
+	clips = keep(clips, func(x candidate) bool { return x.Handle == handle })
+	if c.taste.Followed[handle] {
+		if news, _ := split(clips, func(x candidate) bool { return x.Genre == News }); len(news) > 0 {
+			return slices.MaxFunc(news, func(a, b candidate) int { return a.PublishedAt.Compare(b.PublishedAt) }).Clip
+		}
+	}
+	return best(clips)
+}
+
+// ofAGenre draws a genre as often as it is liked, and gives its best: of
+// channels not known there is nothing else to go by.
+func (c *chooser) ofAGenre(clips []candidate) Clip {
+	clips = c.varied(clips)
+	if c.random.Float64() < c.taste.Share(clips[0].Region).MostViewed {
+		clips = keep(clips, func(x candidate) bool { return x.MostViewed })
+	}
+	genre := draw(c.random, clips, func(x candidate) Genre { return x.Genre }, c.taste.genre)
+	return best(keep(clips, func(x candidate) bool { return x.Genre == genre }))
+}
+
+// varied is without the genre the last clips were all of.
+func (c *chooser) varied(clips []candidate) []candidate {
+	late := last(c.after, sameGenreInARow)
+	if len(late) < sameGenreInARow || late[0].Genre != late[1].Genre {
+		return clips
+	}
+	return keep(clips, func(x candidate) bool { return x.Genre != late[0].Genre })
+}
+
+func (c *chooser) fresh(x candidate) bool { return FreshNews(x.Clip, c.now) }
+
+// FreshNews is whether a clip is news, and new.
+func FreshNews(c Clip, now time.Time) bool {
+	return c.Genre == News && now.Sub(c.PublishedAt) < newsLasts
+}
+
+// draw is one of the kinds the clips are of, by weight. In the clips' order, so
+// that one seed always draws the same.
+func draw[K comparable](random *rand.Rand, clips []candidate, of func(candidate) K, weight func(K) float64) (drawn K) {
+	met := map[K]bool{}
 	total := 0.0
-	for _, r := range c.taste.Regions() {
-		if len(c.left[r]) == 0 {
+	for _, x := range clips {
+		k := of(x)
+		if met[k] {
 			continue
 		}
-		share := c.taste.Share(r).Of
-		total += share
-		if c.random.Float64()*total < share {
-			drawn, ok = r, true
+		met[k] = true
+		total += weight(k)
+		if len(met) == 1 || random.Float64()*total < weight(k) {
+			drawn = k
 		}
 	}
-	return drawn, ok
+	return drawn
 }
 
-func (c *chooser) pick(region Region) Pick {
-	left := c.left[region]
-	// Tossed once, for both ways are to choose from the same clips.
-	mostViewed := c.random.Float64() < c.taste.Share(region).MostViewed
-	odds := map[Way]map[string]float64{}
-	for _, way := range Ways {
-		odds[way] = c.odds(left, way, mostViewed)
-	}
-	toss := odds[Ways[c.random.IntN(len(Ways))]]
-	at, picked := c.random.Float64(), -1
-	// In the pool's order, so that one seed always picks the same.
-	for i, x := range left {
-		if toss[x.ID] == 0 {
-			continue
-		}
-		picked = i
-		if at -= toss[x.ID]; at < 0 {
-			break
+func split(from []candidate, is func(candidate) bool) (yes, no []candidate) {
+	for _, x := range from {
+		if is(x) {
+			yes = append(yes, x)
+		} else {
+			no = append(no, x)
 		}
 	}
-	pick := Pick{left[picked].Clip, map[Way]float64{}}
-	for _, way := range Ways {
-		pick.Odds[way] = odds[way][pick.ID]
-	}
-	c.left[region] = slices.Delete(left, picked, picked+1)
-	return pick
-}
-
-// odds narrows a region's clips rule by rule, dropping any rule that would
-// leave nothing, and says how likely each of what is left is to be next.
-func (c *chooser) odds(left []candidate, way Way, mostViewed bool) map[string]float64 {
-	if n := len(c.after); n > 0 {
-		left = keep(left, func(x candidate) bool { return x.Handle != c.after[n-1].Handle })
-	}
-	for _, first := range []struct {
-		of      func(handle string) bool
-		between int
-	}{
-		{func(h string) bool { return c.taste.Followed[h] }, betweenFollowed},
-		{func(h string) bool { return c.taste.favourite(h, way) }, betweenFavourites},
-	} {
-		if slices.ContainsFunc(last(c.after, first.between), func(x Clip) bool { return first.of(x.Handle) }) {
-			// Had its turn: out of the draw below too, or it would win its genre's.
-			left = keep(left, func(x candidate) bool { return !first.of(x.Handle) })
-		} else if slices.ContainsFunc(left, func(x candidate) bool { return first.of(x.Handle) }) {
-			return map[string]float64{best(keep(left, func(x candidate) bool { return first.of(x.Handle) })): 1}
-		}
-	}
-	if late := last(c.after, sameGenreInARow); len(late) == sameGenreInARow && late[0].Genre == late[1].Genre {
-		left = keep(left, func(x candidate) bool { return x.Genre != late[0].Genre })
-	}
-	odds := map[string]float64{}
-	for _, side := range []struct {
-		outside bool
-		share   float64
-	}{{true, 1.0 / oneOutside}, {false, 1 - 1.0/oneOutside}} {
-		byGenre := map[Genre][]candidate{}
-		clips := keep(left, func(x candidate) bool { return c.taste.Wants(x.Genre) != side.outside })
-		if mostViewed {
-			clips = keep(clips, func(x candidate) bool { return x.MostViewed })
-		}
-		for _, x := range clips {
-			byGenre[x.Genre] = append(byGenre[x.Genre], x)
-		}
-		total := 0.0
-		for genre := range byGenre {
-			total += c.taste.genre(genre, way)
-		}
-		for genre, clips := range byGenre {
-			odds[best(clips)] += side.share * c.taste.genre(genre, way) / total
-		}
-	}
-	return odds
+	return yes, no
 }
 
 // keep is what of from is ok, or all of it when nothing is.
 func keep(from []candidate, ok func(candidate) bool) []candidate {
-	var kept []candidate
-	for _, x := range from {
-		if ok(x) {
-			kept = append(kept, x)
-		}
-	}
+	kept, _ := split(from, ok)
 	if len(kept) == 0 {
 		return from
 	}
 	return kept
 }
 
-func best(of []candidate) string {
+func best(of []candidate) Clip {
 	top := of[0]
 	for _, x := range of[1:] {
 		if x.score > top.score {
 			top = x
 		}
 	}
-	return top.ID
+	return top.Clip
 }
 
 func last(clips []Clip, n int) []Clip { return clips[max(0, len(clips)-n):] }

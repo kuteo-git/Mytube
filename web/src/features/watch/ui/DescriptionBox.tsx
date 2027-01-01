@@ -20,12 +20,8 @@ export function DescriptionBox({ video }: { video: Video }) {
       onClick={() => !expanded && setExpanded(true)}
     >
       <p className="font-medium">
-        {[
-          video.viewCount > 0 ? fmt.views(video.viewCount) : null,
-          video.publishedAt ? fmt.date(video.publishedAt) : null,
-        ]
-          .filter(Boolean)
-          .join(' • ')}{' '}
+        {/* The views are under the title, with how long ago this was. */}
+        {video.publishedAt && fmt.date(video.publishedAt)}{' '}
         {video.hashtags.map((tag) => (
           <span key={tag} className="text-link">
             {tag}{' '}

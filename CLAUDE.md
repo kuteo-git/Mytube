@@ -811,14 +811,24 @@ GET | PUT /api/clips/regions          {"keys": [...]}, of vn, us, kr, jp; empty 
   left out (`Lean`; YouTube seldom says where a video is from, and of 40
   channels' own pages the language gave the same shares within .01). None is
   under a tenth. English counts as American.
-- **The countries' clips are shuffled together** (`chooser.region`): each clip's
+- **Four clips in five are of channels followed** (`Choose`, since 2027-01-01),
+  one in eight of those being news of the last two days. A channel is drawn as
+  often as it is liked and then gives its best clip: the best of all channels,
+  as it was, gave 403 views to 60 of 476 followed. News gives its newest. Of
+  the other fifth half is of channels liked and not followed, half the best of
+  a genre. 250 clips replayed on the household's own data went from 41 % to
+  82 % followed and from 170 channels to 211.
+- **A channel comes again after twenty clips** (`between`), and sooner only
+  when its country has no other left. This goes before the four in five: who
+  follows five channels has each once in twenty.
+- **The countries' clips are shuffled together** (`chooser.inRegion`): each clip's
   country is drawn by the shares, whatever came before. Each in turn, and then
   a run of each, were both tried and both felt like a pattern.
 - **A country held less is pulled back by its most viewed clips**, the top tenth
   by views of all found there: every pick of one at the least share, half of
   one under an even share. They are few (some 27 in Japan on the first day), so
-  ordinary clips follow when they run out. One toss for both `Ways`, or their
-  odds would not be of the same clips. A country not chosen is not shown even of
+  ordinary clips follow when they run out. Channels followed or liked are not
+  held to it. A country not chosen is not shown even of
   a channel followed (`Taste.Hides`), nor read by the keeper while no profile
   wants it. Adding one takes a line in each of `domain.Regions`,
   `ofLanguage`, `sweeps`, `places`, the two wire maps and the weekly report's
@@ -826,7 +836,8 @@ GET | PUT /api/clips/regions          {"keys": [...]}, of vn, us, kr, jp; empty 
   `region`; a test fails for each one forgotten.
 - **A clip seen is never offered again.** Views are kept for good, a clip
   somebody saw is never forgotten, and the phone names what it holds and has
-  not yet reported (`have`).
+  not yet reported (`have`). What one device was sent in the last day another
+  is given only when nothing else is left (`JustOffered`).
 - **Clips for children and school pupils are hidden** (`Clip.ForChildren`), as
   they are by their hashtags, unless the channel is followed: Roblox and
   Minecraft, cartoons, exams, a teenager's year of birth. Of 362 watches the 37
@@ -837,32 +848,27 @@ GET | PUT /api/clips/regions          {"keys": [...]}, of vn, us, kr, jp; empty 
 - **A channel liked is read for more** (`Taste.Favourites`): one like, one save
   or one long watch is enough. It is asked for its newest clips within a minute
   and every six hours after, as a followed one is, three of them are kept ready
-  whatever else is, and one clip in five is a favourite's. A watch is judged in
+  whatever else is. Of a followed channel's news only that of two days counts
+  towards the three, or last week's would keep today's out. When each channel
+  was last asked for is kept over a restart (`channel_reads`). A watch is judged in
   seconds as well as in shares (`feeling`): of the first 52, none reached 30 s
   and 19 passed 10.
-- **Two ways of reading a taste are tried side by side** (`domain.Ways`, since
-  2026-12-29). By feeling, the first: over 282 watches its order had nothing to
-  do with how long a clip was then watched (rho +0.09, p 0.45), for a genre half
-  watched and one glanced at both leave no mark. By seconds, the new one: how
-  long a genre's clips hold beside the others (rho +0.16, p 0.03), and a
-  favourite takes a like, a save or a second long watch. A coin picks which
-  chooses each clip, and `views.odds_feeling` and `odds_seconds` keep how likely
-  each was to: weighed by those, every view counts for both, and 1,100 are
-  enough where a plain comparison of the two halves needs over 8,000. The one
-  that loses goes, with the columns.
+- **A taste is read by feeling** (`Watched.feeling`): what each watch says for or
+  against. Reading it by the seconds a genre holds was tried beside it for 700
+  watches and made no difference (1.02 times as long, 0.97 to 1.08).
 - **Mytube leans the genres too**: the one watched most there comes half as
   often again until its clips are watched, then ever less. It is read again
   daily, by the first ask, with 500 ms at most; a failure is left for ten
   minutes. Only the first reading guesses the ticks. The other way, from clips
   to the videos recommended, waits for the recommendation trial's end
   (2027-01-26).
-- **A genre not ticked whose clips hold long counts as ticked** (`Taste.Wants`),
-  the ticks unchanged. The lean has no say in it: somebody may untick a genre
-  they watch all day on Mytube.
+- **A genre not ticked is not shown** (`Taste.Wants`) but of a channel followed,
+  or when nothing else is left. One clip in eight was from outside the ticks, and
+  a genre that held long counted as ticked: an unticked genre came 110 times in
+  three days, without one like.
 - **A weekly report proposes, and changes nothing** (`scripts/clips-report.py`,
   sent to the household on Sundays from outside the repository): only what 30
   clips on both sides show beyond chance, for all the questions asked together.
-  What touches how clips are chosen waits for the trial of the two ways.
 - **Not done: clips like the ones somebody liked.** Tried on those 52 watches:
   how alike a clip's words are to the ones watched longest ranked them hardly
   better than chance (rho +0.13, p 0.19), with no like yet among them.

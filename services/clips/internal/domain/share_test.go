@@ -325,48 +325,8 @@ func TestTheMostViewedDoNotBringGenresNotChosen(t *testing.T) {
 			clips = append(clips, c)
 		}
 	}
-	got := choose(clips, NewTaste([]Genre{Music, Tech}, []Region{VN, KR}, nil, nil, nil, leaning(100, 0)), nil, 850, rng())
-	if s := share(got, func(c Clip) bool { return c.Genre != Music && c.Genre != Tech }); math.Abs(s-0.125) > 0.03 {
-		t.Fatalf("genres not chosen are %.3f, want one in eight", s)
-	}
-}
-
-// With nothing watched the ways think alike, so the odds they give one clip
-// differ only if they chose from different ones.
-func TestThePullBackIsTossedOnceForBothWays(t *testing.T) {
-	for i, pick := range Choose(alone(KR, 200), leant(map[Region]int{VN: 80, KR: 20}), nil, 100, rng()) {
-		if a, b := pick.Odds[ByFeeling], pick.Odds[BySeconds]; a == 0 || math.Abs(a-b) > 1e-9 {
-			t.Fatalf("pick %d: odds %.3f by feeling, %.3f by seconds", i, a, b)
-		}
-	}
-}
-
-func TestBothWaysChooseFromTheSameClips(t *testing.T) {
-	seen := slices.Concat(held(KR, Music, 30, 30), held(KR, Tech, 4, 30))
-	taste := NewTaste(nil, []Region{VN, KR}, nil, nil, seen, leaning(100, 0))
-	c := chooser{taste: taste, random: rng()}
-	for _, clip := range withMostViewed(pool(30, Music, Tech, Comedy)) {
-		if clip.Region == KR {
-			c.after = nil
-			if c.left == nil {
-				c.left = map[Region][]candidate{}
-			}
-			c.left[KR] = append(c.left[KR], candidate{clip, 1})
-		}
-	}
-	for _, mostViewed := range []bool{false, true} {
-		for _, way := range Ways {
-			sum := 0.0
-			for id, p := range c.odds(c.left[KR], way, mostViewed) {
-				sum += p
-				at := slices.IndexFunc(c.left[KR], func(x candidate) bool { return x.ID == id })
-				if mostViewed && !c.left[KR][at].MostViewed {
-					t.Errorf("%s: %s, not of the most viewed, has odds", way, id)
-				}
-			}
-			if math.Abs(sum-1) > 1e-9 {
-				t.Errorf("%s, most viewed %v: the odds add up to %f", way, mostViewed, sum)
-			}
-		}
+	got := choose(clips, NewTaste([]Genre{Music, Tech}, []Region{VN, KR}, nil, nil, nil, leaning(100, 0)), nil, 700, rng())
+	if s := share(got, func(c Clip) bool { return c.Genre != Music && c.Genre != Tech }); s > 0 {
+		t.Fatalf("genres not chosen are %.3f", s)
 	}
 }

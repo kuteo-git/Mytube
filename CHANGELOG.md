@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+### Short videos to the taste of who watches
+
+- **Four clips in five are of channels followed**, one in eight of those fresh
+  news, the rest from ticked genres only. In a blind trial the feed with most
+  clips of followed channels was watched longest (12.4 s against 6.3 s of the
+  old choosing, 151 turns of one viewer; that following is the cause is likely
+  and not proven).
+- **The same channel comes again after twenty clips**, not three.
+- **No clip comes twice on two devices**: what one was sent in the last day is
+  not sent to another while there is anything else.
+- **Today's news is fetched though last week's is on disk**, and comes newest
+  first.
+- **A restart does not read hundreds of channels again** (migration 0008).
+- **Both trials of how clips are chosen are over**: the blind one and the two
+  ways of reading a taste, with `clips-blind`. Migration 0009 empties `blind`;
+  the table and the `odds_*` columns stay until nobody would go back.
+
+### Views and age under a video's title
+
+- The watch page says "157K views • 3 days ago" under the title, as YouTube
+  does; the description box keeps the exact date.
+
 ### The agent opens what it names, and reads the Missed page
 
 - **A series is not named across a "|"** (`barredWords`). "tiếp tục duyên vận"
