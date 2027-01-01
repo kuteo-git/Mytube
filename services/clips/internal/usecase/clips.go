@@ -18,12 +18,13 @@ import (
 type Shelf interface {
 	// ReadyFor is every clip on disk the profile has not seen.
 	ReadyFor(ctx context.Context, userID string) ([]domain.Clip, error)
-	// Blind is what is left of a blind comparison of feeds, in its order.
-	Blind(ctx context.Context, userID string) ([]domain.Clip, error)
+	// JustOffered is every clip sent to one of the profile's devices in the
+	// last day.
+	JustOffered(ctx context.Context, userID string) (map[string]bool, error)
 	// LastSeen is what the profile saw last, oldest first.
 	LastSeen(ctx context.Context, userID string, n int) ([]domain.Clip, error)
 	ByID(ctx context.Context, ids []string) ([]domain.Clip, error)
-	Offered(ctx context.Context, userID string, picks []domain.Pick) error
+	Offered(ctx context.Context, userID string, clips []domain.Clip) error
 	Mark(ctx context.Context, userID string, clips []domain.Clip) ([]domain.MarkedClip, error)
 
 	Taste(ctx context.Context, userID string) (domain.Taste, error)
@@ -72,8 +73,9 @@ func NewClips(shelf Shelf, history History, wake func(), logger *slog.Logger) *C
 }
 
 // Next is up to count clips the profile has neither seen nor holds: have are
-// those on the phone, whose views may not have arrived. It never waits for
-// TikTok; what is not on disk yet is not offered.
+// those on the phone, whose views may not have arrived. What another of its
+// devices was sent in the last day comes only when there is nothing else. It
+// never waits for TikTok; what is not on disk yet is not offered.
 func (c *Clips) Next(ctx context.Context, userID string, count int, have []string) ([]domain.MarkedClip, error) {
 	taste, err := c.taste(ctx, userID)
 	if err != nil {
@@ -83,7 +85,7 @@ func (c *Clips) Next(ctx context.Context, userID string, count int, have []strin
 	if err != nil {
 		return nil, err
 	}
-	blind, err := c.shelf.Blind(ctx, userID)
+	offered, err := c.shelf.JustOffered(ctx, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -100,17 +102,21 @@ func (c *Clips) Next(ctx context.Context, userID string, count int, have []strin
 	for _, id := range have {
 		holds[id] = true
 	}
-	var pool []domain.Clip
+	var pool, again []domain.Clip
 	for _, clip := range ready {
-		if !holds[clip.ID] {
+		switch {
+		case holds[clip.ID]:
+		case offered[clip.ID]:
+			again = append(again, clip)
+		default:
 			pool = append(pool, clip)
 		}
 	}
 	// Seen, and on the phone still.
 	seen = slices.DeleteFunc(seen, func(clip domain.Clip) bool { return holds[clip.ID] })
-	blind = slices.DeleteFunc(blind, func(clip domain.Clip) bool { return holds[clip.ID] })
-	blind = blind[:min((count+1)/2, len(blind))]
-	chosen := domain.Choose(pool, taste, append(seen, held...), count-len(blind), rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64())))
+	recent := append(seen, held...)
+	chosen := c.choose(pool, taste, recent, count)
+	chosen = append(chosen, c.choose(again, taste, append(recent, chosen...), count-len(chosen))...)
 	c.wake()
 
 	regions := map[domain.Region]int{}
@@ -121,26 +127,16 @@ func (c *Clips) Next(ctx context.Context, userID string, count int, have []strin
 	for _, region := range taste.Regions() {
 		shares[region] = math.Round(100*taste.Share(region).Of) / 100
 	}
-	c.logger.Info("next clips", "profile", userID, "asked", count, "given", len(chosen), "blind", len(blind),
+	c.logger.Info("next clips", "profile", userID, "asked", count, "given", len(chosen),
 		"regions", regions, "shares", shares, "ready", len(pool))
-	chosen = alternated(blind, chosen)
 	if err := c.shelf.Offered(ctx, userID, chosen); err != nil {
 		return nil, err
 	}
-	return c.shelf.Mark(ctx, userID, domain.Clips(chosen))
+	return c.shelf.Mark(ctx, userID, chosen)
 }
 
-// alternated is every other clip a blind one, while there are any.
-func alternated(blind []domain.Clip, chosen []domain.Pick) (out []domain.Pick) {
-	for i := range max(len(blind), len(chosen)) {
-		if i < len(blind) {
-			out = append(out, domain.Pick{Clip: blind[i]})
-		}
-		if i < len(chosen) {
-			out = append(out, chosen[i])
-		}
-	}
-	return out
+func (c *Clips) choose(pool []domain.Clip, taste domain.Taste, recent []domain.Clip, count int) []domain.Clip {
+	return domain.Choose(pool, taste, recent, count, c.now(), rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64())))
 }
 
 // Covers is up to count clips to pick from: those of keep that are still on
@@ -172,8 +168,8 @@ func (c *Clips) Covers(ctx context.Context, userID string, count int, keep []str
 		pool = slices.Delete(pool, at, at+1)
 	}
 	kept = kept[:min(count, len(kept))]
-	others := domain.Choose(pool, taste, append(seen, kept...), count-len(kept), rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64())))
-	return c.shelf.Mark(ctx, userID, append(kept, domain.Clips(others)...))
+	others := c.choose(pool, taste, append(seen, kept...), count-len(kept))
+	return c.shelf.Mark(ctx, userID, append(kept, others...))
 }
 
 // taste is the profile's, with what it watched on Mytube read again daily.

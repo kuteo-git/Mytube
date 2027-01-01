@@ -2,11 +2,7 @@
 household on a Sunday. It reads the clips database, writes nothing, and only
 proposes.
 
-    python3 clips-report.py [--not PROFILE] [--trial PROFILE SINCE]
-
---trial also counts the views the two ways of reading a taste (domain.Ways)
-are to be judged by. The two are never compared here: looked at early, chance
-looks like an answer.
+    python3 clips-report.py [--not PROFILE]
 
 A proposal needs MANY clips on both sides and a difference chance would show
 in one report of twenty at most, however many questions the report asks.
@@ -24,7 +20,6 @@ from datetime import datetime
 DATABASE = os.environ.get("CLIPS_DATABASE_URL", "postgres://clips_svc:clips_dev@localhost:5432/localyoutube")
 MANY = 30
 CHANCE = 0.05
-TRIAL_VIEWS = 1100
 SKIPPED_WITHIN = 3
 
 REGIONS = {"vn": "Việt Nam", "us": "Mỹ", "kr": "Hàn Quốc", "jp": "Nhật Bản"}
@@ -38,7 +33,7 @@ GENRES = {
 View = namedtuple("View", "region genre watched loops days_ago followed outside most_viewed")
 Profile = namedtuple("Profile", "name lean ticked ready views")
 # What is said if the first clips are skipped more often than the second.
-Question = namedtuple("Question", "proposal first second held")
+Question = namedtuple("Question", "proposal first second")
 
 SQL = """
 WITH most AS (SELECT region, percentile_disc(0.9) WITHIN GROUP (ORDER BY plays) AS plays FROM clips GROUP BY region)
@@ -91,16 +86,16 @@ def split(views, by):
 def questions(profile):
     week, before = split(profile.views, lambda v: v.days_ago < 7)
     for region in sorted({v.region for v in week}):
-        yield Question(f"bỏ tick hoặc bớt clip {REGIONS[region]}", *split(week, lambda v: v.region == region), held=False)
+        yield Question(f"bỏ tick hoặc bớt clip {REGIONS[region]}", *split(week, lambda v: v.region == region))
     for genre in sorted({v.genre for v in week}):
-        yield Question(f"bỏ tick hoặc bớt thể loại {GENRES[genre]}", *split(week, lambda v: v.genre == genre), held=False)
-    yield Question("tìm xem vì sao tuần này lướt qua nhiều hơn tuần trước", week, before, held=False)
-    yield Question("cho kênh đang theo dõi ra thưa hơn", *split(week, lambda v: v.followed), held=True)
-    yield Question("bớt clip ngoài thể loại đã chọn", *split(week, lambda v: v.outside), held=True)
+        yield Question(f"bỏ tick hoặc bớt thể loại {GENRES[genre]}", *split(week, lambda v: v.genre == genre))
+    yield Question("tìm xem vì sao tuần này lướt qua nhiều hơn tuần trước", week, before)
+    yield Question("cho kênh đang theo dõi ra thưa hơn", *split(week, lambda v: v.followed))
+    yield Question("bớt clip ngoài thể loại đã chọn", *split(week, lambda v: v.outside))
     # Within one region: the regions liked least show the most of these.
     for region in sorted({v.region for v in week}):
         yield Question(f"bớt dùng clip nhiều view nhất của {REGIONS[region]}",
-                       *split([v for v in week if v.region == region], lambda v: v.most_viewed), held=True)
+                       *split([v for v in week if v.region == region], lambda v: v.most_viewed))
 
 
 def percent(views):
@@ -113,7 +108,7 @@ def proposals(profiles):
     for p, q in asked:
         if chance_of_more(q.first, q.second) * len(asked) < CHANCE:
             out.append(f"{p.name}: {q.proposal}. Lướt qua {percent(q.first)} của {len(q.first)} clip, phần so sánh là "
-                       f"{percent(q.second)} của {len(q.second)}." + (" Để sau khi thử xong hai cách chọn." if q.held else ""))
+                       f"{percent(q.second)} của {len(q.second)}.")
     for p in profiles:
         for genre in p.ticked:
             if genre not in p.ready and any(v.days_ago < 7 for v in p.views):
@@ -140,13 +135,11 @@ def summary(profile):
     return lines
 
 
-def report(profiles, trial, today):
+def report(profiles, today):
     lines = [f"TikTok trên Mytube, 7 ngày tới {today:%d/%m}", ""]
     for p in profiles:
         if said := summary(p):
             lines += said + [""]
-    if trial is not None:
-        lines += [f"Thử hai cách chọn: {min(trial, TRIAL_VIEWS)} trên {TRIAL_VIEWS} lượt xem.", ""]
     if said := proposals(profiles):
         lines += ["Đề xuất, chờ duyệt:"] + [f"{i}. {p}" for i, p in enumerate(said, 1)]
     else:
@@ -157,19 +150,14 @@ def report(profiles, trial, today):
 def main():
     args = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     args.add_argument("--not", dest="without", action="append", default=[], metavar="PROFILE")
-    args.add_argument("--trial", nargs=2, metavar=("PROFILE", "SINCE"))
     args = args.parse_args()
     try:
         profiles = [p for p in map(profile_of, query(SQL)) if p.name not in args.without]
-        trial = None
-        if args.trial:
-            user, since = args.trial[0].replace("'", "''"), datetime.fromisoformat(args.trial[1]).isoformat()
-            trial = int(query(f"SELECT count(*) FROM views WHERE odds_feeling IS NOT NULL AND user_id = '{user}' AND first_at >= '{since}'")[0])
     except (subprocess.SubprocessError, OSError, ValueError) as failure:
         print("Không đọc được số liệu TikTok tuần này.")
         print(getattr(failure, "stderr", None) or failure, file=sys.stderr)
         return 1
-    print(report(profiles, trial, datetime.now()))
+    print(report(profiles, datetime.now()))
     return 0
 
 

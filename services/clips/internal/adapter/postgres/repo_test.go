@@ -41,7 +41,7 @@ func inTx(t *testing.T) (*Repo, context.Context) {
 		_ = conn.Close(ctx)
 	})
 	// What the service has gathered is not this test's.
-	if _, err := tx.Exec(ctx, `TRUNCATE blind, clips, views, offers, reactions, saved, follows, tastes, sweeps, channel_reads`); err != nil {
+	if _, err := tx.Exec(ctx, `TRUNCATE clips, views, offers, reactions, saved, follows, tastes, sweeps, channel_reads, blind`); err != nil {
 		t.Fatal(err)
 	}
 	return New(tx), ctx
@@ -77,9 +77,9 @@ func stocked(t *testing.T, ids ...string) (*Repo, context.Context) {
 	return r, ctx
 }
 
-func picks(ids ...string) (out []domain.Pick) {
+func these(ids ...string) (out []domain.Clip) {
 	for _, id := range ids {
-		out = append(out, domain.Pick{Clip: clip(id), Odds: map[domain.Way]float64{domain.ByFeeling: 0.25, domain.BySeconds: 0.5}})
+		out = append(out, clip(id))
 	}
 	return out
 }
@@ -167,37 +167,15 @@ func TestMarksAreTheProfilesOwnAndATasteIsLearnedFromThem(t *testing.T) {
 	}
 }
 
-func TestAViewKeepsTheOddsItsClipWasChosenWithAfterTheOfferIsForgotten(t *testing.T) {
-	r, ctx := stocked(t, "chosen", "opened by a link")
-	must(t, r.Offered(ctx, "a", picks("chosen")))
-	must(t, r.RecordView(ctx, domain.View{UserID: "a", ClipID: "chosen", WatchedS: 2}))
-	must(t, r.RecordView(ctx, domain.View{UserID: "a", ClipID: "opened by a link", WatchedS: 2}))
-	_, err := r.db.Exec(ctx, `UPDATE offers SET at = now() - interval '2 days'`)
+func TestWhatWasOfferedIsOneProfilesForADay(t *testing.T) {
+	r, ctx := stocked(t, "yesterday's", "today's", "another's")
+	must(t, r.Offered(ctx, "a", these("yesterday's")))
+	_, err := r.db.Exec(ctx, `UPDATE offers SET at = now() - interval '25 hours'`)
 	must(t, err)
-	must(t, r.Forget(ctx))
-	must(t, r.RecordView(ctx, domain.View{UserID: "a", ClipID: "chosen", WatchedS: 9}))
-	var feeling, seconds, watched float64
-	must(t, r.db.QueryRow(ctx, `SELECT odds_feeling, odds_seconds, watched_s FROM views WHERE clip_id = 'chosen'`).Scan(&feeling, &seconds, &watched))
-	if feeling != 0.25 || seconds != 0.5 || watched != 9 {
-		t.Fatalf("odds %v and %v, watched %v", feeling, seconds, watched)
-	}
-	var without int
-	must(t, r.db.QueryRow(ctx, `SELECT count(*) FROM views WHERE odds_feeling IS NULL AND odds_seconds IS NULL`).Scan(&without))
-	if without != 1 {
-		t.Fatalf("%d views without odds, want the one never offered", without)
-	}
-}
-
-func TestAClipPickedByItsCoverIsKeptWithoutOdds(t *testing.T) {
-	r, ctx := stocked(t, "picked", "offered")
-	must(t, r.Offered(ctx, "a", picks("picked", "offered")))
-	must(t, r.RecordView(ctx, domain.View{UserID: "a", ClipID: "picked", Picked: true}))
-	must(t, r.RecordView(ctx, domain.View{UserID: "a", ClipID: "picked", WatchedS: 8, Picked: true}))
-	must(t, r.RecordView(ctx, domain.View{UserID: "a", ClipID: "offered", WatchedS: 8}))
-	var with []string
-	must(t, r.db.QueryRow(ctx, `SELECT array_agg(clip_id) FROM views WHERE odds_feeling IS NOT NULL OR odds_seconds IS NOT NULL`).Scan(&with))
-	if !slices.Equal(with, []string{"offered"}) {
-		t.Fatalf("kept with odds: %v", with)
+	must(t, r.Offered(ctx, "a", these("today's")))
+	must(t, r.Offered(ctx, "b", these("another's")))
+	if got, err := r.JustOffered(ctx, "a"); err != nil || len(got) != 1 || !got["today's"] {
+		t.Fatalf("%v, %v", got, err)
 	}
 }
 
@@ -223,8 +201,8 @@ func TestWhatMayBeDeleted(t *testing.T) {
 	must(t, err)
 	_, err = r.db.Exec(ctx, `UPDATE clips SET ready_at = now() - interval '3 days' WHERE id LIKE 'stale%'`)
 	must(t, err)
-	must(t, r.Offered(ctx, "a", picks("seen", "just seen", "just fetched")))
-	must(t, r.Offered(ctx, "b", picks("queued by another", "stale but queued")))
+	must(t, r.Offered(ctx, "a", these("seen", "just seen", "just fetched")))
+	must(t, r.Offered(ctx, "b", these("queued by another", "stale but queued")))
 	for _, id := range []string{"seen", "just seen", "just fetched", "saved", "queued by another"} {
 		must(t, r.RecordView(ctx, domain.View{UserID: "a", ClipID: id}))
 	}
@@ -272,54 +250,6 @@ func TestAClipRefusedThreeTimesIsLeftAlone(t *testing.T) {
 	}
 	if got, _ := r.Unseen(ctx, "a"); len(got) != 0 {
 		t.Fatal("still tried")
-	}
-}
-
-func TestBlindClipsAreOneProfilesInTheirOrderAndKeptUntilItHasSeenThem(t *testing.T) {
-	r, ctx := stocked(t, "ordinary", "theirs", "ours", "not here", "watched")
-	must(t, r.Gone(ctx, "not here"))
-	_, err := r.db.Exec(ctx, `INSERT INTO blind (user_id, clip_id, at, source) VALUES
-		('a', 'theirs', 3, 'tiktok'), ('a', 'ours', 2, 'today'), ('a', 'not here', 1, 'tiktok'), ('a', 'watched', 0, 'new')`)
-	must(t, err)
-	must(t, r.Offered(ctx, "a", []domain.Pick{{Clip: clip("watched")}}))
-	must(t, r.RecordView(ctx, domain.View{UserID: "a", ClipID: "watched", WatchedS: 4}))
-	var counted int
-	must(t, r.db.QueryRow(ctx, `SELECT count(*) FROM views WHERE odds_feeling IS NOT NULL`).Scan(&counted))
-	if counted != 0 {
-		t.Fatal("a blind view was counted in the trial of the two ways")
-	}
-
-	blind, err := r.Blind(ctx, "a")
-	must(t, err)
-	if len(blind) != 2 || blind[0].ID != "ours" || blind[1].ID != "theirs" {
-		t.Fatalf("blind: %v", blind)
-	}
-	if other, err := r.Blind(ctx, "b"); err != nil || len(other) != 0 {
-		t.Fatalf("another profile's: %v, %v", other, err)
-	}
-	for user, want := range map[string][]string{"a": {"ordinary"}, "b": {"ordinary", "ours", "watched"}} {
-		if ready, err := r.ReadyFor(ctx, user); err != nil || !slices.Equal(ids(ready), want) {
-			t.Fatalf("%s is dealt %v from, %v", user, ids(ready), err)
-		}
-	}
-
-	_, err = r.db.Exec(ctx, `UPDATE clips SET ready_at = now() - interval '9 days' WHERE id <> 'not here'`)
-	must(t, err)
-	_, err = r.db.Exec(ctx, `UPDATE views SET last_at = now() - interval '2 hours'`)
-	must(t, err)
-	_, err = r.db.Exec(ctx, `UPDATE offers SET at = now() - interval '3 hours'`)
-	must(t, err)
-	spare, err := r.Spare(ctx)
-	must(t, err)
-	slices.SortFunc(spare, func(a, b domain.Spare) int { return strings.Compare(a.ID, b.ID) })
-	if len(spare) != 2 || spare[0].ID != "ordinary" || spare[1].ID != "watched" {
-		t.Fatalf("may be deleted: %+v", spare)
-	}
-	must(t, r.DeleteUserData(ctx, "a"))
-	var left int
-	must(t, r.db.QueryRow(ctx, `SELECT count(*) FROM blind`).Scan(&left))
-	if left != 0 {
-		t.Fatalf("%d left of a profile forgotten", left)
 	}
 }
 

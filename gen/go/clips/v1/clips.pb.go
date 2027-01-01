@@ -502,8 +502,8 @@ type RecordViewRequest struct {
 	ClipId   string                 `protobuf:"bytes,2,opt,name=clip_id,json=clipId,proto3" json:"clip_id,omitempty"`
 	WatchedS float64                `protobuf:"fixed64,3,opt,name=watched_s,json=watchedS,proto3" json:"watched_s,omitempty"`
 	Loops    int32                  `protobuf:"varint,4,opt,name=loops,proto3" json:"loops,omitempty"`
-	// Picked by its cover: it says nothing of how clips are chosen, and is kept
-	// without the odds it may have been offered with elsewhere.
+	// Picked by its cover, and not dealt. Nothing reads it since the trials of how
+	// clips are chosen are over.
 	Picked        bool `protobuf:"varint,5,opt,name=picked,proto3" json:"picked,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

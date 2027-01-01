@@ -72,24 +72,16 @@ func (r *Repo) exec(ctx context.Context, what, sql string, args ...any) error {
 
 // ----- what a profile is shown
 
-// A clip in a blind comparison is dealt by it alone, and one that TikTok chose
-// for a profile is no other's.
-const unseen = `NOT EXISTS (SELECT FROM views v WHERE v.clip_id = c.id AND (v.user_id = $1 OR $1 = ''))
-	AND NOT EXISTS (SELECT FROM blind b WHERE b.clip_id = c.id AND (b.user_id = $1 OR b.source = 'tiktok'))`
+const unseen = `NOT EXISTS (SELECT FROM views v WHERE v.clip_id = c.id AND (v.user_id = $1 OR $1 = ''))`
 
 func (r *Repo) ReadyFor(ctx context.Context, userID string) ([]domain.Clip, error) {
 	return r.clips(ctx, "clips ready", `WHERE c.ready_at IS NOT NULL AND `+unseen, userID)
 }
 
-func (r *Repo) Blind(ctx context.Context, userID string) ([]domain.Clip, error) {
-	return r.clips(ctx, "clips compared blind", `JOIN blind b ON b.clip_id = c.id AND b.user_id = $1
-		WHERE c.ready_at IS NOT NULL AND NOT EXISTS (SELECT FROM views v WHERE v.clip_id = c.id AND v.user_id = $1) ORDER BY b.at`, userID)
-}
-
-// Compare has a profile dealt the clips blind, from each source's in turn.
-func (r *Repo) Compare(ctx context.Context, userID string, ids, sources []string) error {
-	return r.exec(ctx, "keep a blind comparison", `INSERT INTO blind (user_id, clip_id, at, source)
-		SELECT $1, clip_id, at, source FROM unnest($2::text[], $3::text[]) WITH ORDINALITY AS dealt (clip_id, source, at)`, userID, ids, sources)
+func (r *Repo) JustOffered(ctx context.Context, userID string) (map[string]bool, error) {
+	ids, err := list(ctx, r.db, "clips just offered", pgx.RowTo[string],
+		`SELECT clip_id FROM offers WHERE user_id = $1 AND at > now() - interval '1 day'`, userID)
+	return set(ids), err
 }
 
 func (r *Repo) Unseen(ctx context.Context, userID string) ([]domain.Clip, error) {
@@ -107,21 +99,13 @@ func (r *Repo) ByID(ctx context.Context, ids []string) ([]domain.Clip, error) {
 	return r.clips(ctx, "clips by id", `JOIN unnest($1::text[]) WITH ORDINALITY AS asked (id, at) USING (id) ORDER BY asked.at`, ids)
 }
 
-func (r *Repo) Offered(ctx context.Context, userID string, picks []domain.Pick) error {
-	ids := make([]string, len(picks))
-	feeling, seconds := make([]*float64, len(picks)), make([]*float64, len(picks))
-	for i, p := range picks {
-		ids[i] = p.ID
-		// Neither way chose a clip without them, and none is to be judged by it.
-		if p.Odds != nil {
-			byFeeling, bySeconds := p.Odds[domain.ByFeeling], p.Odds[domain.BySeconds]
-			feeling[i], seconds[i] = &byFeeling, &bySeconds
-		}
+func (r *Repo) Offered(ctx context.Context, userID string, clips []domain.Clip) error {
+	ids := make([]string, len(clips))
+	for i, c := range clips {
+		ids[i] = c.ID
 	}
-	return r.exec(ctx, "mark clips offered", `INSERT INTO offers (user_id, clip_id, odds_feeling, odds_seconds)
-		SELECT $1, * FROM unnest($2::text[], $3::float8[], $4::float8[])
-		ON CONFLICT (user_id, clip_id) DO UPDATE SET at = now(), odds_feeling = excluded.odds_feeling, odds_seconds = excluded.odds_seconds`,
-		userID, ids, feeling, seconds)
+	return r.exec(ctx, "mark clips offered", `INSERT INTO offers (user_id, clip_id) SELECT $1, unnest($2::text[])
+		ON CONFLICT (user_id, clip_id) DO UPDATE SET at = now()`, userID, ids)
 }
 
 func (r *Repo) Mark(ctx context.Context, userID string, clips []domain.Clip) ([]domain.MarkedClip, error) {
@@ -239,11 +223,9 @@ func keys[K ~string](of []K) []string {
 // ----- what a profile did
 
 func (r *Repo) RecordView(ctx context.Context, v domain.View) error {
-	return r.exec(ctx, "record a view", `INSERT INTO views (user_id, clip_id, watched_s, loops, odds_feeling, odds_seconds)
-		SELECT $1, $2, $3, $4, o.odds_feeling, o.odds_seconds
-		FROM (SELECT) one LEFT JOIN offers o ON o.user_id = $1 AND o.clip_id = $2 AND NOT $5
+	return r.exec(ctx, "record a view", `INSERT INTO views (user_id, clip_id, watched_s, loops) VALUES ($1, $2, $3, $4)
 		ON CONFLICT (user_id, clip_id) DO UPDATE SET watched_s = greatest(views.watched_s, excluded.watched_s),
-			loops = greatest(views.loops, excluded.loops), last_at = now()`, v.UserID, v.ClipID, v.WatchedS, v.Loops, v.Picked)
+			loops = greatest(views.loops, excluded.loops), last_at = now()`, v.UserID, v.ClipID, v.WatchedS, v.Loops)
 }
 
 func (r *Repo) SetReaction(ctx context.Context, userID, clipID string, to domain.Reaction) error {
@@ -295,7 +277,7 @@ func (r *Repo) DeleteUserData(ctx context.Context, userID string) error {
 		return err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	for _, table := range []string{"blind", "views", "offers", "reactions", "saved", "follows", "tastes"} {
+	for _, table := range []string{"views", "offers", "reactions", "saved", "follows", "tastes"} {
 		if _, err := tx.Exec(ctx, `DELETE FROM `+table+` WHERE user_id = $1`, userID); err != nil {
 			return fmt.Errorf("forget a profile's %s: %w", table, err)
 		}
@@ -352,11 +334,15 @@ func (r *Repo) Refused(ctx context.Context, id string) error {
 
 func (r *Repo) OnDisk(ctx context.Context) (map[string]bool, error) {
 	ids, err := list(ctx, r.db, "clips on disk", pgx.RowTo[string], `SELECT id FROM clips WHERE ready_at IS NOT NULL`)
+	return set(ids), err
+}
+
+func set(ids []string) map[string]bool {
 	out := make(map[string]bool, len(ids))
 	for _, id := range ids {
 		out[id] = true
 	}
-	return out, err
+	return out
 }
 
 // Spare is what may go: seen by somebody, or two days unseen, and in nobody's
@@ -368,8 +354,6 @@ func (r *Repo) Spare(ctx context.Context) ([]domain.Spare, error) {
 			FROM clips c
 			WHERE c.ready_at < now() - interval '6 hours'
 				AND NOT EXISTS (SELECT FROM saved WHERE clip_id = c.id)
-				AND NOT EXISTS (SELECT FROM blind b WHERE b.clip_id = c.id AND NOT EXISTS (
-					SELECT FROM views v WHERE v.clip_id = b.clip_id AND v.user_id = b.user_id))
 				AND NOT EXISTS (
 					SELECT FROM offers o WHERE o.clip_id = c.id AND o.at > now() - interval '1 day' AND NOT EXISTS (
 						SELECT FROM views v WHERE v.clip_id = o.clip_id AND v.user_id = o.user_id AND v.last_at >= o.at))

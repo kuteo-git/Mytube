@@ -503,7 +503,7 @@ func (k *Keeper) wanted(ctx context.Context) ([]domain.Clip, error) {
 		if err != nil {
 			return nil, err
 		}
-		picked, short, scarce := missing(unseen, taste, target)
+		picked, short, scarce := missing(unseen, taste, target, k.now())
 		// Only for somebody swiping: an unopened tab would have TikTok read
 		// every twenty minutes for a genre it seldom has.
 		if i < len(active) {
@@ -530,21 +530,36 @@ func (k *Keeper) wanted(ctx context.Context) ([]domain.Clip, error) {
 // few of each channel sought come before it and are not counted in it: the
 // stock being full is no reason for a like to bring nothing. A few of each
 // genre wanted come after it for the same reason.
-func missing(unseen []domain.Clip, taste domain.Taste, target int) (picked []domain.Clip, short []domain.Region, scarce []domain.Genre) {
+func missing(unseen []domain.Clip, taste domain.Taste, target int, now time.Time) (picked []domain.Clip, short []domain.Region, scarce []domain.Genre) {
 	random := rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64()))
-	sought := map[string][]domain.Clip{}
-	has := map[string]int{}
+	// Of a channel's news only the new counts: three clips of last week are no
+	// reason to leave today's. With none new, it is as any other.
+	type channel struct {
+		handle string
+		news   bool
+	}
+	sought, has := map[channel][]domain.Clip{}, map[channel]int{}
 	for _, clip := range unseen {
+		news := domain.FreshNews(clip, now)
 		switch {
-		case !taste.Seeks(clip.Handle), taste.Hides(clip):
+		case !taste.Seeks(clip), taste.Hides(clip):
 		case clip.Ready:
-			has[clip.Handle]++
+			has[channel{clip.Handle, false}]++
+			if news {
+				has[channel{clip.Handle, true}]++
+			}
 		default:
-			sought[clip.Handle] = append(sought[clip.Handle], clip)
+			sought[channel{clip.Handle, false}] = append(sought[channel{clip.Handle, false}], clip)
+			if news && taste.Followed[clip.Handle] {
+				sought[channel{clip.Handle, true}] = append(sought[channel{clip.Handle, true}], clip)
+			}
 		}
 	}
-	for handle, clips := range sought {
-		picked = append(picked, domain.Clips(domain.Choose(clips, taste, nil, ofAChannel-has[handle], random))...)
+	for of, clips := range sought {
+		if _, new := sought[channel{of.handle, true}]; new && !of.news {
+			continue
+		}
+		picked = append(picked, domain.Choose(clips, taste, nil, ofAChannel-has[of], now, random)...)
 	}
 	regions := taste.Regions()
 	turns := make([][]domain.Clip, len(regions))
@@ -557,7 +572,7 @@ func missing(unseen []domain.Clip, taste domain.Taste, target int) (picked []dom
 		for _, clip := range unseen {
 			wants := taste.Wants(clip.Genre)
 			switch {
-			case clip.Region != region, taste.Hides(clip), taste.Seeks(clip.Handle):
+			case clip.Region != region, taste.Hides(clip), taste.Seeks(clip):
 			case clip.Ready && wants:
 				ready, readyWanted = ready+1, readyWanted+1
 				if clip.MostViewed {
@@ -576,13 +591,13 @@ func missing(unseen []domain.Clip, taste domain.Taste, target int) (picked []dom
 		// Besides the number: a region pulled back by its most viewed clips has
 		// none of them for being full of others.
 		needMost := int(math.Ceil(share.MostViewed*float64(each))) - readyMost
-		picks := domain.Clips(domain.Choose(most, taste, nil, max(0, needMost), random))
+		picks := domain.Choose(most, taste, nil, max(0, needMost), now, random)
 		if need := each - readyWanted - len(picks); need > 0 {
-			more := domain.Clips(domain.Choose(append(wanted, left(most, picks)...), taste, nil, need, random))
+			more := domain.Choose(append(wanted, left(most, picks)...), taste, nil, need, now, random)
 			picks = append(picks, more...)
 			if len(more) < need {
 				short = append(short, region)
-				picks = append(picks, domain.Clips(domain.Choose(others, taste, nil, max(0, each-ready-len(picks)), random))...)
+				picks = append(picks, domain.Choose(others, taste, nil, max(0, each-ready-len(picks)), now, random)...)
 			}
 		}
 		turns[at] = picks
@@ -608,7 +623,7 @@ func missing(unseen []domain.Clip, taste domain.Taste, target int) (picked []dom
 	more := map[domain.Genre][]domain.Clip{}
 	for _, clip := range unseen {
 		switch {
-		case taste.Seeks(clip.Handle), taste.Hides(clip):
+		case taste.Seeks(clip), taste.Hides(clip):
 		case clip.Ready, taken[clip.ID]:
 			coming[clip.Genre]++
 		default:
@@ -620,7 +635,7 @@ func missing(unseen []domain.Clip, taste domain.Taste, target int) (picked []dom
 		if need <= 0 || !taste.Wants(genre) {
 			continue
 		}
-		picks := domain.Clips(domain.Choose(more[genre], taste, nil, need, random))
+		picks := domain.Choose(more[genre], taste, nil, need, now, random)
 		picked = append(picked, picks...)
 		if len(picks) < need {
 			scarce = append(scarce, genre)

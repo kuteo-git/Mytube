@@ -113,8 +113,8 @@ message RecordViewRequest {
   string clip_id = 2;
   double watched_s = 3;
   int32 loops = 4;
-  // Picked by its cover: it says nothing of how clips are chosen, and is kept
-  // without the odds it may have been offered with elsewhere.
+  // Picked by its cover, and not dealt. Nothing reads it since the trials of how
+  // clips are chosen are over.
   bool picked = 5;
 }
 message RecordViewResponse {}

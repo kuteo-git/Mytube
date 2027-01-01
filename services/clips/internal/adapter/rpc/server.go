@@ -77,7 +77,6 @@ func (s *Server) Covers(ctx context.Context, req *connect.Request[clipsv1.Covers
 func (s *Server) RecordView(ctx context.Context, req *connect.Request[clipsv1.RecordViewRequest]) (*connect.Response[clipsv1.RecordViewResponse], error) {
 	return done[clipsv1.RecordViewResponse](s.clips.RecordView(ctx, domain.View{
 		UserID: req.Msg.GetUserId(), ClipID: req.Msg.GetClipId(), WatchedS: req.Msg.GetWatchedS(), Loops: int(req.Msg.GetLoops()),
-		Picked: req.Msg.GetPicked(),
 	}))
 }
 

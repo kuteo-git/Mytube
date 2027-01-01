@@ -22,8 +22,8 @@ def profile(views, name="a", lean=None, ticked=(), ready=()):
     return report.Profile(name, lean or {}, list(ticked), set(ready), views)
 
 
-def said(*profiles, trial=None):
-    return report.report(profiles, trial, datetime(2027, 1, 3))
+def said(*profiles):
+    return report.report(profiles, datetime(2027, 1, 3))
 
 
 def test_what_is_skipped_far_more_is_proposed_with_its_numbers():
@@ -48,13 +48,6 @@ def test_a_week_worse_than_the_last():
 def test_a_genre_ticked_with_nothing_left_to_see():
     text = said(profile(views(5, 0), ticked=["cars", "music"], ready=["music"]))
     assert "tìm thêm nguồn clip Xe" in text and "clip Nhạc" not in text
-
-
-def test_how_clips_are_chosen_is_left_until_the_trial_is_over():
-    text = said(profile(views(80, .8, outside=True) + views(200, .2)), trial=87)
-    line = next(line for line in text.splitlines() if "ngoài thể loại" in line)
-    assert line.endswith("Để sau khi thử xong hai cách chọn.")
-    assert "87 trên 1100 lượt xem" in text
 
 
 def test_even_weeks_seldom_bring_a_proposal():
